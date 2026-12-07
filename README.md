@@ -3,10 +3,10 @@
 <h1 align="center">BenchLM</h1>
 
 <p align="center"><strong>Benchmarks don’t tell you how a model will perform on your work.</strong></p>
-<p align="center">Evaluate local AI models on real work, using your own tasks and files.</p>
+<p align="center">Give two local AI models the same task from your own files. Compare what they get right and what each run costs your hardware.</p>
 
-<p align="center">✓ Compare models side by side &nbsp; · &nbsp; ✓ Check answers against the same task<br>
-✓ Measure speed and memory use &nbsp; · &nbsp; ✓ Keep files on your computer</p>
+<p align="center"><strong>Compare each run</strong><br>
+Checks passed · Time to first token · Tokens per second · Peak GPU memory</p>
 
 <p align="center"><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>↓ Download for Windows x64</strong></a> · <a href="https://github.com/bryanbans/BenchLM/releases/latest">Release notes and checksums</a></p>
 
