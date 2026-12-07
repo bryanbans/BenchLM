@@ -1,68 +1,132 @@
-<p align="center"><img src="benchlm/ui/logo.svg" width="76" height="76" alt="BenchLM Aperture logo"></p>
+<p align="center">
+  <img src="benchlm/ui/logo.svg" width="84" height="84" alt="BenchLM">
+</p>
 
-<h1 align="center">BenchLM</h1>
+<h1 align="center">AI should run on your computer.<br>Not someone else's.</h1>
 
-<p align="center"><strong>Your AI. Your Files. Your Hardware.</strong></p>
+<p align="center">
+  <strong>Stop uploading your private life to the cloud.</strong><br>
+  BenchLM is a free, open-source AI workspace that lives entirely on your own hardware.<br>
+  Your documents. Your questions. Your machine. Zero bytes sent to anyone.
+</p>
 
-<p align="center"><strong>BenchLM is a private AI assistant that runs on your own computer.</strong><br>
-Ask questions about a document, turn scattered notes into a plan, or draft a reply. Your files stay with you.</p>
+<p align="center">
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>⬇ Download BenchLM (Windows x64)</strong></a> &nbsp;·&nbsp;
+  <a href="#the-airplane-mode-test">The Airplane Mode Test</a> &nbsp;·&nbsp;
+  <a href="#the-manifesto">Read the Manifesto</a>
+</p>
 
-<p align="center">Curious which model handles your work best? Give two models the same task and compare their answers side by side.</p>
+<p align="center">
+  <sub>Free & Open Source (MIT) · No Account · No Subscription · Works 100% Offline</sub>
+</p>
 
-<p align="center"><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>Download for Windows x64 ↓</strong></a> · <a href="#meet-your-personal-ai">Try a sample task</a> · <a href="docs/GUIDE.md">Read the guide</a></p>
+<br>
 
-## Get started
+<p align="center">
+  <img src="docs/images/desktop.png" alt="BenchLM private offline AI workspace" width="1280">
+</p>
 
-1. **Download.** Extract the Windows x64 ZIP. [Latest release and checksums](https://github.com/bryanbans/BenchLM/releases/latest)
-2. **Open.** Launch **BenchLM.exe**. The setup guide helps you install the engine and choose your first model.
-3. **Work.** Attach a file or ask a question in Basic mode. Try “Which decisions did we make in these notes, and who agreed to each next step?”
-4. **Improve.** When you're ready, install a second model and compare how both handle that question in Advanced mode.
+---
 
-**No account or subscription required.** Once the engine and model are downloaded, you can work offline.
+## You wouldn't hand a stranger your tax return.
 
-## Meet your personal AI
+Yet every day, millions of people upload their most intimate information to cloud AI servers:
 
-Start in **Basic** with a question and the files you'd ordinarily open to answer it. Try one of these with the sample files and prompt provided.
+- **Tax returns and bank statements**
+- **Medical lab results and diagnoses**
+- **Customer lists, payroll, and client contracts**
+- **Family records, legal letters, and private thoughts**
 
-<img src="docs/images/desktop.png" alt="BenchLM in Basic mode with a print-shop job queue and shop rules attached to a question about today's schedule" width="1280">
+We did it because cloud AI was convenient—and because nobody gave us a simple, private alternative that runs on our own computer.
 
-| If you're trying to… | Ask BenchLM |
+**That ends here.**
+
+BenchLM gives you a personal AI that lives on your hardware and answers only to you. No logins. No cloud history. No privacy policy you have to cross your fingers and hope never changes.
+
+---
+
+## The Airplane Mode Test
+
+Any company can write *"we care about your privacy"* on a landing page.
+
+Here is a simpler test: **turn off your Wi-Fi.**
+
+If your AI stops working, it isn't yours.
+
+With BenchLM, once you download a model, you can unplug your Ethernet cable, switch on Airplane Mode, and work on your most sensitive files in total silence. Nothing leaves your computer—not because we promise, but because it physically can't.
+
+---
+
+## Finally, an AI for the work you couldn't paste into the cloud
+
+| What you're working on | What you can do privately in BenchLM |
 | --- | --- |
-| [Run a small print shop](examples/README.md#1-small-business-owner--catch-a-missed-pickup-before-it-happens) | “Which jobs fit on the press today? Flag the pickup we'll miss and draft a message to the customer.” |
-| [Study for a lab quiz](examples/README.md#2-student--practice-the-reasoning-the-quiz-will-test) | “Quiz me on my field notes one question at a time. If I say the plants caused the temperature drop, ask me what else could explain it.” |
-| [Organize a busy week](examples/README.md#3-personal-organization--make-a-week-plan-that-respects-closing-times) | “Find a time when I'm free and the parcel desk is open. Tell me what to bring.” |
+| **Personal Finances & Taxes** | Categorize spending, unpack confusing tax notices, and summarize statements without exposing your accounts. |
+| **Health & Family** | Translate medical jargon, organize care notes, and prep doctor questions without sharing your family's health history. |
+| **Leases & Contracts** | Flag sneaky clauses, renewal traps, and key dates before you sign anything. |
+| **Small Business & Clients** | Work with real customer records, invoices, and confidential project notes—without violating client trust or NDAs. |
+| **Unfiltered Thinking** | Journal, plan, and draft sensitive conversations with an assistant that has no account tied to your identity. |
 
-## Why local AI?
+---
 
-A customer queue, an unpublished paper, and a personal calendar can all be useful context for an assistant. BenchLM lets you ask about them without uploading them to a cloud service. You choose the model, your hardware runs it, and you decide what to share.
+## Simple enough for everyday life. Powerful enough to earn your trust.
 
-## Turn your own work into the benchmark
+Most local AI tools assume you want to live in a terminal. BenchLM doesn't.
 
-Would you trust your assistant to promise a customer a pickup time? In the print-shop example, the press has **30 minutes free** and the gallery order needs **75 uninterrupted minutes**. A useful answer should catch the conflict before you send that email.
+1. **Download & unzip** the [Windows x64 release](https://github.com/bryanbans/BenchLM/releases/latest).
+2. **Open `BenchLM.exe`.** A guided setup installs the local engine and helps you choose your first model.
+3. **Drop in a file and ask.** Start in **Basic mode**—clean, fast, and distraction-free.
 
-**You decide what a good answer looks like.** In Advanced mode, choose **Make a benchmark** and enter the values you expect, such as the minutes remaining and the order at risk. Open **Hardware & benchmarks → Case library** and run the saved task with two installed models. Read their answers, see which checks passed, and compare elapsed time and peak GPU memory.
+### Want to be sure your AI is actually right?
 
-## Compare models side by side
+On your own machine, you aren't trapped inside one company's black box.
 
-On the built-in Night Signals coding suite, both models fixed the box-office bug. Only the larger model passed every venue-policy check. If the ledger fix was all you needed, the smaller model delivered it while using less memory.
-
-[![On an RTX 5070 Ti, Qwen 2.5 Coder 7B passed 7 of 13 checks in 35.3 seconds using 6.73 GB peak GPU memory. Qwen 3 30B-A3B passed 12 in 74.2 seconds using 14.55 GB.](docs/images/model-comparison.png)](docs/images/model-comparison.png)
+Whenever you want to verify an answer—or test a new open model—switch to **Advanced mode** to run **two models side by side on your own real files**. Compare their answers, speed, and checks on the exact work you care about, and keep the one that earns your trust.
 
 <details>
-<summary>Run this comparison or share your own case</summary>
+<summary><strong>See how side-by-side verification works</strong></summary>
 
-One run per model on Windows 11 with BenchLM 0.3.0, suite v2.0.0, Q4_K_M models, an 8,192-token context, and up to two attempts per task. Elapsed time includes setup. Peak memory is sampled across the whole GPU. [Run the same suite](docs/GUIDE.md#multi-task-coding-benchmark-eval-coding-v2)
+<br>
 
-Export a case to share its fingerprint and redacted results. You choose whether to include the prompt, checks, and source files for someone else to rerun. [Share a case](docs/GUIDE.md#local-cases-and-source-inspection)
+[![Comparing two local models side by side in BenchLM](docs/images/model-comparison.png)](docs/images/model-comparison.png)
+
+*BenchLM lets you turn your own real tasks into repeatable local checks—so you pick models based on your work, not marketing charts. [Learn more in the Guide](docs/GUIDE.md#local-cases-and-source-inspection).*
 
 </details>
 
-## Build your private workspace
+---
 
-Start with one file you know well. Ask which passage in a research paper supports a claim, or turn project notes into owners and deadlines. Save a question you care about and you'll have a first test for the next model you try.
+## The Manifesto
 
-**[Download BenchLM for Windows](https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip)** · [Try the guided examples](examples/README.md)
+1. **Personal AI should be personal.**  
+   The tool that helps you think, plan, and read your most sensitive documents should belong to you—not a cloud vendor.
+2. **Physics beats policy.**  
+   Terms of service change. Companies get acquired, hacked, or subpoenaed. Offline software on your own hardware doesn't have a server to leak.
+3. **Own your tools. Don't rent your mind.**  
+   No accounts. No monthly gatekeepers. No waking up to find your workflow changed overnight.
+4. **Independence is worth building.**  
+   BenchLM is free, open source, and MIT licensed—because private AI shouldn't be a luxury product.
 
-**For power users** · [Connect a coding tool](docs/GUIDE.md#connect-coding-tools) · [Explore hardware support](docs/GUIDE.md#hardware) · [Choose a model](docs/GUIDE.md#models) · [Run from source](docs/GUIDE.md#quick-start-from-source)
+---
 
-[Installation help](docs/GUIDE.md#install) · [Report an issue](https://github.com/bryanbans/BenchLM/issues/new) · [MIT License](LICENSE)
+## Get BenchLM
+
+**[Download BenchLM for Windows x64](https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip)** · [Release notes & checksums](https://github.com/bryanbans/BenchLM/releases/latest) · [Guided examples](examples/README.md) · [User Guide](docs/GUIDE.md)
+
+<details>
+<summary><strong>For developers & power users</strong></summary>
+
+- [Connect a local coding tool](docs/GUIDE.md#connect-coding-tools)
+- [Hardware & GPU support](docs/GUIDE.md#hardware)
+- [Choosing local models](docs/GUIDE.md#models)
+- [Run BenchLM from source](docs/GUIDE.md#quick-start-from-source)
+- [Installation help](docs/GUIDE.md#install)
+
+</details>
+
+---
+
+<p align="center">
+  <strong>Believe AI should stay on your computer?</strong><br>
+  Star this repo to help more people discover private, offline AI · <a href="https://github.com/bryanbans/BenchLM/issues/new">Report an issue or suggest a feature</a> · <a href="LICENSE">MIT License</a>
+</p>
