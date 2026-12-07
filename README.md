@@ -1,6 +1,8 @@
 <p align="center"><img src="benchlm/ui/logo.svg" width="76" height="76" alt="BenchLM Aperture logo"></p>
 
-<h1 align="center">Your AI. Your files. Your hardware.</h1>
+<h1 align="center">BenchLM</h1>
+
+<p align="center"><strong>Your AI. Your Files. Your Hardware.</strong></p>
 
 <p align="center"><strong>BenchLM is a private AI assistant that runs on your own computer.</strong><br>
 Ask questions about a document, turn scattered notes into a plan, or draft a reply. Your files stay with you.</p>
@@ -9,11 +11,20 @@ Ask questions about a document, turn scattered notes into a plan, or draft a rep
 
 <p align="center"><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>Download for Windows x64 ↓</strong></a> · <a href="#meet-your-personal-ai">Try a sample task</a> · <a href="docs/GUIDE.md">Read the guide</a></p>
 
-<img src="docs/images/desktop.png" alt="BenchLM in Basic mode with a print-shop job queue and shop rules attached to a question about today's schedule" width="1280">
+## Get started
+
+1. **Download.** Extract the Windows x64 ZIP. [Latest release and checksums](https://github.com/bryanbans/BenchLM/releases/latest)
+2. **Open.** Launch **BenchLM.exe**. The setup guide helps you install the engine and choose your first model.
+3. **Work.** Attach a file or ask a question in Basic mode. Try “Which decisions did we make in these notes, and who agreed to each next step?”
+4. **Improve.** When you're ready, install a second model and compare how both handle that question in Advanced mode.
+
+**No account or subscription required.** Once the engine and model are downloaded, you can work offline.
 
 ## Meet your personal AI
 
 Start in **Basic** with a question and the files you'd ordinarily open to answer it. Try one of these with the sample files and prompt provided.
+
+<img src="docs/images/desktop.png" alt="BenchLM in Basic mode with a print-shop job queue and shop rules attached to a question about today's schedule" width="1280">
 
 | If you're trying to… | Ask BenchLM |
 | --- | --- |
@@ -23,14 +34,7 @@ Start in **Basic** with a question and the files you'd ordinarily open to answer
 
 ## Why local AI?
 
-You can open a private document and ask about it without uploading it to a cloud service. You choose the model, and your computer runs it. Once you've downloaded the engine and a model, you can keep working offline. No account or subscription is required.
-
-## Get started
-
-1. **Download.** Get the Windows x64 ZIP above and extract it. [Release notes and checksums](https://github.com/bryanbans/BenchLM/releases/latest)
-2. **Open.** Launch **BenchLM.exe**. The setup guide walks you through installing the engine and choosing your first model.
-3. **Work.** Attach a file in Basic mode, ask a question, and review the answer alongside your source.
-4. **Evaluate when you're ready.** Install a second model and try the same task with both.
+A customer queue, an unpublished paper, and a personal calendar can all be useful context for an assistant. BenchLM lets you ask about them without uploading them to a cloud service. You choose the model, your hardware runs it, and you decide what to share.
 
 ## Turn your own work into the benchmark
 
@@ -38,7 +42,7 @@ Would you trust your assistant to promise a customer a pickup time? In the print
 
 **You decide what a good answer looks like.** In Advanced mode, choose **Make a benchmark** and enter the values you expect, such as the minutes remaining and the order at risk. Open **Hardware & benchmarks → Case library** and run the saved task with two installed models. Read their answers, see which checks passed, and compare elapsed time and peak GPU memory.
 
-### Two models, one recorded comparison
+## Compare models side by side
 
 On the built-in Night Signals coding suite, both models fixed the box-office bug. Only the larger model passed every venue-policy check. If the ledger fix was all you needed, the smaller model delivered it while using less memory.
 
@@ -53,9 +57,11 @@ Export a case to share its fingerprint and redacted results. You choose whether 
 
 </details>
 
-## Our philosophy
+## Build your private workspace
 
-You should be able to ask for help with the files on your desk and decide where those files go. You should also be able to tell when an answer deserves your trust. BenchLM puts both decisions in your hands.
+Start with one file you know well. Ask which passage in a research paper supports a claim, or turn project notes into owners and deadlines. Save a question you care about and you'll have a first test for the next model you try.
+
+**[Download BenchLM for Windows](https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip)** · [Try the guided examples](examples/README.md)
 
 **For power users** · [Connect a coding tool](docs/GUIDE.md#connect-coding-tools) · [Explore hardware support](docs/GUIDE.md#hardware) · [Choose a model](docs/GUIDE.md#models) · [Run from source](docs/GUIDE.md#quick-start-from-source)
 
