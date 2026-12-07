@@ -48,11 +48,13 @@ Picture a construction company owner with years of procedures for estimating, pu
 
 [Try reviewing and improving a set of SOPs](examples/README.md#construction-improve-the-sops-and-the-work)
 
-### Study with the notes you already took
+### A study partner who’s read what you’ve read
 
-Say you’re in law school and two cases blur together every time you review them. Open your notes and the relevant casebook pages and ask, “What’s the one fact that sent these cases in different directions?” Then have BenchLM give you a fresh hypothetical and wait for you to argue it. If you get stuck, ask it to take you back to the passage you need to reread.
+A law student has her own notes, PDF textbooks, and review sheets from her professors. She attaches the material she’s studying to one BenchLM chat on her PC and talks through it. “My notes say these cases come out the same way. What did I miss?” BenchLM can compare her notes with the textbook and the professor’s explanation and point her to the passage that clears it up.
 
-[Try the law school workflow with sample files](examples/README.md#law-school-practice-applying-a-rule)
+When she has 45 minutes before dinner, she can ask what to reread and what to practice first. Then she can say, “Give me a new fact pattern and let me argue it before you tell me what I missed.” She’s got a study partner, a personal assistant, and a tutor, all in the same conversation.
+
+[Try a study session with sample files](examples/README.md#law-school-practice-applying-a-rule)
 
 ### Make sense of the retirement paperwork on your desk
 

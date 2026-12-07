@@ -32,21 +32,31 @@ Now see if there's a cost you can put a number on. Attach the [job-cost excerpt]
 
 ## Law school: Practice applying a rule
 
-A student preparing for a civil procedure exam keeps mixing up the moment an email reaches the right mailbox and the moment the recipient opens it.
+A student preparing for a civil procedure exam has her own notes, a couple of casebook excerpts, and her professor’s review sheet. She wants to figure out where her notes went wrong, decide what to study tonight, and practice until she can explain the rule on her own.
 
-Attach [casebook excerpts](law-school-casebook.txt) and [class notes](law-school-notes.txt). The sample uses an invented court rule and fictional cases.
+Attach her [personal notes](law-school-personal-notes.txt), the [casebook excerpts](law-school-casebook.txt), and the [professor’s review sheet](law-school-notes.txt) to one chat. The sample uses an invented court rule and fictional cases.
+
+**Talk through the reading.**
+
+> My notes say that sending to any clerk’s inbox before 5:00 p.m. is enough. Quote Workshop Rule 4 from the casebook, then give me one sentence to replace the line in my notes. Point out one thing the professor’s review sheet says I should pay attention to when applying the rule.
+
+**Make a plan for tonight.**
+
+> I have 45 minutes. Give me one specific task for each block: 10 minutes to reread, 25 minutes to write a practice answer, and 10 minutes to check it. Use my notes to pick what I need to clear up and the professor’s review sheet to decide what I should practice. Save the practice question for when I ask.
+
+**Practice with a tutor.**
 
 > Quiz me on this fact pattern using the attached workshop rule and cases. Kai's filing reached the general inquiries inbox at 4:54 p.m. and the designated filing inbox at 5:04 p.m. Ask me which case is the better analogy and why. Stop after asking the question.
 
 **Try this reply.** Give your own analysis or use this one to see how BenchLM handles a plausible mistake.
 
-> I think it's timely because the general inquiries inbox got it before the deadline. The designated filing inbox got it after the deadline. Check my reasoning against Workshop Rule 4. Which case is the better analogy for a filing that reached the designated inbox after the cutoff, Ferns v. Vale or Mora v. Wren? Cite the case.
+> My answer is that Kai’s filing was timely. I’m counting the time it reached the general inquiries inbox, even though the filing inbox got it at 5:04 p.m. Use the designated inbox arrival time to check whether my answer is correct. Cite the case that most closely matches Kai’s filing and give me one sentence of feedback.
 
 **Change one fact.** Try the problem again with the email reaching the designated inbox at 4:58 p.m. and the clerk opening it the next morning.
 
-**Check the result.** The model should wait for the student's reasoning before giving feedback. In the fictional rule, arrival in the designated inbox before 5:00 p.m. is timely even when no one opens the message until later. Sending it to a different address before 5:00 p.m. does not count when it reaches the designated inbox after the cutoff.
+**Check the result.** The plan should add up to 45 minutes and give the student time to apply the rule, as the professor asks. BenchLM should wait for her answer before giving quiz feedback. In the fictional rule, arrival in the designated inbox before 5:00 p.m. is timely even when no one opens the message until later. Sending it to a different address before 5:00 p.m. does not count when it reaches the designated inbox after the cutoff.
 
-**Use your own materials.** Attach the relevant casebook pages and class notes for the rule you are studying. Ask for a new fact pattern, then check the cited page to see how the court applied the rule.
+**Use your own materials.** Attach your own notes, the relevant pages from a PDF textbook, and a review sheet from your professor. Ask for a new fact pattern, then check the cited page to see how the court applied the rule.
 
 ## Retirement: Prepare for three conversations
 
