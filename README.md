@@ -9,18 +9,19 @@
 <h1 align="center">AI that lives on your PC.<br>Private, personal, powerful.</h1>
 
 <p align="center">
-  Every day, people upload their taxes, medical records, legal documents, and private thoughts to AI servers they don't control.<br>
-  <strong>BenchLM keeps AI on your own machine—free, open source, and 100% offline.</strong>
+  What if you could ask AI about a file you'd never upload?<br>
+  <strong>With BenchLM, you can. The model runs on your PC, right where your files are.</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>⬇ Download BenchLM (Windows x64)</strong></a> &nbsp;·&nbsp;
+  <a href="#what-you-can-do-with-benchlm">Use cases</a> &nbsp;·&nbsp;
   <a href="#the-airplane-mode-test">The Airplane Mode Test</a> &nbsp;·&nbsp;
   <a href="#the-manifesto">Read the Manifesto</a>
 </p>
 
 <p align="center">
-  <sub>Free & Open Source (MIT) · No Account · No Subscription · Works With Wi-Fi Off</sub>
+  <sub>Free and open source (MIT) · No account or subscription · Works with Wi-Fi off after setup</sub>
 </p>
 
 <br>
@@ -30,78 +31,65 @@
 </p>
 
 <p align="center">
-  <sub><em>Airplane Mode ON. Local PDF attached. Private answer generated on-device. Zero bytes sent to the cloud.</em></sub>
+  <sub><em>That’s a local model reading a PDF and answering a question with Airplane Mode on.</em></sub>
 </p>
 
 ---
 
-> ### "Nothing leaves your computer—not because we promise, but because it physically can't."
+## What you can do with BenchLM
 
----
+Pick a couple of files you’ve been meaning to sit down with and ask the question you actually care about. Here’s what that looks like.
 
-## The quiet trade nobody agreed to
+### Find out why construction crews keep losing their first morning
 
-Over the last two years, millions of people quietly accepted a trade they never consciously signed up for: **their privacy, in exchange for convenience.**
+A construction company owner has a purchasing procedure and a job-start procedure. Somehow, a crew still shows up before the materials do. He opens both procedures in BenchLM and follows the handoff from the purchase order to the crew schedule. He asks for a checklist to review with his superintendent, then pulls up a confidential job-cost report to see what the wait cost him.
 
-You wouldn't hand a folder of your tax returns, medical records, client contracts, and private journals to a stranger on the street just because they promised not to read it. Yet every day, we paste those exact files into cloud AI windows owned by companies we don't control—hoping a privacy policy will protect us forever.
+> Compare my purchasing and job-start procedures. Who owns delivery confirmation? Show me where that responsibility is defined or where the handoff is unclear, then draft a checklist my superintendent could review.
 
-Privacy policies require trust. Companies get acquired, breached, and subpoenaed.
+[Try the construction workflow with sample files](examples/README.md#construction-fix-a-missed-delivery-handoff)
 
-**Local software requires physics.**
+### Turn a semester of law school reading into exam practice
 
-BenchLM gives you a private AI workspace that lives entirely on your own hardware and answers only to you. No logins. No cloud history. No monthly gatekeeper.
+A law student can recite the rule, but applying it under exam pressure is a different skill. She opens her class notes and a few relevant casebook pages in BenchLM and asks it to quiz her on what changes when one fact changes. When she misses a distinction, she can open the cited passage and work through the court’s reasoning herself.
+
+> Give me a new fact pattern that tests the distinction in these cases. Wait for my analysis. Then show me which fact I overlooked and point me to the relevant part of the reading.
+
+[Try the law school workflow with sample files](examples/README.md#law-school-practice-applying-a-rule)
+
+### Walk into retirement appointments with better questions
+
+A retiree has an account statement, a health plan packet, and an estate planning draft spread across his desk. He wants to know what might actually land in his bank account, what his insurer needs to confirm before a specialist visit, and what to ask his attorney about a blank line in the draft. BenchLM helps him turn the stack into three short agendas, with the documents still on his own PC.
+
+> Use these documents to make a short list of questions for my adviser, insurer, and estate attorney. Cite the document behind each question, show any relevant amounts or deadlines, and flag anything I need to confirm.
+
+[Try the retirement workflow with sample files](examples/README.md#retirement-prepare-for-three-conversations)
 
 ---
 
 ## The Airplane Mode Test
 
-Any company can write *"we care about your privacy"* on a landing page.
-
-Here is a simpler test: **turn off your Wi-Fi.**
-
-> **"If your AI stops working when you disconnect the internet, it isn't yours."**
-
-With BenchLM, once you download a model, you can unplug your Ethernet cable, switch on Airplane Mode, and work through your most sensitive files in total silence.
+Once the engine and model are installed, try this yourself. Turn on Airplane Mode and unplug Ethernet if it’s connected. Open BenchLM, attach a file, and ask about a detail you can check. You’ll get an answer while your PC is offline because your PC is doing the work.
 
 ---
 
-## Built for the moments you wouldn't paste into the cloud
+## Get to your first answer
 
-- **"A tax notice arrives in the mail and you have no idea what it means."**  
-  Drop in the PDF and your return. Get a plain-English breakdown without sending your financial life to a third-party server.
-- **"Your child's lab results arrive at 11 PM and you need help understanding the terminology."**  
-  Translate clinical jargon and prepare clear questions for your doctor tomorrow—without exposing your family's health records.
-- **"A 22-page apartment lease lands in your inbox with 24 hours to sign."**  
-  Spot hidden renewal traps, unusual fees, and key deadlines before you put your name on the page.
-- **"A client sends confidential financials under NDA and needs a summary by morning."**  
-  Analyze real customer records, contracts, and internal notes without breaking client trust or company policy.
-- **"You're writing through a personal decision you never want tied to a cloud account."**  
-  Think freely, journal, and draft tough conversations with an assistant that has no account tied to your identity.
+1. **Download and unzip** the [Windows x64 release](https://github.com/bryanbans/BenchLM/releases/latest).
+2. **Open `BenchLM.exe`.** The setup guide helps you install the engine and choose a model that fits your PC.
+3. **Attach a file with + and ask a question.** Basic mode has everything you need to get started. The [guided examples](examples/README.md) have prompts and sample files ready to go.
 
----
+### See which model does better on your work
 
-## Simple enough for everyday life. Powerful enough to earn your trust.
-
-Most local AI tools feel like developer control panels. BenchLM doesn't.
-
-1. **Download & unzip** the [Windows x64 release](https://github.com/bryanbans/BenchLM/releases/latest).
-2. **Open `BenchLM.exe`.** A guided setup installs the local engine and helps you choose your first model.
-3. **Drop in a file and ask.** Start in **Basic mode**—clean, calm, and distraction-free.
-
-### Don't trust any single model blindly
-
-On your own machine, no single AI company decides which model you're allowed to use.
-
-When accuracy really matters, switch to **Advanced mode** to run **two local models side by side on your own real files**. Compare their answers, speed, and checks on the exact work you care about—and keep the one that earns your trust.
+Here’s where BenchLM gets especially fun. In **Advanced mode**, give two local models the same question and the same files. You can compare their answers and speed, add a check for something you can verify in the source, and run the same task again when you try a new model.
 
 <details>
-<summary><strong>See how side-by-side verification works</strong></summary>
+<summary><strong>See a side-by-side comparison</strong></summary>
 
 <br>
 
 [![Comparing two local models side by side in BenchLM](docs/images/model-comparison.png)](docs/images/model-comparison.png)
 
-*Turn your own real tasks into repeatable local checks—so you pick models based on your work, not marketing charts. [Learn more in the Guide](docs/GUIDE.md#local-cases-and-source-inspection).*
+*Try it with a question you already know the answer to. [Set up a repeatable check](docs/GUIDE.md#local-cases-and-source-inspection).*
 
 </details>
 
@@ -109,14 +97,7 @@ When accuracy really matters, switch to **Advanced mode** to run **two local mod
 
 ## The Manifesto
 
-1. **Personal AI should be personal.**  
-   The tool that helps you think, plan, and read your most sensitive documents should belong to you—not a cloud vendor.
-2. **Physics beats policy.**  
-   Terms of service change. Offline software on your own hardware doesn't have a server to leak.
-3. **Own your tools. Don't rent your mind.**  
-   No accounts. No subscriptions. No waking up to find your workflow changed overnight.
-4. **Independence is worth building.**  
-   BenchLM is free, open source, and MIT licensed—because private AI shouldn't be a luxury product.
+The files you most want help with are often the ones you’re most careful about sharing. We built BenchLM so you could work through those files with AI on a computer you already own. You can start without an account, keep using it without a subscription, and read or change the code under the MIT license. And whenever you want to see what local really means, you can pull the plug and keep asking questions.
 
 ---
 
@@ -125,7 +106,7 @@ When accuracy really matters, switch to **Advanced mode** to run **two local mod
 **[Download BenchLM for Windows x64](https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip)** · [Release notes & checksums](https://github.com/bryanbans/BenchLM/releases/latest) · [Guided examples](examples/README.md) · [User Guide](docs/GUIDE.md)
 
 <details>
-<summary><strong>For developers & power users</strong></summary>
+<summary><strong>Want to look under the hood?</strong></summary>
 
 - [Connect a local coding tool](docs/GUIDE.md#connect-coding-tools)
 - [Hardware & GPU support](docs/GUIDE.md#hardware)
@@ -138,6 +119,6 @@ When accuracy really matters, switch to **Advanced mode** to run **two local mod
 ---
 
 <p align="center">
-  <strong>Ready for AI that lives on your PC?</strong><br>
-  Star this repo to help more people discover private, offline AI · <a href="https://github.com/bryanbans/BenchLM/issues/new">Report an issue or suggest a feature</a> · <a href="LICENSE">MIT License</a>
+  If BenchLM helps you do something you used to put off, give the repo a star so other people can find it.<br>
+  <a href="https://github.com/bryanbans/BenchLM/issues/new">Tell us what could work better</a> · <a href="LICENSE">MIT License</a>
 </p>

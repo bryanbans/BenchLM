@@ -1,0 +1,8 @@
+FICTIONAL TRAINING SAMPLE
+Fieldstone Renovation | Job 214 labor-cost excerpt
+
+Budgeted labor to date: $2,700
+Actual labor to date: $3,240
+Delivery standby coded on the first morning: 8 worker-hours
+Burdened standby labor rate: $45 per worker-hour
+No additional variance detail was included in this excerpt.

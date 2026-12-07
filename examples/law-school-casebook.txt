@@ -1,0 +1,8 @@
+FICTIONAL TRAINING SAMPLE
+Civil procedure workshop | Invented court rule and cases
+
+Workshop Rule 4. An emailed filing is timely if it reaches the clerk's designated filing inbox before 5:00 p.m. on the due date.
+
+Ferns v. Vale. A motion reached the designated filing inbox at 4:58 p.m. The clerk opened it the next morning. The workshop court held the filing timely because it arrived in the designated inbox before the cutoff.
+
+Mora v. Wren. A motion reached the clerk's general inquiries inbox at 4:55 p.m. A clerk forwarded it to the designated filing inbox at 5:07 p.m. The workshop court held the filing late because it did not reach the designated inbox before the cutoff.

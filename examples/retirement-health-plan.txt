@@ -1,0 +1,6 @@
+FICTIONAL TRAINING SAMPLE
+Health plan | Specialist visits excerpt
+
+In-network specialist office visit: $35 copay.
+Contact member services to confirm the specific clinician and location are in network.
+Confirm whether the planned visit or service requires prior authorization before scheduling.
