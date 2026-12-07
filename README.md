@@ -15,7 +15,9 @@ Every year, we get more AI tools. And every year, we upload a little more of our
 - The job-cost report you only share with your team
 - The notes you wrote for yourself
 
-**BenchLM runs AI right where those files already are, on your PC.** Open a document, ask your question, and keep the conversation going. Once you’ve set up a model, you can do it all with the internet off.
+**BenchLM runs AI right where those files already are, on your PC.**
+
+Talk through an idea, ask a PDF a question, or get help debugging code. With a vision model, you can ask about photos and screenshots, too.
 
 <p align="center">
   <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>⬇ Download BenchLM (Windows x64)</strong></a> &nbsp;·&nbsp;
