@@ -2,8 +2,8 @@
 
 <h1 align="center">BenchLM</h1>
 
-<p align="center"><strong>Run AI on the computer you already own.</strong></p>
-<p align="center">Chat privately, work with files, and connect coding tools to a local model.</p>
+<p align="center"><strong>Put local AI to work on your own computer.</strong></p>
+<p align="center">Get help with everyday work offline, and see which models work best on your hardware.</p>
 
 <p align="center"><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>↓ Download for Windows x64</strong></a> · <a href="https://github.com/bryanbans/BenchLM/releases/latest">Release notes and checksums</a></p>
 
@@ -13,7 +13,7 @@
 
 *Basic mode with two fictional print-shop files attached and a question ready to send.*
 
-After setup, chat and work with files offline. **Basic** keeps everyday tasks in view. Choose **Advanced** for model tuning, monitoring, and benchmarks.
+After setup, use **Basic** to chat and work with files offline. Choose **Advanced** to connect coding tools, measure model speed and memory use, or compare models on repeatable tasks.
 
 ## See it in action
 
