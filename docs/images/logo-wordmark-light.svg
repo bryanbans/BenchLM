@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 64" role="img" aria-label="BenchLM">
+  <rect x="2" y="2" width="60" height="60" rx="13" fill="#0c0e14"/>
+  <path fill="#f8fafc" fill-rule="evenodd"
+    d="M14 14h27l9 9v27H23l-9-9zm5.5 5.5v25h25v-25z"/>
+  <rect x="26" y="26" width="12" height="12" fill="#60a5fa"/>
+  <text x="80" y="46" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="42" font-weight="700" letter-spacing="-0.8">
+    <tspan fill="#0f172a">Bench</tspan><tspan fill="#1d56c2">LM</tspan>
+  </text>
+</svg>

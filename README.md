@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="benchlm/ui/logo.svg" width="84" height="84" alt="BenchLM">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/logo-wordmark-light.svg">
+    <img src="docs/images/logo-wordmark-light.svg" height="58" alt="BenchLM">
+  </picture>
 </p>
 
 <h1 align="center">AI that lives on your PC.<br>Private, personal, powerful.</h1>
