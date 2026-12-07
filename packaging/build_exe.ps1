@@ -34,10 +34,10 @@ with zipfile.ZipFile(out / f'{ver_tag}.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
 "@
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+$MakeSpec = Join-Path $Venv "Scripts\pyi-makespec.exe"
+
 Write-Output "Building standalone windowed Desktop App (dist\BenchLM.exe)..."
-& $Py -m PyInstaller `
-    --noconfirm `
-    --clean `
+& $MakeSpec `
     --onefile `
     --windowed `
     --name "BenchLM" `
@@ -51,11 +51,14 @@ Write-Output "Building standalone windowed Desktop App (dist\BenchLM.exe)..."
     --collect-all "webview" `
     benchlm_desktop.py
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $Py packaging\exclude_system_runtime.py "BenchLM.spec"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $Py -m PyInstaller --noconfirm --clean "BenchLM.spec"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 
 Write-Output "Building standalone Terminal CLI (dist\benchlm-cli.exe)..."
-& $Py -m PyInstaller `
-    --noconfirm `
-    --clean `
+& $MakeSpec `
     --onefile `
     --console `
     --name "benchlm-cli" `
@@ -68,6 +71,11 @@ Write-Output "Building standalone Terminal CLI (dist\benchlm-cli.exe)..."
     --add-data "benchlm\ui\logo.svg;benchlm\ui" `
     benchlm_cli_entry.py
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $Py packaging\exclude_system_runtime.py "benchlm-cli.spec"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $Py -m PyInstaller --noconfirm --clean "benchlm-cli.spec"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 
 Write-Output ""
 Write-Output "Build complete:"

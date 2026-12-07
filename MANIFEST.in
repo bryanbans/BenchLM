@@ -3,3 +3,5 @@ recursive-include examples *.txt *.md
 recursive-include packaging *.ps1 *.sh
 include benchlm/ui/benchlm.ico
 recursive-include tests *.py
+recursive-include packaging *.py
+include packaging/WINDOWS-NOTICES.md

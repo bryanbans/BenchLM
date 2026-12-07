@@ -110,6 +110,10 @@ python benchlm.py eval-coding --history
 - **Queued Resumable Multi-Artifact Downloader (`benchlm pull`, `benchlm rm`)** — Downloads main GGUF weights + vision `mmproj` projectors with pinned SHA-256 hashes, corrupt-partial auto-recovery, pause/resume/delete UI controls, disk-space preflight, and live MB/s + ETA.
 - **Local Benchmarks & Redacted Diagnostics (`benchlm bench`, `benchlm diagnostics`)** — Reproducible cold/warm local benchmark runner and credential-redacted diagnostics export.
 
+## Download for Windows
+
+Download the [Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip), extract it, and open BenchLM.exe. The ZIP includes the CLI and third-party notices. It uses Microsoft's installed x64 Visual C++ Redistributable and WebView2 Runtime. See WINDOWS-NOTICES.md inside the ZIP for the prerequisite links and the release page for SHA-256 verification.
+
 ## Quick start from source
 
 Use Python 3.12 for the tested Windows configuration. In a terminal:
