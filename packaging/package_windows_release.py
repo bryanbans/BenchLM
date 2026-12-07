@@ -1,8 +1,9 @@
-"""Assemble the audited Windows 0.3.0 release from its build environment."""
+"""Assemble the audited Windows release from its build environment."""
 import hashlib
 import shutil
 import ssl
 import sys
+import tomllib
 from importlib.metadata import distributions
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -35,7 +36,8 @@ def notices(z, dist_info, label):
         z.write(p, f"licenses/{label}/{p.relative_to(dist_info).as_posix()}")
 
 assert ssl.OPENSSL_VERSION.startswith("OpenSSL 3.0.16 ")
-archive_path = out / "BenchLM-0.3.0-windows-x64.zip"
+version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+archive_path = out / f"BenchLM-{version}-windows-x64.zip"
 with ZipFile(archive_path, "w", compression=ZIP_DEFLATED) as z:
     for name in names:
         z.write(dist / name, name)

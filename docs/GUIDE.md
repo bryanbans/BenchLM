@@ -8,11 +8,11 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip) and extract it.
+1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.4.0/BenchLM-0.4.0-windows-x64.zip) and extract it.
 2. Open **BenchLM.exe**. Follow the setup guide to install the local engine and download a model.
 3. Ask a question or use **+** to attach a file. To replay setup later, open **Settings → Setup guide**.
 
-The ZIP also includes the CLI, license notices, and **WINDOWS-NOTICES.md** with links to the Microsoft Visual C++ and WebView2 prerequisites. [Verify the ZIP’s SHA-256 checksum](https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/windows-SHA256SUMS.txt).
+The ZIP also includes the CLI, license notices, and **WINDOWS-NOTICES.md** with links to the Microsoft Visual C++ and WebView2 prerequisites. [Verify the ZIP’s SHA-256 checksum](https://github.com/bryanbans/BenchLM/releases/download/v0.4.0/windows-SHA256SUMS.txt).
 
 ### Windows terminal
 
