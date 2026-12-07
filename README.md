@@ -2,7 +2,7 @@
   <img src="benchlm/ui/logo.svg" width="84" height="84" alt="BenchLM">
 </p>
 
-<h1 align="center">AI should run on your computer.<br>Not someone else's.</h1>
+<h1 align="center">AI that lives on your PC.<br>Private, personal, powerful.</h1>
 
 <p align="center">
   Every day, people upload their taxes, medical records, legal documents, and private thoughts to AI servers they don't control.<br>
@@ -134,6 +134,6 @@ When accuracy really matters, switch to **Advanced mode** to run **two local mod
 ---
 
 <p align="center">
-  <strong>Believe AI should stay on your computer?</strong><br>
+  <strong>Ready for AI that lives on your PC?</strong><br>
   Star this repo to help more people discover private, offline AI · <a href="https://github.com/bryanbans/BenchLM/issues/new">Report an issue or suggest a feature</a> · <a href="LICENSE">MIT License</a>
 </p>
