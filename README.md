@@ -6,12 +6,16 @@
   </picture>
 </p>
 
-<h1 align="center">AI that lives on your PC.</h1>
+<h1 align="center">Some files make you pause at the upload button.</h1>
 
-<p align="center">
-  <strong>Talk to your manuals, notes, and private files.</strong><br>
-  BenchLM runs the AI on your own computer, so you can work with files you’d rather keep there.
-</p>
+Every year, we get more AI tools. And every year, we upload a little more of our lives.
+
+- The tax return you’re trying to make sense of
+- The medical report you have questions about
+- The job-cost report you only share with your team
+- The notes you wrote for yourself
+
+**BenchLM runs AI right where those files already are, on your PC.** Open a document, ask your question, and keep the conversation going. Once you’ve set up a model, you can do it all with the internet off.
 
 <p align="center">
   <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>⬇ Download BenchLM (Windows x64)</strong></a> &nbsp;·&nbsp;
