@@ -2,19 +2,33 @@
 
 These demos use fictional text files. Start a local model in BenchLM, open a fresh chat for each demo, attach the listed files with **+**, and paste the prompt. Once the engine and model are downloaded, you can run these demos offline. Open the source citations to inspect the evidence. Use **Save latest answer .md** if you want to keep a draft.
 
-## Construction: Fix a missed delivery handoff
+## Construction: Improve the SOPs and the work
 
-A construction crew lost several hours on the first day of a renovation. The owner wants to find the gap in the purchasing and job-start procedures and see what the delay cost.
+A construction owner wants to know why setting up a job takes so much back-and-forth. The clues are scattered across three procedures. Start by asking BenchLM to show you what's happening now. Then use the same chat to work through what you'd change, both in the manuals and on the job.
 
-Attach [purchasing SOP](construction-purchasing.txt) and [job-start SOP](construction-job-start.txt).
+Attach the [estimating SOP](construction-estimating.txt), [purchasing SOP](construction-purchasing.txt), and [job-start SOP](construction-job-start.txt).
 
-> In three bullets, trace the handoff from placing an order to releasing the crew and cite the relevant SOP sections. Say whether either SOP assigns someone to confirm the delivery with the supplier before crew release. Keep that step separate from the foreperson's first-morning materials check. Then draft a four-item pre-start checklist, with one short line per item. Include a proposed owner for confirmation and what to do if it is missing.
+**Read the manuals together.**
 
-**Follow-up.** Attach the [job-cost excerpt](construction-job-cost.txt) and send this next question.
+> Walk me through what happens after the customer approves the quote and before the crew is sent out. Show me where the job number and site address get copied, where the documents disagree about the site address, and whether anyone is assigned to confirm delivery before the crew is released. Quote the current instructions and cite their section numbers. Save proposed fixes for the next question.
+
+**Make a first pass at the wording.**
+
+> E-2 uses the address from the signed quote and J-4 uses the original lead. Draft a replacement for J-4 that uses the signed quote address. Then draft one proposed line to add after J-2 about what to do when delivery is unconfirmed. Label both lines as draft changes. Flag who confirms delivery as a decision I need to make with my team.
+
+**Try a better way to run the job.**
+
+> Let’s try one shared job sheet. Give me three draft SOP changes, one each for estimating, purchasing, and job start. Say what estimating records once, what purchasing adds about delivery, and what the superintendent checks before releasing the crew. Suggest who follows up with the supplier if delivery is unconfirmed. Keep the existing site access, approvals, and crew checks in J-1 and the foreperson’s first-morning materials check in J-3.
+
+**What to look for.** Three people copy the job number and site address into separate records. Purchasing uses the estimate handoff, while the superintendent uses the original lead record, which can have an outdated address. No one is assigned to confirm delivery with the supplier before the crew is released. The shared job sheet is a proposal. Check that the rewrite keeps the required approvals and makes it clear who confirms delivery and what happens if it’s still unconfirmed.
+
+### Construction: Fix a missed delivery handoff
+
+Now see if there's a cost you can put a number on. Attach the [job-cost excerpt](construction-job-cost.txt) in the same chat.
 
 > Calculate three amounts from the job-cost report: total labor variance (actual labor minus budgeted labor), delivery standby cost (standby hours times the burdened rate), and the variance still unexplained (total variance minus standby cost). Show each calculation and give me two questions to investigate before I revise the SOPs.
 
-**Check the result.** Purchasing records the supplier's promised date and the superintendent verifies site readiness, but the procedures leave delivery confirmation unassigned. The report records 8 worker-hours at a burdened rate of $45 per hour, or $360 in delivery standby. The total labor variance is $540. The report leaves $180 unexplained.
+**Check the result.** The report records 8 worker-hours at a burdened rate of $45 per hour, or $360 in delivery standby. The total labor variance is $540. The report leaves $180 unexplained.
 
 ## Law school: Practice applying a rule
 

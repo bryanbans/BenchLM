@@ -4,3 +4,4 @@ Fieldstone Renovation | Purchasing SOP excerpt
 P-1. The purchasing coordinator issues the order and logs the supplier's promised delivery date and the job number.
 P-2. Purchasing emails the promised date and packing list to the superintendent when the supplier accepts the order.
 P-3. If the supplier reports a schedule change, purchasing updates the log and notifies the superintendent.
+P-4. When creating the purchase record, copy the job number and site address from the estimate handoff form into the purchasing log.

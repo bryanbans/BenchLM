@@ -1,0 +1,6 @@
+FICTIONAL TRAINING SAMPLE
+Fieldstone Renovation | Estimating SOP excerpt
+
+E-1. When the customer approves the quote, the estimator copies the job number and site address from the signed quote into the estimate handoff form.
+E-2. If the crew is working at a different address from the one on the original sales lead, record the site address from the signed quote.
+E-3. Send the estimate handoff and signed quote to purchasing and the superintendent.

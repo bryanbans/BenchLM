@@ -6,18 +6,18 @@
   </picture>
 </p>
 
-<h1 align="center">AI that lives on your PC.<br>Private, personal, powerful.</h1>
+<h1 align="center">AI that lives on your PC.</h1>
 
 <p align="center">
-  What if you could ask AI about a file you'd never upload?<br>
-  <strong>With BenchLM, you can. The model runs on your PC, right where your files are.</strong>
+  <strong>Talk to your manuals, notes, and private files.</strong><br>
+  BenchLM runs the AI on your own computer, so you can work with files you’d rather keep there.
 </p>
 
 <p align="center">
   <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>⬇ Download BenchLM (Windows x64)</strong></a> &nbsp;·&nbsp;
   <a href="#what-you-can-do-with-benchlm">Use cases</a> &nbsp;·&nbsp;
   <a href="#the-airplane-mode-test">The Airplane Mode Test</a> &nbsp;·&nbsp;
-  <a href="#the-manifesto">Read the Manifesto</a>
+  <a href="#the-manifesto">Why BenchLM exists</a>
 </p>
 
 <p align="center">
@@ -38,29 +38,25 @@
 
 ## What you can do with BenchLM
 
-Pick a couple of files you’ve been meaning to sit down with and ask the question you actually care about. Here’s what that looks like.
+### Talk to the manual, then make the work better
 
-### Find out why construction crews keep losing their first morning
+When I worked in engineering, I spent a lot of time with dense manuals and procedures. I would’ve loved to talk to the manual. First I’d ask it to walk me through how a job was supposed to go. Then I’d ask the more interesting question. “Why are we doing this step twice?”
 
-A construction company owner has a purchasing procedure and a job-start procedure. Somehow, a crew still shows up before the materials do. He opens both procedures in BenchLM and follows the handoff from the purchase order to the crew schedule. He asks for a checklist to review with his superintendent, then pulls up a confidential job-cost report to see what the wait cost him.
+Picture a construction company owner with years of procedures for estimating, purchasing, and getting crews on site. He opens a few SOPs in BenchLM and asks it to review them together. Where do they disagree? Which instructions are vague enough for two supervisors to interpret differently? What are people copying from one form to the next? He can ask BenchLM to show him the passages, then draft clearer wording for the parts that are causing confusion.
 
-> Compare my purchasing and job-start procedures. Who owns delivery confirmation? Show me where that responsibility is defined or where the handoff is unclear, then draft a checklist my superintendent could review.
+“What would we change about the way we actually start a job?” Maybe estimating, purchasing, and the superintendent could all work from one job sheet. BenchLM can sketch that workflow, show who would own each handoff, and help him draft the SOP changes he’d bring to his team. He can even open a confidential job-cost report on the same PC and see how much crew time was logged waiting on materials. That gives him something specific to investigate before he changes how the team works.
 
-[Try the construction workflow with sample files](examples/README.md#construction-fix-a-missed-delivery-handoff)
+[Try reviewing and improving a set of SOPs](examples/README.md#construction-improve-the-sops-and-the-work)
 
-### Turn a semester of law school reading into exam practice
+### Study with the notes you already took
 
-A law student can recite the rule, but applying it under exam pressure is a different skill. She opens her class notes and a few relevant casebook pages in BenchLM and asks it to quiz her on what changes when one fact changes. When she misses a distinction, she can open the cited passage and work through the court’s reasoning herself.
-
-> Give me a new fact pattern that tests the distinction in these cases. Wait for my analysis. Then show me which fact I overlooked and point me to the relevant part of the reading.
+Say you’re in law school and two cases blur together every time you review them. Open your notes and the relevant casebook pages and ask, “What’s the one fact that sent these cases in different directions?” Then have BenchLM give you a fresh hypothetical and wait for you to argue it. If you get stuck, ask it to take you back to the passage you need to reread.
 
 [Try the law school workflow with sample files](examples/README.md#law-school-practice-applying-a-rule)
 
-### Walk into retirement appointments with better questions
+### Make sense of the retirement paperwork on your desk
 
-A retiree has an account statement, a health plan packet, and an estate planning draft spread across his desk. He wants to know what might actually land in his bank account, what his insurer needs to confirm before a specialist visit, and what to ask his attorney about a blank line in the draft. BenchLM helps him turn the stack into three short agendas, with the documents still on his own PC.
-
-> Use these documents to make a short list of questions for my adviser, insurer, and estate attorney. Cite the document behind each question, show any relevant amounts or deadlines, and flag anything I need to confirm.
+Say you’re retired and trying to make sense of an account statement, a health plan packet, and an estate planning draft. The statement gives you a gross amount. What will actually land in your bank account? Who can tell you whether your specialist visit needs approval? What’s that blank line in the attorney’s draft for? You can work through all three on your own PC and have BenchLM pull together the questions and page references you’ll want when you make those calls.
 
 [Try the retirement workflow with sample files](examples/README.md#retirement-prepare-for-three-conversations)
 
@@ -68,7 +64,7 @@ A retiree has an account statement, a health plan packet, and an estate planning
 
 ## The Airplane Mode Test
 
-Once the engine and model are installed, try this yourself. Turn on Airplane Mode and unplug Ethernet if it’s connected. Open BenchLM, attach a file, and ask about a detail you can check. You’ll get an answer while your PC is offline because your PC is doing the work.
+Once you’ve installed the engine and downloaded a model, switch on Airplane Mode. Unplug Ethernet if you’re using it. Open a file in BenchLM and ask it a question. That answer coming back with the internet off? Your PC did that.
 
 ---
 
@@ -80,7 +76,7 @@ Once the engine and model are installed, try this yourself. Turn on Airplane Mod
 
 ### See which model does better on your work
 
-Here’s where BenchLM gets especially fun. In **Advanced mode**, give two local models the same question and the same files. You can compare their answers and speed, add a check for something you can verify in the source, and run the same task again when you try a new model.
+If two models give you different answers about the same document, which one would you use again? In **Advanced mode**, give them the same question and files, compare their answers and speed, and check a detail yourself. Save the check and you can run it again the next time you try a model.
 
 <details>
 <summary><strong>See a side-by-side comparison</strong></summary>
@@ -97,7 +93,7 @@ Here’s where BenchLM gets especially fun. In **Advanced mode**, give two local
 
 ## The Manifesto
 
-The files you most want help with are often the ones you’re most careful about sharing. We built BenchLM so you could work through those files with AI on a computer you already own. You can start without an account, keep using it without a subscription, and read or change the code under the MIT license. And whenever you want to see what local really means, you can pull the plug and keep asking questions.
+I wanted to be able to open a sensitive file, think out loud about it, and ask all my follow-up questions without uploading it first. BenchLM is my way of making that possible on a PC. It’s free, it doesn’t ask for an account, and the code is here if you want to see how it works.
 
 ---
 
