@@ -861,6 +861,7 @@ let airlockState = {
 };
 let savedSpaces = [];
 let activeSpace = null;
+let editingSpaceId = null;
 let samplePacks = [];
 let briefMaskIds = false;
 
@@ -1088,13 +1089,38 @@ function clearActiveSpace() {
   if (typeof renderChatSidebar === 'function') renderChatSidebar();
 }
 
-function openCreateSpaceDialog() {
-  byId('spaceNameInput').value = '';
-  byId('spaceDescInput').value = '';
-  byId('spaceModeSelect').value = 'general';
+function openCreateSpaceDialog(space = null) {
+  if (activeAbort || preparingSources || pendingSources) return;
+  editingSpaceId = space?.id || null;
+  byId('spaceDialogHeading').textContent = space ? 'Private Space settings' : 'New Private Space';
+  byId('saveSpaceBtn').textContent = space ? 'Save changes' : 'Create Space';
+  byId('spaceNameInput').value = space?.name || '';
+  byId('spaceDescInput').value = space?.description || '';
+  byId('spaceModeSelect').value = space?.default_mode || 'general';
+  byId('spaceAssistantInput').value = space?.assistant_instructions || '';
+  const templates = savedSpaces.filter(item => item.has_assistant && item.id !== editingSpaceId);
+  byId('spaceAssistantCopyLabel').classList.toggle('hidden', !templates.length);
+  byId('spaceAssistantCopy').replaceChildren(new Option('Choose a Private Space', ''), ...templates.map(item => new Option(item.name, item.id)));
   byId('spaceDialogError').textContent = '';
   byId('spaceDialog').showModal();
   byId('spaceNameInput').focus();
+}
+
+async function copySpaceAssistant() {
+  const select = byId('spaceAssistantCopy');
+  if (!select.value) return;
+  const id = select.value;
+  const currentSpace = editingSpaceId;
+  const input = byId('spaceAssistantInput');
+  const original = input.value;
+  try {
+    const template = await localRequest(`/api/spaces/${encodeURIComponent(id)}`);
+    if (byId('spaceDialog').open && editingSpaceId === currentSpace && select.value === id && input.value === original) {
+      input.value = template.assistant_instructions || '';
+    }
+  } catch (e) {
+    byId('spaceDialogError').textContent = e.message;
+  }
 }
 
 async function saveSpaceFromDialog(ev) {
@@ -1103,9 +1129,11 @@ async function saveSpaceFromDialog(ev) {
   btn.disabled = true;
   try {
     const sp = await localRequest('/api/spaces', {
+      id: editingSpaceId,
       name: byId('spaceNameInput').value,
       description: byId('spaceDescInput').value,
       default_mode: byId('spaceModeSelect').value,
+      assistant_instructions: byId('spaceAssistantInput').value,
     });
     byId('spaceDialog').close();
     await refreshSpacesList();
@@ -1115,7 +1143,7 @@ async function saveSpaceFromDialog(ev) {
       byId('presetSelect').value = sp.default_mode;
       applyPreset();
     }
-    sourceNotice(`Created "${sp.name}". Click "+ Add files" in the Space bar to drop in PDFs, Word (.docx), Excel (.xlsx), or notes.`);
+    sourceNotice(editingSpaceId ? `Saved "${sp.name}".` : `Created "${sp.name}". Use + Add files to attach documents.`);
   } catch (e) {
     byId('spaceDialogError').textContent = e.message;
   } finally {
@@ -1198,7 +1226,14 @@ function renderActiveSpaceBar() {
   closeBtn.textContent = 'Exit Space';
   closeBtn.onclick = () => clearActiveSpace();
 
-  actions.append(addFilesBtn, briefBtn, closeBtn);
+  const settingsBtn = document.createElement('button');
+  settingsBtn.type = 'button';
+  settingsBtn.className = 'btn';
+  settingsBtn.style.cssText = 'padding:4px 8px;font-size:11.5px;';
+  settingsBtn.textContent = 'Space settings';
+  settingsBtn.onclick = () => openCreateSpaceDialog(activeSpace);
+
+  actions.append(addFilesBtn, briefBtn, settingsBtn, closeBtn);
   topRow.append(left, actions);
   bar.appendChild(topRow);
 

@@ -990,6 +990,10 @@ def _create_handler(
                             name=str(payload.get("name") or ""),
                             description=str(payload.get("description") or ""),
                             default_mode=str(payload.get("default_mode") or "general"),
+                            assistant_instructions=(
+                                str(payload["assistant_instructions"])
+                                if payload.get("assistant_instructions") is not None else None
+                            ),
                             space_id=payload.get("id") or None,
                             base_dir=spaces_root,
                         )

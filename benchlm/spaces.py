@@ -84,6 +84,7 @@ def list_spaces(base_dir: Path | None = None) -> list[dict[str, Any]]:
                     "name": raw.get("name", "Untitled Space"),
                     "description": raw.get("description", ""),
                     "default_mode": raw.get("default_mode", "general"),
+                    "has_assistant": bool(raw.get("assistant_instructions")),
                     "source_count": len(sources),
                     "total_pages": total_pages,
                     "estimated_tokens": total_tokens,
@@ -111,6 +112,7 @@ def create_or_update_space(
     name: str,
     description: str = "",
     default_mode: str = "general",
+    assistant_instructions: str | None = None,
     space_id: str | None = None,
     base_dir: Path | None = None,
 ) -> dict[str, Any]:
@@ -137,6 +139,8 @@ def create_or_update_space(
     payload["name"] = clean_name
     payload["description"] = clean_desc
     payload["default_mode"] = mode
+    if assistant_instructions is not None:
+        payload["assistant_instructions"] = assistant_instructions.strip()[:4000]
     payload["updated_at"] = now
     _atomic_write_json(_space_json_path(sid, base_dir), payload)
     return payload

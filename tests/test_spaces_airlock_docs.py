@@ -216,6 +216,16 @@ class TestSpacesAirlockDocsAndSandbox(unittest.TestCase):
                 sp = created["space"]
                 sid = sp["id"]
                 self.assertEqual(len(sp["sources"]), 3)
+                self.assertFalse(_api("/api/spaces")["spaces"][0]["has_assistant"])
+                settings = {"id": sid, "name": sp["name"], "default_mode": sp["default_mode"]}
+                _api("/api/spaces", {**settings, "assistant_instructions": " Cite the benefits guide. "})
+                self.assertTrue(_api("/api/spaces")["spaces"][0]["has_assistant"])
+                _api("/api/spaces", settings)
+                reopened = _api(f"/api/spaces/{sid}")
+                self.assertEqual(reopened["assistant_instructions"], "Cite the benefits guide.")
+                self.assertEqual(len(reopened["sources"]), 3)
+                _api("/api/spaces", {**settings, "assistant_instructions": ""})
+                self.assertFalse(_api("/api/spaces")["spaces"][0]["has_assistant"])
 
                 # 3. Render original PDF page from the Space's stored PDF blob
                 pg_img = _api(

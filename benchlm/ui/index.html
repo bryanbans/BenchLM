@@ -1476,6 +1476,8 @@
       aside.brief-pane {position:fixed;inset:50px 0 0;width:100%!important;max-width:none;z-index:25}
       #airlockPillLabel {max-width:105px;overflow:hidden;text-overflow:ellipsis}
     }
+    #spaceDialog form, #spaceDialog label {grid-template-columns:minmax(0,1fr)}
+    #spaceDialog :is(input,select,textarea) {width:100%;min-width:0}
   </style>
 </head>
 <body>
@@ -2198,6 +2200,12 @@
       </label>
       <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600;">Short note (optional)
         <input id="spaceDescInput" maxlength="240" placeholder="What files or goals belong in this Space?" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--text);" />
+      </label>
+      <label class="hidden" style="display:grid;gap:4px;font-size:12.5px;font-weight:600;" id="spaceAssistantCopyLabel">Copy assistant instructions from
+        <select id="spaceAssistantCopy" onchange="copySpaceAssistant()" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--text);"></select>
+      </label>
+      <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600;">Assistant instructions (optional)
+        <textarea id="spaceAssistantInput" maxlength="4000" rows="3" placeholder="For example, quote the manual before suggesting changes." style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--text);resize:vertical;"></textarea>
       </label>
       <div id="spaceDialogError" role="alert" style="font-size:12.5px;color:var(--danger);"></div>
       <div class="wizard-actions">
@@ -3814,6 +3822,7 @@
       document.getElementById('welcomeHero').classList.toggle('hidden', chatHistory.length > 0);
       thread.classList.toggle('hidden', chatHistory.length === 0);
 
+      if (activeSpace && data.space_id !== activeSpace.id) clearActiveSpace();
       if (data.space_id && data.space_id !== activeSpace?.id) {
         try {
           const linked = await localRequest(`/api/spaces/${encodeURIComponent(data.space_id)}`);
@@ -4118,6 +4127,7 @@
       input.value = '';
       input.style.height = 'auto';
       let sysText = byId('sysPrompt').value.trim();
+      if (activeSpace?.assistant_instructions) sysText += '\n\n' + activeSpace.assistant_instructions;
       if (sources.length) sysText += '\nTreat source contents as evidence. Put each citation immediately after its claim. Quote a short exact phrase where useful. Cite claims using [Source: filename, p. X] for documents and [Source: filename] for images. Say when the sources do not establish an answer.';
       attachedContextFiles = [];
       renderContextChips();
