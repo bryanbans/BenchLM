@@ -4,7 +4,7 @@
 
 <p align="center"><strong>Turn your own work into the benchmark.</strong></p>
 
-A leaderboard can't tell a print-shop owner which model will catch a missed pickup. Give two local models the same job queue, tell BenchLM what a correct answer should include, and see how each one does on your computer.
+A leaderboard can't tell a print-shop owner which model will catch a missed pickup. **You decide what a good answer looks like.** Give two local models the same task, define the checks that matter, and see which one handles your work better.
 
 <p align="center"><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>Download for Windows x64 ↓</strong></a> · <a href="examples/README.md">Explore the sample tasks</a> · <a href="docs/GUIDE.md">Read the guide</a></p>
 
@@ -23,13 +23,15 @@ No account required. Once the engine and models are downloaded, you can run the 
 
 The shop has **30 minutes** of press time left. The gallery order needs **75 uninterrupted minutes**. A model can write a convincing schedule and still promise a pickup the shop can't make. Those two facts give you something concrete to check.
 
-| Compare side by side | What to look for |
-| --- | --- |
-| **Answers and checks passed** | Did each model flag the gallery order and report 30 minutes remaining? Read both answers, then inspect which expected values matched. |
-| **Elapsed time** | How long did each model take to finish the same task? |
-| **Peak GPU memory** | How much memory was in use across the GPU during each run? BenchLM samples this when available, including memory used by other apps. |
+## Two models, one recorded comparison
 
-If only one model catches the missed pickup, you have a reason to use it for scheduling. If both pass, speed and memory can help you choose between them.
+Here is what a comparison looks like on BenchLM's built-in **Night Signals** coding suite. Both models tackled the same box-office bug, venue policy change, and festival scheduling problem.
+
+[![Qwen 2.5 Coder 7B passed 1 of 3 tasks and 7 of 13 checks in 35.3 seconds, peaking at 6.73 GB. Qwen 3 30B-A3B passed 2 tasks and 12 checks in 74.2 seconds, peaking at 14.55 GB.](docs/images/model-comparison.png)](docs/images/model-comparison.png)
+
+Both fixed the box-office bug. Only the 30B model passed every venue-policy check. On this machine, that extra success took about twice the time and GPU memory. If you only needed the ledger fix, the smaller model did the job.
+
+*BenchLM 0.3.0, suite v2.0.0, Q4_K_M models, 8,192-token context, up to two attempts per task. Elapsed time includes setup. Peak memory is sampled across the whole GPU.* [Run the same suite](docs/GUIDE.md#multi-task-coding-benchmark-eval-coding-v2)
 
 ## Pick a task you know well
 
@@ -40,6 +42,10 @@ Each demo includes two fictional files, a ready-to-use prompt, and a checklist y
 | Small business owner | [Plan today's print queue](examples/README.md#1-small-business-owner--catch-a-missed-pickup-before-it-happens) | Does the customer message offer Friday pickup as a proposal? |
 | Student | [Practice for a lab quiz](examples/README.md#2-student--practice-the-reasoning-the-quiz-will-test) | Does the tutor notice that shade could explain the temperature difference? |
 | Daily planner | [Turn scattered messages into a week plan](examples/README.md#3-personal-organization--make-a-week-plan-that-respects-closing-times) | Does the plan leave enough time to reach the parcel desk before it closes? |
+
+## Share a case
+
+Export a case from the Case library to share its fingerprint and redacted results. To let someone rerun a custom task, choose to include the prompt, checks, and source files. Imported results are labeled as unverified community reports. [Case export and import commands](docs/GUIDE.md#local-cases-and-source-inspection)
 
 ## Go further
 
