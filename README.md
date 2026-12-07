@@ -17,27 +17,28 @@ Every year, we get more AI tools. And every year, we upload a little more of our
 
 **BenchLM runs AI right where those files already are, on your PC.**
 
-Talk through an idea, ask a PDF a question, or get help debugging code. With a vision model, you can ask about photos and screenshots, too.
+Talk through an idea, ask questions about a PDF, or get help debugging code. With a vision model, you can ask about photos and screenshots, too.
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>⬇ Download BenchLM (Windows x64)</strong></a> &nbsp;·&nbsp;
-  <a href="#what-you-can-do-with-benchlm">Use cases</a> &nbsp;·&nbsp;
-  <a href="#the-airplane-mode-test">The Airplane Mode Test</a> &nbsp;·&nbsp;
-  <a href="#the-manifesto">Why BenchLM exists</a>
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>Download BenchLM for Windows x64</strong></a><br>
+  <sub>Free and open source (MIT) · No account or subscription</sub>
 </p>
 
 <p align="center">
-  <sub>Free and open source (MIT) · No account or subscription · Works with Wi-Fi off after setup</sub>
+  <a href="#what-you-can-do-with-benchlm">Use cases</a> ·
+  <a href="#get-to-your-first-answer">Quick start</a> ·
+  <a href="#models-and-hardware">Models &amp; hardware</a> ·
+  <a href="#see-which-model-does-better-on-your-work">Model comparison</a> ·
+  <a href="#connect-your-coding-tools">Coding tools</a> ·
+  <a href="#help-and-documentation">Help</a>
 </p>
 
-<br>
+## The Airplane Mode Test
+
+The demo is BenchLM reading a PDF and answering a question with Airplane Mode on. Try it yourself once you’ve installed the engine and downloaded a model. Turn on Airplane Mode, unplug Ethernet if you use it, and ask about a detail you can check in the file.
 
 <p align="center">
-  <img src="docs/images/airplane-mode-demo.gif" alt="BenchLM running in Airplane Mode with a private lab report PDF and zero internet connection" width="1080">
-</p>
-
-<p align="center">
-  <sub><em>That’s a local model reading a PDF and answering a question with Airplane Mode on.</em></sub>
+  <img src="docs/images/airplane-mode-demo.gif" alt="BenchLM analyzes an attached PDF in Airplane Mode" width="1080">
 </p>
 
 ---
@@ -70,21 +71,29 @@ Say you’re retired and trying to make sense of an account statement, a health 
 
 ---
 
-## The Airplane Mode Test
-
-Once you’ve installed the engine and downloaded a model, switch on Airplane Mode. Unplug Ethernet if you’re using it. Open a file in BenchLM and ask it a question. That answer coming back with the internet off? Your PC did that.
-
----
-
 ## Get to your first answer
 
-1. **Download and unzip** the [Windows x64 release](https://github.com/bryanbans/BenchLM/releases/latest).
-2. **Open `BenchLM.exe`.** The setup guide helps you install the engine and choose a model that fits your PC.
-3. **Attach a file with + and ask a question.** Basic mode has everything you need to get started. The [guided examples](examples/README.md) have prompts and sample files ready to go.
+1. **Download and unzip the Windows x64 release.** [Download ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip)
+2. **Open `BenchLM.exe`.** The setup guide helps you install the engine and download a model.
+3. **Attach a file with `+` and ask a question.** Try a PDF and ask about a detail you already know. Open the cited page to see where the answer came from. [Prompts and sample files](examples/README.md)
 
-### See which model does better on your work
+The ZIP includes the desktop app and `benchlm-cli.exe`. [Terminal setup](docs/GUIDE.md#windows-terminal) · [Release notes and checksums](https://github.com/bryanbans/BenchLM/releases/latest)
 
-If two models give you different answers about the same document, which one would you use again? In **Advanced mode**, give them the same question and files, compare their answers and speed, and check a detail yourself. Save the check and you can run it again the next time you try a model.
+## Models and hardware
+
+Open **Models** in BenchLM to see which downloads are likely to fit your computer. Pick one based on what you want to do first.
+
+| What you want to do | Model to try | Weight download |
+| --- | --- | ---: |
+| Talk through documents or debug code | Qwen 2.5 Coder 7B | 4.36 GB |
+| Ask about photos and screenshots | Qwen 2.5 VL 7B | 5.15 GB + vision projector |
+| Work through a problem that takes more reasoning | DeepSeek-R1 Distill Qwen 14B | 8.37 GB |
+
+Download size is disk space for the model weights. Check the app’s memory estimate too. The ready-to-download app is for **Windows x64**, with NVIDIA CUDA tested. The hardware guide covers AMD and Intel Vulkan options, Apple Silicon builds, and CPU mode. [Hardware guide](docs/GUIDE.md#hardware) · [Model guide](docs/GUIDE.md#models)
+
+## See which model does better on your work
+
+Say two models read the same job-cost report. One gets the standby cost right and the other mixes it up with the whole overrun. In **Advanced mode**, you can give both models the same question and files, compare their answers and speed, and save the expected figure as a check. Run it again when you try a different model. [Set up a repeatable check](docs/GUIDE.md#local-cases-and-source-inspection)
 
 <details>
 <summary><strong>See a side-by-side comparison</strong></summary>
@@ -93,9 +102,11 @@ If two models give you different answers about the same document, which one woul
 
 [![Comparing two local models side by side in BenchLM](docs/images/model-comparison.png)](docs/images/model-comparison.png)
 
-*Try it with a question you already know the answer to. [Set up a repeatable check](docs/GUIDE.md#local-cases-and-source-inspection).*
-
 </details>
+
+## Connect your coding tools
+
+If your coding tool lets you set a custom endpoint, you can point it at BenchLM. Open **Advanced → Coding tools & API** for setup examples. BenchLM serves OpenAI-compatible chat completions and Anthropic-compatible messages on your PC’s loopback address. [Connect a tool](docs/GUIDE.md#connect-coding-tools)
 
 ---
 
@@ -105,24 +116,18 @@ I wanted to be able to open a sensitive file, think out loud about it, and ask a
 
 ---
 
-## Get BenchLM
+<a name="get-benchlm"></a>
 
-**[Download BenchLM for Windows x64](https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip)** · [Release notes & checksums](https://github.com/bryanbans/BenchLM/releases/latest) · [Guided examples](examples/README.md) · [User Guide](docs/GUIDE.md)
+## Help and documentation
 
-<details>
-<summary><strong>Want to look under the hood?</strong></summary>
-
-- [Connect a local coding tool](docs/GUIDE.md#connect-coding-tools)
-- [Hardware & GPU support](docs/GUIDE.md#hardware)
-- [Choosing local models](docs/GUIDE.md#models)
+- [Install or troubleshoot setup](docs/GUIDE.md#install)
 - [Run BenchLM from source](docs/GUIDE.md#quick-start-from-source)
-- [Installation help](docs/GUIDE.md#install)
-
-</details>
+- [See how the benchmarks work](docs/GUIDE.md#multi-task-coding-benchmark-eval-coding-v2)
+- [Report a problem or suggest a feature](https://github.com/bryanbans/BenchLM/issues/new)
 
 ---
 
 <p align="center">
   If BenchLM helps you do something you used to put off, give the repo a star so other people can find it.<br>
-  <a href="https://github.com/bryanbans/BenchLM/issues/new">Tell us what could work better</a> · <a href="LICENSE">MIT License</a>
+  <a href="LICENSE">MIT License</a>
 </p>
