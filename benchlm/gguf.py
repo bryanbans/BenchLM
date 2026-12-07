@@ -1,0 +1,219 @@
+"""Pure-Python GGUF v2/v3 header inspector for local model files (with GQA KV-head extraction)."""
+
+from __future__ import annotations
+
+import struct
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import BinaryIO
+
+GGUF_MAGIC = b"GGUF"
+
+_TYPE_UINT8 = 0
+_TYPE_INT8 = 1
+_TYPE_UINT16 = 2
+_TYPE_INT16 = 3
+_TYPE_UINT32 = 4
+_TYPE_INT32 = 5
+_TYPE_FLOAT32 = 6
+_TYPE_BOOL = 7
+_TYPE_STRING = 8
+_TYPE_ARRAY = 9
+_TYPE_UINT64 = 10
+_TYPE_INT64 = 11
+_TYPE_FLOAT64 = 12
+
+_SCALAR_FMTS: dict[int, str] = {
+    _TYPE_UINT8: "<B",
+    _TYPE_INT8: "<b",
+    _TYPE_UINT16: "<H",
+    _TYPE_INT16: "<h",
+    _TYPE_UINT32: "<I",
+    _TYPE_INT32: "<i",
+    _TYPE_FLOAT32: "<f",
+    _TYPE_BOOL: "<?",
+    _TYPE_UINT64: "<Q",
+    _TYPE_INT64: "<q",
+    _TYPE_FLOAT64: "<d",
+}
+
+_FILE_TYPES: dict[int, str] = {
+    0: "F32",
+    1: "F16",
+    2: "Q4_0",
+    3: "Q4_1",
+    7: "Q8_0",
+    8: "Q5_0",
+    9: "Q5_1",
+    10: "Q2_K",
+    11: "Q3_K_S",
+    12: "Q3_K_M",
+    13: "Q3_K_L",
+    14: "Q4_K_S",
+    15: "Q4_K_M",
+    16: "Q5_K_S",
+    17: "Q5_K_M",
+    18: "Q6_K",
+    19: "IQ2_XXS",
+    20: "IQ2_XS",
+    21: "IQ3_XXS",
+    22: "IQ1_S",
+    23: "IQ4_NL",
+    24: "IQ3_S",
+    25: "IQ2_S",
+    26: "IQ4_XS",
+    27: "IQ1_M",
+    28: "BF16",
+}
+
+
+@dataclass
+class GGUFInfo:
+    path: str
+    filename: str
+    size_gb: float
+    version: int
+    tensor_count: int
+    name: str
+    architecture: str
+    layers: int
+    context_length: int
+    embedding_length: int
+    head_count: int
+    head_count_kv: int
+    expert_count: int
+    quantization: str
+    is_vision_projector: bool
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def _read_exact(fh: BinaryIO, n: int) -> bytes:
+    buf = fh.read(n)
+    if len(buf) != n:
+        raise ValueError("Unexpected EOF while reading GGUF header")
+    return buf
+
+
+def _read_string(fh: BinaryIO, max_len: int = 1024 * 1024) -> str:
+    (length,) = struct.unpack("<Q", _read_exact(fh, 8))
+    if length > max_len:
+        fh.seek(length, 1)
+        return f"<string:{length}B>"
+    return _read_exact(fh, length).decode("utf-8", errors="replace")
+
+
+def _skip_or_read_value(fh: BinaryIO, vtype: int, keep: bool):
+    if vtype in _SCALAR_FMTS:
+        fmt = _SCALAR_FMTS[vtype]
+        val = struct.unpack(fmt, _read_exact(fh, struct.calcsize(fmt)))[0]
+        return val if keep else None
+    if vtype == _TYPE_STRING:
+        if keep:
+            return _read_string(fh)
+        (length,) = struct.unpack("<Q", _read_exact(fh, 8))
+        fh.seek(length, 1)
+        return None
+    if vtype == _TYPE_ARRAY:
+        elem_type, count = struct.unpack("<IQ", _read_exact(fh, 12))
+        if elem_type in _SCALAR_FMTS:
+            fh.seek(struct.calcsize(_SCALAR_FMTS[elem_type]) * count, 1)
+            return None
+        for _ in range(count):
+            _skip_or_read_value(fh, elem_type, keep=False)
+        return None
+    raise ValueError(f"Unsupported GGUF metadata value type: {vtype}")
+
+
+def inspect_gguf(path: str | Path) -> GGUFInfo:
+    """Parse architectural metadata from a local GGUF v2/v3 file header."""
+    fp = Path(path).expanduser().resolve()
+    if not fp.is_file():
+        raise FileNotFoundError(f"GGUF file not found: {fp}")
+
+    size_gb = round(fp.stat().st_size / (1024**3), 2)
+    wanted_suffixes = (
+        "general.name",
+        "general.architecture",
+        "general.file_type",
+        ".block_count",
+        ".context_length",
+        ".embedding_length",
+        ".attention.head_count",
+        ".attention.head_count_kv",
+        ".expert_count",
+        "clip.projector_type",
+    )
+    meta: dict[str, object] = {}
+
+    with fp.open("rb") as fh:
+        magic = _read_exact(fh, 4)
+        if magic != GGUF_MAGIC:
+            raise ValueError(f"Not a valid GGUF file (magic={magic!r})")
+        version, tensor_count, kv_count = struct.unpack("<IQQ", _read_exact(fh, 20))
+        if version not in (2, 3):
+            raise ValueError(f"Unsupported GGUF version: {version}")
+
+        for _ in range(min(kv_count, 4096)):
+            key = _read_string(fh, max_len=4096)
+            (vtype,) = struct.unpack("<I", _read_exact(fh, 4))
+            keep = any(key == s or key.endswith(s) for s in wanted_suffixes)
+            val = _skip_or_read_value(fh, vtype, keep=keep)
+            if keep and val is not None:
+                meta[key] = val
+
+    arch = str(meta.get("general.architecture") or "unknown")
+    name = str(meta.get("general.name") or fp.stem)
+    layers = int(meta.get(f"{arch}.block_count") or _find_suffix(meta, ".block_count") or 32)
+    ctx_len = int(meta.get(f"{arch}.context_length") or _find_suffix(meta, ".context_length") or 8192)
+    emb_len = int(meta.get(f"{arch}.embedding_length") or _find_suffix(meta, ".embedding_length") or 4096)
+    head_count = int(meta.get(f"{arch}.attention.head_count") or _find_suffix(meta, ".attention.head_count") or 32)
+    head_count_kv = int(
+        meta.get(f"{arch}.attention.head_count_kv")
+        or _find_suffix(meta, ".attention.head_count_kv")
+        or max(1, head_count // 4)
+    )
+    expert_count = int(meta.get(f"{arch}.expert_count") or _find_suffix(meta, ".expert_count") or 0)
+    ftype = meta.get("general.file_type")
+    quant = _FILE_TYPES.get(int(ftype), "GGUF") if isinstance(ftype, int) else "GGUF"
+    is_vision_proj = arch == "clip" or "clip.projector_type" in meta or "mmproj" in fp.name.lower()
+
+    return GGUFInfo(
+        path=str(fp),
+        filename=fp.name,
+        size_gb=size_gb,
+        version=version,
+        tensor_count=tensor_count,
+        name=name,
+        architecture=arch,
+        layers=layers,
+        context_length=ctx_len,
+        embedding_length=emb_len,
+        head_count=head_count,
+        head_count_kv=head_count_kv,
+        expert_count=expert_count,
+        quantization=quant,
+        is_vision_projector=is_vision_proj,
+    )
+
+
+def _find_suffix(meta: dict[str, object], suffix: str) -> object | None:
+    for k, v in meta.items():
+        if k.endswith(suffix):
+            return v
+    return None
+
+
+def scan_local_ggufs(directory: str | Path) -> list[GGUFInfo]:
+    """Scan a directory recursively for valid .gguf files and parse their headers."""
+    root = Path(directory).expanduser()
+    if not root.exists():
+        return []
+    found: list[GGUFInfo] = []
+    for fp in sorted(root.rglob("*.gguf")):
+        try:
+            found.append(inspect_gguf(fp))
+        except (OSError, ValueError):
+            continue
+    return found

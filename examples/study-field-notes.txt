@@ -1,0 +1,5 @@
+Urban ecology lab | Fictional study notes
+
+The class compared two roofs over four sunny days. One had planted trays and one had a bare membrane. Each roof was measured at noon. Mean surface temperature over the four observations was 34 C on the planted roof and 42 C on the bare roof.
+The planted roof received partial shade from an adjacent building during every noon reading. The bare roof was in direct sunlight. Roofs were not randomly assigned.
+A separate sensor on each roof recorded nighttime air temperature. Both sensors stopped logging before the end of the exercise. The notebook contains no usable nighttime air temperature data.

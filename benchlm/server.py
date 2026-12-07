@@ -1,0 +1,1074 @@
+"""Local HTTP server for BenchLM Desktop UI, OpenAI API, Anthropic API (with SSE), chat storage, and auth hardening."""
+
+from __future__ import annotations
+
+import base64
+import contextlib
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+from benchlm.bench import build_redacted_diagnostics
+from benchlm.calibrate import calibrate_model
+from benchlm.engine import BenchEngine, build_integration_snippets
+from benchlm.documents import extract_document, page_preview, MAX_FILE_BYTES
+from benchlm.cases import (
+    MAX_BUNDLE,
+    digest,
+    export_bundle,
+    get_case,
+    import_bundle,
+    read_records,
+    recommend,
+    save_case,
+    summarize_case_comparison,
+    validate_case,
+)
+from benchlm.storage import benchlm_home
+from benchlm.eval_vision import festival_case, run_vision_eval
+from benchlm.eval_coding import (
+    SUITE_ID,
+    SUITE_VERSION,
+    classify_coding_report,
+    dry_run_personal_coding_case,
+    get_suite_metadata,
+    is_coding_report,
+    list_eval_reports,
+    recommend_coding_setup,
+    run_coding_eval,
+    run_personal_coding_case,
+    summarize_coding_comparison,
+)
+from benchlm.finder import query_hardware_finder
+from benchlm.manifest import load_manifest, recommend_for_hardware
+from benchlm.models import load_catalog
+from benchlm.planner import plan_execution
+from benchlm.profiles import list_profiles
+from benchlm.setup_engine import bootstrap_llama_server
+from benchlm.storage import delete_chat, list_chats, load_chat, save_chat, save_config
+from benchlm.telemetry import API_PATHS, RequestMetrics, client_label, current_request
+from benchlm.verify_tools import verify_external_coding_workflows
+
+
+def _ui_root() -> Path:
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        return Path(meipass) / "benchlm" / "ui"
+    return Path(__file__).resolve().parent / "ui"
+
+
+UI_INDEX_PATH = _ui_root() / "index.html"
+UI_LOGO_PATH = _ui_root() / "logo.svg"
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def _open_desktop_window(url: str, app_mode: bool = False) -> None:
+    if app_mode and os.name == "nt":
+        candidates = [
+            shutil.which("msedge"),
+            shutil.which("chrome"),
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        ]
+        for exe in candidates:
+            if exe and Path(exe).is_file():
+                try:
+                    subprocess.Popen([exe, f"--app={url}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    return
+                except OSError:
+                    pass
+    webbrowser.open(url)
+
+
+def _create_handler(engine: BenchEngine, host: str, port: int, chats_root: Path | None = None):
+    local_only = host in _LOOPBACK_HOSTS
+
+    eval_lock = threading.Lock()
+    coding_job_lock = threading.Lock()
+    coding_job: dict[str, Any] = {
+        "running": False,
+        "phase": "idle",
+        "model_index": 0,
+        "models_total": 0,
+        "current_model_id": None,
+        "current_model_name": None,
+        "task_id": None,
+        "task_title": None,
+        "task_index": 0,
+        "task_total": 0,
+        "attempt": 0,
+        "max_attempts": 0,
+        "completed_reports": [],
+        "comparison": None,
+        "error": None,
+    }
+
+    def _build_coding_dashboard_payload() -> dict[str, Any]:
+        all_reports = list_eval_reports()
+        coding_reports: list[dict[str, Any]] = []
+        for r in all_reports:
+            if is_coding_report(r):
+                coding_reports.append({**r, "report_meta": classify_coding_report(r)})
+
+        # Find latest two distinct model runs on the current v2 full suite for comparison
+        suite_by_model: list[dict[str, Any]] = []
+        seen_models: set[str] = set()
+        for r in coding_reports:
+            if (
+                r.get("mode") == "suite"
+                and r.get("suite_id") == SUITE_ID
+                and r.get("suite_version") == SUITE_VERSION
+                and r.get("model_id")
+                and r["model_id"] not in seen_models
+            ):
+                seen_models.add(r["model_id"])
+                suite_by_model.append(r)
+                if len(suite_by_model) == 2:
+                    break
+
+        auto_comparison = None
+        if len(suite_by_model) == 2:
+            with contextlib.suppress(ValueError):
+                auto_comparison = summarize_coding_comparison(suite_by_model[0], suite_by_model[1])
+
+        with coding_job_lock:
+            job_snap = dict(coding_job)
+            job_snap["completed_reports"] = list(coding_job["completed_reports"])
+
+        return {
+            "suite": get_suite_metadata(),
+            "job": job_snap,
+            "recommendation": recommend_coding_setup(coding_reports),
+            "latest_comparison": job_snap.get("comparison") or auto_comparison,
+            "reports": coding_reports[:16],
+        }
+
+    class BenchHandler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+        def _bound_port(self) -> int:
+            return int(self.server.server_address[1]) if getattr(self, "server", None) else port
+
+        def _cors_origin(self) -> str:
+            origin = self.headers.get("Origin", "")
+            if local_only:
+                if origin.startswith(("http://127.0.0.1", "http://localhost")):
+                    return origin
+                return f"http://127.0.0.1:{self._bound_port()}"
+            return origin or "*"
+
+        def _check_auth(self) -> bool:
+            required = engine.config.api_key.strip()
+            if not required:
+                return True
+            auth = self.headers.get("Authorization", "")
+            x_key = self.headers.get("x-api-key", "")
+            if auth == f"Bearer {required}" or x_key == required:
+                return True
+            self._send_json({"error": "Unauthorized"}, HTTPStatus.UNAUTHORIZED)
+            return False
+
+        def _send_json(self, data: Any, status: int = HTTPStatus.OK) -> None:
+            body = json.dumps(data).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Access-Control-Allow-Origin", self._cors_origin())
+            self.send_header(
+                "Access-Control-Allow-Headers",
+                "Content-Type, Authorization, x-api-key, anthropic-version, anthropic-beta",
+            )
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _send_html(self, html: str) -> None:
+            body = html.encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _read_json(self) -> dict[str, Any]:
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            return json.loads(raw.decode("utf-8"))
+
+        def do_OPTIONS(self) -> None:  # noqa: N802
+            self.send_response(HTTPStatus.NO_CONTENT)
+            self.send_header("Access-Control-Allow-Origin", self._cors_origin())
+            self.send_header(
+                "Access-Control-Allow-Headers",
+                "Content-Type, Authorization, x-api-key, anthropic-version, anthropic-beta",
+            )
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+            self.end_headers()
+
+        def do_DELETE(self) -> None:  # noqa: N802
+            if not self._check_auth():
+                return
+            path = urlparse(self.path).path
+            if path.startswith("/api/chats/"):
+                cid = path.split("/api/chats/", 1)[1]
+                try:
+                    ok = delete_chat(cid, base_dir=chats_root)
+                    self._send_json({"deleted": ok})
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+            if path.startswith("/api/models/"):
+                from urllib.parse import unquote
+                mid = unquote(path.split("/api/models/", 1)[1])
+                try:
+                    model = engine.resolve_model(mid)
+                    if engine.state.active_model and engine.state.active_model.id == model.id:
+                        engine.stop()
+                    res = engine.downloads.delete_model_files(model)
+                    engine.refresh_hardware()
+                    self._send_json({"deleted": bool(res["deleted_files"]), **res})
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+                except OSError as exc:
+                    self._send_json({"error": f"Failed to delete model files: {exc}"}, HTTPStatus.CONFLICT)
+                return
+            self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
+
+        def do_GET(self) -> None:  # noqa: N802
+            parsed = urlparse(self.path)
+            path = parsed.path
+            query = parse_qs(parsed.query)
+
+            if path in ("/", "/index.html"):
+                if UI_INDEX_PATH.exists():
+                    self._send_html(UI_INDEX_PATH.read_text(encoding="utf-8"))
+                else:
+                    self._send_html("<h1>BenchLM UI missing</h1>")
+                return
+
+            if path == "/documents.js":
+                body = (UI_INDEX_PATH.parent / "documents.js").read_bytes()
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "application/javascript; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+            if path in ("/logo.svg", "/favicon.svg"):
+                if UI_LOGO_PATH.exists():
+                    body = UI_LOGO_PATH.read_bytes()
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "image/svg+xml")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self.send_response(HTTPStatus.NOT_FOUND)
+                    self.end_headers()
+                return
+
+            if path == "/api/health":
+                self._send_json({"ok": True, "backend_mode": engine.state.backend_mode, "lifecycle": engine.state.lifecycle})
+                return
+
+            if path == "/api/hardware":
+                if query.get("refresh", ["0"])[0] == "1":
+                    engine.refresh_hardware()
+                self._send_json(engine.hardware.to_dict())
+                return
+
+            if path == "/api/config":
+                cfg = engine.config.to_dict()
+                if cfg.get("api_key"):
+                    cfg["api_key"] = "***SET***"
+                self._send_json(cfg)
+                return
+
+            if path == "/api/status":
+                self._send_json(engine.status())
+                return
+
+            if path == "/api/downloads":
+                self._send_json({"jobs": engine.downloads.list_jobs()})
+                return
+
+            if path == "/api/manifest":
+                self._send_json(load_manifest())
+                return
+
+            if path == "/api/recommend":
+                wl = query.get("workload", ["coding"])[0]
+                kv_q = query.get("kv_quant", [engine.config.kv_quant])[0]
+                self._send_json(recommend_for_hardware(engine.hardware, workload=wl, kv_quant=kv_q).to_dict())
+                return
+
+            if path in ("/api/activity", "/api/activity/summary"):
+                if self._check_auth():
+                    self._send_json(engine.api_activity.snapshot(include_rows=path == "/api/activity"))
+                return
+
+            if path == "/api/diagnostics":
+                self._send_json(build_redacted_diagnostics(engine))
+                return
+
+            if path == "/api/profiles":
+                self._send_json({"profiles": [p.to_dict() for p in list_profiles()]})
+                return
+
+            if path == "/api/festival-case":
+                self._send_json(festival_case())
+                return
+
+            if path in ("/api/cases", "/api/evals", "/api/eval-coding/status", "/api/chats") or path.startswith("/api/chats/"):
+                if not self._check_auth():
+                    return
+
+            if path == "/api/eval-coding/status":
+                self._send_json(_build_coding_dashboard_payload())
+                return
+
+            if path == "/api/cases":
+                cases: list[dict[str, Any]] = [
+                    {
+                        "id": "night-signals-v1/" + v,
+                        "name": "Festival / " + v.title(),
+                        "vision": True,
+                        "kind": "qa",
+                    }
+                    for v in ("saturday", "matinee")
+                ]
+                for case in read_records(benchlm_home() / "cases"):
+                    is_coding = case.get("kind") == "coding"
+                    cases.append(
+                        {
+                            "id": digest(case),
+                            "name": case["name"],
+                            "kind": "coding" if is_coding else "qa",
+                            "vision": False
+                            if is_coding
+                            else any(s["kind"] == "image" for s in case.get("sources", [])),
+                            "editable_files": case.get("editable_files", []) if is_coding else [],
+                        }
+                    )
+                history = list_eval_reports()
+                for case in cases:
+                    rows = [r for r in history if r.get("case_id") == case["id"]]
+                    case["recommendation"] = recommend(rows)
+                    distinct_runs: list[dict[str, Any]] = []
+                    seen_m: set[str] = set()
+                    for r in rows:
+                        mid = r.get("model_id")
+                        if mid and mid not in seen_m:
+                            seen_m.add(mid)
+                            distinct_runs.append(r)
+                            if len(distinct_runs) == 2:
+                                break
+                    case["comparison"] = (
+                        summarize_case_comparison(distinct_runs[0], distinct_runs[1])
+                        if len(distinct_runs) == 2
+                        else None
+                    )
+                    case["runs"] = [
+                        {
+                            k: r.get(k)
+                            for k in (
+                                "model_id",
+                                "model_name",
+                                "passed",
+                                "checks",
+                                "answer",
+                                "test_output",
+                                "error",
+                                "total_elapsed_ms",
+                                "peak_vram_gb",
+                                "reserve_met",
+                                "settings",
+                                "case_kind",
+                                "execution_available",
+                            )
+                        }
+                        for r in rows[:12]
+                    ]
+                self._send_json({"cases": cases, "community": list(read_records(benchlm_home() / "community"))})
+                return
+
+            if path == "/api/evals":
+                enriched = [
+                    ({**r, "report_meta": classify_coding_report(r)} if is_coding_report(r) else r)
+                    for r in list_eval_reports()
+                ]
+                self._send_json({"evals": enriched})
+                return
+
+            if path == "/api/finder":
+                vram_raw = query.get("vram", [None])[0]
+                ram_raw = query.get("ram", [None])[0]
+                wl = query.get("workload", ["all"])[0]
+                ctx = int(query.get("context", [str(engine.config.default_context)])[0])
+                kv_q = query.get("kv_quant", [engine.config.kv_quant])[0]
+                res = query_hardware_finder(
+                    engine.hardware,
+                    vram_gb=float(vram_raw) if vram_raw not in (None, "") else None,
+                    ram_gb=float(ram_raw) if ram_raw not in (None, "") else None,
+                    workload=wl,
+                    context_length=ctx,
+                    kv_quant=kv_q,
+                )
+                self._send_json(res)
+                return
+
+            if path == "/api/chats":
+                self._send_json({"chats": list_chats(base_dir=chats_root)})
+                return
+
+            if path.startswith("/api/chats/"):
+                cid = path.split("/api/chats/", 1)[1]
+                try:
+                    chat = load_chat(cid, base_dir=chats_root)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                    return
+                if not chat:
+                    self._send_json({"error": "Chat not found"}, HTTPStatus.NOT_FOUND)
+                    return
+                self._send_json(chat)
+                return
+
+            if path == "/api/models":
+                cap = query.get("capability", ["all"])[0]
+                ctx = int(query.get("context", [str(engine.config.default_context)])[0])
+                kv_q = query.get("kv_quant", [engine.config.kv_quant])[0]
+                models_root = Path(engine.config.models_dir)
+                items = []
+                for m in engine.all_models(cap):
+                    plan = plan_execution(m, engine.hardware, context_length=ctx, kv_quant=kv_q, reserve_gb=float(query.get("reserve_gb", ["0"])[0]))
+                    part_path = models_root / f"{m.default_filename}.part"
+                    md = m.to_dict()
+                    md["has_partial"] = part_path.is_file()
+                    items.append({"model": md, "plan": plan.to_dict()})
+                self._send_json({"models": items})
+                return
+
+            if path == "/api/plan":
+                catalog = load_catalog()
+                model_id = query.get("model_id", [catalog[0].id])[0]
+                ctx = int(query.get("context", [str(engine.config.default_context)])[0])
+                kv_q = query.get("kv_quant", [engine.config.kv_quant])[0]
+                try:
+                    model = engine.resolve_model(model_id)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+                    return
+                self._send_json(plan_execution(model, engine.hardware, context_length=ctx, kv_quant=kv_q).to_dict())
+                return
+
+            if path == "/api/integrations":
+                catalog = load_catalog()
+                active_id = engine.state.active_model.id if engine.state.active_model else catalog[0].id
+                model_id = query.get("model_id", [active_id])[0]
+                bp = self._bound_port()
+                self._send_json(
+                    {
+                        "base_url": f"http://127.0.0.1:{bp}/v1",
+                        "anthropic_url": f"http://127.0.0.1:{bp}",
+                        "model_id": model_id,
+                        "snippets": build_integration_snippets(port=bp, model_id=model_id, api_key='YOUR_BENCHLM_API_KEY' if engine.config.api_key else ''),
+                    }
+                )
+                return
+
+            if path == "/v1/models":
+                if not self._check_auth():
+                    return
+                self._send_json(
+                    {
+                        "object": "list",
+                        "data": [{"id": m.id, "object": "model", "owned_by": "benchlm-local"} for m in engine.all_models()],
+                    }
+                )
+                return
+
+            self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
+
+        def _serve_inference(self, path: str) -> None:
+            metrics = RequestMetrics()
+            generation = engine.api_activity.begin()
+            context = current_request.set(metrics)
+            payload = {}
+            streaming = False
+            outcome = "error"
+            headers_started = False
+            model = None
+
+            def deliver(data):
+                nonlocal outcome
+                try:
+                    self.wfile.write(data)
+                    self.wfile.flush()
+                except ConnectionError:
+                    outcome = "cancelled"
+                    return False
+                return True
+
+            try:
+                try:
+                    body = self._read_json()
+                    if not isinstance(body, dict):
+                        raise ValueError("Expected a JSON object.")
+                    payload = body
+                except (ValueError, UnicodeError):
+                    self._send_json({"error": "Invalid JSON body"}, HTTPStatus.BAD_REQUEST)
+                    return
+
+                count_only = path == "/v1/messages/count_tokens"
+                anthropic = API_PATHS[path] == "anthropic"
+                streaming = bool(payload.get("stream")) and not count_only
+                if streaming:
+                    headers_started = True
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                    self.send_header("Cache-Control", "no-cache")
+                    self.send_header("Access-Control-Allow-Origin", self._cors_origin())
+                    try:
+                        self.end_headers()
+                    except ConnectionError:
+                        outcome = "cancelled"
+                        return
+                    generate = engine.stream_anthropic_messages if anthropic else engine.stream_chat_completions
+                    with contextlib.closing(generate(payload)) as stream:
+                        for chunk in stream:
+                            if not deliver(chunk):
+                                return
+                            metrics.observe_sse(chunk)
+                    if not metrics.complete:
+                        metrics.error = True
+                else:
+                    if count_only:
+                        result = engine.count_anthropic_tokens(payload)
+                    elif anthropic:
+                        result = engine.anthropic_messages(payload)
+                    else:
+                        result = engine.chat_completions(payload)
+                    metrics.observe(result)
+                    headers_started = True
+                    try:
+                        self._send_json(result)
+                    except ConnectionError:
+                        outcome = "cancelled"
+                        return
+                outcome = "error" if metrics.error else "ok"
+            except Exception:
+                if not headers_started:
+                    try:
+                        self._send_json({"error": "Local inference failed."}, HTTPStatus.BAD_GATEWAY)
+                    except ConnectionError:
+                        outcome = "cancelled"
+            finally:
+                elapsed = time.perf_counter() - metrics.started
+                current_request.reset(context)
+                if engine.state.active_model and path != "/v1/messages/count_tokens":
+                    model = engine.state.active_model.id
+                else:
+                    model = next((m.id for m in load_catalog() if m.id == payload.get("model")), None)
+                desktop = (self.headers.get("X-BenchLM-Client") == "desktop"
+                           and self.headers.get("Sec-Fetch-Site") == "same-origin")
+                client = client_label(self.headers.get("User-Agent", ""), desktop)
+                row = metrics.row(path, payload, model, client, streaming, outcome, elapsed, engine.api_vram_free())
+                engine.api_activity.finish(generation, row)
+
+        def do_POST(self) -> None:  # noqa: N802
+            parsed = urlparse(self.path)
+            path = parsed.path
+
+            # Guard all write/control and inference endpoints when api_key is configured
+            if not self._check_auth():
+                return
+
+            if path in API_PATHS:
+                self._serve_inference(path)
+                return
+
+            if path in ("/api/activity/clear", "/api/cases/dry-run"):
+                origin = self.headers.get("Origin")
+                if origin and origin != f"http://{self.headers.get('Host', '')}":
+                    self._send_json({"error": "Use BenchLM's own page to perform this action."}, 403)
+                    return
+
+            if path == "/api/activity/clear":
+                engine.api_activity.clear()
+                self._send_json(engine.api_activity.snapshot(include_rows=True))
+                return
+
+            try:
+                if path in ("/api/extract-document", "/api/document-page") and int(self.headers.get("Content-Length", 0)) > MAX_FILE_BYTES * 4 // 3 + 2048:
+                    self._send_json({"error": "Choose a file smaller than 12 MiB."}, 413)
+                    return
+                if path.startswith("/api/cases/") and int(self.headers.get("Content-Length", 0)) > MAX_BUNDLE * 2:
+                    self._send_json({"error": "Case bundle too large."}, 413)
+                    return
+                payload = self._read_json()
+                if not isinstance(payload, dict):
+                    raise ValueError("Expected a JSON object.")
+            except (ValueError, UnicodeError):
+                self._send_json({"error": "Invalid JSON body"}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path.startswith("/api/cases/"):
+                try:
+                    key = payload.get("case_id")
+                    if path == "/api/cases/validate":
+                        validated = validate_case(payload)
+                        result = {"valid": True, "kind": validated.get("kind", "qa")}
+                    elif path == "/api/cases/dry-run":
+                        if not eval_lock.acquire(blocking=False):
+                            self._send_json({"error": "Another benchmark is running."}, 409)
+                            return
+                        try:
+                            result = dry_run_personal_coding_case(payload)
+                        finally:
+                            eval_lock.release()
+                    elif path == "/api/cases/save":
+                        result = {"id": save_case(payload)}
+                    elif path == "/api/cases/export":
+                        result = export_bundle(key, list_eval_reports(), payload.get("include_sources") is True)
+                    elif path == "/api/cases/import":
+                        result = import_bundle(payload)
+                    elif path == "/api/cases/run":
+                        builtin = key in ("night-signals-v1/saturday", "night-signals-v1/matinee")
+                        case = None if builtin else get_case(key)
+                        if not eval_lock.acquire(blocking=False):
+                            self._send_json({"error": "Another benchmark is running."}, 409)
+                            return
+                        try:
+                            if case is not None and case.get("kind") == "coding":
+                                report, _ = run_personal_coding_case(
+                                    engine,
+                                    payload["model_id"],
+                                    personal_case=case,
+                                    reserve_gb=payload.get("reserve_gb", 0),
+                                    context_length=payload.get("context_length"),
+                                    kv_quant=payload.get("kv_quant"),
+                                )
+                            else:
+                                report, _ = run_vision_eval(
+                                    engine,
+                                    payload["model_id"],
+                                    key.split("/")[-1] if builtin else "personal",
+                                    personal_case=case,
+                                    reserve_gb=payload.get("reserve_gb", 0),
+                                    context_length=payload.get("context_length"),
+                                    kv_quant=payload.get("kv_quant"),
+                                )
+                        finally:
+                            eval_lock.release()
+                        result = {"report": report}
+                    else:
+                        self._send_json({"error": "Unknown case action."}, 404)
+                        return
+                    self._send_json(result)
+                except (ValueError, TypeError, KeyError) as exc:
+                    self._send_json({"error": str(exc)}, 400)
+                return
+
+            if path in ("/api/extract-document", "/api/document-page", "/api/eval-vision"):
+                try:
+                    if path.endswith("document-page"):
+                        result = {"image": page_preview(base64.b64decode(payload["data"], validate=True), int(payload["page"]))}
+                    elif path.endswith("document"):
+                        data = base64.b64decode(payload["data"], validate=True)
+                        result = extract_document(str(payload["name"]), data)
+                    else:
+                        if not eval_lock.acquire(blocking=False):
+                            self._send_json({"error": "Another benchmark is running."}, 409)
+                            return
+                        try:
+                            report, saved = run_vision_eval(engine, payload.get("model_id", "qwen2.5-vl-7b"), payload.get("variant", "saturday"), reserve_gb=payload.get("reserve_gb", 0))
+                        finally:
+                            eval_lock.release()
+                        result = {"report": report, "saved_path": str(saved)}
+                    self._send_json(result)
+                except (KeyError, TypeError, ValueError) as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/launch":
+                model_id = payload.get("model_id")
+                if not model_id:
+                    self._send_json({"error": "model_id is required"}, HTTPStatus.BAD_REQUEST)
+                    return
+                try:
+                    status = engine.launch(
+                        model_id=model_id,
+                        gguf_path=payload.get("gguf_path") or None,
+                        mmproj_path=payload.get("mmproj_path") or None,
+                        context_length=payload.get("context_length"),
+                        kv_quant=payload.get("kv_quant"),
+                        reserve_gb=float(payload.get("reserve_gb", 0)),
+                        gpu_offload=bool(payload.get("gpu_offload", True)),
+                    )
+                    self._send_json(status)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/stop":
+                engine.stop()
+                self._send_json(engine.status())
+                return
+
+            if path == "/api/calibrate":
+                model_id = str(payload.get("model_id") or load_catalog()[0].id)
+                if not eval_lock.acquire(blocking=False):
+                    self._send_json({"error": "Another benchmark is currently running."}, HTTPStatus.CONFLICT)
+                    return
+                try:
+                    profile, saved_path = calibrate_model(
+                        engine,
+                        model_id=model_id,
+                        context_length=payload.get("context_length"),
+                        kv_quant=payload.get("kv_quant"),
+                    )
+                    self._send_json({"profile": profile.to_dict(), "saved_path": str(saved_path)})
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                finally:
+                    eval_lock.release()
+                return
+
+            if path == "/api/eval-coding/start":
+                raw_models = payload.get("models")
+                if isinstance(raw_models, list) and raw_models:
+                    models = [str(m).strip() for m in raw_models if str(m).strip()]
+                else:
+                    models = [str(payload.get("model_id") or load_catalog()[0].id)]
+                # Deduplicate while preserving order, max 2 models per comparison run
+                seen_m: list[str] = []
+                for mid in models:
+                    if mid not in seen_m:
+                        seen_m.append(mid)
+                models = seen_m[:2]
+
+                try:
+                    for mid in models:
+                        engine.resolve_model(mid)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                    return
+
+                task_sel = payload.get("task")
+                task_arg = None if task_sel in (None, "", "all", "suite") else str(task_sel)
+                ctx_arg = payload.get("context_length")
+                kv_arg = payload.get("kv_quant")
+                res_arg = float(payload.get("reserve_gb", 0) or 0)
+                turns_arg = int(payload.get("max_turns", 2) or 2)
+
+                if not eval_lock.acquire(blocking=False):
+                    self._send_json({"error": "Another benchmark is currently running."}, HTTPStatus.CONFLICT)
+                    return
+
+                with coding_job_lock:
+                    coding_job.update(
+                        running=True,
+                        phase="starting",
+                        model_index=1,
+                        models_total=len(models),
+                        current_model_id=models[0],
+                        current_model_name=models[0],
+                        task_id=task_arg or "all",
+                        task_title=None,
+                        task_index=0,
+                        task_total=3 if task_arg is None else 1,
+                        attempt=0,
+                        max_attempts=turns_arg,
+                        completed_reports=[],
+                        comparison=None,
+                        error=None,
+                    )
+
+                def _worker() -> None:
+                    finished: list[dict[str, Any]] = []
+                    try:
+                        for m_idx, mid in enumerate(models, start=1):
+                            m_spec = engine.resolve_model(mid)
+                            with coding_job_lock:
+                                coding_job.update(
+                                    model_index=m_idx,
+                                    current_model_id=mid,
+                                    current_model_name=m_spec.name,
+                                    phase="loading_model",
+                                )
+
+                            def _on_prog(ev: dict[str, Any], _idx: int = m_idx, _mid: str = mid, _mname: str = m_spec.name) -> None:
+                                with coding_job_lock:
+                                    coding_job.update(
+                                        model_index=_idx,
+                                        current_model_id=_mid,
+                                        current_model_name=_mname,
+                                        phase=ev.get("phase", "running_task"),
+                                        task_id=ev.get("task_id"),
+                                        task_title=ev.get("task_title"),
+                                        task_index=int(ev.get("task_index", 0)),
+                                        task_total=int(ev.get("task_total", coding_job["task_total"])),
+                                        attempt=int(ev.get("attempt", 0)),
+                                        max_attempts=int(ev.get("max_attempts", turns_arg)),
+                                    )
+
+                            rep, _ = run_coding_eval(
+                                engine,
+                                model_id=mid,
+                                context_length=ctx_arg,
+                                kv_quant=kv_arg,
+                                reserve_gb=res_arg,
+                                max_turns=turns_arg,
+                                task_id=task_arg,
+                                on_progress=_on_prog,
+                            )
+                            enriched_rep = {**rep, "report_meta": classify_coding_report(rep)}
+                            finished.append(enriched_rep)
+                            with coding_job_lock:
+                                coding_job["completed_reports"] = list(finished)
+
+                        comp = None
+                        if len(finished) == 2 and finished[0].get("mode") == "suite" and finished[1].get("mode") == "suite":
+                            with contextlib.suppress(ValueError):
+                                comp = summarize_coding_comparison(finished[0], finished[1])
+                        with coding_job_lock:
+                            coding_job.update(running=False, phase="completed", comparison=comp)
+                    except Exception as exc:
+                        with coding_job_lock:
+                            coding_job.update(running=False, phase="error", error=str(exc))
+                    finally:
+                        eval_lock.release()
+
+                threading.Thread(target=_worker, daemon=True).start()
+                self._send_json(_build_coding_dashboard_payload())
+                return
+
+            if path == "/api/eval-coding":
+                model_id = str(payload.get("model_id") or load_catalog()[0].id)
+                task_sel = payload.get("task")
+                task_arg = None if task_sel in (None, "", "all", "suite") else str(task_sel)
+                if not eval_lock.acquire(blocking=False):
+                    self._send_json({"error": "Another benchmark is currently running."}, HTTPStatus.CONFLICT)
+                    return
+                try:
+                    report, saved_path = run_coding_eval(
+                        engine,
+                        model_id=model_id,
+                        context_length=payload.get("context_length"),
+                        kv_quant=payload.get("kv_quant"),
+                        reserve_gb=float(payload.get("reserve_gb", 0) or 0),
+                        max_turns=int(payload.get("max_turns", 2) or 2),
+                        task_id=task_arg,
+                    )
+                    self._send_json({"report": report, "saved_path": str(saved_path)})
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                finally:
+                    eval_lock.release()
+                return
+
+            if path == "/api/setup":
+                try:
+                    res = bootstrap_llama_server(
+                        hw=engine.hardware,
+                        backend_override=payload.get("backend"),
+                        dry_run=bool(payload.get("dry_run", False)),
+                    )
+                    if res.get("installed"):
+                        engine.refresh_hardware()
+                    self._send_json(res)
+                except Exception as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_GATEWAY)
+                return
+
+            if path == "/api/chats":
+                chat_id = str(payload.get("id") or f"chat_{int(secrets.randbelow(10**9))}")
+                messages = payload.get("messages") or []
+                try:
+                    saved = save_chat(
+                        chat_id=chat_id,
+                        messages=messages,
+                        model_id=str(payload.get("model_id") or ""),
+                        title=payload.get("title"),
+                        base_dir=chats_root,
+                    )
+                    self._send_json(saved)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path in ("/api/downloads/start", "/api/downloads/resume"):
+                model_id = payload.get("model_id")
+                try:
+                    model = engine.resolve_model(str(model_id or ""))
+                    job = engine.downloads.start(model)
+                    self._send_json(job.to_dict())
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/downloads/pause":
+                ok = engine.downloads.pause(str(payload.get("model_id") or ""))
+                self._send_json({"paused": ok})
+                return
+
+            if path == "/api/downloads/cancel":
+                ok = engine.downloads.cancel(
+                    str(payload.get("model_id") or ""),
+                    remove_partial=bool(payload.get("remove_partial", False)),
+                )
+                self._send_json({"cancelled": ok})
+                return
+
+            if path == "/api/models/delete":
+                mid = str(payload.get("model_id") or "")
+                try:
+                    model = engine.resolve_model(mid)
+                    if engine.state.active_model and engine.state.active_model.id == model.id:
+                        engine.stop()
+                    res = engine.downloads.delete_model_files(model)
+                    engine.refresh_hardware()
+                    self._send_json({"deleted": bool(res["deleted_files"]), **res})
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+                except OSError as exc:
+                    self._send_json({"error": f"Failed to delete model files: {exc}"}, HTTPStatus.CONFLICT)
+                return
+
+            if path in ("/api/settings/reset", "/api/settings/finish-setup", "/api/settings/workspace-mode"):
+                origin = self.headers.get("Origin")
+                if origin and origin != f"http://{self.headers.get('Host', '')}":
+                    self._send_json({"error": "Use the BenchLM window for this action."}, 403)
+                    return
+                from dataclasses import replace
+                config = engine.config
+                if path.endswith("/reset"):
+                    updated = type(config)(models_dir=config.models_dir, api_key=config.api_key, port=config.port)
+                elif path.endswith("/workspace-mode"):
+                    mode = payload.get("mode")
+                    if mode not in ("basic", "advanced"):
+                        self._send_json({"error": "Choose Basic or Advanced."}, 400)
+                        return
+                    updated = replace(config, workspace_mode=mode)
+                else:
+                    updated = replace(config, setup_complete=True)
+                try:
+                    save_config(updated)
+                except OSError:
+                    self._send_json({"error": "Could not save settings. Check the BenchLM data folder."}, 500)
+                    return
+                engine.config = updated
+                if path.endswith("/reset"):
+                    engine.stop()
+                self._send_json({"ok": True})
+                return
+
+            if path == "/api/config":
+                if "models_dir" in payload and payload["models_dir"]:
+                    engine.config.models_dir = str(payload["models_dir"])
+                if "default_context" in payload:
+                    engine.config.default_context = int(payload["default_context"])
+                if "kv_quant" in payload:
+                    engine.config.kv_quant = str(payload["kv_quant"])
+                save_config(engine.config)
+                self._send_json(engine.config.to_dict())
+                return
+
+            if path == "/api/verify-tools":
+                target_model = str(
+                    payload.get("model_id")
+                    or (engine.state.active_model.id if engine.state.active_model else load_catalog()[0].id)
+                )
+                try:
+                    bp = self._bound_port()
+                    report = verify_external_coding_workflows(
+                        root_url=f"http://127.0.0.1:{bp}",
+                        model_id=target_model,
+                        api_key=engine.config.api_key,
+                    )
+                    self._send_json(report)
+                except Exception as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_GATEWAY)
+                return
+
+            self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
+
+    return BenchHandler
+
+
+def create_server(
+    host: str = "127.0.0.1",
+    port: int = 4141,
+    engine: BenchEngine | None = None,
+    chats_root: Path | None = None,
+) -> tuple[ThreadingHTTPServer, BenchEngine]:
+    eng = engine or BenchEngine()
+    if host not in _LOOPBACK_HOSTS and not eng.config.api_key:
+        eng.config.api_key = f"blm_{secrets.token_urlsafe(18)}"
+    handler_cls = _create_handler(eng, host, port, chats_root=chats_root)
+    server = ThreadingHTTPServer((host, port), handler_cls)
+    return server, eng
+
+
+def serve_benchlm(
+    model_id: str | None = None,
+    host: str = "127.0.0.1",
+    port: int = 4141,
+    gguf_path: str | None = None,
+    mmproj_path: str | None = None,
+    context_length: int | None = None,
+    kv_quant: str | None = None,
+    reserve_gb: float = 0,
+    open_ui: bool = True,
+    app_mode: bool = False,
+) -> int:
+    server, engine = create_server(host=host, port=port)
+    catalog = load_catalog()
+    initial_model = model_id or engine.config.default_model or catalog[0].id
+    status = engine.launch(
+        initial_model,
+        gguf_path=gguf_path,
+        mmproj_path=mmproj_path,
+        context_length=context_length,
+        kv_quant=kv_quant, reserve_gb=reserve_gb,
+    )
+
+    ui_url = f"http://{host}:{port}"
+    print(f"BenchLM Desktop UI:    {ui_url}")
+    print(f"OpenAI-compatible API: {ui_url}/v1")
+    print(f"Anthropic-compat API:  {ui_url}/v1/messages")
+    if host not in _LOOPBACK_HOSTS:
+        print(f"WARNING: Bound to non-loopback host ({host}). API key protection enabled:")
+        print(f"  Authorization: Bearer {engine.config.api_key}")
+    print(
+        f"Active model:          {status['active_model']['name']} "
+        f"[{status['backend_mode']} • {status['lifecycle']} • {status['active_plan']['fit_label']}]"
+    )
+    print("Press Ctrl+C to stop.\n")
+
+    if open_ui:
+        threading.Timer(0.4, lambda: _open_desktop_window(ui_url, app_mode=app_mode)).start()
+
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down BenchLM...")
+    finally:
+        engine.stop()
+        server.server_close()
+    return 0

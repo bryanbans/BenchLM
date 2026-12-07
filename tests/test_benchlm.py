@@ -1,0 +1,446 @@
+"""Comprehensive unit and integration tests for BenchLM."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import struct
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from benchlm.bench import build_redacted_diagnostics, run_benchmark
+from benchlm.calibrate import calibrate_model
+from benchlm.downloader import DownloadManager, check_disk_space, download_file, model_artifacts, verify_sha256
+from benchlm.engine import BenchEngine, is_oom_log
+from benchlm.eval_coding import extract_python_file, run_coding_eval
+from benchlm.finder import query_hardware_finder
+from benchlm.gguf import GGUF_MAGIC, inspect_gguf
+from benchlm.hardware import GPUDevice, HardwareProfile
+from benchlm.manifest import load_manifest, recommend_for_hardware
+from benchlm.models import get_model, load_catalog, model_from_gguf
+from benchlm.planner import plan_execution
+from benchlm.profiles import LaunchProfile, save_profile
+from benchlm.server import create_server
+from benchlm.setup_engine import select_release_asset
+from benchlm.storage import BenchConfig
+
+
+def _mock_hw(vram: float, ram_avail: float, disk_free: float = 200.0) -> HardwareProfile:
+    gpus = [GPUDevice(0, "Test RTX GPU", vram, max(0.0, vram - 0.5), "cuda")] if vram > 0 else []
+    return HardwareProfile(
+        os_name="Windows 11",
+        cpu_name="Test CPU",
+        cpu_cores=8,
+        ram_total_gb=ram_avail + 4.0,
+        ram_available_gb=ram_avail,
+        gpu_name="Test RTX GPU" if vram > 0 else "CPU",
+        gpu_vram_gb=vram,
+        gpu_backend="cuda" if vram > 0 else "cpu",
+        disk_free_gb=disk_free,
+        disk_path="C:\\",
+        llama_server_path=None,
+        gpus=gpus,
+    )
+
+
+def _write_synthetic_gguf(path: Path) -> None:
+    def _s(val: str) -> bytes:
+        b = val.encode("utf-8")
+        return struct.pack("<Q", len(b)) + b
+
+    kvs = [
+        (_s("general.architecture"), 8, _s("qwen2")),
+        (_s("general.name"), 8, _s("Synthetic Qwen Test")),
+        (_s("general.file_type"), 4, struct.pack("<I", 15)),  # Q4_K_M
+        (_s("qwen2.block_count"), 4, struct.pack("<I", 36)),
+        (_s("qwen2.context_length"), 4, struct.pack("<I", 32768)),
+        (_s("qwen2.embedding_length"), 4, struct.pack("<I", 3584)),
+        (_s("qwen2.attention.head_count"), 4, struct.pack("<I", 28)),
+        (_s("qwen2.attention.head_count_kv"), 4, struct.pack("<I", 4)),
+    ]
+    buf = bytearray()
+    buf.extend(GGUF_MAGIC)
+    buf.extend(struct.pack("<IQQ", 3, 128, len(kvs)))
+    for k, vtype, vbytes in kvs:
+        buf.extend(k)
+        buf.extend(struct.pack("<I", vtype))
+        buf.extend(vbytes)
+    path.write_bytes(bytes(buf))
+
+
+class TestManifestGGUFAndPlanner(unittest.TestCase):
+    def test_single_source_of_truth_catalog(self) -> None:
+        raw = load_manifest()
+        catalog = load_catalog()
+        self.assertEqual([m["id"] for m in raw["models"]], [m.id for m in catalog])
+
+    def test_parse_synthetic_gguf_with_gqa(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            fp = Path(td) / "synthetic-qwen-q4_k_m.gguf"
+            _write_synthetic_gguf(fp)
+            info = inspect_gguf(fp)
+            self.assertEqual(info.version, 3)
+            self.assertEqual(info.layers, 36)
+            self.assertEqual(info.head_count, 28)
+            self.assertEqual(info.head_count_kv, 4)
+            spec = model_from_gguf(info)
+            plan = plan_execution(spec, _mock_hw(vram=16.0, ram_avail=32.0), context_length=16384, kv_quant="q8_0")
+            self.assertEqual(plan.tier_mode, "gpu_only")
+
+    def test_kv_quant_and_tiered_ssd_plan(self) -> None:
+        m32 = get_model("qwen2.5-coder-32b")
+        m70 = get_model("llama-3.3-70b")
+        assert m32 is not None and m70 is not None
+        hw = _mock_hw(vram=16.0, ram_avail=32.0)
+        self.assertLess(
+            plan_execution(m32, hw, context_length=32768, kv_quant="q4_0").kv_cache_gb,
+            plan_execution(m32, hw, context_length=32768, kv_quant="f16").kv_cache_gb,
+        )
+        p70 = plan_execution(m70, _mock_hw(vram=8.0, ram_avail=16.0, disk_free=200.0))
+        self.assertEqual(p70.tier_mode, "tiered_gpu_ram_ssd")
+        self.assertGreater(p70.ssd_mmap_gb, 0.0)
+
+    def test_recommend_coding_and_vision(self) -> None:
+        hw = _mock_hw(vram=16.0, ram_avail=40.0)
+        rec_code = recommend_for_hardware(hw, workload="coding")
+        rec_vis = recommend_for_hardware(hw, workload="vision")
+        self.assertIn("coding", rec_code.model["capabilities"])
+        self.assertIn("vision", rec_vis.model["capabilities"])
+        self.assertGreater(rec_code.total_disk_needed_gb, rec_code.download_gb)
+
+    def test_moe_tensor_offload_and_oom_detection(self) -> None:
+        moe = get_model("qwen3-30b-a3b")
+        assert moe is not None and moe.is_moe
+        p16 = plan_execution(moe, _mock_hw(vram=16.0, ram_avail=48.0), context_length=16384)
+        self.assertEqual(p16.fit_label, "MoE Hybrid (GPU + RAM)")
+        self.assertIsNotNone(p16.moe_offload_pattern)
+        self.assertIn("-ot", p16.llama_server_args)
+        self.assertIn("--jinja", p16.llama_server_args)
+        self.assertIn("--cache-reuse", p16.llama_server_args)
+        self.assertIn("256", p16.llama_server_args)
+        self.assertIn("-np", p16.llama_server_args)
+        self.assertIn("--alias", p16.llama_server_args)
+        self.assertIn("999", p16.llama_server_args)
+
+        sanitized = BenchEngine._sanitize_outbound_payload(
+            {"messages": [{"role": "assistant", "content": None, "tool_calls": [{"id": "c1"}]}]}
+        )
+        self.assertTrue(sanitized["cache_prompt"])
+        self.assertEqual(sanitized["messages"][0]["content"], "")
+
+        p_full_cpu = plan_execution(moe, _mock_hw(vram=6.0, ram_avail=48.0), force_full_moe_cpu=True)
+        self.assertEqual(p_full_cpu.moe_offload_pattern, r"\.ffn_.*_exps\.=CPU")
+
+        self.assertTrue(is_oom_log(["ggml_backend_cuda_buffer_type_alloc_buffer: out of memory"]))
+        self.assertFalse(is_oom_log(["llama-server listening on 127.0.0.1:4142"]))
+
+
+class TestDownloaderAndSetupEngine(unittest.TestCase):
+    def test_vision_model_includes_mmproj_artifact_and_pinned_sha256(self) -> None:
+        catalog = load_catalog()
+        self.assertGreaterEqual(len(catalog), 7)
+        for m in catalog:
+            self.assertIsNotNone(m.sha256, f"Missing sha256 for {m.id}")
+            self.assertEqual(len(m.sha256 or ""), 64)
+            if m.mmproj_filename:
+                self.assertIsNotNone(m.mmproj_sha256, f"Missing mmproj_sha256 for {m.id}")
+                self.assertEqual(len(m.mmproj_sha256 or ""), 64)
+        vis = get_model("gemma-3-12b-vision")
+        assert vis is not None
+        arts = model_artifacts(vis)
+        self.assertEqual(len(arts), 2)
+        self.assertTrue(arts[1][0].startswith("mmproj-"))
+
+    def test_corrupt_partial_recovery_416_and_delete(self) -> None:
+        payload_bytes = b"GGUF_TEST_PAYLOAD_" * 4096
+        expected_sha = hashlib.sha256(payload_bytes).hexdigest()
+
+        class RangeHandler(BaseHTTPRequestHandler):
+            def log_message(self, fmt: str, *args: object) -> None:
+                return
+
+            def do_GET(self) -> None:  # noqa: N802
+                rng = self.headers.get("Range")
+                if rng and rng.startswith("bytes="):
+                    start = int(rng.split("=", 1)[1].split("-", 1)[0])
+                    if start >= len(payload_bytes):
+                        self.send_response(416)
+                        self.end_headers()
+                        return
+                    chunk = payload_bytes[start:]
+                    self.send_response(206)
+                    self.send_header("Content-Length", str(len(chunk)))
+                    self.end_headers()
+                    self.wfile.write(chunk)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(payload_bytes)))
+                self.end_headers()
+                self.wfile.write(payload_bytes)
+
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), RangeHandler)
+        port = httpd.server_address[1]
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                dest = Path(td) / "test-model.gguf"
+                part = dest.with_suffix(".gguf.part")
+
+                # 1. Poisoned partial file -> must auto-discard, re-fetch from byte 0, and pass SHA-256
+                part.write_bytes(b"CORRUPTED_HEADER_BYTES_0000000000")
+                recovered = {"triggered": False}
+                download_file(
+                    f"http://127.0.0.1:{port}/test-model.gguf",
+                    dest,
+                    expected_sha256=expected_sha,
+                    on_corrupt_recovered=lambda: recovered.__setitem__("triggered", True),
+                )
+                self.assertTrue(recovered["triggered"])
+                self.assertTrue(dest.is_file())
+                self.assertFalse(part.exists())
+                self.assertTrue(verify_sha256(dest, expected_sha))
+
+                # 2. Oversized .part triggering HTTP 416 -> must recover cleanly
+                dest.unlink()
+                part.write_bytes(payload_bytes + b"EXTRA_STALE_BYTES")
+                download_file(
+                    f"http://127.0.0.1:{port}/test-model.gguf",
+                    dest,
+                    expected_sha256=expected_sha,
+                )
+                self.assertTrue(verify_sha256(dest, expected_sha))
+
+                # 3. DownloadManager delete_model_files cleans up weights and .part files
+                m_spec = get_model("qwen2.5-coder-7b")
+                assert m_spec is not None
+                fake_gguf = Path(td) / m_spec.default_filename
+                fake_part = Path(td) / f"{m_spec.default_filename}.part"
+                fake_gguf.write_bytes(b"weights")
+                fake_part.write_bytes(b"part")
+                dm = DownloadManager(Path(td))
+                del_res = dm.delete_model_files(m_spec)
+                self.assertEqual(len(del_res["deleted_files"]), 2)
+                self.assertFalse(fake_gguf.exists())
+                self.assertFalse(fake_part.exists())
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+    def test_sha256_and_disk_preflight(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            fp = Path(td) / "sample.bin"
+            data = b"benchlm-integrity-check"
+            fp.write_bytes(data)
+            digest = hashlib.sha256(data).hexdigest()
+            self.assertTrue(verify_sha256(fp, digest))
+            self.assertFalse(verify_sha256(fp, "0" * 64))
+            ok, free_gb = check_disk_space(Path(td), 0.001)
+            self.assertTrue(ok)
+            self.assertGreater(free_gb, 0.0)
+
+    def test_select_release_asset_cross_platform(self) -> None:
+        fake_release = {
+            "tag_name": "b9999",
+            "assets": [
+                {"name": "llama-b9999-bin-win-cuda-12.4-x64.zip", "browser_download_url": "https://example/cuda.zip", "size": 50_000_000},
+                {"name": "llama-b9999-bin-win-vulkan-x64.zip", "browser_download_url": "https://example/vk.zip", "size": 30_000_000},
+                {"name": "llama-b9999-bin-macos-arm64.tar.gz", "browser_download_url": "https://example/mac.tar.gz", "size": 25_000_000},
+                {"name": "llama-b9999-bin-ubuntu-x64.tar.gz", "browser_download_url": "https://example/lin.tar.gz", "size": 28_000_000},
+            ],
+        }
+        win_cuda = select_release_asset(fake_release, "Windows", "AMD64", "cuda")
+        self.assertIn("cuda", win_cuda.asset_name)
+        win_vk = select_release_asset(fake_release, "Windows", "AMD64", "vulkan")
+        self.assertIn("vulkan", win_vk.asset_name)
+        mac = select_release_asset(fake_release, "Darwin", "arm64", "metal")
+        self.assertIn("macos-arm64", mac.asset_name)
+        lin = select_release_asset(fake_release, "Linux", "x86_64", "cpu")
+        self.assertIn("ubuntu-x64", lin.asset_name)
+
+
+class TestServerDualApiAuthAndChats(unittest.TestCase):
+    def test_streaming_tool_calls_chats_and_auth(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            models_d = Path(td) / "models"
+            chats_d = Path(td) / "chats"
+            models_d.mkdir()
+            cfg = BenchConfig(models_dir=str(models_d), api_key="secret-key-123")
+            engine = BenchEngine(hardware=_mock_hw(vram=16.0, ram_avail=32.0), config=cfg)
+            server, _ = create_server(host="127.0.0.1", port=0, engine=engine, chats_root=chats_d)
+            port = server.server_address[1]
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            auth_hdr = {"Content-Type": "application/json", "Authorization": "Bearer secret-key-123"}
+            try:
+                # 1. Control POST without auth must be rejected (401)
+                unauth_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/launch",
+                    data=json.dumps({"model_id": "qwen2.5-coder-7b"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(unauth_req)
+                self.assertEqual(ctx.exception.code, 401)
+
+                # 2. Anthropic SSE streaming with tool_use
+                ant_stream = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/v1/messages",
+                    data=json.dumps(
+                        {
+                            "model": "qwen2.5-coder-7b",
+                            "stream": True,
+                            "messages": [{"role": "user", "content": "check repo"}],
+                            "tools": [
+                                {
+                                    "name": "repo_status",
+                                    "description": "Check repo",
+                                    "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}},
+                                }
+                            ],
+                        }
+                    ).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "x-api-key": "secret-key-123"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(ant_stream) as r:
+                    sse = r.read().decode("utf-8")
+                    self.assertIn("event: message_start", sse)
+                    self.assertIn('"type": "tool_use"', sse)
+                    self.assertIn("event: message_stop", sse)
+
+                # 3. Chat persistence round-trip
+                save_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/chats",
+                    data=json.dumps(
+                        {
+                            "id": "session_1",
+                            "model_id": "qwen2.5-coder-7b",
+                            "messages": [{"role": "user", "content": "Hello BenchLM"}],
+                        }
+                    ).encode("utf-8"),
+                    headers=auth_hdr,
+                    method="POST",
+                )
+                with urllib.request.urlopen(save_req) as r:
+                    saved = json.loads(r.read().decode("utf-8"))
+                    self.assertEqual(saved["title"], "Hello BenchLM")
+
+                with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/api/chats/session_1", headers=auth_hdr)) as r:
+                    loaded = json.loads(r.read().decode("utf-8"))
+                    self.assertEqual(len(loaded["messages"]), 1)
+
+                # 4. Benchmark, live hardware telemetry fields, count_tokens, & verify-tools suite
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/hardware?refresh=1") as r:
+                    hw_json = json.loads(r.read().decode("utf-8"))
+                    self.assertIn("gpu_vram_free_gb", hw_json)
+                    self.assertIn("gpu_vram_used_gb", hw_json)
+                    self.assertIn("ram_used_gb", hw_json)
+
+                ct_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/v1/messages/count_tokens",
+                    data=json.dumps({"model": "qwen2.5-coder-7b", "messages": [{"role": "user", "content": "count me"}]}).encode("utf-8"),
+                    headers=auth_hdr,
+                    method="POST",
+                )
+                with urllib.request.urlopen(ct_req) as r:
+                    ct_json = json.loads(r.read().decode("utf-8"))
+                    self.assertGreater(ct_json["input_tokens"], 0)
+
+                ver_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/verify-tools",
+                    data=json.dumps({"model_id": "qwen2.5-coder-7b"}).encode("utf-8"),
+                    headers=auth_hdr,
+                    method="POST",
+                )
+                with urllib.request.urlopen(ver_req) as r:
+                    ver_json = json.loads(r.read().decode("utf-8"))
+                    self.assertTrue(ver_json["all_passed"])
+
+                bench = run_benchmark(engine, "qwen2.5-coder-7b")
+                self.assertEqual(len(bench["runs"]), 2)
+                diag = build_redacted_diagnostics(engine)
+                self.assertEqual(diag["config"]["api_key"], "***REDACTED***")
+            finally:
+                engine.stop()
+                server.shutdown()
+                server.server_close()
+
+
+class TestFinderCalibrationAndCodingEval(unittest.TestCase):
+    def test_finder_surfaces_measured_passed_and_failed_profiles(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            prof_dir = Path(td) / "profiles"
+            hw = _mock_hw(vram=16.0, ram_avail=32.0)
+
+            # Save a real measured failed run for 70B to ensure failures stay visible
+            failed = LaunchProfile(
+                schema_version="1.0.0",
+                benchlm_version="0.2.0",
+                recorded_at_utc="2026-12-06T00:00:00Z",
+                status="failed",
+                backend_mode="llama-server",
+                model_id="llama-3.3-70b",
+                model_name="Llama 3.3 70B Instruct",
+                quantization="Q4_K_M",
+                download_gb=39.6,
+                os_name=hw.os_name,
+                gpu_name=hw.gpu_name,
+                gpu_vram_gb=hw.gpu_vram_gb,
+                gpu_backend="cuda",
+                ram_total_gb=hw.ram_total_gb,
+                context_length=8192,
+                kv_quant="q8_0",
+                gpu_layers=16,
+                total_layers=80,
+                moe_offload_pattern=None,
+                cold_start_ms=4200.0,
+                cold_ttft_ms=None,
+                cold_tok_per_sec=None,
+                warm_ttft_ms=None,
+                warm_tok_per_sec=None,
+                peak_vram_gb=15.8,
+                peak_ram_gb=30.0,
+                failure_reason="CUDA out of memory",
+                recommended_adjustment="Lower context to 4096 and use Q4_0 KV cache.",
+            )
+            save_profile(failed, base_dir=prof_dir)
+
+            res = query_hardware_finder(hw, profiles_root=prof_dir)
+            by_id = {r["model_id"]: r for r in res["rows"]}
+            self.assertEqual(by_id["llama-3.3-70b"]["status"], "failed")
+            self.assertEqual(by_id["llama-3.3-70b"]["evidence_source"], "Matching hardware (origin unverified)")
+            self.assertEqual(by_id["qwen2.5-coder-7b"]["evidence_source"], "Estimate (unmeasured)")
+
+            # Custom machine query (8 GB VRAM) must report estimates cleanly
+            custom = query_hardware_finder(hw, vram_gb=8.0, ram_gb=16.0, profiles_root=prof_dir)
+            self.assertTrue(custom["target_hardware"]["custom_query"])
+
+    def test_calibrate_and_eval_helpers(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            prof_dir = Path(td) / "profiles"
+            eval_dir = Path(td) / "evals"
+            cfg = BenchConfig(models_dir=td)
+            eng = BenchEngine(hardware=_mock_hw(vram=16.0, ram_avail=32.0), config=cfg)
+            try:
+                profile, saved = calibrate_model(eng, "qwen2.5-coder-7b", profiles_root=prof_dir)
+                self.assertEqual(profile.status, "passed")
+                self.assertTrue(saved.is_file())
+                self.assertGreater(profile.warm_tok_per_sec or 0.0, 0.0)
+
+                code = extract_python_file("```python\ndef calculate_total(items):\n    return 0.0\n```")
+                self.assertIsNotNone(code)
+                rep, eval_file = run_coding_eval(eng, "qwen2.5-coder-7b", max_turns=1, evals_root=eval_dir)
+                self.assertTrue(eval_file.is_file())
+                self.assertFalse(rep["baseline_passed"])
+            finally:
+                eng.stop()
+
+
+if __name__ == "__main__":
+    unittest.main()

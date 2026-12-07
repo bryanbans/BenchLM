@@ -1,0 +1,825 @@
+"""Command-line interface for BenchLM."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from benchlm import __version__
+from benchlm.bench import build_redacted_diagnostics, run_benchmark
+from benchlm.calibrate import calibrate_model
+from benchlm.downloader import check_disk_space, download_file, hf_resolve_url, model_artifacts
+from benchlm.engine import BenchEngine, build_integration_snippets
+from benchlm.cases import (
+    digest,
+    export_bundle,
+    get_case,
+    import_bundle,
+    read_records,
+    save_case,
+    summarize_case_comparison,
+)
+from benchlm.eval_coding import (
+    TASKS_BY_ID,
+    classify_coding_report,
+    dry_run_personal_coding_case,
+    is_coding_report,
+    list_eval_reports,
+    recommend_coding_setup,
+    run_coding_eval,
+    run_personal_coding_case,
+    summarize_coding_comparison,
+)
+from benchlm.storage import benchlm_home
+from benchlm.eval_vision import TIMES, run_vision_eval
+from benchlm.finder import query_hardware_finder
+from benchlm.gguf import inspect_gguf
+from benchlm.hardware import detect_hardware
+from benchlm.manifest import recommend_for_hardware
+from benchlm.models import load_catalog, model_from_gguf
+from benchlm.planner import plan_execution
+from benchlm.setup_engine import bootstrap_llama_server
+from benchlm.storage import load_config
+from benchlm.verify_tools import verify_external_coding_workflows
+
+
+def _cmd_hardware(_args: argparse.Namespace) -> int:
+    cfg = load_config()
+    hw = detect_hardware(cfg.models_dir)
+    print("BenchLM Hardware Profile")
+    print("=" * 48)
+    print(f"OS:           {hw.os_name}")
+    print(f"CPU:          {hw.cpu_name} ({hw.cpu_cores} cores)")
+    print(f"System RAM:   {hw.ram_available_gb:.1f} GB available / {hw.ram_total_gb:.1f} GB total")
+    if hw.gpus:
+        for g in hw.gpus:
+            print(f"GPU [{g.index}]:      {g.name} — {g.vram_free_gb:.1f}/{g.vram_total_gb:.1f} GB VRAM ({g.backend})")
+    else:
+        print(f"GPU:          {hw.gpu_name}")
+    print(f"SSD Free:     {hw.disk_free_gb:.1f} GB ({hw.disk_path})")
+    print(f"Models Dir:   {cfg.models_dir}")
+    print(f"llama-server: {hw.llama_server_path or 'Not found (run `benchlm setup`; Demo Mode active)'}")
+    return 0
+
+
+def _cmd_setup(args: argparse.Namespace) -> int:
+    print("Resolving matching official llama.cpp release for this machine...")
+    try:
+        res = bootstrap_llama_server(backend_override=args.backend, dry_run=args.dry_run)
+    except Exception as exc:
+        print(f"Setup failed: {exc}", file=sys.stderr)
+        return 1
+    asset = res["asset"]
+    print(f"Release:  {asset['tag']}")
+    print(f"Asset:    {asset['asset_name']} ({asset['size_mb']} MB, backend={asset['backend']})")
+    if res["dry_run"]:
+        print(f"Dry run — would install to: {res['dest_dir']}")
+        print(f"URL: {asset['download_url']}")
+        return 0
+    print(f"Installed: {res['llama_server_path']}")
+    if res.get("version_output"):
+        print(f"Verified:  {res['version_output']}")
+    return 0
+
+
+def _cmd_list(args: argparse.Namespace) -> int:
+    eng = BenchEngine()
+    hw = eng.hardware
+    models = eng.all_models(args.capability)
+    print(f"BenchLM Models (matched to {hw.gpu_vram_gb:.1f}GB VRAM / {hw.ram_total_gb:.1f}GB RAM)")
+    print("-" * 102)
+    print(f"{'MODEL ID':<28} {'CAPS':<18} {'SIZE':>7}  {'LOCAL':<6} {'FIT':<25} {'SPEED'}")
+    print("-" * 102)
+    for m in models:
+        plan = plan_execution(m, hw, context_length=args.context, kv_quant=args.kv_quant)
+        caps = ",".join(m.capabilities)
+        local_flag = "yes" if m.local_path else "no"
+        print(
+            f"{m.id:<28} {caps:<18} {m.size_gb:>5.1f}GB  "
+            f"{local_flag:<6} {plan.fit_label:<25} {plan.estimated_speed}"
+        )
+    return 0
+
+
+def _cmd_inspect(args: argparse.Namespace) -> int:
+    try:
+        info = inspect_gguf(args.gguf_path)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    hw = detect_hardware()
+    spec = model_from_gguf(info)
+    plan = plan_execution(spec, hw, context_length=args.context, kv_quant=args.kv_quant)
+
+    print(f"GGUF Inspection: {info.filename}")
+    print("=" * 56)
+    print(f"Name:         {info.name}")
+    print(f"Architecture: {info.architecture} (GGUF v{info.version}, {info.tensor_count} tensors)")
+    print(f"Quantization: {info.quantization} | Size: {info.size_gb:.2f} GB")
+    print(f"Layers:       {info.layers} | Heads: {info.head_count} (KV: {info.head_count_kv}) | Native Ctx: {info.context_length}")
+    print(f"Tiered Plan:  {plan.fit_label} ({plan.estimated_speed})")
+    print(f"  -> GPU:     {plan.vram_allocated_gb:.2f} GB ({plan.gpu_layers}/{plan.total_layers} layers)")
+    print(f"  -> RAM:     {plan.ram_allocated_gb:.2f} GB")
+    print(f"  -> SSD:     {plan.ssd_mmap_gb:.2f} GB")
+    return 0
+
+
+def _cmd_plan(args: argparse.Namespace) -> int:
+    eng = BenchEngine()
+    try:
+        model = eng.resolve_model(args.model_id)
+    except ValueError as exc:
+        print(f"Error: {exc}. Run `benchlm list` to see available models.", file=sys.stderr)
+        return 1
+    plan = plan_execution(model, eng.hardware, context_length=args.context, kv_quant=args.kv_quant, reserve_gb=args.reserve_gb)
+    print(f"Execution Plan: {model.name} ({model.quantization})")
+    print("=" * 60)
+    print(f"Mode:             {plan.fit_label}")
+    print(f"Estimated Speed:  {plan.estimated_speed}")
+    print(f"Context / KV:     {plan.recommended_context} tokens / {plan.kv_quant} (FlashAttn={'on' if plan.flash_attn else 'off'})")
+    print(f"Total Required:   {plan.total_required_gb:.2f} GB (weights {model.size_gb:.1f} GB + KV {plan.kv_cache_gb:.2f} GB)")
+    print(f"  -> GPU VRAM:    {plan.vram_allocated_gb:.2f} GB ({plan.gpu_layers}/{plan.total_layers} layers)")
+    print(f"  -> System RAM:  {plan.ram_allocated_gb:.2f} GB")
+    print(f"  -> SSD mmap:    {plan.ssd_mmap_gb:.2f} GB (mmap={'on' if plan.use_mmap else 'off'})")
+    print(f"Notes:            {plan.notes}")
+    print("\nEquivalent llama-server command:")
+    print("  " + " ".join(plan.llama_server_args))
+    return 0
+
+
+def _cmd_pull(args: argparse.Namespace) -> int:
+    eng = BenchEngine()
+    try:
+        model = eng.resolve_model(args.model_id)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    if model.hf_repo == "local":
+        print("Model is already local.")
+        return 0
+
+    models_dir = Path(eng.config.models_dir)
+    needed_gb = round(model.size_gb + model.scratch_gb, 2)
+    ok_space, free_gb = check_disk_space(models_dir, needed_gb)
+    if not ok_space:
+        print(f"Error: Need {needed_gb:.1f} GB free in {models_dir}, only {free_gb:.1f} GB available.", file=sys.stderr)
+        return 1
+
+    artifacts = model_artifacts(model)
+    print(f"Downloading {model.name} ({len(artifacts)} artifact(s), ~{model.size_gb} GB)")
+    for fname, sha in artifacts:
+        dest = models_dir / fname
+        url = hf_resolve_url(model.hf_repo, fname)
+        print(f"  -> {fname}")
+
+        def _prog(done: int, total: int, spd: float, eta: float | None) -> None:
+            if total > 0:
+                pct = (done / total) * 100.0
+                eta_str = f"{eta:.0f}s" if eta is not None else "?"
+                print(
+                    f"\r     {done / (1024**3):.2f}/{total / (1024**3):.2f} GB "
+                    f"({pct:5.1f}%) • {spd:.1f} MB/s • ETA {eta_str}   ",
+                    end="",
+                    flush=True,
+                )
+
+        try:
+            download_file(url, dest, on_progress=_prog, expected_sha256=sha)
+            print("\n     Done.")
+        except Exception as exc:
+            print(f"\nDownload failed for {fname}: {exc}", file=sys.stderr)
+            return 1
+    return 0
+
+
+def _cmd_rm(args: argparse.Namespace) -> int:
+    eng = BenchEngine()
+    try:
+        model = eng.resolve_model(args.model_id)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    res = eng.downloads.delete_model_files(model)
+    if not res["deleted_files"]:
+        print(f"No downloaded files found for {model.id}.")
+        return 0
+    print(f"Deleted {', '.join(res['deleted_files'])} ({res['freed_gb']} GB freed).")
+    return 0
+
+
+def _cmd_connect(args: argparse.Namespace) -> int:
+    snippets = build_integration_snippets(port=args.port, model_id=args.model)
+    print(f"BenchLM Coding Tool Integrations (http://127.0.0.1:{args.port}/v1)")
+    print("=" * 64)
+    for tool_name, snippet in snippets.items():
+        print(f"\n[{tool_name}]")
+        print(snippet)
+
+    if args.check:
+        print("\nRunning live external coding-client verification suite (OpenAI + Anthropic + SSE cancel + load)...")
+        try:
+            rep = verify_external_coding_workflows(
+                root_url=f"http://127.0.0.1:{args.port}",
+                model_id=args.model,
+            )
+            for c in rep["checks"]:
+                mark = "PASS" if c["passed"] else "FAIL"
+                print(f"  [{mark}] {c['name']} ({c['elapsed_ms']} ms) -> {json.dumps({k: v for k, v in c.items() if k not in ('name', 'passed', 'elapsed_ms')})}")
+            if not rep["all_passed"]:
+                return 1
+        except urllib.error.URLError as exc:
+            print(f"FAILED: {exc} (is `benchlm run` active on port {args.port}?)", file=sys.stderr)
+            return 1
+    return 0
+
+
+def _cmd_chat(args: argparse.Namespace) -> int:
+    engine = BenchEngine()
+    status = engine.launch(args.model_id, gguf_path=args.gguf)
+    print(f"BenchLM Chat — {status['active_model']['name']} [{status['backend_mode']}]")
+    print("Type 'exit' or Ctrl+C to quit.\n")
+    history: list[dict[str, str]] = []
+    try:
+        while True:
+            prompt = input("you> ").strip()
+            if not prompt or prompt.lower() in {"exit", "quit"}:
+                break
+            history.append({"role": "user", "content": prompt})
+            print("\nbenchlm> ", end="", flush=True)
+            full_reply = []
+            for raw in engine.stream_chat_completions({"model": args.model_id, "messages": history, "stream": True}):
+                line = raw.decode("utf-8", errors="ignore").strip()
+                if not line.startswith("data:") or line == "data: [DONE]":
+                    continue
+                try:
+                    obj = json.loads(line[5:].strip())
+                    piece = obj["choices"][0]["delta"].get("content", "")
+                    if piece:
+                        print(piece, end="", flush=True)
+                        full_reply.append(piece)
+                except (ValueError, KeyError, IndexError):
+                    pass
+            print("\n")
+            history.append({"role": "assistant", "content": "".join(full_reply)})
+    except (KeyboardInterrupt, EOFError):
+        print("\nBye!")
+    finally:
+        engine.stop()
+    return 0
+
+
+def _cmd_recommend(args: argparse.Namespace) -> int:
+    cfg = load_config()
+    hw = detect_hardware(cfg.models_dir)
+    rec = recommend_for_hardware(hw, workload=args.workload, kv_quant=args.kv_quant)
+    if args.json:
+        print(json.dumps(rec.to_dict(), indent=2))
+        return 0
+    print(f"BenchLM First-Run Recommendation ({rec.workload} • manifest v{rec.schema_version})")
+    print("=" * 64)
+    print(f"Model:          {rec.model['name']} ({rec.model['id']})")
+    print(f"Support Tier:   {rec.support_tier} ({hw.gpu_backend})")
+    print(f"Fit Mode:       {rec.plan['fit_label']} ({rec.plan['estimated_speed']})")
+    print(f"Context / KV:   {rec.plan['recommended_context']} tokens / {rec.plan['kv_quant']}")
+    print(f"Memory Split:   GPU {rec.plan['vram_allocated_gb']} GB | RAM {rec.plan['ram_allocated_gb']} GB | SSD {rec.plan['ssd_mmap_gb']} GB")
+    print(f"Disk Needed:    {rec.total_disk_needed_gb} GB ({rec.download_gb} GB download + {rec.scratch_gb} GB scratch)")
+    print(f"Why:            {rec.rationale}")
+    return 0
+
+
+def _cmd_bench(args: argparse.Namespace) -> int:
+    eng = BenchEngine()
+    try:
+        result = run_benchmark(eng, model_id=args.model_id)
+    finally:
+        eng.stop()
+    if args.json:
+        print(json.dumps(result, indent=2))
+        return 0
+    print(f"BenchLM Local Benchmark — {result['model']['name']} [{result['backend_mode']}]")
+    print("=" * 64)
+    for r in result["runs"]:
+        print(
+            f"  {r['workload']:<16} TTFT: {r['ttft_ms']:>6.1f} ms | "
+            f"Total: {r['total_ms']:>7.1f} ms | ~{r['approx_tok_per_sec']:.1f} tok/s"
+        )
+    return 0
+
+
+def _cmd_finder(args: argparse.Namespace) -> int:
+    cfg = load_config()
+    hw = detect_hardware(cfg.models_dir)
+    res = query_hardware_finder(
+        hw,
+        vram_gb=args.vram,
+        ram_gb=args.ram,
+        workload=args.workload,
+        context_length=args.context,
+        kv_quant=args.kv_quant,
+    )
+    if args.json:
+        print(json.dumps(res, indent=2))
+        return 0
+    thw = res["target_hardware"]
+    print(f"BenchLM Hardware Finder — {thw['gpu_name']} ({thw['gpu_vram_gb']} GB VRAM / {thw['ram_total_gb']} GB RAM)")
+    print("=" * 108)
+    print(f"{'MODEL':<24} {'SIZE':>6}  {'FIT':<22} {'EVIDENCE':<22} {'SPEED / TTFT'}")
+    print("-" * 108)
+    for r in res["rows"]:
+        m = r["measured"]
+        if m and r["status"] == "passed":
+            perf = f"{m['warm_tok_per_sec']} tok/s | TTFT {m['warm_ttft_ms']}ms | Peak {m['peak_vram_gb'] or '?'}GB"
+        elif r["status"] == "failed":
+            perf = f"FAILED ({(m or {}).get('failure_reason', 'Insufficient resources')[:36]})"
+        else:
+            perf = f"{r['estimated_speed']} (est)"
+        print(f"{r['model_id']:<24} {r['download_gb']:>5.1f}G  {r['fit_label']:<22} {r['evidence_source']:<22} {perf}")
+    return 0
+
+
+def _cmd_calibrate(args: argparse.Namespace) -> int:
+    eng = BenchEngine(upstream_port=args.upstream_port)
+    try:
+        profile, saved_path = calibrate_model(
+            eng,
+            model_id=args.model_id,
+            context_length=args.context,
+            kv_quant=args.kv_quant,
+        )
+    finally:
+        eng.stop()
+    if args.json:
+        print(json.dumps(profile.to_dict(), indent=2))
+        return 0 if profile.status == "passed" else 1
+
+    print(f"BenchLM Calibration — {profile.model_name} [{profile.backend_mode}] -> {profile.status.upper()}")
+    print("=" * 68)
+    print(f"Hardware:        {profile.gpu_name} ({profile.gpu_vram_gb} GB VRAM / {profile.ram_total_gb} GB RAM)")
+    print(f"Config:          ctx={profile.context_length} | kv={profile.kv_quant} | ngl={profile.gpu_layers}/{profile.total_layers}")
+    if profile.moe_offload_pattern:
+        print(f"MoE Offload:     -ot {profile.moe_offload_pattern}")
+    if profile.status == "passed":
+        print(f"Cold Start:      {profile.cold_start_ms} ms")
+        print(f"Cold Turn:       TTFT {profile.cold_ttft_ms} ms | {profile.cold_tok_per_sec} tok/s")
+        print(f"Warm Prefix:     TTFT {profile.warm_ttft_ms} ms | {profile.warm_tok_per_sec} tok/s")
+        print(f"Peak VRAM / RAM: {profile.peak_vram_gb} GB VRAM / {profile.peak_ram_gb} GB RAM")
+    else:
+        print(f"Failure:         {profile.failure_reason}")
+        print(f"Adjustment:      {profile.recommended_adjustment}")
+    print(f"Saved Profile:   {saved_path}")
+    return 0 if profile.status == "passed" else 1
+
+
+def _cmd_case(args):
+    try:
+        if args.action == "list":
+            print("night-signals-v1/saturday  [vision]   Festival / Saturday")
+            print("night-signals-v1/matinee   [vision]   Festival / Matinee")
+            for case in read_records(benchlm_home() / "cases"):
+                kind_tag = (
+                    "[coding]"
+                    if case.get("kind") == "coding"
+                    else ("[vision]" if any(s["kind"] == "image" for s in case.get("sources", [])) else "[document]")
+                )
+                print(f"{digest(case)}  {kind_tag:<10} {case['name']}")
+        elif args.action == "create-coding":
+            files = args.file or []
+            readonly = args.readonly_file or []
+            starter_files = []
+            for fp in [*files, *readonly]:
+                if not fp.is_file():
+                    raise ValueError(f"Starter file not found: {fp}")
+                starter_files.append({"name": fp.name, "content": fp.read_text(encoding="utf-8-sig")})
+            readonly_names = {fp.name.casefold() for fp in readonly}
+            editable = args.editable or ([fp.name for fp in files[:4]] or ["solution.py"])
+            if any(name.strip().casefold() in readonly_names for name in editable):
+                raise ValueError("A read-only starter cannot also be editable. Specify an editable filename.")
+            draft = {
+                "kind": "coding",
+                "name": args.name,
+                "prompt": args.prompt,
+                "editable_files": editable,
+                "starter_files": starter_files,
+                "assertions": args.check,
+            }
+            if args.dry_run:
+                result = dry_run_personal_coding_case(draft)
+                if result["status"] != "completed":
+                    raise ValueError(result["detail"])
+                for label, passed in result["checks"].items():
+                    print(f"{'PASS' if passed else 'FAIL'}  {label}", file=sys.stderr)
+                if result["detail"] and not result["passed"]:
+                    print(result["detail"], file=sys.stderr)
+            print(save_case(draft))
+        elif args.action == "import":
+            if args.file.stat().st_size > 48 * 1024 * 1024:
+                raise ValueError("Case bundle too large.")
+            print(json.dumps(import_bundle(json.loads(args.file.read_text(encoding="utf-8-sig")))))
+        elif args.action == "export":
+            bundle = export_bundle(args.case_id, list_eval_reports(), args.include_sources)
+            with args.file.open("x", encoding="utf-8") as output:
+                json.dump(bundle, output, indent=2)
+            print(args.file)
+        else:
+            builtin = args.case_id in ["night-signals-v1/" + v for v in TIMES]
+            case = None if builtin else get_case(args.case_id)
+            is_coding = bool(case and case.get("kind") == "coding")
+            engine = BenchEngine(upstream_port=args.upstream_port)
+            try:
+                passed = True
+                run_reports = []
+                for model in args.models:
+                    if is_coding:
+                        report, path = run_personal_coding_case(
+                            engine,
+                            model,
+                            personal_case=case,
+                            reserve_gb=args.reserve_gb,
+                        )
+                    else:
+                        report, path = run_vision_eval(
+                            engine,
+                            model,
+                            args.case_id.split("/")[-1] if builtin else "personal",
+                            personal_case=case,
+                            reserve_gb=args.reserve_gb,
+                        )
+                    checks = report.get("checks") or {}
+                    hits = sum(1 for v in checks.values() if v)
+                    print(
+                        f"{model} | {'PASSED' if report['passed'] else 'FAILED'} ({hits}/{len(checks)} checks) | "
+                        f"{report.get('total_elapsed_ms')} ms | {_fmt_vram(report.get('peak_vram_gb'))} peak | {path}"
+                    )
+                    if report.get("error"):
+                        print(f"  -> {report['error']}")
+                    run_reports.append(report)
+                    passed = passed and report["passed"]
+                if len(run_reports) >= 2:
+                    comp = summarize_case_comparison(run_reports[0], run_reports[1])
+                    if comp:
+                        print(f"\nComparison: {comp['headline']}")
+                return 0 if passed else 1
+            finally:
+                engine.stop()
+    except (OSError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    return 0
+
+
+def _cmd_eval_vision(args):
+    engine = BenchEngine(upstream_port=args.upstream_port)
+    try:
+        report, path = run_vision_eval(engine, args.model_id, args.variant, reserve_gb=args.reserve_gb)
+    finally:
+        engine.stop()
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(f"{args.model_id} | {'PASSED' if report['passed'] else 'FAILED'} | {sum(report['checks'].values())}/7 checks")
+        print(f"Total {report['total_elapsed_ms']} ms | Sampled peak VRAM {report['peak_vram_gb']} GiB")
+        if report.get("error"):
+            print(report["error"])
+        print(f"Report: {path}")
+    return 0 if report["passed"] else 1
+
+
+def _fmt_vram(val: float | None) -> str:
+    return f"{val:.2f} GiB" if isinstance(val, (int, float)) else "unmeasured"
+
+
+def _print_coding_report(report: dict, saved_path: Path | None = None) -> None:
+    meta = classify_coding_report(report)
+    status_str = str(report.get("status") or ("passed" if report.get("passed") else "failed")).upper()
+    print(
+        f"BenchLM Coding Benchmark — {report['model_name']} [{report['backend_mode']}] -> {status_str} "
+        f"({meta['tasks_passed']}/{meta['tasks_total']})"
+    )
+    print("=" * 78)
+    print(f"Suite / Scope:   {meta['label']}")
+    iso = report.get("isolation") or {}
+    if iso:
+        iso_tag = "verified" if iso.get("verified") else "UNAVAILABLE"
+        print(f"Isolation:       {iso.get('mechanism', 'unknown')} ({iso_tag})")
+    settings = report.get("settings") or {}
+    if settings:
+        res_s = f" | reserve={settings.get('reserve_gb', 0)} GiB" if settings.get("reserve_gb") else ""
+        print(
+            f"Settings:        ctx={settings.get('context_length')} | kv={settings.get('kv_quant')}{res_s} "
+            f"| max_turns={settings.get('max_turns', 2)}"
+        )
+    print(f"Model Load:      {report.get('setup_ms')} ms")
+    print(f"Total Wall Time: {report.get('total_elapsed_ms')} ms")
+    ttg = report.get("total_time_to_green_ms") or report.get("time_to_pass_ms")
+    print(f"Time to Green:   {f'{ttg} ms' if ttg is not None else 'did not pass'} (total attempts: {report.get('turns_used', 0)})")
+    reserve_note = ""
+    if settings.get("reserve_gb"):
+        rm = report.get("reserve_met")
+        reserve_note = f" (headroom target: {'met' if rm else 'below target' if rm is False else 'unmeasured'})"
+    print(f"Sampled Peak:    {_fmt_vram(report.get('peak_vram_gb'))} VRAM{reserve_note}")
+
+    for t in report.get("tasks", []):
+        t_mark = "PASS" if t.get("passed") else t.get("status", "FAIL").upper()
+        print(
+            f"  [{t_mark}] {t['task_id']} (v{t.get('task_version', '2.0.0')}) — "
+            f"{t.get('checks_passed', 0)}/{t.get('checks_total', 0)} checks | "
+            f"{t.get('attempts', 0)} attempt(s) | {t.get('elapsed_ms', 0)} ms"
+        )
+        print(f"         {t.get('diagnostic', '')}")
+    if saved_path:
+        print(f"Saved Report:    {saved_path}")
+
+
+def _cmd_eval_coding(args: argparse.Namespace) -> int:
+    if args.history:
+        reports = [r for r in list_eval_reports() if is_coding_report(r)]
+        if args.json:
+            print(json.dumps(reports, indent=2))
+            return 0
+        if not reports:
+            print("No coding benchmark reports recorded yet.")
+            return 0
+        print("BenchLM Saved Coding Benchmark History")
+        print("=" * 96)
+        for r in reports[:20]:
+            meta = classify_coding_report(r)
+            verdict = "PASS" if r.get("passed") else str(r.get("status") or "FAIL").upper()
+            el_s = f"{(r.get('total_elapsed_ms') or 0) / 1000.0:.2f}s" if r.get("total_elapsed_ms") is not None else "—"
+            print(
+                f"{r.get('recorded_at_utc', ''):<21} {verdict:<6} "
+                f"{meta['tasks_passed']}/{meta['tasks_total']}  {str(r.get('model_id')):<22} "
+                f"{el_s:>7}  {_fmt_vram(r.get('peak_vram_gb')):<12}  {meta['label']}"
+            )
+        rec = recommend_coding_setup(reports)
+        if rec:
+            print("-" * 96)
+            print(
+                f"Scoped setup reuse ({rec['suite_id']} v{rec['suite_version']}): "
+                f"{rec['model_id']} ({rec['count']} passing run(s), median {rec['peak_vram_gb']:.2f} GiB peak VRAM, "
+                f"median {rec['total_elapsed_ms'] / 1000.0:.2f} s)"
+            )
+        return 0
+
+    models_to_run = [args.model_id]
+    if args.compare and args.compare != args.model_id:
+        models_to_run.append(args.compare)
+
+    eng = BenchEngine(upstream_port=args.upstream_port)
+    results: list[tuple[dict, Path]] = []
+    try:
+        for mid in models_to_run:
+            rep, saved_path = run_coding_eval(
+                eng,
+                model_id=mid,
+                context_length=args.context,
+                kv_quant=args.kv_quant,
+                reserve_gb=args.reserve_gb,
+                max_turns=args.max_turns,
+                task_id=None if args.task == "all" else args.task,
+            )
+            results.append((rep, saved_path))
+    finally:
+        eng.stop()
+
+    comparison = None
+    if len(results) == 2 and results[0][0].get("mode") == "suite" and results[1][0].get("mode") == "suite":
+        comparison = summarize_coding_comparison(results[0][0], results[1][0])
+
+    if args.json:
+        if len(results) == 1:
+            print(json.dumps(results[0][0], indent=2))
+        else:
+            print(
+                json.dumps(
+                    {
+                        "runs": [r for r, _ in results],
+                        "comparison": comparison,
+                    },
+                    indent=2,
+                )
+            )
+        return 0 if all(r.get("passed") for r, _ in results) else 1
+
+    for idx, (rep, saved_path) in enumerate(results):
+        if idx > 0:
+            print()
+        _print_coding_report(rep, saved_path)
+
+    if comparison:
+        print("\nSuite Comparison Summary")
+        print("-" * 78)
+        print(comparison["headline"])
+
+    return 0 if all(r.get("passed") for r, _ in results) else 1
+
+
+def _cmd_diagnostics(args: argparse.Namespace) -> int:
+    eng = BenchEngine()
+    bundle = build_redacted_diagnostics(eng)
+    req = urllib.request.Request(f"http://127.0.0.1:{args.port}/api/activity/summary")
+    if eng.config.api_key.strip():
+        req.add_header("Authorization", f"Bearer {eng.config.api_key.strip()}")
+    try:
+        with urllib.request.urlopen(req, timeout=1) as response:
+            summary = json.load(response)
+        bundle["api_activity"] = {**summary, "source": "running_server"}
+    except (OSError, ValueError, TypeError):
+        bundle["api_activity"]["source"] = "offline"
+    text = json.dumps(bundle, indent=2)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"Wrote redacted diagnostics bundle to {args.out}")
+    else:
+        print(text)
+    return 0
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    from benchlm.server import serve_benchlm
+
+    return serve_benchlm(
+        model_id=args.model_id,
+        host=args.host,
+        port=args.port,
+        gguf_path=args.gguf,
+        mmproj_path=args.mmproj,
+        context_length=args.context,
+        kv_quant=args.kv_quant,
+        reserve_gb=args.reserve_gb,
+        open_ui=not args.no_browser,
+        app_mode=args.app,
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    default_id = load_catalog()[0].id
+    parser = argparse.ArgumentParser(
+        prog="benchlm",
+        description="BenchLM — Local AI workbench for chat, coding, and image analysis across GPU, RAM, and SSD.",
+    )
+    parser.add_argument("--version", action="version", version=f"benchlm {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_hw = sub.add_parser("hardware", help="Inspect local GPU(s), RAM, CPU, and SSD resources")
+    p_hw.set_defaults(func=_cmd_hardware)
+
+    p_setup = sub.add_parser("setup", help="Download and verify official llama-server binary for your GPU")
+    p_setup.add_argument("--backend", choices=["auto", "cuda", "vulkan", "metal", "cpu"], default="auto")
+    p_setup.add_argument("--dry-run", action="store_true", help="Preview matching release without downloading")
+    p_setup.set_defaults(func=_cmd_setup)
+
+    p_list = sub.add_parser("list", help="List catalog + local GGUF models with fit ratings")
+    p_list.add_argument("--capability", choices=["all", "chat", "coding", "vision"], default="all")
+    p_list.add_argument("--context", type=int, default=8192)
+    p_list.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_list.set_defaults(func=_cmd_list)
+
+    p_ins = sub.add_parser("inspect", help="Parse a local .gguf header and show its tiered memory plan")
+    p_ins.add_argument("gguf_path", help="Path to a local .gguf file")
+    p_ins.add_argument("--context", type=int, default=8192)
+    p_ins.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_ins.set_defaults(func=_cmd_inspect)
+
+    p_plan = sub.add_parser("plan", help="Show tiered GPU/RAM/SSD execution plan for a model or .gguf")
+    p_plan.add_argument("model_id", help="Model ID from `benchlm list` or path to a .gguf file")
+    p_plan.add_argument("--context", type=int, default=8192)
+    p_plan.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_plan.add_argument("--reserve-gb", type=float, default=0, help="Target free GPU memory in GiB")
+    p_plan.set_defaults(func=_cmd_plan)
+
+    p_pull = sub.add_parser("pull", help="Download a catalog GGUF model (and vision mmproj) from Hugging Face")
+    p_pull.add_argument("model_id", help="Model ID from `benchlm list`")
+    p_pull.set_defaults(func=_cmd_pull)
+
+    p_rm = sub.add_parser("rm", help="Delete downloaded GGUF weights (and vision mmproj / partial files) for a model")
+    p_rm.add_argument("model_id", help="Model ID from `benchlm list`")
+    p_rm.set_defaults(func=_cmd_rm)
+
+    p_run = sub.add_parser("run", help="Launch BenchLM Desktop UI and OpenAI/Anthropic local APIs")
+    p_run.add_argument("model_id", nargs="?", default=default_id)
+    p_run.add_argument("--host", default="127.0.0.1")
+    p_run.add_argument("--port", type=int, default=4141)
+    p_run.add_argument("--gguf", default=None, help="Path to a local .gguf model file")
+    p_run.add_argument("--mmproj", default=None, help="Path to a vision .gguf projector file")
+    p_run.add_argument("--context", type=int, default=None, help="Target context window")
+    p_run.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default=None)
+    p_run.add_argument("--app", action="store_true", help="Open in chromeless desktop app window (Edge/Chrome)")
+    p_run.add_argument("--no-browser", action="store_true", help="Do not auto-open the UI")
+    p_run.add_argument("--reserve-gb", type=float, default=0, help="Target free GPU memory in GiB")
+    p_run.set_defaults(func=_cmd_run)
+
+    p_connect = sub.add_parser("connect", help="Print setup snippets for coding tools (and optionally test)")
+    p_connect.add_argument("--port", type=int, default=4141)
+    p_connect.add_argument("--model", default=default_id)
+    p_connect.add_argument("--check", action="store_true", help="Send live chat + tool-call probes")
+    p_connect.set_defaults(func=_cmd_connect)
+
+    p_chat = sub.add_parser("chat", help="Start a streaming interactive terminal chat")
+    p_chat.add_argument("model_id", nargs="?", default=default_id)
+    p_chat.add_argument("--gguf", default=None)
+    p_chat.set_defaults(func=_cmd_chat)
+
+    p_rec = sub.add_parser("recommend", help="Get one authoritative model + context recommendation for this machine")
+    p_rec.add_argument("--workload", choices=["coding", "chat", "vision"], default="coding")
+    p_rec.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_rec.add_argument("--json", action="store_true", help="Output JSON")
+    p_rec.set_defaults(func=_cmd_recommend)
+
+    p_bench = sub.add_parser("bench", help="Run a reproducible local benchmark (cold + warm follow-up)")
+    p_bench.add_argument("model_id", nargs="?", default=None)
+    p_bench.add_argument("--json", action="store_true", help="Output versioned JSON report")
+    p_bench.set_defaults(func=_cmd_bench)
+
+    p_diag = sub.add_parser("diagnostics", help="Export a credential-redacted diagnostics bundle")
+    p_diag.add_argument("--out", default=None, help="Optional file path to save JSON")
+    p_diag.add_argument("--port", type=int, default=4141, help="Loopback port of the running BenchLM server")
+    p_diag.set_defaults(func=_cmd_diagnostics)
+
+    p_find = sub.add_parser("finder", help="Hardware Finder: compare measured profiles and estimates for any PC")
+    p_find.add_argument("--vram", type=float, default=None, help="Override GPU VRAM in GB to simulate another machine")
+    p_find.add_argument("--ram", type=float, default=None, help="Override system RAM in GB")
+    p_find.add_argument("--workload", choices=["all", "coding", "chat", "vision"], default="all")
+    p_find.add_argument("--context", type=int, default=8192)
+    p_find.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_find.add_argument("--json", action="store_true")
+    p_find.set_defaults(func=_cmd_finder)
+
+    p_cal = sub.add_parser("calibrate", help="Measure real load time, TTFT, tok/s, and peak VRAM and save a Launch Profile")
+    p_cal.add_argument("model_id", nargs="?", default=default_id)
+    p_cal.add_argument("--context", type=int, default=8192)
+    p_cal.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_cal.add_argument("--upstream-port", type=int, default=4148)
+    p_cal.add_argument("--json", action="store_true")
+    p_cal.set_defaults(func=_cmd_calibrate)
+
+    p_eval = sub.add_parser("eval-coding", help="Run the reproducible multi-task local coding benchmark suite")
+    p_eval.add_argument("model_id", nargs="?", default=default_id)
+    p_eval.add_argument("--compare", default=None, help="Optional second installed model ID to compare on the same suite")
+    p_eval.add_argument(
+        "--task",
+        choices=["all", *TASKS_BY_ID.keys()],
+        default="all",
+        help="Run the full 3-task v2 suite ('all') or one specific task ID",
+    )
+    p_eval.add_argument("--max-turns", type=int, default=2, help="Maximum attempts per task (1-4)")
+    p_eval.add_argument("--reserve-gb", type=float, default=0, help="Target free GPU memory in GiB")
+    p_eval.add_argument("--context", type=int, default=8192)
+    p_eval.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_eval.add_argument("--history", action="store_true", help="List saved coding benchmark reports without running inference")
+    p_eval.add_argument("--upstream-port", type=int, default=4149)
+    p_eval.add_argument("--json", action="store_true")
+    p_eval.set_defaults(func=_cmd_eval_coding)
+
+    vision = sub.add_parser("eval-vision", help="Replay a grounded festival schedule case")
+    vision.add_argument("model_id", nargs="?", default="qwen2.5-vl-7b")
+    vision.add_argument("--variant", choices=TIMES, default="saturday")
+    vision.add_argument("--upstream-port", type=int, default=4153)
+    vision.add_argument("--json", action="store_true")
+    vision.add_argument("--reserve-gb", type=float, default=0, help="Target free GPU memory in GiB")
+    vision.set_defaults(func=_cmd_eval_vision)
+
+    case_cmd = sub.add_parser("case", help="Create, replay, and exchange versioned local Q&A, vision, and coding cases")
+    case_cmd.set_defaults(func=_cmd_case)
+    actions = case_cmd.add_subparsers(dest="action", required=True)
+    actions.add_parser("list")
+    cc = actions.add_parser("create-coding", help="Create a personal coding case verified inside the isolated sandbox")
+    cc.add_argument("--name", required=True, help="Short descriptive name for the coding case")
+    cc.add_argument("--prompt", required=True, help="Coding task prompt sent to the model")
+    cc.add_argument("--check", action="append", required=True, help="Python check expression or 'raises ValueError: ...' (repeatable)")
+    cc.add_argument("--file", type=Path, action="append", help="Optional starter/readonly .py file(s)")
+    cc.add_argument("--readonly-file", type=Path, action="append", help="Add a read-only caller or helper (repeatable)")
+    cc.add_argument("--dry-run", action="store_true", help="Grade starter files in the sandbox before saving")
+    cc.add_argument("--editable", action="append", help="Target editable .py filename(s) (defaults to starter filenames or solution.py)")
+    imp = actions.add_parser("import")
+    imp.add_argument("file", type=Path)
+    exp = actions.add_parser("export")
+    exp.add_argument("case_id")
+    exp.add_argument("file", type=Path)
+    exp.add_argument("--include-sources", action="store_true")
+    replay = actions.add_parser("run")
+    replay.add_argument("case_id")
+    replay.add_argument("models", nargs="+")
+    replay.add_argument("--reserve-gb", type=float, default=0)
+    replay.add_argument("--upstream-port", type=int, default=4153)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream_name in ("stdout", "stderr"):
+        stream = getattr(sys, stream_name, None)
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

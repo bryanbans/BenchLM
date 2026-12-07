@@ -1,0 +1,15 @@
+"""Standalone terminal CLI entrypoint for PyInstaller (`benchlm-cli.exe` / `benchlm`)."""
+
+from __future__ import annotations
+
+import sys
+
+if len(sys.argv) >= 2 and sys.argv[1] == "--sandbox-worker":
+    from benchlm.sandbox import sandbox_worker_main
+
+    raise SystemExit(sandbox_worker_main(sys.argv[2:]))
+
+from benchlm.cli import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())

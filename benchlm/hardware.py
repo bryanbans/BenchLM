@@ -1,0 +1,271 @@
+"""Hardware detection for multi-GPU VRAM, system RAM, CPU, SSD storage, and inference binaries."""
+
+from __future__ import annotations
+
+import ctypes
+import functools
+import os
+import platform
+import shutil
+import subprocess
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from benchlm.storage import bin_dir
+
+
+@dataclass
+class GPUDevice:
+    index: int
+    name: str
+    vram_total_gb: float
+    vram_free_gb: float
+    backend: str  # "cuda", "metal", "rocm", "vulkan", "cpu"
+    vram_used_gb: float = 0.0
+    utilization_pct: int | None = None
+
+
+@dataclass
+class HardwareProfile:
+    os_name: str
+    cpu_name: str
+    cpu_cores: int
+    ram_total_gb: float
+    ram_available_gb: float
+    gpu_name: str
+    gpu_vram_gb: float
+    gpu_backend: str
+    disk_free_gb: float
+    disk_path: str
+    llama_server_path: str | None
+    gpus: list[GPUDevice] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        data = asdict(self)
+        data["gpus"] = [asdict(g) for g in self.gpus]
+        vram_free = round(sum(g.vram_free_gb for g in self.gpus), 2) if self.gpus else 0.0
+        vram_used = (
+            round(sum(g.vram_used_gb if g.vram_used_gb > 0 else max(0.0, g.vram_total_gb - g.vram_free_gb) for g in self.gpus), 2)
+            if self.gpus
+            else 0.0
+        )
+        utils = [g.utilization_pct for g in self.gpus if g.utilization_pct is not None]
+        data["gpu_vram_free_gb"] = vram_free
+        data["gpu_vram_used_gb"] = vram_used
+        data["gpu_utilization_pct"] = max(utils) if utils else None
+        data["ram_used_gb"] = round(max(0.0, self.ram_total_gb - self.ram_available_gb), 1)
+        return data
+
+
+def _run_quiet(cmd: list[str], timeout: float = 3.0) -> str | None:
+    try:
+        res = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            return res.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+def _detect_ram_gb() -> tuple[float, float]:
+    system = platform.system()
+    if system == "Windows":
+        class MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong),
+                ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong),
+                ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong),
+                ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong),
+                ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+
+        stat = MEMORYSTATUSEX()
+        stat.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+            total = stat.ullTotalPhys / (1024**3)
+            avail = stat.ullAvailPhys / (1024**3)
+            return round(total, 1), round(avail, 1)
+
+    elif system == "Linux":
+        meminfo = Path("/proc/meminfo")
+        if meminfo.exists():
+            data: dict[str, int] = {}
+            for line in meminfo.read_text(encoding="utf-8", errors="ignore").splitlines():
+                parts = line.split()
+                if len(parts) >= 2 and parts[1].isdigit():
+                    data[parts[0].rstrip(":")] = int(parts[1])
+            total = data.get("MemTotal", 0) / (1024**2)
+            avail = data.get("MemAvailable", data.get("MemFree", 0)) / (1024**2)
+            if total > 0:
+                return round(total, 1), round(avail, 1)
+
+    elif system == "Darwin":
+        out = _run_quiet(["sysctl", "-n", "hw.memsize"])
+        if out and out.isdigit():
+            total = int(out) / (1024**3)
+            return round(total, 1), round(total * 0.7, 1)
+
+    return 16.0, 10.0
+
+
+def _detect_gpus() -> list[GPUDevice]:
+    devices: list[GPUDevice] = []
+
+    # 1. NVIDIA via nvidia-smi (supports multi-GPU + live used/free VRAM + GPU utilization)
+    nv = _run_quiet(
+        [
+            "nvidia-smi",
+            "--query-gpu=index,name,memory.total,memory.free,memory.used,utilization.gpu",
+            "--format=csv,noheader,nounits",
+        ]
+    )
+    if nv:
+        for line in nv.splitlines():
+            parts = [p.strip() for p in line.split(",")]
+            if len(parts) >= 4:
+                try:
+                    idx = int(parts[0])
+                    name = parts[1]
+                    total_gb = round(float(parts[2]) / 1024.0, 2)
+                    free_gb = round(float(parts[3]) / 1024.0, 2)
+                    used_gb = round(float(parts[4]) / 1024.0, 2) if len(parts) >= 5 else round(max(0.0, total_gb - free_gb), 2)
+                    util_pct = int(float(parts[5])) if len(parts) >= 6 and parts[5].replace(".", "", 1).isdigit() else None
+                    devices.append(GPUDevice(idx, name, round(total_gb, 1), round(free_gb, 2), "cuda", used_gb, util_pct))
+                except ValueError:
+                    pass
+        if devices:
+            return devices
+
+    # 2. Apple Silicon unified memory
+    if platform.system() == "Darwin" and platform.machine() == "arm64":
+        total_ram, avail_ram = _detect_ram_gb()
+        unified = round(total_ram * 0.75, 1)
+        return [GPUDevice(0, "Apple Silicon (Metal Unified)", unified, round(avail_ram * 0.75, 1), "metal")]
+
+    # 3. Windows CIM fallback (AMD / Intel / discrete GPUs, cached once per session)
+    if platform.system() == "Windows":
+        cim_gpus = list(_detect_windows_cim_gpus())
+        if cim_gpus:
+            return cim_gpus
+
+    return []
+
+
+@functools.lru_cache(maxsize=1)
+def _detect_windows_cim_gpus() -> tuple[GPUDevice, ...]:
+    ps_cmd = (
+        "Get-CimInstance Win32_VideoController | "
+        "Select-Object Name, AdapterRAM | "
+        "ForEach-Object { \"$($_.Name)|$($_.AdapterRAM)\" }"
+    )
+    out = _run_quiet(["powershell", "-NoProfile", "-Command", ps_cmd], timeout=5.0)
+    found: list[GPUDevice] = []
+    if out:
+        idx = 0
+        for line in out.splitlines():
+            if "|" not in line:
+                continue
+            name, raw_ram = line.split("|", 1)
+            name = name.strip()
+            try:
+                ram_gb = round(int(raw_ram.strip()) / (1024**3), 1)
+            except ValueError:
+                ram_gb = 0.0
+            if ram_gb > 0:
+                backend = "cuda" if "nvidia" in name.lower() else "vulkan"
+                found.append(GPUDevice(idx, name, ram_gb, round(ram_gb * 0.85, 1), backend))
+                idx += 1
+    return tuple(found)
+
+
+def _find_llama_server() -> str | None:
+    local_bin = bin_dir()
+    for candidate in ("llama-server.exe", "llama-server"):
+        p = local_bin / candidate
+        if p.is_file():
+            return str(p)
+    return shutil.which("llama-server") or shutil.which("llama-server.exe")
+
+
+@functools.lru_cache(maxsize=1)
+def _detect_cpu_name() -> str:
+    if platform.system() == "Windows":
+        out = _run_quiet(
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                "(Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name)",
+            ],
+            timeout=4.0,
+        )
+        if out:
+            return out.strip()
+    return platform.processor() or platform.machine() or "Unknown CPU"
+
+
+def detect_hardware(storage_path: str | Path | None = None) -> HardwareProfile:
+    """Inspect local CPU, RAM, GPU(s), SSD free space, and llama-server availability."""
+    target_path = Path(storage_path) if storage_path else Path.home()
+    try:
+        disk_usage = shutil.disk_usage(target_path)
+        disk_free_gb = round(disk_usage.free / (1024**3), 1)
+    except OSError:
+        disk_free_gb = 0.0
+
+    ram_total, ram_avail = _detect_ram_gb()
+    gpus = _detect_gpus()
+    if gpus:
+        total_vram = round(sum(g.vram_total_gb for g in gpus), 1)
+        gpu_name = gpus[0].name if len(gpus) == 1 else f"{len(gpus)}x {gpus[0].name}"
+        gpu_backend = gpus[0].backend
+    else:
+        total_vram = 0.0
+        gpu_name = "No dedicated GPU detected (CPU mode)"
+        gpu_backend = "cpu"
+
+    return HardwareProfile(
+        os_name=f"{platform.system()} {platform.release()}",
+        cpu_name=_detect_cpu_name(),
+        cpu_cores=os.cpu_count() or 4,
+        ram_total_gb=ram_total,
+        ram_available_gb=ram_avail,
+        gpu_name=gpu_name,
+        gpu_vram_gb=total_vram,
+        gpu_backend=gpu_backend,
+        disk_free_gb=disk_free_gb,
+        disk_path=str(target_path),
+        llama_server_path=_find_llama_server(),
+        gpus=gpus,
+    )
+
+
+def sample_nvidia_vram_gib(metric: str) -> float | None:
+    """Sample one NVIDIA VRAM metric across detected devices."""
+    try:
+        res = subprocess.run(
+            ["nvidia-smi", f"--query-gpu=memory.{metric}", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=2.0,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            vals = [float(line.strip()) for line in res.stdout.strip().splitlines() if line.strip()]
+            if vals:
+                return round(sum(vals) / 1024.0, 2)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return None

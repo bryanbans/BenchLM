@@ -1,0 +1,4073 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-workspace="basic">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BenchLM</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <style>
+    /* ==========================================================================
+       BenchLM Design System — Studio Light (default) & Obsidian Dark
+       Principle: Effortless for everyday PC users, deep & transparent for power users.
+       ========================================================================== */
+    :root, [data-theme="light"] {
+      --bg-sidebar: #fbfcfd;
+      --bg-canvas: #ffffff;
+      --bg-subtle: #f4f6f9;
+      --bg-card: #ffffff;
+      --bg-hover: #eef1f6;
+      --bg-active: #eaf2ff;
+      --bg-popover: #ffffff;
+      --bg-code: #0f141c;
+      --bg-code-hdr: #18202c;
+      --bg-inline-code: #f1f4f8;
+      --bg-user-msg: #f2f4f8;
+      --border: #e6e9ef;
+      --border-strong: #d4dae3;
+      --text: #111827;
+      --text-secondary: #374151;
+      --muted: #6b7280;
+      --muted-2: #657183;
+      --on-accent: #ffffff;
+      --accent: #245fbd;
+      --accent-hover: #194d9d;
+      --accent-soft: rgba(36, 95, 189, 0.11);
+      --accent-border: rgba(36, 95, 189, 0.28);
+      --accent-text: #1d54a5;
+      --gpu: #3277d7;
+      --ram: #8461c6;
+      --ssd: #f59e0b;
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.08);
+      --danger-border: rgba(220, 38, 38, 0.25);
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 28px rgba(15, 23, 42, 0.09);
+      --shadow-composer: 0 2px 12px rgba(15, 23, 42, 0.05);
+    }
+
+    [data-theme="dark"] {
+      --bg-sidebar: #0c0d10;
+      --bg-canvas: #121317;
+      --bg-subtle: #191b21;
+      --bg-card: #171920;
+      --bg-hover: #20232c;
+      --bg-active: rgba(96, 165, 250, 0.14);
+      --bg-popover: #181a21;
+      --bg-code: #0a0c10;
+      --bg-code-hdr: #13161e;
+      --bg-inline-code: #212530;
+      --bg-user-msg: #232630;
+      --border: #232630;
+      --border-strong: #303543;
+      --text: #f1f3f7;
+      --text-secondary: #d2d7e2;
+      --muted: #8b93a5;
+      --muted-2: #919bad;
+      --on-accent: #101b2e;
+      --accent: #60a5fa;
+      --accent-hover: #85baff;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --accent-border: rgba(96, 165, 250, 0.34);
+      --accent-text: #93c5fd;
+      --gpu: #60a5fa;
+      --ram: #b69aef;
+      --ssd: #fbbf24;
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.12);
+      --danger-border: rgba(239, 68, 68, 0.32);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 12px 34px rgba(0, 0, 0, 0.55);
+      --shadow-composer: 0 4px 18px rgba(0, 0, 0, 0.28);
+    }
+
+    * { box-sizing: border-box; }
+    :root {color-scheme: light; accent-color:var(--accent)}
+    [data-theme="dark"] {color-scheme:dark}
+    :where(button, a, input, select, textarea, summary):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {scroll-behavior:auto!important; transition-duration:0s!important}
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-canvas);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea { font-family: inherit; }
+    .hidden { display: none !important; }
+
+    /* ==========================================================================
+       1. Left Sidebar (GrokBot Chat List + Aperture Blue Action + Bottom Dock)
+       ========================================================================== */
+    aside.sidebar {
+      width: 268px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      transition: margin-left 0.2s ease;
+    }
+    aside.sidebar.collapsed {
+      margin-left: -268px;
+    }
+
+    .sidebar-top {
+      padding: 14px 14px 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand-id {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .brand-id img {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      flex-shrink: 0;
+    }
+    .brand-wordmark {
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand-wordmark span {
+      color: var(--accent);
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .icon-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+    }
+
+    .new-chat-btn {
+      width: 100%;
+      background: var(--accent);
+      color: var(--on-accent);
+      border: none;
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      box-shadow: var(--shadow-sm);
+      transition: background 0.15s, transform 0.08s;
+    }
+    .new-chat-btn:hover { background: var(--accent-hover); }
+    .new-chat-btn:active { transform: scale(0.99); }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-box svg {
+      position: absolute;
+      left: 9px;
+      color: var(--muted-2);
+      pointer-events: none;
+    }
+    .search-box input {
+      width: 100%;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6.5px 10px 6.5px 29px;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .search-box input:focus { border-color: var(--accent); }
+    .search-box input::placeholder { color: var(--muted-2); }
+
+    /* Conversation List (GrokBot rich rows: Title + Time + 1-line snippet) */
+    .section-caption {
+      padding: 4px 16px 4px 16px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted-2);
+      letter-spacing: 0.02em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chat-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 2px 10px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .chat-item {
+      padding: 8px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      position: relative;
+      transition: background 0.12s;
+    }
+    .chat-item:hover { background: var(--bg-hover); }
+    .chat-item.active {
+      background: var(--bg-subtle);
+      box-shadow: inset 0 0 0 1px var(--border);
+    }
+    .chat-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .chat-item-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .chat-item-time {
+      font-size: 10.5px;
+      color: var(--muted-2);
+      flex-shrink: 0;
+    }
+    .chat-item-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding-right: 18px;
+    }
+    .chat-del-btn {
+      position: absolute;
+      right: 7px;
+      bottom: 6px;
+      opacity: 0;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 13px;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .chat-item:hover .chat-del-btn { opacity: 1; }
+    .chat-del-btn:hover { color: var(--danger); background: var(--danger-soft); }
+
+    /* Sidebar Bottom Dock (GrokBot Floating Menu Card + Active Model Card) */
+    .sidebar-dock {
+      padding: 10px 12px 12px 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--bg-sidebar);
+    }
+
+    /* Compact Download Queue inside Sidebar Dock */
+    .dl-queue {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 126px;
+      overflow-y: auto;
+    }
+    .dl-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      box-shadow: var(--shadow-sm);
+    }
+    .dl-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+    }
+    .dl-card-title {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dl-mini-actions { display: inline-flex; gap: 4px; flex-shrink: 0; }
+    .dl-mini-btn {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      border-radius: 5px;
+      padding: 1.5px 6px;
+      font-size: 10.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .dl-mini-btn:hover { background: var(--bg-hover); color: var(--text); }
+    .dl-mini-btn.danger:hover { color: var(--danger); border-color: var(--danger-border); }
+    .dl-bar {
+      height: 4px;
+      border-radius: 999px;
+      background: var(--bg-hover);
+      overflow: hidden;
+    }
+    .dl-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+
+    /* Active Model Status Pill (Screenshot 1 bottom-left card) */
+    .active-model-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .active-model-card:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
+    .model-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      flex-shrink: 0;
+      color: var(--text-secondary);
+    }
+    .live-dot {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted-2);
+      border: 2px solid var(--bg-subtle);
+    }
+    .live-dot.ready { background: var(--gpu); }
+    .live-dot.loading { background: var(--ram); }
+    .live-dot.demo { background: var(--ssd); }
+    .live-dot.error { background: var(--danger); }
+
+    .active-model-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .active-model-name {
+      font-size: 12px;
+      font-weight: 650;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .active-model-sub {
+      font-size: 11px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* GrokBot-inspired Rounded Menu Card (Usage/Headroom + Clean Nav Links) */
+    .nav-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      box-shadow: var(--shadow-sm);
+    }
+    .headroom-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 2px;
+    }
+    .headroom-row:hover { background: var(--bg-hover); }
+    .headroom-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 500;
+    }
+    .headroom-val {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .nav-link {
+      background: transparent;
+      border: none;
+      width: 100%;
+      padding: 6.5px 8px;
+      border-radius: 7px;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      transition: background 0.12s, color 0.12s;
+    }
+    .nav-link-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .nav-link svg { color: var(--muted); flex-shrink: 0; }
+    .nav-link:hover { background: var(--bg-hover); color: var(--text); }
+    .nav-link.active {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+    .nav-link.active svg { color: var(--accent); }
+
+    /* ==========================================================================
+       2. Main Workspace Area (Top Header + Center Canvas + Right Split Preview)
+       ========================================================================== */
+    main.app-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: var(--bg-canvas);
+    }
+
+    header.topbar {
+      height: 50px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      background: var(--bg-canvas);
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .view-title {
+      font-size: 13.5px;
+      font-weight: 650;
+      color: var(--text);
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Inline Header Pill Selectors (Screenshot 1: Model Pill + Power Tuning Pill) */
+    .pill-wrap {
+      position: relative;
+    }
+    .header-pill {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 550;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .header-pill:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
+    .header-pill.muted-pill {
+      background: transparent;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .popover {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      background: var(--bg-popover);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      box-shadow: var(--shadow-md);
+      z-index: 60;
+      padding: 6px;
+    }
+    .popover.right-aligned {
+      left: auto;
+      right: 0;
+    }
+
+    /* Quick Model Switcher Dropdown */
+    .model-dropdown {
+      width: 340px;
+      max-height: 380px;
+      overflow-y: auto;
+    }
+    .model-dd-item {
+      width:100%; border:0; background:transparent; color:var(--text); text-align:left;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .model-dd-item:hover, .model-dd-item.selected {
+      background: var(--bg-hover);
+    }
+    .model-dd-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .model-dd-sub {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Power-User Tuning Popover */
+    .tune-popover {
+      width: 310px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .tune-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .tune-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .tune-popover select, .tune-popover input[type="text"], .tune-popover textarea {
+      width: 100%;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+    .tune-popover select:focus, .tune-popover input[type="text"]:focus, .tune-popover textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #workspaceMode {font-family:inherit;font-weight:600;font-size:12px;min-height:30px;border-radius:8px;border:1px solid var(--accent-border);background:var(--bg-active);color:var(--accent-text);padding:3px 6px;cursor:pointer}
+    [data-workspace="basic"] :is(#advancedNav,#nav-finder,.headroom-row,#topbarVramPill,#previewToggleBtn,#exportActions button:first-child,#tunePopover > :not(.wizard-actions)) {display:none!important}
+    [data-workspace="basic"] #tunePopover {width:max-content;max-width:calc(100vw - 20px)}
+    #modelPillWrap,#headerModelLabel,.topbar-left {min-width:0}
+    #headerModelLabel {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #modelPillWrap > button {max-width:100%}
+    .topbar-right {flex-shrink:0}
+    @media(max-width:640px){#modelPillWrap{max-width:clamp(66px,24vw,140px)}#tunePopover{position:fixed;top:50px;left:auto;right:8px}}
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 6.5px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .badge.accent {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border-color: var(--accent-border);
+    }
+    .badge.amber {
+      background: rgba(245, 158, 11, 0.13);
+      color: #b45309;
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+    [data-theme="dark"] .badge.amber { color: #fcd34d; }
+    .badge.danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: var(--danger-border);
+    }
+
+    /* Split Content Container */
+    .main-split {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+    }
+    .center-pane {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ==========================================================================
+       3. Chat Canvas & Messages (Clean Editorial Style + Artifact Cards)
+       ========================================================================== */
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 24px 12px 24px;
+      display: flex;
+      flex-direction: column;
+    }
+    .chat-scroll.drag-over {
+      outline: 2px dashed var(--accent);
+      outline-offset: -12px;
+    }
+
+    .chat-thread {
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Friendly Empty State with Clickable Starter Cards */
+    .welcome-hero {
+      margin: auto;
+      width: 100%;
+      max-width: 680px;
+      padding: 20px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+    }
+    .welcome-logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
+      box-shadow: var(--shadow-sm);
+    }
+    .welcome-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    .welcome-sub {
+      font-size: 13.5px;
+      color: var(--muted);
+      max-width: 480px;
+      line-height: 1.5;
+      margin: 0;
+    }
+    .welcome-title { font-size: clamp(22px, 4vw, 32px); }
+    .setup-card {
+      display: flex; width: 100%; align-items: center; justify-content: space-between;
+      gap: 14px; text-align: left; padding: 14px; border: 1px solid var(--border-strong);
+      border-radius: 11px; background: var(--bg-card); flex-wrap: wrap;
+    }
+    .setup-card > div {flex: 1 1 230px; min-width: 0}
+    .setup-card h2 {font-size: 14px; margin: 0}
+    .setup-card p {font-size: 12.5px; color: var(--muted); margin: 4px 0 0; line-height: 1.45}
+    
+    .advanced-nav summary {font-size: 12px; color: var(--text-secondary); cursor: pointer; padding: 9px 10px}
+    .advanced-nav[open] > summary {font-weight: 650}
+    .starter-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+      text-align: left;
+    }
+    @media (max-width: 640px) {
+      .starter-grid { grid-template-columns: 1fr; }
+      .tune-toggle-label { display: none; }
+    }
+    .starter-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 14px;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .starter-card:hover {
+      border-color: var(--accent-border);
+      background: var(--bg-subtle);
+      transform: translateY(-1px);
+    }
+    .starter-card-title {
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--text);
+    }
+    .starter-card-desc {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    /* Messages */
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .msg-row.user {
+      align-items: flex-end;
+    }
+    .msg-user-bubble {
+      max-width: 82%;
+      background: var(--bg-user-msg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 15px;
+      border-radius: 16px;
+      border-bottom-right-radius: 5px;
+      font-size: 14px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg-user-bubble img, .msg-asst-body img {
+      max-width: 280px;
+      border-radius: 9px;
+      display: block;
+      margin-bottom: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .msg-asst-body {
+      width: 100%;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.65;
+      word-break: break-word;
+    }
+    .msg-asst-body p {
+      margin: 0 0 10px 0;
+      white-space: pre-wrap;
+    }
+    .msg-asst-body p:last-child { margin-bottom: 0; }
+    .msg-asst-body code.inline {
+      background: var(--bg-inline-code);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+    }
+
+    .code-wrap {
+      margin: 10px 0;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--bg-code);
+    }
+    .code-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 12px;
+      background: var(--bg-code-hdr);
+      color: #9ca3af;
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+    .code-hdr-btn {
+      background: #252f3f;
+      border: 1px solid #364356;
+      color: #e2e8f0;
+      border-radius: 5px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .code-hdr-btn:hover { background: #313e52; color: #ffffff; }
+    pre {
+      margin: 0;
+      padding: 12px 14px;
+      background: var(--bg-code);
+      color: #e5e7eb;
+      font-size: 12.5px;
+      line-height: 1.5;
+      overflow-x: auto;
+      font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+    }
+    .code-wrap pre {
+      max-height: 360px;
+      overflow: auto;
+    }
+
+    /* Screenshot 1 Inspired Crisp File / Artifact Card */
+    .artifact-card {
+      margin-top: 10px;
+      padding: 11px 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .artifact-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .artifact-ext {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 5px 8px;
+      border-radius: 7px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      letter-spacing: 0.03em;
+    }
+
+    .msg-footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .msg-action-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 5px;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .msg-action-btn:hover { background: var(--bg-hover); color: var(--text); }
+
+    /* ==========================================================================
+       4. Floating Rounded Composer + GrokBot-Style Alert Banner
+       ========================================================================== */
+    .composer-region {
+      width: 100%;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 6px 20px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* GrokBot-inspired Dismissible Action Banner */
+    .notice-banner {
+      background: var(--bg-card);
+      border: 1px solid var(--danger-border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .notice-banner.info {
+      border-color: var(--accent-border);
+    }
+    .notice-text {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+    .notice-text strong { color: var(--text); }
+
+    .composer-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 10px 12px 8px 14px;
+      box-shadow: var(--shadow-composer);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.15s;
+    }
+    .composer-card:focus-within {
+      border-color: var(--accent);
+    }
+
+    .attached-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .att-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .att-chip button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 0;
+      font-size: 13px;
+      line-height: 1;
+    }
+    .att-chip button:hover { color: var(--danger); }
+
+    .composer-card textarea {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+      resize: none;
+      min-height: 28px;
+      max-height: 160px;
+      outline: none;
+      padding: 2px 0;
+    }
+    .composer-card textarea::placeholder { color: var(--muted-2); }
+
+    .composer-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .composer-tools-left, .composer-tools-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tool-pill-select {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 11.5px;
+      font-weight: 500;
+      outline: none;
+      cursor: pointer;
+    }
+    .tool-pill-select:hover { border-color: var(--border-strong); color: var(--text); }
+
+    .send-pill-btn {
+      background: var(--accent);
+      color: var(--on-accent);
+      border: none;
+      border-radius: 8px;
+      padding: 6px 13px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+    .send-pill-btn:hover { background: var(--accent-hover); }
+    .send-pill-btn.stop {
+      background: var(--danger);
+    }
+
+    /* ==========================================================================
+       5. Right Live Artifact Preview Split Pane (Screenshot 1)
+       ========================================================================== */
+    aside.preview-pane {
+      width: 47%;
+      min-width: 340px;
+      border-left: 1px solid var(--border);
+      background: #0d1117;
+      display: flex;
+      flex-direction: column;
+    }
+    aside.preview-pane.expanded {
+      width: 68%;
+    }
+    .preview-topbar {
+      height: 50px;
+      padding: 0 12px;
+      background: var(--bg-canvas);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .preview-tab-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .preview-frame {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: #ffffff;
+    }
+
+    /* ==========================================================================
+       6. Dedicated Full Views: Models, Hardware Finder, Monitor, Developer API
+       ========================================================================== */
+    .page-view {
+      flex: 1;
+      overflow-y: auto;
+      padding: 26px 30px;
+    }
+    .page-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .page-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0 0 4px 0;
+      letter-spacing: -0.015em;
+    }
+    .page-desc {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: var(--bg-hover); }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+    }
+    .btn.primary:hover { background: var(--accent-hover); }
+    .btn.danger-outline:hover {
+      color: var(--danger);
+      border-color: var(--danger-border);
+      background: var(--danger-soft);
+    }
+
+    /* Models Catalog Cards */
+    .models-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .model-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .model-card.active-card {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent-border);
+    }
+    .tier-bar {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+      display: flex;
+    }
+    .tier-gpu { background: var(--gpu); }
+    .tier-ram { background: var(--ram); }
+    .tier-ssd { background: var(--ssd); }
+
+    /* Monitor Telemetry Cards */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+    }
+    .stat-card {
+      min-width: 0;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: var(--shadow-sm);
+    }
+    .stat-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    .stat-value {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .stat-meter {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+    }
+    .stat-meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    /* Hardware Finder Table */
+    .filter-strip {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+    }
+    .filter-strip input, .filter-strip select {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 6px 9px;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      overflow: hidden;
+    }
+    .data-table th {
+      text-align: left;
+      padding: 10px 12px;
+      background: var(--bg-subtle);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border);
+    }
+    .data-table td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .data-table tr:last-child td { border-bottom: none; }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 36px;
+      height: 20px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: var(--border-strong);
+      border-radius: 999px;
+      transition: 0.2s;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .switch input:checked + .slider { background: var(--accent); }
+    .switch input:checked + .slider::before { transform: translateX(16px); }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+   [hidden] {display:none!important}
+    .festival-start {font:inherit;text-align:left;color:inherit}
+    .festival-start span {display:block}
+    #sourceNotice:not(:empty), #visionNote:not(:empty) {padding:8px 10px;color:var(--accent-text);font-size:13px}
+    #exportActions {display:flex;gap:12px;justify-content:flex-end;padding:3px 10px}
+    #exportActions button,.source-link {border:0;background:none;color:var(--accent-text);cursor:pointer;font:inherit;text-decoration:underline;text-underline-offset:3px}
+    #exportActions button {font-size:12px}
+    #sourceDialog {width:min(640px,92vw);max-height:85vh;background:var(--bg-card);color:var(--text);border:1px solid var(--border);border-radius:15px;padding:24px}
+    #sourceDialog::backdrop {background:#10151c88}
+    .source-header,.vision-tools,.source-nav {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    #sourceHeading {margin:5px 0;overflow-wrap:anywhere}
+    #sourceBody {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;max-height:55vh;overflow:auto;margin:18px 0;padding:16px;background:var(--bg-subtle);border-radius:8px}
+    #sourceBody img {max-width:100%;height:auto}
+    .source-nav {justify-content:flex-end}
+    #visionHistory details {padding:8px 0;border-top:1px solid var(--border)}
+    #visionHistory summary {cursor:pointer}
+    #visionHistory {font-size:13px;margin-top:10px}
+    @media(max-width:760px) {
+      aside.sidebar {position:fixed;z-index:40;left:0;top:0;box-shadow:var(--shadow-md)}
+      aside.sidebar.collapsed {margin-left:0;transform:translateX(-110%);box-shadow:none;pointer-events:none}
+      .topbar .view-title,#topbarVramPill,#composerRuntimeHint {display:none}
+      .page-view {padding:16px 14px}.page-inner {padding:0}.topbar-left,.topbar-right {gap:4px}
+      header.topbar {padding:0 8px;gap:4px}.page-header {flex-wrap:wrap}
+      .composer-region {padding:6px}.composer-toolbar {flex-wrap:wrap}
+      .preview-pane {position:fixed;inset:50px 0 0;width:100%!important;z-index:24}
+    }
+    #caseDialog {background:var(--bg-card);color:var(--text);border:1px solid var(--border);border-radius:14px;width:min(560px,94vw);padding:24px}
+    #caseDialog {width:min(680px, calc(100vw - 28px)); max-height:calc(100dvh - 28px); overflow:auto}
+    #codingCaseFields {width:100%; min-width:0; display:grid; gap:10px; border:1px solid var(--border); border-radius:12px; padding:12px}
+    #codingCaseFields.dragging {outline:2px solid var(--accent-text)}
+    #caseFileRows {display:grid; gap:8px}
+    .case-file-row {padding:8px; border:1px solid var(--border); border-radius:8px; display:grid; gap:8px}
+    .case-file-fields {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) auto; gap:8px; align-items:end}
+    .case-file-fields label {min-width:0}
+    .case-file-row details summary {cursor:pointer; color:var(--accent-text)}
+    .case-file-row textarea {margin-top:6px; font:12px Consolas, monospace}
+    .case-file-actions, .activity-heading {display:flex; align-items:center; flex-wrap:wrap; gap:8px}
+    .activity-heading {justify-content:space-between}
+    .activity-heading h3 {margin:0}
+    .api-activity {padding:16px; border:1px solid var(--border); border-radius:12px; background:var(--bg-card); display:grid; gap:12px; min-width:0}
+    .api-activity p {margin:0; color:var(--muted); font-size:12.5px}
+    #activityMetrics {font-variant-numeric:tabular-nums; font-size:13px; font-weight:650}
+    .activity-rows {display:grid; gap:6px; max-height:370px; overflow:auto; min-width:0}
+    .activity-row {border-top:1px solid var(--border); padding:8px 0; overflow-wrap:anywhere; font-size:12.5px}
+    .activity-row summary {cursor:pointer; font-weight:600}
+    .activity-row p {margin:6px 0 0 16px}
+    @media (max-width:520px) {
+      #caseDialog {padding:14px}
+      .case-file-fields {grid-template-columns:minmax(0,1fr) auto}
+      .case-file-fields label:first-child {grid-column:1/-1}
+    }
+    .setup-dialog {background:var(--bg-card);color:var(--text);border:1px solid var(--border-strong);border-radius:16px;padding:24px;width:min(510px,calc(100vw - 28px));max-height:90dvh;overflow:auto}
+    .setup-dialog::backdrop {background:#10151c99}
+    .setup-dialog h2 {margin:8px 0;font-size:24px}
+    .setup-dialog p {line-height:1.5;color:var(--text-secondary)}
+    .setup-dialog small {color:var(--accent-text);font-weight:650}
+    .wizard-actions {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:14px}
+    #caseDialog::backdrop {background:#10151c88}
+    .case-form,.case-actions {display:flex;flex-wrap:wrap;gap:12px;margin:12px 0;align-items:end}
+    .case-form label {display:grid;gap:5px;font-size:13px;color:var(--text-secondary);min-width:0;flex:1 1 150px}
+    .case-form select,.case-form input,.case-form textarea,.vision-tools select {width:100%;padding:7px;background:var(--bg-subtle);color:var(--text);border:1px solid var(--border);border-radius:6px}
+    #caseForm {display:grid}#caseForm label{display:grid}#caseForm h2{margin:0}
+    #caseNote,#caseBest,#caseRuns,#communityRuns,#caseSources,#caseError {font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+    #caseBest:not(:empty) {background:var(--accent-soft);padding:10px;border-radius:8px;margin:10px 0}
+    #caseRuns details,#communityRuns p {border-top:1px solid var(--border);padding:7px 0}
+    #caseRuns pre {white-space:pre-wrap;overflow-wrap:anywhere} #originalContent img {width:100%;height:auto;border:1px solid var(--border);margin:8px 0}
+    #sourceDialog {overflow:auto}#sourceBody mark {background:#ffdf8b;color:#272216}
+    #exportActions {flex-wrap:wrap}
+    @media(min-width:900px){#sourceDialog {margin:auto 20px auto auto;max-width:46vw}}
+    .board-region {position:relative;line-height:0}.board-region span {position:absolute;left:3%;top:54%;width:37%;height:21%;border:2px solid #ffda76;border-radius:5px}
+    .unresolved-source {color:var(--muted);font-size:.92em} #caseBest .btn {margin-top:6px}
+    .coding-sub {font-size:12.5px;color:var(--muted);margin:4px 0 0 0;line-height:1.45}
+    .coding-progress {background:var(--bg-subtle);border:1px solid var(--accent-border);border-radius:10px;padding:10px 12px;margin:10px 0;display:flex;flex-direction:column;gap:8px;font-size:12.5px}
+    .coding-compare-card {background:var(--bg-subtle);border:1px solid var(--border-strong);border-radius:10px;padding:12px 14px;margin:10px 0;display:flex;flex-direction:column;gap:10px}
+    .coding-compare-headline {font-size:13.5px;font-weight:650;color:var(--text);line-height:1.45}
+    .coding-compare-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+    .coding-compare-col {background:var(--bg-card);border:1px solid var(--border);border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+    .coding-best-box:not(:empty) {background:var(--accent-soft);border:1px solid var(--accent-border);padding:10px 12px;border-radius:9px;margin:10px 0;font-size:12.5px;line-height:1.55}
+    .coding-run-details {border-top:1px solid var(--border);padding:9px 0;font-size:12.5px}
+    .coding-run-details > summary {cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;list-style:none}
+    .coding-run-details > summary::-webkit-details-marker {display:none}
+    .coding-run-details > summary:focus-visible, .coding-task-details > summary:focus-visible {outline:2px solid var(--accent);outline-offset:3px;border-radius:5px}
+    .coding-run-body {margin-top:9px;padding-left:4px;display:flex;flex-direction:column;gap:8px}
+    .coding-task-details {background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 11px}
+    .coding-task-details.failed-task {border-color:var(--danger-border)}
+    .coding-task-details > summary {cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+    .coding-checks-wrap {display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+    .coding-evidence-sub {margin-top:6px;font-size:12px}
+    .coding-evidence-sub summary {cursor:pointer;color:var(--accent-text);font-weight:500}
+    .coding-evidence-sub pre {margin-top:5px;max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:7px;font-size:11.5px}
+  </style>
+</head>
+<body>
+  <!-- ========================================================================
+       LEFT SIDEBAR: Brand + New Chat + Search + Conversations + Bottom Dock
+       ======================================================================== -->
+  <aside class="sidebar" id="appSidebar">
+    <div class="sidebar-top">
+      <div class="brand-row">
+        <a href="#" class="brand-id" onclick="switchView('chat'); return false;">
+          <img src="/logo.svg" alt="BenchLM" />
+          <span class="brand-wordmark">Bench<span>LM</span></span>
+        </a>
+        <button class="icon-btn" title="Collapse sidebar" onclick="toggleSidebar()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+      </div>
+
+      <button class="new-chat-btn" onclick="newChatSession()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span>New chat</span>
+      </button>
+
+      <div class="search-box">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="chatSearchInput" type="text" placeholder="Search conversations…" oninput="renderChatSidebar()" />
+      </div>
+    </div>
+
+    <div class="section-caption">
+      <span>Conversations</span>
+      <span id="chatCountLabel"></span>
+    </div>
+
+    <div class="chat-list" id="chatSidebarList"></div>
+
+    <!-- Bottom Pinned Dock: Active Downloads + Active Model Card + Navigation -->
+    <div class="sidebar-dock">
+      <div id="downloadQueueWrap" class="dl-queue hidden"></div>
+
+      <div class="active-model-card" onclick="switchView('models')" title="Click to manage or switch local AI models">
+        <div class="model-avatar">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          <span id="sidebarLiveDot" class="live-dot"></span>
+        </div>
+        <div class="active-model-info">
+          <div class="active-model-name" id="sidebarModelName">Loading…</div>
+          <div class="active-model-sub" id="sidebarModelSub">Checking local hardware…</div>
+        </div>
+      </div>
+
+      <div class="nav-card">
+        <div class="headroom-row" onclick="switchView('monitor')" title="Open live GPU VRAM &amp; System RAM monitor">
+          <span class="headroom-left">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20v-6M6 20V10M18 20V4"/></svg>
+            <span>PC Memory</span>
+          </span>
+          <span class="headroom-val" id="sidebarHeadroomVal">— ›</span>
+        </div>
+
+        <button class="nav-link active" id="nav-chat" onclick="switchView('chat')">
+          <span class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Chat</span>
+          </span>
+        </button>
+
+        <button class="nav-link" id="nav-models" onclick="switchView('models')">
+          <span class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span>Models</span>
+          </span>
+          <span class="badge" id="localModelsCountBadge" style="font-size:10px;padding:1px 5px;">0 local</span>
+        </button>
+
+        <button class="nav-link" id="nav-finder" onclick="switchView('finder')">
+          <span class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+            <span>Hardware &amp; benchmarks</span>
+          </span>
+        </button>
+
+        <details id="advancedNav" class="advanced-nav">
+        <summary>Advanced</summary>
+        <button class="nav-link" id="nav-monitor" onclick="switchView('monitor')">
+          <span class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span>Monitor &amp; Logs</span>
+          </span>
+        </button>
+
+        <button class="nav-link" id="nav-connect" onclick="switchView('connect')">
+          <span class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <span>Coding tools &amp; API</span>
+          </span>
+        </button>
+        </details>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========================================================================
+       MAIN WORKSPACE: Top Header + Split Canvas (Views + Live Preview Pane)
+       ======================================================================== -->
+  <main class="app-main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="expandSidebarBtn" class="icon-btn hidden" title="Show sidebar" onclick="toggleSidebar()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+
+        <span class="view-title" id="headerTitle">New chat</span>
+
+        <!-- 1-Click Model Switcher Pill -->
+        <div class="pill-wrap" id="modelPillWrap">
+          <button type="button" class="header-pill" onclick="toggleBenchMenu('modelDropdown')">
+            <span id="headerStatusDot" style="width:7px;height:7px;border-radius:50%;background:var(--gpu);"></span>
+            <span id="headerModelLabel">Select model</span>
+            <span style="color:var(--muted);font-size:10px;">▾</span>
+          </button>
+          <div id="modelDropdown" class="popover model-dropdown hidden"></div>
+        </div>
+
+        <!-- Power-User Tuning Popover Pill (Progressive Disclosure!) -->
+        <div class="pill-wrap" id="tunePillWrap">
+          <button type="button" class="header-pill muted-pill" onclick="toggleBenchMenu('tunePopover')" id="tuneToggle" aria-label="Model settings" aria-controls="tunePopover" aria-expanded="false" title="Advanced model settings">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span class="tune-toggle-label">Model settings</span>
+          </button>
+
+          <div id="tunePopover" class="popover tune-popover hidden">
+            <div style="font-size:12.5px;font-weight:700;padding-bottom:6px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+              <span>Advanced model settings</span>
+              <span class="badge accent" id="tuneFitBadge">Auto Fit</span>
+            </div>
+
+            <div class="tune-row">
+              <div class="tune-label">
+                <span>Use GPU acceleration</span>
+                <label class="switch">
+                  <input id="gpuToggle" aria-label="Use GPU acceleration" type="checkbox" checked onchange="onTuningChanged()" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="tune-row">
+                <label class="tune-label" for="ctxSelect">Context Window</label>
+                <select id="ctxSelect" onchange="onTuningChanged()">
+                  <option value="4096">4K tokens</option>
+                  <option value="8192" selected>8K (Standard)</option>
+                  <option value="16384">16K (Long)</option>
+                  <option value="32768">32K (Max)</option>
+                </select>
+              </div>
+              <div class="tune-row">
+                <label class="tune-label" for="kvSelect">Cache precision</label>
+                <select id="kvSelect" onchange="onTuningChanged()">
+                  <option value="q8_0" selected>Q8_0 (Balanced)</option>
+                  <option value="q4_0">Q4_0 (Save VRAM)</option>
+                  <option value="f16">FP16 (Uncompressed)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="tune-row">
+              <div class="tune-label">
+                <span>Estimated memory split</span>
+                <span id="tuneSpeedLabel" style="font-weight:500;color:var(--muted);">—</span>
+              </div>
+              <div class="tier-bar">
+                <div id="barGpu" class="tier-gpu" style="width:0%"></div>
+                <div id="barRam" class="tier-ram" style="width:0%"></div>
+                <div id="barSsd" class="tier-ssd" style="width:0%"></div>
+              </div>
+              <div id="tuneSplitCaption" style="font-size:11px;color:var(--muted);">—</div>
+            </div>
+
+            <div class="tune-row">
+              <label class="tune-label" for="reserveInput">Leave GPU memory for other apps</label>
+              <select id="reserveInput" onchange="setReserve(this.value)"><option value="0">Automatic headroom</option><option value="2">2 GiB free</option><option value="4">4 GiB free</option><option value="8">8 GiB free</option><option value="12">12 GiB free</option></select>
+              <small id="reserveNote" role="status"></small>
+            </div><div class="tune-row">
+              <label class="tune-label" for="sysPrompt">System Instructions</label>
+              <textarea id="sysPrompt" rows="3">You are a helpful local assistant. Give clear, accurate answers and ask for clarification when needed.</textarea>
+            </div>
+
+            <div class="tune-row">
+              <label class="tune-label" for="ggufInput">Custom Local .gguf Path (Optional)</label>
+              <input id="ggufInput" type="text" placeholder="C:\path\to\custom-model.gguf" />
+            </div>
+
+            <div style="display:flex;gap:6px;padding-top:4px;">
+              <button class="btn primary" style="flex:1;justify-content:center;" id="applyLaunchBtn" onclick="launchSelected(); closeAllMenus();">Apply &amp; Restart</button>
+              <button class="btn" onclick="stopEngineUI()">Stop</button>
+            </div>
+            <div class="wizard-actions"><button class="btn" onclick="closeAllMenus(); openSetupWizard()">Setup guide</button>
+              <button class="btn" onclick="closeAllMenus(); byId('resetDialog').showModal()">Restore defaults…</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <select id="workspaceMode" aria-label="Workspace mode" title="Workspace mode" onchange="saveWorkspaceMode(this)">
+          <option value="basic">Basic</option><option value="advanced">Advanced</option>
+        </select>
+        <span class="badge" id="topbarVramPill" title="Real-time GPU VRAM and System RAM headroom" style="cursor:pointer;" onclick="switchView('monitor')">VRAM — · RAM —</span>
+
+        <button class="icon-btn" id="themeToggleBtn" title="Switch Light / Dark theme" onclick="toggleTheme()">
+          <svg id="themeIconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+
+        <button class="icon-btn" id="previewToggleBtn" title="Toggle Live HTML/SVG Preview Pane" onclick="togglePreviewPane()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="14" y1="3" x2="14" y2="21"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="main-split">
+      <div class="center-pane">
+        <!-- ==================================================================
+             VIEW 1: CHAT WORKSPACE (Simple, Clean, Drag-and-Drop Ready)
+             ================================================================== -->
+        <section id="view-chat" class="chat-scroll">
+          <div id="welcomeHero" class="welcome-hero">
+            <img src="/logo.svg" alt="BenchLM" class="welcome-logo" />
+            <h1 class="welcome-title">What would you like to do?</h1>
+            <p class="welcome-sub">Ask a question, work with a file, or write something new. BenchLM runs the model on this computer.</p>
+
+            <section id="localSetup" class="setup-card" aria-labelledby="setupTitle">
+              <div role="status"><h2 id="setupTitle">Checking local setup…</h2><p id="setupDetail"></p></div>
+              <button class="btn primary hidden" id="setupNext" type="button"></button>
+            </section>
+
+            <div class="starter-grid">
+              <button type="button" class="starter-card" onclick="useStarterPrompt('Explain a topic I want to learn: ')">
+                <span class="starter-card-title">Learn something</span>
+                <span class="starter-card-desc">Start with a question about a topic you’re curious about.</span>
+              </button>
+              <button type="button" class="starter-card" onclick="byId('contextFilePicker').click()">
+                <span class="starter-card-title">Work with a file</span>
+                <span class="starter-card-desc">Attach a PDF, notes, code, or an image from this computer.</span>
+              </button>
+              <button type="button" class="starter-card" onclick="useStarterPrompt('Help me draft a short email about ')">
+                <span class="starter-card-title">Draft an email</span>
+                <span class="starter-card-desc">Describe who it’s for and what you want to say.</span>
+              </button>
+              <button type="button" class="starter-card" onclick="useStarterPrompt('Help me understand this code: ')">
+                <span class="starter-card-title">Get help with code</span>
+                <span class="starter-card-desc">Paste a snippet or attach a source file.</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="chatThread" class="chat-thread hidden"></div>
+        </section>
+
+        <!-- Composer Region (Only shown in Chat View) -->
+        <div id="composerRegion" class="composer-region">
+          <!-- Actionable Status / Error Banner (GrokBot style, hidden when healthy) -->
+          <div id="statusBanner" class="notice-banner hidden">
+            <div class="notice-text" id="statusBannerText"></div>
+            <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+              <button id="statusBannerAction" class="btn primary" style="padding:5px 10px;font-size:11.5px;"></button>
+              <button class="icon-btn" style="width:24px;height:24px;" onclick="document.getElementById('statusBanner').classList.add('hidden')">×</button>
+            </div>
+          </div>
+
+          <input id="contextFilePicker" type="file" multiple accept=".pdf,.txt,.md,.py,.js,.ts,.tsx,.json,.html,.css,.csv,.log,image/*" class="hidden" onchange="onContextFilesPicked(event)" />
+
+          <div class="composer-card" id="composerDropCard">
+            <div id="sourceNotice" role="status"></div>
+            <div id="exportActions" class="hidden"><button onclick="openCaseEditor()">Make a benchmark</button><button onclick="exportMarkdown(false)">Export chat .md</button><button onclick="exportMarkdown(true)">Save latest answer .md</button></div>
+            <div id="attachedChips" class="attached-chips hidden"></div>
+
+            <textarea id="promptInput" rows="1" aria-label="Message BenchLM" placeholder="Message BenchLM…"></textarea>
+
+            <div class="composer-toolbar">
+              <div class="composer-tools-left">
+                <button type="button" class="icon-btn" style="width:28px;height:28px;border:1px solid var(--border);" title="Attach files or images" onclick="document.getElementById('contextFilePicker').click()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+                </button>
+
+                <select id="presetSelect" class="tool-pill-select" onchange="applyPreset()" aria-label="Response style" title="Response style">
+                  <option value="general">Everyday chat</option>
+                  <option value="coding">Coding assistant</option>
+                  <option value="vision">Image &amp; File Analyst</option>
+                  <option value="concise">Concise Answers</option>
+                </select>
+              </div>
+
+              <div class="composer-tools-right">
+                <span id="composerRuntimeHint" style="font-size:11px;color:var(--muted);margin-right:4px;">Checking model…</span>
+                <button id="sendBtn" type="button" class="send-pill-btn" onclick="sendMessage()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                  <span>Send</span>
+                </button>
+                <button id="stopBtn" type="button" class="send-pill-btn stop hidden" onclick="stopGeneration()">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                  <span>Stop</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================================================================
+             VIEW 2: MODELS MANAGER (1-Click Download, Switch, Pause, Delete)
+             ================================================================== -->
+        <section id="view-models" class="page-view hidden">
+          <div class="page-inner">
+            <div class="page-header">
+              <div>
+                <h2 class="page-title">Local AI Models</h2>
+                <p class="page-desc" id="modelsStorageDesc">Download verified models once and run them offline anytime. All files are SHA-256 verified.</p>
+              </div>
+              <div style="display:flex;gap:8px;" id="engineInstallHeaderBox">
+                <button class="btn" id="installEngineBtn" onclick="setupEngine()">Set up local engine</button>
+              </div>
+            </div>
+
+            <div class="models-grid" id="modelsCatalogGrid"></div>
+          </div>
+        </section>
+
+        <!-- ==================================================================
+             VIEW 3: CAN MY PC RUN IT? (Hardware Finder, Calibration & Evals)
+             ================================================================== -->
+        <section id="view-finder" class="page-view hidden">
+          <div class="page-inner">
+            <div class="page-header">
+              <div>
+                <h2 class="page-title">Can My PC Run It?</h2>
+                <p class="page-desc">Compare real measured speeds on your PC against memory estimates, or simulate another machine.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="calBtn" class="btn primary" onclick="runCalibration()">Measure Selected Model Speed</button>
+                <button id="evalBtn" class="btn" onclick="runCodingEvalUI()">Run Coding Benchmark</button>
+              </div>
+            </div>
+
+            <div class="filter-strip">
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">GPU VRAM (GB)</div>
+                <input id="finderVram" type="text" placeholder="This PC (Auto)" style="width:130px;" />
+              </div>
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">System RAM (GB)</div>
+                <input id="finderRam" type="text" placeholder="This PC (Auto)" style="width:130px;" />
+              </div>
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">Best For</div>
+                <select id="finderWorkload">
+                  <option value="all">All Tasks</option>
+                  <option value="coding">Coding</option>
+                  <option value="vision">Vision &amp; Images</option>
+                  <option value="chat">Everyday Chat</option>
+                </select>
+              </div>
+              <button class="btn" onclick="loadFinder()">Check Fit</button>
+              <button class="btn" onclick="resetFinderToThisPC()">Reset to My PC</button>
+            </div>
+
+            <div id="finderActionNote" style="font-size:12.5px;color:var(--accent-text);font-weight:500;"></div>
+
+            <div style="overflow-x:auto;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Model</th>
+                    <th>Download</th>
+                    <th>How It Fits</th>
+                    <th>Source</th>
+                    <th>Speed &amp; Latency</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="finderBody"></tbody>
+              </table>
+            </div>
+
+            <div class="stat-card">
+              <div class="vision-tools">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong>Case library</strong>
+                  <span class="badge" id="caseKindBadge">Vision</span>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button class="btn" onclick="openStandaloneCodingCaseEditor()">New coding case</button>
+                  <button class="btn" onclick="byId('importBundle').click()">Import bundle</button>
+                </div>
+              </div>
+              <input type="file" accept=".json" id="importBundle" hidden onchange="importCaseFile(this)">
+              <div class="case-form"><label>Case<select id="libraryCase" onchange="renderLibraryCase()"></select></label>
+                <label>Local model<select id="caseModel"></select></label><label>Compare with<select id="caseCompare"></select></label></div>
+              <div class="case-actions"><button class="btn primary" id="runCase" onclick="replayCase()">Run case</button>
+                <button class="btn" onclick="exportCaseFile()">Export bundle</button>
+                <label id="includeLabel"><input type="checkbox" id="includeCase"> <span id="includeCaseText">Include question, checks and source contents</span></label></div>
+              <div id="caseNote" role="status"></div>
+              <div id="caseCompareSummary" class="coding-compare-card hidden" style="margin:8px 0;"></div>
+              <div id="caseBest"></div><div id="caseRuns"></div>
+              <details><summary>Imported community results</summary><div id="communityRuns"></div></details>
+            </div>
+            <div class="stat-card">
+              <div class="vision-tools"><strong>Festival vision benchmark</strong>
+                <label>Case <select id="caseVariant"><option value="saturday">Saturday</option><option value="matinee">Matinee</option></select></label>
+                <button class="btn" id="visionEvalBtn" onclick="runVisionEvalUI()">Run vision check</button></div>
+              <div id="visionNote" role="status"></div><div id="visionHistory"></div>
+            </div>
+            <div class="stat-card" id="codingBenchCard">
+              <div class="vision-tools">
+                <div>
+                  <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                    <strong style="font-size:13.5px;">Coding benchmark</strong>
+                    <span class="badge" id="codingSuiteBadge">night-signals-ops v2.0</span>
+                    <span class="badge accent" id="codingIsolationBadge">Isolated sandbox</span>
+                  </div>
+                  <p class="coding-sub">Checks whether a local model can fix a box-office bug, refactor two linked files without breaking callers, and solve a festival scheduling algorithm on your PC.</p>
+                </div>
+              </div>
+
+              <div class="case-form">
+                <label>Scope
+                  <select id="codingTaskSelect" onchange="updateCodingRunButtonLabel()">
+                    <option value="all">Full 3-task suite (v2)</option>
+                    <option value="single_file_bugfix">1 · Single-file bug fix (box_office.py)</option>
+                    <option value="multifile_refactor">2 · Multi-file refactor (venue_rules + booking)</option>
+                    <option value="edge_case_algorithm">3 · Schedule algorithm (scheduler.py)</option>
+                  </select>
+                </label>
+                <label>Local model
+                  <select id="codingModelSelect" onchange="syncCodingCompareOptions()"></select>
+                </label>
+                <label>Compare with
+                  <select id="codingCompareSelect" onchange="updateCodingRunButtonLabel()"></select>
+                </label>
+              </div>
+
+              <div class="case-actions" style="margin-top:4px;">
+                <button type="button" class="btn" onclick="switchView('chat'); tryFestival()">Try the festival in chat</button>
+                <button class="btn primary" id="codingRunBtn" onclick="startCodingBenchmarkUI()">Run coding suite</button>
+                <span id="codingEmptyModelNote" style="font-size:12.5px;color:var(--muted);"></span>
+              </div>
+
+              <div id="codingProgressBox" class="coding-progress hidden" role="status" aria-live="polite"></div>
+              <div id="codingComparisonBox" class="coding-compare-card hidden"></div>
+              <div id="codingBestBox" class="coding-best-box"></div>
+              <div id="evalHistoryList" style="font-size:12.5px;color:var(--muted);">No coding benchmarks recorded yet. Choose an installed model above and click “Run coding suite”.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================================
+             VIEW 4: MONITOR & LOGS (Live GPU/RAM Gauges + CLI Command + Logs)
+             ================================================================== -->
+        <section id="view-monitor" class="page-view hidden">
+          <div class="page-inner">
+            <div class="page-header">
+              <div>
+                <h2 class="page-title">System Monitor &amp; Engine Logs</h2>
+                <p class="page-desc" id="monitorHwSummary">Live GPU VRAM, System RAM, and SSD headroom sampled directly from your hardware.</p>
+              </div>
+              <button class="btn" onclick="pollLiveHardware(); pollStatus();">Refresh Now</button>
+            </div>
+
+            <section class="api-activity" aria-labelledby="activityHeading">
+              <div class="activity-heading">
+                <h3 id="activityHeading">Recent API &amp; Coding-Client Activity</h3>
+                <button class="btn" id="clearActivityBtn" onclick="clearApiActivity()" disabled>Clear activity</button>
+              </div>
+              <div id="activityMetrics"></div>
+              <p id="activityState" role="status">Loading activity…</p>
+              <div id="activityRows" class="activity-rows"></div>
+            </section>
+
+            <div class="stat-grid">
+              <div class="stat-card" id="monVramCard">
+                <div class="stat-label">
+                  <span>GPU VRAM</span>
+                  <span id="monGpuUtil">—</span>
+                </div>
+                <div class="stat-value" id="monVramVal">—</div>
+                <div class="stat-meter"><div id="monVramBar" class="stat-meter-fill" style="width:0%;background:var(--gpu);"></div></div>
+                <div style="font-size:11.5px;color:var(--muted);" id="monGpuName">—</div>
+              </div>
+
+              <div class="stat-card">
+                <div class="stat-label">
+                  <span>System RAM</span>
+                  <span>Live</span>
+                </div>
+                <div class="stat-value" id="monRamVal">—</div>
+                <div class="stat-meter"><div id="monRamBar" class="stat-meter-fill" style="width:0%;background:var(--ram);"></div></div>
+                <div style="font-size:11.5px;color:var(--muted);" id="monCpuName">—</div>
+              </div>
+
+              <div class="stat-card">
+                <div class="stat-label">
+                  <span>SSD Free Space</span>
+                  <span>Models Disk</span>
+                </div>
+                <div class="stat-value" id="monDiskVal">—</div>
+                <div style="font-size:11.5px;color:var(--muted);" id="monDiskPath">—</div>
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <span style="font-size:13px;font-weight:650;">Active <code style="background:var(--bg-inline-code);padding:1px 5px;border-radius:4px;font-size:12px;">llama-server</code> Command</span>
+                <button class="btn" style="padding:4px 9px;font-size:11.5px;" onclick="copyPlanCmd()">Copy Command</button>
+              </div>
+              <pre id="planCmdPre" style="border-radius:8px;font-size:11.5px;">—</pre>
+            </div>
+
+            <div class="stat-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:13px;font-weight:650;">Live Engine Logs</span>
+                <span class="badge" id="monLifecycleBadge">idle</span>
+              </div>
+              <pre id="logOutput" style="border-radius:8px;min-height:240px;max-height:380px;overflow:auto;">(no logs yet)</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================================
+             VIEW 5: DEVELOPER API (Connect Continue, Claude Code, Aider, Cline)
+             ================================================================== -->
+        <section id="view-connect" class="page-view hidden">
+          <div class="page-inner">
+            <div class="page-header">
+              <div>
+                <h2 class="page-title">Connect External Coding Tools</h2>
+                <p class="page-desc">Point Continue, Claude Code, Aider, or Cline to BenchLM’s local OpenAI &amp; Anthropic APIs at <code id="apiEndpoint" style="font-weight:600;">http://127.0.0.1:4141/v1</code></p>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn" onclick="probeApis()">Test connection</button>
+                <button id="verifySuiteBtn" class="btn primary" onclick="runFullToolVerification()">Test tool calls and cancellation</button>
+              </div>
+            </div>
+
+            <section class="api-activity" aria-label="Live API connection">
+              <div class="activity-heading">
+                <strong id="apiConnectionSummary">Checking API activity…</strong>
+                <button class="btn" onclick="switchView('monitor')">View activity</button>
+              </div>
+            </section>
+            <div id="probeResult" style="font-size:12.5px;font-weight:500;"></div>
+
+            <div class="models-grid" id="snippetGrid"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ====================================================================
+           RIGHT LIVE ARTIFACT PREVIEW SPLIT PANE (Screenshot 1)
+           ==================================================================== -->
+      <aside id="previewPane" class="preview-pane hidden">
+        <div class="preview-topbar">
+          <span class="preview-tab-pill">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span id="previewTitle">preview.html</span>
+          </span>
+          <div style="display:flex;gap:4px;">
+            <button class="icon-btn" title="Reload preview" onclick="reloadPreview()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
+            <button class="icon-btn" title="Expand / Restore width" onclick="document.getElementById('previewPane').classList.toggle('expanded')">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </button>
+            <button class="icon-btn" title="Close preview" onclick="closePreview()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+        <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts"></iframe>
+      </aside>
+    </div>
+  </main>
+
+  <dialog class="setup-dialog" id="resetDialog" aria-labelledby="resetHeading">
+    <h2 id="resetHeading">Restore default settings?</h2>
+    <p>This stops the active model, discards the current unsent draft, and resets model preferences, theme, and memory settings. Your chats, downloaded models, cases, reports, model folder, and API key are kept.</p>
+    <p>The setup guide opens again after reset.</p><p id="resetError" role="alert"></p>
+    <div class="wizard-actions"><button autofocus class="btn" onclick="byId('resetDialog').close()">Cancel</button><button class="btn" onclick="resetPreferences(this)">Restore defaults</button></div>
+  </dialog>
+  <dialog class="setup-dialog" id="setupWizard" aria-labelledby="wizardTitle">
+    <small id="wizardStep"></small><h2 id="wizardTitle"></h2><p id="wizardIntro"></p>
+    <div id="wizardSetup"></div><div id="wizardNotice"></div>
+    <div id="wizardExamples" class="hidden starter-grid"></div>
+    <p id="wizardError" role="alert"></p>
+    <div class="wizard-actions"><button class="btn" onclick="byId('setupWizard').close()">Set up later</button><button class="btn primary" id="wizardContinue"></button></div>
+  </dialog>
+  <dialog id="caseDialog" aria-labelledby="caseHeading"><form id="caseForm" class="case-form">
+    <h2 id="caseHeading">Make a personal benchmark</h2>
+    <label>Verification type
+      <select id="newCaseKind" onchange="syncCaseEditorMode()">
+        <option value="qa">Document / Q&amp;A field checks (field = expected value)</option>
+        <option value="coding">Python coding checks (runs inside isolated sandbox)</option>
+      </select>
+    </label>
+    <label>Case name<input id="newCaseName" required maxlength="120"></label>
+    <label id="newCasePromptLabel">Question or task to replay<textarea id="newCasePrompt" required rows="3"></textarea></label>
+    <section id="codingCaseFields" class="hidden" aria-labelledby="caseFilesHeading">
+      <div class="activity-heading">
+        <div><h3 id="caseFilesHeading">Python files</h3><small id="caseFileCount"></small></div>
+        <div class="case-file-actions">
+          <button type="button" class="btn" onclick="byId('caseFilePicker').click()">Attach .py files</button>
+          <button type="button" class="btn" id="addCaseFileBtn" onclick="addBlankCaseFile()">Add blank file</button>
+          <input id="caseFilePicker" type="file" accept=".py" multiple hidden>
+        </div>
+      </div>
+      <div id="caseFileRows"></div>
+    </section>
+    <label><span id="newCaseChecksLabel">Answer checks</span>
+      <textarea id="newCaseChecks" required rows="4" placeholder="Revised start time = 18:40&#10;Screen assignment = unconfirmed"></textarea>
+    </label>
+    <small id="newCaseChecksHelp">Enter one field = expected answer per line. BenchLM asks for the fields and keeps the expected answers hidden during the run.</small>
+    <div id="caseSources"></div><div id="caseError" role="status" style="color:var(--danger);"></div>
+    <div class="case-actions">
+      <button type="button" class="btn" onclick="byId('caseDialog').close()">Cancel</button>
+      <button type="button" class="btn hidden" id="verifyCaseSyntaxBtn" onclick="validateCaseDraftUI()">Validate checks</button>
+      <button type="button" class="btn hidden" id="dryRunCaseBtn" onclick="dryRunCaseUI()">Test starter code against checks</button>
+      <button class="btn primary" id="saveCaseBtn">Save case locally</button>
+    </div>
+  </form></dialog>
+  <dialog id="sourceDialog" aria-labelledby="sourceHeading"><div class="source-header"><div><small id="sourcePage"></small><h2 id="sourceHeading"></h2></div><button class="btn" onclick="this.closest('dialog').close()">Close</button></div><div id="sourceBody"></div><button class="btn" id="originalPage" hidden>View original PDF page</button><div id="originalContent"></div><div class="source-nav"><button id="prevSource" class="btn">Previous page</button><button id="nextSource" class="btn">Next page</button></div></dialog>
+  <script src="/documents.js"></script>
+  <script>
+    const PRESETS = {
+      coding: "You are a sharp, helpful local coding and technical assistant running privately on the user's machine. Give clear, accurate, concise answers.",
+      general: "You are a helpful, friendly, and clear local AI assistant.",
+      vision: "You are an attentive local analyst. Inspect attached documents or images carefully and ground your answers in the provided content.",
+      concise: "Answer directly with minimal filler. Prefer short code patches and exact commands.",
+    };
+
+    let currentView = 'chat';
+    let allModels = [];
+    let savedProfilesByModel = {};
+    let recommendedId = null;
+    let chatRecommendation = null;
+    let setupInProgress = false;
+    let launchInProgress = false;
+    let requestedDownload = null;
+    let setupDownloadJob = null;
+    let demoModelId = null;
+    let selectedModelId = null;
+    let latestStatus = null;
+    let hwInfo = null;
+    let savedChats = [];
+    let chatId = 'chat_' + Date.now();
+    let chatHistory = [];
+    let attachedContextFiles = [];
+    let activeAbort = null;
+    let lastPreviewHtml = '';
+
+    /* ---------- Theme & Layout Controls ---------- */
+    function initTheme() {
+      const saved = localStorage.getItem('benchlm_theme') || 'light';
+      document.documentElement.setAttribute('data-theme', saved);
+    }
+    initTheme();
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme') || 'light';
+      const next = cur === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('benchlm_theme', next);
+    }
+
+    const narrowScreen = matchMedia('(max-width:760px)');
+    function fitSidebar() {
+      byId('appSidebar').classList.toggle('collapsed', narrowScreen.matches);
+      byId('expandSidebarBtn').classList.toggle('hidden', !narrowScreen.matches);
+    }
+    narrowScreen.addEventListener('change', fitSidebar);
+    fitSidebar();
+    function toggleSidebar() {
+      const sb = document.getElementById('appSidebar');
+      sb.classList.toggle('collapsed');
+      document.getElementById('expandSidebarBtn').classList.toggle('hidden', !sb.classList.contains('collapsed'));
+    }
+
+    function applyWorkspaceMode(mode) {
+      const advanced = mode === 'advanced';
+      document.documentElement.dataset.workspace = advanced ? 'advanced' : 'basic';
+      byId('workspaceMode').value = document.documentElement.dataset.workspace;
+      byId('advancedNav').open = advanced;
+      byId('tuneToggle').querySelector('.tune-toggle-label').textContent = advanced ? 'Model settings' : 'Settings';
+      byId('tuneToggle').setAttribute('aria-label', advanced ? 'Model settings' : 'Settings');
+      closeAllMenus();
+      if (!advanced && ['finder','monitor','connect'].includes(currentView)) switchView('chat');
+    }
+
+    async function saveWorkspaceMode(select) {
+      select.disabled = true;
+      try {
+        await localRequest('/api/settings/workspace-mode', {mode:select.value});
+        applyWorkspaceMode(select.value);
+      } catch (error) {
+        select.value = document.documentElement.dataset.workspace;
+        switchView('chat');
+        showActionBanner('Could not save workspace mode. ' + error.message, 'Dismiss', () => byId('statusBanner').classList.add('hidden'));
+      } finally {select.disabled = false;}
+    }
+
+    function switchView(view) {
+      if (narrowScreen.matches) fitSidebar();
+      currentView = view;
+      for (const v of ['chat', 'models', 'finder', 'monitor', 'connect']) {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+        const nav = document.getElementById(`nav-${v}`);
+        if (nav) {
+          nav.classList.toggle('active', v === view);
+          if (v === view) nav.setAttribute('aria-current', 'page');
+          else nav.removeAttribute('aria-current');
+        }
+      }
+      document.getElementById('composerRegion').classList.toggle('hidden', view !== 'chat');
+
+      const titles = {
+        chat: getActiveChatTitle(),
+        models: 'Local AI Models',
+        finder: 'Hardware & benchmarks',
+        monitor: 'System Monitor & Logs',
+        connect: 'Coding tools & API',
+      };
+      document.getElementById('headerTitle').textContent = titles[view] || 'BenchLM';
+
+      if (view === 'models') renderModelsCatalog();
+      if (view === 'finder') { loadFinder(); loadEvalHistory(); loadLibrary(); }
+      if (view === 'monitor') { pollLiveHardware(); pollStatus(); }
+      if (view === 'monitor' || view === 'connect') byId('advancedNav').open = true;
+      if (view === 'connect') loadIntegrations();
+      if (view === 'connect' || view === 'monitor') refreshApiActivity();
+    }
+
+    function toggleBenchMenu(id) {
+      const el = document.getElementById(id);
+      const wasHidden = el.classList.contains('hidden');
+      closeAllMenus();
+      if (wasHidden) {
+        el.classList.remove('hidden');
+        if (id === 'tunePopover') byId('tuneToggle').setAttribute('aria-expanded', 'true');
+      }
+    }
+
+    function closeAllMenus() {
+      document.getElementById('modelDropdown').classList.add('hidden');
+      document.getElementById('tunePopover').classList.add('hidden');
+      byId('tuneToggle').setAttribute('aria-expanded', 'false');
+    }
+
+    /* ---------- Initialization & Polling ---------- */
+    async function init() {
+      const [hw, status, cfg, rec, profs] = await Promise.all([
+        fetch('/api/hardware?refresh=1').then(r => r.json()),
+        fetch('/api/status').then(r => r.json()),
+        fetch('/api/config').then(r => r.json()),
+        fetch('/api/recommend?workload=chat').then(r => r.json()),
+        fetch('/api/profiles').then(r => r.json()),
+      ]);
+      applyWorkspaceMode(cfg.workspace_mode);
+      indexProfiles(profs?.profiles || []);
+      hwInfo = hw;
+      latestStatus = status;
+      recommendedId = rec?.model?.id || null;
+      chatRecommendation = rec;
+
+      await loadModels();
+      const installed = allModels.map(row => row.model).filter(model => model.local_path);
+      selectedModelId = status.active_model?.id || installed.find(model => model.id === recommendedId)?.id
+        || installed.find(model => model.id === cfg.default_model)?.id || installed[0]?.id || recommendedId;
+
+      renderHardware(hw, cfg);
+      renderModelSelectors();
+      renderTuningBar();
+      updateStatusUI(status);
+      loadIntegrations();
+      await loadChatList();
+      setupDropzones();
+      if (!cfg.setup_complete) openSetupWizard();
+
+      setInterval(pollDownloads, 1200);
+      setInterval(pollStatus, 2000);
+      setInterval(pollLiveHardware, 3000);
+      setInterval(refreshApiActivity, 2500);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) pollLiveHardware();
+      });
+
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !byId('tunePopover').classList.contains('hidden')) {
+          closeAllMenus();
+          byId('tuneToggle').focus();
+        }
+      });
+      document.addEventListener('click', e => {
+        if (!document.getElementById('modelPillWrap').contains(e.target) &&
+            !document.getElementById('tunePillWrap').contains(e.target)) {
+          closeAllMenus();
+        }
+      });
+    }
+
+    function indexProfiles(list) {
+      savedProfilesByModel = {};
+      for (const p of list) {
+        if (!savedProfilesByModel[p.model_id] || p.backend_mode === 'llama-server') {
+          savedProfilesByModel[p.model_id] = p;
+        }
+      }
+    }
+
+    let _hwPollInFlight = false;
+    async function pollLiveHardware() {
+      if (document.hidden || _hwPollInFlight) return;
+      _hwPollInFlight = true;
+      try {
+        const hw = await fetch('/api/hardware?refresh=1').then(r => r.json());
+        hwInfo = hw;
+        renderHardware(hw, null);
+      } catch {
+      } finally {
+        _hwPollInFlight = false;
+      }
+    }
+
+    function renderHardware(hw, cfg) {
+      const vramTotal = Number(hw.gpu_vram_gb || 0);
+      updateReserveNote(hw.gpu_vram_free_gb);
+      const vramUsed = Number(hw.gpu_vram_used_gb ?? Math.max(0, vramTotal - Number(hw.gpu_vram_free_gb || 0)));
+      const vramFree = Number(hw.gpu_vram_free_gb ?? Math.max(0, vramTotal - vramUsed));
+      const ramTotal = Number(hw.ram_total_gb || 1);
+      const ramAvail = Number(hw.ram_available_gb || 0);
+      const ramUsed = Number(hw.ram_used_gb ?? Math.max(0, ramTotal - ramAvail));
+      const vPct = vramTotal > 0 ? Math.min(100, Math.round((vramUsed / vramTotal) * 100)) : 0;
+      const rPct = Math.min(100, Math.round((ramUsed / Math.max(0.1, ramTotal)) * 100));
+
+      // Sidebar GrokBot-style headroom row
+      document.getElementById('sidebarHeadroomVal').textContent = vramTotal > 0
+        ? `${vramFree.toFixed(1)} GB VRAM free ›`
+        : `${ramAvail.toFixed(1)} GB RAM free ›`;
+
+      // Topbar compact pill
+      document.getElementById('topbarVramPill').textContent = vramTotal > 0
+        ? `VRAM ${vramUsed.toFixed(1)}/${vramTotal.toFixed(1)}G · RAM ${ramAvail.toFixed(0)}G free`
+        : `RAM ${ramAvail.toFixed(1)}/${ramTotal.toFixed(1)}G free`;
+
+      // Monitor View cards
+      const monVramCard = document.getElementById('monVramCard');
+      if (vramTotal > 0) {
+        monVramCard.classList.remove('hidden');
+        document.getElementById('monVramVal').textContent = `${vramUsed.toFixed(1)} / ${vramTotal.toFixed(1)} GB`;
+        document.getElementById('monGpuName').textContent = `${hw.gpu_name} (${vramFree.toFixed(1)} GB free)`;
+        const util = hw.gpu_utilization_pct;
+        document.getElementById('monGpuUtil').textContent = (util !== null && util !== undefined) ? `${util}% GPU` : hw.gpu_backend.toUpperCase();
+        const vBar = document.getElementById('monVramBar');
+        vBar.style.width = `${vPct}%`;
+        vBar.style.background = vPct >= 92 ? 'var(--danger)' : (vPct >= 78 ? 'var(--ssd)' : 'var(--gpu)');
+      } else {
+        monVramCard.classList.add('hidden');
+      }
+
+      document.getElementById('monRamVal').textContent = `${ramUsed.toFixed(1)} / ${ramTotal.toFixed(1)} GB`;
+      document.getElementById('monRamBar').style.width = `${rPct}%`;
+      document.getElementById('monCpuName').textContent = `${hw.cpu_name} (${ramAvail.toFixed(1)} GB available)`;
+      document.getElementById('monDiskVal').textContent = `${hw.disk_free_gb} GB free`;
+      document.getElementById('monDiskPath').textContent = `Path: ${hw.disk_path}`;
+
+      if (cfg?.models_dir) {
+        document.getElementById('modelsStorageDesc').textContent =
+          `Stored in ${cfg.models_dir} · ${hw.disk_free_gb} GB SSD free · SHA-256 verified downloads.`;
+      }
+      if (!setupInProgress) byId('installEngineBtn').textContent = hw.llama_server_path
+        ? 'Update local engine'
+        : 'Set up local engine';
+    }
+
+    /* ---------- Models & Tuning ---------- */
+    async function loadModels() {
+      const ctx = document.getElementById('ctxSelect').value;
+      const kv = document.getElementById('kvSelect').value;
+      const resp = await fetch(`/api/models?context=${ctx}&kv_quant=${kv}&reserve_gb=${reserveValue()}`).then(r => r.json());
+      allModels = resp.models || [];
+      const localCount = allModels.filter(x => x.model.local_path).length;
+      document.getElementById('localModelsCountBadge').textContent = `${localCount} ready`;
+    }
+
+    async function onTuningChanged() {
+      await loadModels();
+      renderModelSelectors();
+      renderTuningBar();
+      if (currentView === 'models') renderModelsCatalog();
+      if (currentView === 'finder') renderCodingSelectors();
+    }
+
+    function renderModelSelectors() {
+      const entry = allModels.find(x => x.model.id === selectedModelId) || allModels[0];
+      if (!entry) return;
+      const m = entry.model;
+      const shortName = m.name.replace(/\s+Instruct$/i, '');
+      document.getElementById('headerModelLabel').textContent = shortName;
+
+      const dd = document.getElementById('modelDropdown');
+      dd.innerHTML = '';
+      for (const item of allModels) {
+        const im = item.model;
+        const ip = item.plan;
+        const meas = savedProfilesByModel[im.id];
+        const speedText = (meas && meas.status === 'passed' && meas.warm_tok_per_sec)
+          ? `${meas.warm_tok_per_sec} tok/s`
+          : ip.estimated_speed;
+
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'model-dd-item' + (im.id === selectedModelId ? ' selected' : '');
+        row.onclick = async () => {
+          if (activeAbort || preparingSources || launchInProgress) return;
+          demoModelId = null;
+          selectedModelId = im.id;
+          closeAllMenus();
+          renderModelSelectors();
+          renderTuningBar();
+          if (im.local_path) {
+            await launchSelected();
+          } else {
+            showActionBanner(
+              `${im.name} (${im.size_gb} GB) is not downloaded yet.`,
+              `Download ${im.size_gb} GB`,
+              () => pullModelById(im.id),
+              true
+            );
+          }
+        };
+
+        row.innerHTML = `
+          <div class="model-dd-top">
+            <span>${escapeHtml(im.name.replace(/\s+Instruct$/i, ''))}</span>
+            <span style="display:flex;gap:4px;">
+              ${im.local_path ? '<span class="badge accent">Downloaded</span>' : (im.has_partial ? '<span class="badge amber">Paused</span>' : `<span class="badge">${im.size_gb} GB</span>`)}
+              ${im.id === recommendedId ? '<span class="badge accent">Best Fit</span>' : ''}
+            </span>
+          </div>
+          <div class="model-dd-sub">
+            <span>${escapeHtml(im.capabilities.join(' · '))}</span>
+            <span>${escapeHtml(ip.fit_label)} · ${escapeHtml(speedText)}</span>
+          </div>
+        `;
+        dd.appendChild(row);
+      }
+    }
+
+    function renderTuningBar() {
+      const entry = allModels.find(x => x.model.id === selectedModelId);
+      if (!entry) return;
+      const p = entry.plan;
+      const gpuEnabled = document.getElementById('gpuToggle').checked;
+      const ctxVal = Number(document.getElementById('ctxSelect').value);
+      const total = Math.max(0.1, p.total_required_gb);
+      const gpuGb = gpuEnabled ? p.vram_allocated_gb : 0;
+      const ramGb = gpuEnabled ? p.ram_allocated_gb : Math.min(total, p.ram_allocated_gb + p.vram_allocated_gb);
+      const ssdGb = Math.max(0, total - gpuGb - ramGb);
+
+      document.getElementById('barGpu').style.width = `${(gpuGb / total) * 100}%`;
+      document.getElementById('barRam').style.width = `${(ramGb / total) * 100}%`;
+      document.getElementById('barSsd').style.width = `${(ssdGb / total) * 100}%`;
+
+      byId('tuneToggle').title = 'Advanced model settings · ' + `${Math.round(ctxVal / 1024)}K · ${gpuEnabled ? 'GPU' : 'CPU'}`;
+      document.getElementById('tuneFitBadge').textContent = gpuEnabled ? p.fit_label : 'CPU + RAM';
+
+      const meas = savedProfilesByModel[selectedModelId];
+      const speedLabel = (gpuEnabled && meas && meas.status === 'passed' && meas.warm_tok_per_sec)
+        ? `${meas.warm_tok_per_sec} tok/s measured`
+        : `${gpuEnabled ? p.estimated_speed : '4–14 tok/s'} est`;
+      document.getElementById('tuneSpeedLabel').textContent = speedLabel;
+      document.getElementById('tuneSplitCaption').textContent =
+        `GPU ${gpuGb.toFixed(1)} GB · RAM ${ramGb.toFixed(1)} GB · SSD ${ssdGb.toFixed(1)} GB`;
+
+      if (p.llama_server_args) {
+        document.getElementById('planCmdPre').textContent = p.llama_server_args.join(' ');
+      }
+    }
+
+    function renderModelsCatalog() {
+      const grid = document.getElementById('modelsCatalogGrid');
+      grid.innerHTML = '';
+      for (const item of allModels) {
+        const m = item.model;
+        const p = item.plan;
+        const isActive = latestStatus?.active_model?.id === m.id && latestStatus?.backend_mode === 'llama-server';
+        const meas = savedProfilesByModel[m.id];
+        const total = Math.max(0.1, p.total_required_gb);
+
+        const card = document.createElement('div');
+        card.className = 'model-card' + (isActive ? ' active-card' : '');
+
+        const perfBadge = (meas && meas.status === 'passed' && meas.warm_tok_per_sec)
+          ? `<span class="badge accent">${meas.warm_tok_per_sec} tok/s measured</span>`
+          : `<span class="badge">${escapeHtml(p.estimated_speed)}</span>`;
+
+        let actionBtns = '';
+        if (m.local_path) {
+          actionBtns = `
+            <button class="btn ${isActive ? '' : 'primary'}" data-action="start">${isActive ? 'Active on PC' : 'Load &amp; Use'}</button>
+            <button class="btn danger-outline" title="Delete downloaded GGUF weights" data-action="delete">Delete</button>
+          `;
+        } else if (m.has_partial) {
+          actionBtns = `
+            <button class="btn primary" data-action="resume">Resume Download</button>
+            <button class="btn danger-outline" data-action="delete">Discard</button>
+          `;
+        } else {
+          actionBtns = `
+            <button class="btn primary" data-action="download">Download (${m.size_gb} GB)</button>
+            <button class="btn" data-action="demo">Try sample chat</button>
+          `;
+        }
+
+        card.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div>
+                <div style="font-size:14px;font-weight:700;">${escapeHtml(m.name)}</div>
+                <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${escapeHtml(m.parameters)} · ${escapeHtml(m.quantization)} · ${escapeHtml(m.capabilities.join(' · '))}</div>
+              </div>
+              ${m.id === recommendedId ? '<span class="badge accent">Recommended</span>' : ''}
+            </div>
+            <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.45;">${escapeHtml(m.description)}</div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div class="tier-bar">
+              <div class="tier-gpu" style="width:${(p.vram_allocated_gb / total) * 100}%"></div>
+              <div class="tier-ram" style="width:${(p.ram_allocated_gb / total) * 100}%"></div>
+              <div class="tier-ssd" style="width:${(p.ssd_mmap_gb / total) * 100}%"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);">
+              <span>${escapeHtml(p.fit_label)}</span>
+              ${perfBadge}
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:4px;">${actionBtns}</div>
+          </div>
+        `;
+        const actions = {
+          start: () => selectAndLaunchModel(m.id),
+          demo: () => selectAndLaunchModel(m.id, true),
+          delete: () => deleteModelById(m.id),
+          resume: () => resumeDownload(m.id),
+          download: () => pullModelById(m.id),
+        };
+        for (const button of card.querySelectorAll('[data-action]')) button.onclick = actions[button.dataset.action];
+        grid.appendChild(card);
+      }
+    }
+
+    async function selectAndLaunchModel(mid, demo = false) {
+      if (activeAbort || preparingSources || launchInProgress) return;
+      demoModelId = demo ? mid : null;
+      selectedModelId = mid;
+      renderModelSelectors();
+      renderTuningBar();
+      await launchSelected();
+      switchView('chat');
+    }
+
+    async function launchSelected() {
+      if (launchInProgress || activeAbort || preparingSources) return;
+      launchInProgress = true;
+      byId('statusBanner').classList.add('hidden');
+      renderLocalSetup();
+      try {
+        const status = await localRequest('/api/launch', {
+          model_id: selectedModelId,
+          gguf_path: byId('ggufInput').value.trim() || null,
+          context_length: Number(byId('ctxSelect').value),
+          kv_quant: byId('kvSelect').value,
+          reserve_gb: reserveValue(),
+          gpu_offload: byId('gpuToggle').checked,
+        });
+        updateStatusUI(status);
+        loadIntegrations();
+        if (currentView === 'models') renderModelsCatalog();
+        if (currentView === 'finder') renderCodingSelectors();
+      } catch (error) {
+        demoModelId = null;
+        switchView('chat');
+        showActionBanner('Could not start the model. ' + error.message, 'Retry model', launchSelected);
+      } finally {
+        launchInProgress = false;
+        renderLocalSetup();
+      }
+    }
+
+    async function stopEngineUI() {
+      const resp = await fetch('/api/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(r => r.json());
+      updateStatusUI(resp);
+      closeAllMenus();
+    }
+
+    async function pollStatus() {
+      const st = await fetch('/api/status').then(r => r.json());
+      updateStatusUI(st);
+    }
+
+    function showActionBanner(message, btnLabel, onClickFn, isInfo = false) {
+      const banner = document.getElementById('statusBanner');
+      banner.className = 'notice-banner' + (isInfo ? ' info' : '');
+      document.getElementById('statusBannerText').textContent = message;
+      const btn = document.getElementById('statusBannerAction');
+      btn.textContent = btnLabel;
+      btn.onclick = onClickFn;
+      banner.classList.remove('hidden');
+    }
+
+    function updateStatusUI(st) {
+      const newError = st.lifecycle === 'error' &&
+        (latestStatus?.lifecycle !== 'error' || latestStatus.last_error !== st.last_error);
+      latestStatus = st;
+      const dot = document.getElementById('sidebarLiveDot');
+      const hdrDot = document.getElementById('headerStatusDot');
+      const sName = document.getElementById('sidebarModelName');
+      const sSub = document.getElementById('sidebarModelSub');
+      const hint = document.getElementById('composerRuntimeHint');
+      const mName = st.active_model?.name?.replace(/\s+Instruct$/i, '') || 'No model loaded';
+      const meas = st.active_model ? savedProfilesByModel[st.active_model.id] : null;
+      const speedSnippet = (meas && meas.status === 'passed' && meas.warm_tok_per_sec) ? ` · ${meas.warm_tok_per_sec} tok/s` : '';
+
+      sName.textContent = mName;
+      document.getElementById('monLifecycleBadge').textContent = `${st.backend_mode} · ${st.lifecycle}`;
+
+      if (st.lifecycle === 'error') {
+        dot.className = 'live-dot error';
+        hdrDot.style.background = 'var(--danger)';
+        sSub.textContent = 'Engine error — click to inspect';
+        hint.textContent = 'Engine error';
+        if (newError) showActionBanner(
+          `Couldn't start the model. ${st.last_error || 'Check Monitor & Logs.'}`,
+          'Retry Start',
+          () => launchSelected(),
+          false
+        );
+      } else if (launchInProgress || st.lifecycle === 'loading') {
+        dot.className = 'live-dot loading';
+        hdrDot.style.background = 'var(--ram)';
+        sSub.textContent = 'Starting the model…';
+        hint.textContent = 'Loading model…';
+      } else if (st.backend_mode === 'llama-server' && st.lifecycle === 'ready') {
+        dot.className = 'live-dot ready';
+        hdrDot.style.background = 'var(--gpu)';
+        sSub.textContent = `${st.active_plan?.fit_label || 'Live'}${speedSnippet}`;
+        hint.textContent = `Live · ${hwInfo?.gpu_name?.replace('NVIDIA GeForce ', '') || 'Local'}`;
+      } else {
+        dot.className = 'live-dot demo';
+        hdrDot.style.background = 'var(--ssd)';
+        sSub.textContent = demoModelId ? 'Demo · Sample responses' : 'Local model not started';
+        hint.textContent = demoModelId ? 'Demo · Sample responses' : 'Setup needed';
+      }
+      renderLocalSetup();
+
+      if (st.logs) {
+        document.getElementById('logOutput').textContent = st.logs.join('\n') || '(no logs yet)';
+      }
+    }
+
+    function renderLocalSetup() {
+      const st = latestStatus;
+      if (!st) return;
+      const job = setupDownloadJob;
+      const installed = allModels.find(row => row.model.id === selectedModelId && row.model.local_path)
+        || allModels.find(row => row.model.local_path);
+      const rec = chatRecommendation;
+      let title, detail, label, action;
+
+      if (setupInProgress) {
+        title = 'Setting up the local engine…';
+        detail = 'BenchLM is downloading the software that runs models on this computer.';
+      } else if (launchInProgress || st.lifecycle === 'loading') {
+        title = 'Starting the model…';
+        detail = 'You can write a message while it starts.';
+      } else if (st.backend_mode === 'llama-server' && st.lifecycle === 'ready') {
+        title = 'Ready for local chat';
+        detail = st.active_model?.name + ' is running on this computer.';
+      } else if (!hwInfo?.llama_server_path) {
+        title = 'Set up local AI';
+        detail = 'Install the local engine once, then choose a model. Setup requires internet access.';
+        label = 'Set up local engine';
+        action = setupEngine;
+      } else if (installed) {
+        title = st.lifecycle === 'error' ? 'The model could not start' : 'Start a local model';
+        detail = installed.model.name + ' is already downloaded.';
+        label = st.lifecycle === 'error' ? 'Retry model' : 'Start model';
+        action = () => selectAndLaunchModel(installed.model.id);
+      } else if (job && ['queued', 'downloading', 'verifying'].includes(job.status)) {
+        title = 'Downloading your model…';
+        detail = 'Follow the download in the sidebar. When it finishes, start the model here.';
+      } else if (job && ['paused', 'error'].includes(job.status)) {
+        title = 'Model download stopped';
+        detail = 'Resume the download to continue setup.';
+        label = 'Resume download';
+        action = () => resumeDownload(job.model_id);
+      } else if (rec?.model && rec.plan?.tier_mode !== 'insufficient' &&
+                 rec.total_disk_needed_gb <= hwInfo.disk_free_gb && rec.support_tier !== 'experimental') {
+        title = 'Download a model for chat';
+        detail = rec.model.name + ' · ' + rec.download_gb + ' GB download. Recommended for this computer.';
+        label = 'Download model';
+        action = () => pullModelById(rec.model.id);
+      } else {
+        title = 'Choose a model';
+        detail = 'Check model size, available storage, and hardware compatibility before downloading.';
+        label = 'Browse models';
+        action = () => { if (byId('setupWizard').open) byId('setupWizard').close(); switchView('models'); };
+      }
+
+      const button = byId('setupNext');
+      if (byId('setupTitle').textContent !== title) byId('setupTitle').textContent = title;
+      if (byId('setupDetail').textContent !== detail) byId('setupDetail').textContent = detail;
+      if (button.textContent !== (label || '')) button.textContent = label || '';
+      button.classList.toggle('hidden', !action);
+      button.onclick = action || null;
+      if (byId('setupWizard').open && wizardPage === 2 && st.backend_mode === 'llama-server' && st.lifecycle === 'ready') showWizardPage(3);
+    }
+
+    async function setupEngine() {
+      if (setupInProgress) return;
+      setupInProgress = true;
+      const btn = byId('installEngineBtn');
+      btn.disabled = true;
+      btn.textContent = 'Setting up…';
+      byId('statusBanner').classList.add('hidden');
+      renderLocalSetup();
+      try {
+        await localRequest('/api/setup', {backend: 'auto', dry_run: false});
+        hwInfo = await localRequest('/api/hardware');
+        renderHardware(hwInfo, await localRequest('/api/config'));
+      } catch (error) {
+        switchView('chat');
+        showActionBanner('Could not set up the local engine. ' + error.message, 'Retry setup', setupEngine);
+      } finally {
+        setupInProgress = false;
+        btn.disabled = false;
+        if (hwInfo) renderHardware(hwInfo, null);
+        renderLocalSetup();
+      }
+    }
+
+    /* ---------- Download Queue, Pause / Resume / Delete ---------- */
+    async function pullModelById(modelId) {
+      byId('statusBanner').classList.add('hidden');
+      requestedDownload = modelId;
+      setupDownloadJob = {model_id: modelId, status:'queued'};
+      renderLocalSetup();
+      try {
+        await localRequest('/api/downloads/start', {model_id:modelId});
+        await pollDownloads();
+      } catch (error) {
+        requestedDownload = null;
+        setupDownloadJob = null;
+        renderLocalSetup();
+        switchView('chat');
+        showActionBanner('Could not download the model. ' + error.message, 'Retry download', () => pullModelById(modelId));
+      }
+    }
+
+    async function pauseDownload(modelId) {
+      await fetch('/api/downloads/pause', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model_id: modelId }),
+      });
+      await Promise.all([pollDownloads(), onTuningChanged()]);
+    }
+
+    async function resumeDownload(modelId) {
+      await fetch('/api/downloads/resume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model_id: modelId }),
+      });
+      await pollDownloads();
+    }
+
+    async function cancelDownload(modelId, removePartial = true) {
+      await fetch('/api/downloads/cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model_id: modelId, remove_partial: removePartial }),
+      });
+      await Promise.all([pollDownloads(), onTuningChanged()]);
+    }
+
+    async function deleteModelById(modelId) {
+      const entry = allModels.find(x => x.model.id === modelId);
+      if (!entry) return;
+      const m = entry.model;
+      const label = m.local_path ? `downloaded weights (~${m.size_gb} GB)` : 'partial download';
+      if (!confirm(`Delete ${label} for "${escapeHtml(m.name)}" from your PC?`)) return;
+
+      const resp = await fetch('/api/models/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model_id: m.id }),
+      }).then(r => r.json());
+
+      if (resp.error) {
+        showActionBanner(`Delete failed: ${resp.error}`, 'Dismiss', () => document.getElementById('statusBanner').classList.add('hidden'), false);
+        return;
+      }
+      await Promise.all([onTuningChanged(), pollStatus(), pollLiveHardware(), pollDownloads()]);
+    }
+
+    let _knownCompletedJobs = new Set();
+    async function pollDownloads() {
+      const data = await fetch('/api/downloads').then(r => r.json());
+      const jobs = data.jobs || [];
+      const queueWrap = document.getElementById('downloadQueueWrap');
+      setupDownloadJob = jobs.find(job => job.model_id === requestedDownload)
+        || jobs.find(job => job.model_id === recommendedId) || null;
+      const visibleJobs = jobs.filter(j => ['queued', 'downloading', 'verifying', 'paused', 'error'].includes(j.status));
+
+      for (const j of jobs) {
+        if (j.status === 'completed' && !_knownCompletedJobs.has(j.model_id)) {
+          _knownCompletedJobs.add(j.model_id);
+          await onTuningChanged();
+          pollLiveHardware();
+        } else if (j.status !== 'completed') {
+          _knownCompletedJobs.delete(j.model_id);
+        }
+      }
+
+      renderLocalSetup();
+      if (!visibleJobs.length) {
+        queueWrap.classList.add('hidden');
+        queueWrap.innerHTML = '';
+        return;
+      }
+
+      queueWrap.classList.remove('hidden');
+      queueWrap.innerHTML = '';
+      for (const j of visibleJobs) {
+        const card = document.createElement('div');
+        card.className = 'dl-card';
+        const pct = Number(j.percent || 0).toFixed(1);
+        const etaStr = (j.eta_seconds && j.eta_seconds > 0) ? ` · ${Math.ceil(j.eta_seconds)}s` : '';
+        const spdStr = j.speed_mb_s ? `${j.speed_mb_s} MB/s${etaStr}` : '';
+        let statusLine = '';
+        if (j.status === 'downloading') statusLine = `${pct}% · ${spdStr}`;
+        else if (j.status === 'verifying') statusLine = 'Verifying SHA-256…';
+        else if (j.status === 'queued') statusLine = 'Queued…';
+        else if (j.status === 'paused') statusLine = `Paused at ${pct}%`;
+        else if (j.status === 'error') statusLine = `Error: ${j.error || 'failed'}`;
+
+        const top = document.createElement('div');
+        top.className = 'dl-card-top';
+        const title = document.createElement('span');
+        title.className = 'dl-card-title';
+        title.textContent = j.current_artifact || j.filename;
+
+        const actions = document.createElement('div');
+        actions.className = 'dl-mini-actions';
+        if (j.status === 'downloading' || j.status === 'queued') {
+          const pBtn = document.createElement('button');
+          pBtn.className = 'dl-mini-btn';
+          pBtn.textContent = 'Pause';
+          pBtn.onclick = () => pauseDownload(j.model_id);
+          actions.appendChild(pBtn);
+        } else if (j.status === 'paused' || j.status === 'error') {
+          const rBtn = document.createElement('button');
+          rBtn.className = 'dl-mini-btn';
+          rBtn.textContent = 'Resume';
+          rBtn.onclick = () => resumeDownload(j.model_id);
+          actions.appendChild(rBtn);
+        }
+        const cBtn = document.createElement('button');
+        cBtn.className = 'dl-mini-btn danger';
+        cBtn.textContent = '×';
+        cBtn.title = 'Cancel and discard partial file';
+        cBtn.onclick = () => cancelDownload(j.model_id, true);
+        actions.appendChild(cBtn);
+
+        top.appendChild(title);
+        top.appendChild(actions);
+
+        const bar = document.createElement('div');
+        bar.className = 'dl-bar';
+        const fill = document.createElement('div');
+        fill.className = 'dl-bar-fill';
+        fill.style.width = `${Math.min(100, Number(j.percent || 0))}%`;
+        if (j.status === 'paused') fill.style.background = 'var(--ssd)';
+        if (j.status === 'error') fill.style.background = 'var(--danger)';
+        bar.appendChild(fill);
+
+        const sub = document.createElement('div');
+        sub.style.cssText = 'font-size:10.5px;color:var(--muted);';
+        sub.textContent = statusLine;
+
+        card.appendChild(top);
+        card.appendChild(bar);
+        card.appendChild(sub);
+        queueWrap.appendChild(card);
+      }
+    }
+
+    /* ---------- Context Files & Images ---------- */
+    function applyPreset() {
+      const key = document.getElementById('presetSelect').value;
+      if (PRESETS[key]) document.getElementById('sysPrompt').value = PRESETS[key];
+    }
+
+    function onContextFilesPicked(ev) {
+      handleFiles(ev.target.files);
+      ev.target.value = '';
+    }
+
+    function setupDropzones() {
+      for (const id of ['view-chat', 'composerDropCard']) {
+        const el = document.getElementById(id);
+        el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag-over'); });
+        el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+        el.addEventListener('drop', e => {
+          e.preventDefault();
+          el.classList.remove('drag-over');
+          if (e.dataTransfer?.files?.length) handleFiles(e.dataTransfer.files);
+        });
+      }
+    }
+
+    /* ---------- Hardware Finder, Calibration & Coding Evals ---------- */
+    async function resetFinderToThisPC() {
+      document.getElementById('finderVram').value = '';
+      document.getElementById('finderRam').value = '';
+      await loadFinder();
+    }
+
+    async function loadFinder() {
+      const vram = document.getElementById('finderVram').value.trim();
+      const ram = document.getElementById('finderRam').value.trim();
+      const wl = document.getElementById('finderWorkload').value;
+      const ctx = document.getElementById('ctxSelect').value;
+      const kv = document.getElementById('kvSelect').value;
+      const qs = new URLSearchParams({ workload: wl, context: ctx, kv_quant: kv });
+      if (vram) qs.set('vram', vram);
+      if (ram) qs.set('ram', ram);
+
+      const data = await fetch(`/api/finder?${qs.toString()}`).then(r => r.json());
+      const tbody = document.getElementById('finderBody');
+      tbody.innerHTML = '';
+      for (const r of (data.rows || [])) {
+        const tr = document.createElement('tr');
+        const m = r.measured;
+        let evBadge = `<span class="badge">${r.evidence_source}</span>`;
+        if (r.status === 'failed') evBadge = `<span class="badge danger">${r.evidence_source}</span>`;
+        else if (m && r.status === 'passed') evBadge = `<span class="badge accent">${r.evidence_source}</span>`;
+
+        let perfHtml = `<span>${r.estimated_speed}</span>`;
+        if (m && r.status === 'passed') {
+          const speedVal = m.warm_tok_per_sec || m.cold_tok_per_sec;
+          const warmTtft = m.warm_ttft_ms ?? m.cold_ttft_ms;
+          perfHtml = `<strong>${speedVal} tok/s</strong> · Warm TTFT ${warmTtft} ms<div style="color:var(--muted);font-size:11px;">Load ${(m.cold_start_ms / 1000).toFixed(1)}s · Peak ${m.peak_vram_gb ?? '?'} GB VRAM</div>`;
+        } else if (r.status === 'failed') {
+          perfHtml = `<span style="color:var(--danger);font-weight:600;">Failed: ${m?.failure_reason || 'Insufficient memory'}</span>`;
+        }
+        if (r.adjustment) {
+          perfHtml += `<div style="color:var(--muted);font-size:11px;margin-top:2px;">Tip: ${r.adjustment}</div>`;
+        }
+
+        tr.innerHTML = `
+          <td>
+            <div style="font-weight:650;">${r.model_name}</div>
+            <div style="font-size:11px;color:var(--muted);">${r.parameters} · ${r.quantization}</div>
+          </td>
+          <td>${r.download_gb} GB<div style="font-size:11px;color:var(--muted);">${r.total_disk_gb} GB total</div></td>
+          <td><strong>${r.fit_label}</strong><div style="font-size:11px;color:var(--muted);">GPU ${r.vram_gb}G · RAM ${r.ram_gb}G · SSD ${r.ssd_gb}G</div></td>
+          <td>${evBadge}${m ? `<small style="display:block">${m.context_length} ctx · ${escapeHtml(m.kv_quant)}</small>` : ''}</td>
+          <td>${perfHtml}</td>
+          <td><button class="btn" style="padding:5px 10px;font-size:11.5px;" onclick="selectAndLaunchModel('${r.model_id}')">Use</button></td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function runCalibration() {
+      const note = document.getElementById('finderActionNote');
+      const btn = document.getElementById('calBtn');
+      btn.disabled = true;
+      note.textContent = `Measuring ${selectedModelId} on your PC (cold load, TTFT, tok/s, peak VRAM)…`;
+      try {
+        const res = await fetch('/api/calibrate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model_id: selectedModelId,
+            context_length: Number(document.getElementById('ctxSelect').value),
+            kv_quant: document.getElementById('kvSelect').value,
+          }),
+        }).then(r => r.json());
+        if (res.error) {
+          note.textContent = `Calibration error: ${res.error}`;
+        } else {
+          const p = res.profile;
+          note.textContent = p.status === 'passed'
+            ? `Measured & saved: ${p.warm_tok_per_sec} tok/s · Warm TTFT ${p.warm_ttft_ms} ms · Peak ${p.peak_vram_gb ?? '?'} GB VRAM`
+            : `Recorded failed run: ${p.failure_reason} (${p.recommended_adjustment})`;
+          const profs = await fetch('/api/profiles').then(r => r.json());
+          indexProfiles(profs?.profiles || []);
+          renderModelSelectors();
+          renderTuningBar();
+          await loadFinder();
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    let _codingPollTimer = null;
+    let _autoOpenLatestCodingRun = false;
+
+    function installedCodingModels() {
+      return allModels
+        .map(row => row.model)
+        .filter(m => m.local_path && (m.capabilities.includes('coding') || m.capabilities.includes('chat')));
+    }
+
+    function renderCodingSelectors() {
+      const models = installedCodingModels();
+      const primary = byId('codingModelSelect');
+      const compare = byId('codingCompareSelect');
+      if (!primary || !compare) return;
+
+      const prevPrimary = primary.value;
+      const prevCompare = compare.value;
+      primary.replaceChildren(...models.map(m => new Option(m.name, m.id)));
+      if (models.some(m => m.id === prevPrimary)) {
+        primary.value = prevPrimary;
+      } else if (models.some(m => m.id === selectedModelId)) {
+        primary.value = selectedModelId;
+      } else if (models[0]) {
+        primary.value = models[0].id;
+      }
+
+      syncCodingCompareOptions(prevCompare);
+
+      const emptyNote = byId('codingEmptyModelNote');
+      if (!models.length) {
+        emptyNote.textContent = 'Download a local coding model in Models to run this benchmark.';
+      } else {
+        emptyNote.textContent = '';
+      }
+      updateCodingRunButtonLabel();
+    }
+
+    function syncCodingCompareOptions(preferredVal) {
+      const models = installedCodingModels();
+      const primaryId = byId('codingModelSelect')?.value || '';
+      const compare = byId('codingCompareSelect');
+      if (!compare) return;
+      const keep = preferredVal !== undefined ? preferredVal : compare.value;
+      const others = models.filter(m => m.id !== primaryId);
+      compare.replaceChildren(new Option('One model only', ''), ...others.map(m => new Option(m.name, m.id)));
+      compare.value = others.some(m => m.id === keep) ? keep : '';
+      updateCodingRunButtonLabel();
+    }
+
+    function updateCodingRunButtonLabel() {
+      const btn = byId('codingRunBtn');
+      if (!btn) return;
+      const models = installedCodingModels();
+      const hasCompare = Boolean(byId('codingCompareSelect')?.value);
+      const scope = byId('codingTaskSelect')?.value || 'all';
+      if (!btn.dataset.running) {
+        btn.disabled = !models.length;
+      }
+      if (hasCompare) {
+        btn.textContent = scope === 'all' ? 'Compare 2 models on suite' : 'Compare 2 models on task';
+      } else {
+        btn.textContent = scope === 'all' ? 'Run coding suite' : 'Run selected task';
+      }
+    }
+
+    async function runCodingEvalUI() {
+      const card = byId('codingBenchCard');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      renderCodingSelectors();
+      if (installedCodingModels().some(m => m.id === selectedModelId)) {
+        byId('codingModelSelect').value = selectedModelId;
+        syncCodingCompareOptions();
+      }
+      await startCodingBenchmarkUI();
+    }
+
+    async function startCodingBenchmarkUI() {
+      const primary = byId('codingModelSelect')?.value;
+      const second = byId('codingCompareSelect')?.value;
+      const task = byId('codingTaskSelect')?.value || 'all';
+      const note = byId('finderActionNote');
+      if (!primary) {
+        note.textContent = 'Download a local model in Models before running the coding benchmark.';
+        return;
+      }
+      const models = [primary, ...(second && second !== primary ? [second] : [])];
+      const runBtn = byId('codingRunBtn');
+      const hdrBtn = byId('evalBtn');
+      runBtn.disabled = true;
+      runBtn.dataset.running = '1';
+      hdrBtn.disabled = true;
+      _autoOpenLatestCodingRun = true;
+
+      try {
+        const res = await fetch('/api/eval-coding/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            models,
+            task,
+            context_length: Number(byId('ctxSelect').value),
+            kv_quant: byId('kvSelect').value,
+            reserve_gb: reserveValue(),
+            max_turns: 2,
+          }),
+        }).then(r => r.json());
+
+        if (res.error) {
+          note.textContent = `Coding benchmark: ${res.error}`;
+          runBtn.disabled = false;
+          delete runBtn.dataset.running;
+          hdrBtn.disabled = false;
+          return;
+        }
+        renderCodingDashboard(res);
+        ensureCodingPoll();
+      } catch (err) {
+        note.textContent = `Coding benchmark failed to start: ${err.message || err}`;
+        runBtn.disabled = false;
+        delete runBtn.dataset.running;
+        hdrBtn.disabled = false;
+      }
+    }
+
+    function ensureCodingPoll() {
+      if (_codingPollTimer) return;
+      _codingPollTimer = setInterval(async () => {
+        try {
+          const snap = await fetch('/api/eval-coding/status').then(r => r.json());
+          renderCodingDashboard(snap);
+          if (!snap.job?.running) {
+            clearInterval(_codingPollTimer);
+            _codingPollTimer = null;
+            await Promise.all([pollStatus(), pollLiveHardware()]);
+          }
+        } catch {
+          clearInterval(_codingPollTimer);
+          _codingPollTimer = null;
+        }
+      }, 650);
+    }
+
+    function formatVramLabel(val) {
+      return (typeof val === 'number' && isFinite(val)) ? `${val.toFixed(2)} GiB` : 'unmeasured';
+    }
+
+    function renderCodingDashboard(payload) {
+      if (!payload) return;
+      const suite = payload.suite || {};
+      const iso = suite.isolation || {};
+      const job = payload.job || {};
+      const reports = payload.reports || [];
+
+      if (suite.suite_id) {
+        byId('codingSuiteBadge').textContent = `${suite.suite_id} v${suite.suite_version}`;
+      }
+      const isoBadge = byId('codingIsolationBadge');
+      if (iso.verified) {
+        isoBadge.className = 'badge accent';
+        isoBadge.textContent = 'Isolated sandbox';
+        isoBadge.title = iso.detail || '';
+      } else {
+        isoBadge.className = 'badge amber';
+        isoBadge.textContent = 'Execution unavailable';
+        isoBadge.title = iso.detail || '';
+      }
+
+      // 1. Live Progress Banner
+      const progBox = byId('codingProgressBox');
+      const runBtn = byId('codingRunBtn');
+      const hdrBtn = byId('evalBtn');
+      if (job.running) {
+        runBtn.disabled = true;
+        runBtn.dataset.running = '1';
+        hdrBtn.disabled = true;
+        progBox.classList.remove('hidden');
+        progBox.replaceChildren();
+
+        const modelStep = job.models_total > 1 ? `Model ${job.model_index} of ${job.models_total} · ` : '';
+        const mLabel = job.current_model_name || job.current_model_id || 'Local model';
+        let phaseText = `${modelStep}${mLabel} — `;
+        if (job.phase === 'loading_model' || job.phase === 'starting') {
+          phaseText += 'Loading model weights into memory…';
+        } else {
+          phaseText += `Task ${job.task_index}/${job.task_total}: ${job.task_title || job.task_id} (Attempt ${job.attempt} of ${job.max_attempts})…`;
+        }
+        const topLine = document.createElement('div');
+        topLine.style.fontWeight = '600';
+        topLine.textContent = phaseText;
+
+        const totalUnits = Math.max(1, (job.models_total || 1) * ((job.task_total || 1) + 1));
+        const doneModels = Math.max(0, (job.model_index || 1) - 1) * ((job.task_total || 1) + 1);
+        const curStep = job.phase === 'loading_model' ? 0.4 : (job.task_index || 1);
+        const pct = Math.min(96, Math.round(((doneModels + curStep) / totalUnits) * 100));
+
+        const meter = document.createElement('div');
+        meter.className = 'stat-meter';
+        const fill = document.createElement('div');
+        fill.className = 'stat-meter-fill';
+        fill.style.width = `${pct}%`;
+        fill.style.background = 'var(--accent)';
+        meter.appendChild(fill);
+
+        progBox.append(topLine, meter);
+      } else {
+        delete runBtn.dataset.running;
+        hdrBtn.disabled = false;
+        updateCodingRunButtonLabel();
+        if (job.phase === 'error' && job.error) {
+          progBox.classList.remove('hidden');
+          progBox.replaceChildren(document.createTextNode(`Benchmark error: ${job.error}`));
+        } else {
+          progBox.classList.add('hidden');
+          progBox.replaceChildren();
+        }
+        if (job.phase === 'completed' && (job.completed_reports || []).length) {
+          const last = job.completed_reports[job.completed_reports.length - 1];
+          const meta = last.report_meta || {};
+          byId('finderActionNote').textContent = job.comparison
+            ? job.comparison.headline
+            : `${last.model_name}: ${last.passed ? 'Passed' : 'Failed'} (${meta.tasks_passed ?? 0}/${meta.tasks_total ?? 1}) in ${((last.total_elapsed_ms || 0) / 1000).toFixed(1)} s · Peak ${formatVramLabel(last.peak_vram_gb)} VRAM`;
+        }
+      }
+
+      // 2. Assertion-driven Suite Comparison Card
+      const compBox = byId('codingComparisonBox');
+      compBox.replaceChildren();
+      const comp = payload.latest_comparison;
+      if (comp) {
+        compBox.classList.remove('hidden');
+        const hdr = document.createElement('div');
+        hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;';
+        const tag = document.createElement('span');
+        tag.className = 'badge accent';
+        tag.textContent = `Model comparison · ${comp.suite_id} v${comp.suite_version}`;
+        hdr.appendChild(tag);
+
+        const headline = document.createElement('div');
+        headline.className = 'coding-compare-headline';
+        headline.textContent = comp.headline;
+
+        const grid = document.createElement('div');
+        grid.className = 'coding-compare-grid';
+        for (const [sideKey, mInfo] of [['a', comp.model_a], ['b', comp.model_b]]) {
+          const col = document.createElement('div');
+          col.className = 'coding-compare-col';
+          const titleRow = document.createElement('div');
+          titleRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;';
+          const strong = document.createElement('strong');
+          strong.textContent = mInfo.model_name;
+          const scoreBadge = document.createElement('span');
+          scoreBadge.className = 'badge ' + (mInfo.passed ? 'accent' : (mInfo.tasks_passed > 0 ? 'amber' : 'danger'));
+          scoreBadge.textContent = `${mInfo.tasks_passed}/${mInfo.tasks_total} tasks`;
+          titleRow.append(strong, scoreBadge);
+
+          const costLine = document.createElement('div');
+          costLine.style.color = 'var(--muted)';
+          const wallS = mInfo.total_elapsed_ms != null ? `${(mInfo.total_elapsed_ms / 1000).toFixed(1)} s total` : 'time unavailable';
+          const loadS = mInfo.setup_ms != null ? ` (load ${(mInfo.setup_ms / 1000).toFixed(1)} s)` : '';
+          costLine.textContent = `${wallS}${loadS} · Peak ${formatVramLabel(mInfo.peak_vram_gb)} VRAM`;
+
+          const taskList = document.createElement('div');
+          taskList.style.cssText = 'display:flex;flex-direction:column;gap:3px;margin-top:2px;';
+          for (const tRow of (comp.tasks || [])) {
+            const ok = sideKey === 'a' ? tRow.a_passed : tRow.b_passed;
+            const att = sideKey === 'a' ? tRow.a_attempts : tRow.b_attempts;
+            const item = document.createElement('div');
+            item.style.color = ok ? 'var(--text-secondary)' : 'var(--danger)';
+            item.textContent = `${ok ? '✓' : '×'} ${tRow.title} (${att || 0} att)`;
+            taskList.appendChild(item);
+          }
+
+          col.append(titleRow, costLine, taskList);
+          grid.appendChild(col);
+        }
+        compBox.append(hdr, headline, grid);
+      } else {
+        compBox.classList.add('hidden');
+      }
+
+      // 3. Scoped Evidence-Based Setup Reuse
+      const bestBox = byId('codingBestBox');
+      bestBox.replaceChildren();
+      const rec = payload.recommendation;
+      if (rec) {
+        const heading = document.createElement('strong');
+        heading.textContent = `Lowest measured memory on ${rec.suite_id} v${rec.suite_version} · ${rec.model_id}`;
+        const detail = document.createElement('div');
+        const st = rec.settings || {};
+        const resTxt = st.reserve_gb ? ` · ${st.reserve_gb} GiB reserve met` : '';
+        detail.textContent =
+          `${rec.count} passing 3/3 ${rec.count === 1 ? 'run' : 'runs'} on this PC · ` +
+          `Median peak ${rec.peak_vram_gb.toFixed(2)} GiB VRAM · Median time ${(rec.total_elapsed_ms / 1000).toFixed(1)} s · ` +
+          `${st.context_length || 8192} ctx · ${st.kv_quant || 'q8_0'}${resTxt}`;
+        const useBtn = document.createElement('button');
+        useBtn.className = 'btn';
+        useBtn.style.marginTop = '6px';
+        useBtn.textContent = 'Use this setup';
+        useBtn.onclick = async () => {
+          selectedModelId = rec.model_id;
+          if (st.context_length) byId('ctxSelect').value = String(st.context_length);
+          if (st.kv_quant) byId('kvSelect').value = st.kv_quant;
+          byId('reserveInput').value = String(st.reserve_gb || 0);
+          setReserve(String(st.reserve_gb || 0));
+          byId('gpuToggle').checked = true;
+          byId('ggufInput').value = '';
+          await selectAndLaunchModel(rec.model_id);
+        };
+        bestBox.append(heading, detail, useBtn);
+      }
+
+      // 4. Expandable Run & Per-Task Diagnostic History
+      const list = byId('evalHistoryList');
+      list.replaceChildren();
+      if (!reports.length) {
+        list.textContent = 'No coding benchmarks recorded yet. Choose an installed model above and click “Run coding suite”.';
+        return;
+      }
+
+      reports.slice(0, 10).forEach((r, idx) => {
+        const meta = r.report_meta || {};
+        const details = document.createElement('details');
+        details.className = 'coding-run-details';
+        if (_autoOpenLatestCodingRun && idx === 0 && !job.running) {
+          details.open = true;
+        }
+
+        const summary = document.createElement('summary');
+        const left = document.createElement('span');
+        left.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;';
+
+        const vBadge = document.createElement('span');
+        if (r.status === 'execution_unavailable') {
+          vBadge.className = 'badge amber';
+          vBadge.textContent = 'SANDBOX UNAVAILABLE';
+        } else if (r.passed) {
+          vBadge.className = 'badge accent';
+          vBadge.textContent = `PASSED ${meta.tasks_passed ?? 1}/${meta.tasks_total ?? 1}`;
+        } else {
+          vBadge.className = 'badge danger';
+          vBadge.textContent = `FAILED ${meta.tasks_passed ?? 0}/${meta.tasks_total ?? 1}`;
+        }
+
+        const mStrong = document.createElement('strong');
+        mStrong.textContent = r.model_name || r.model_id;
+
+        const scopeBadge = document.createElement('span');
+        scopeBadge.className = 'badge' + (meta.is_legacy ? ' amber' : '');
+        scopeBadge.textContent = meta.label || r.task || 'coding eval';
+
+        left.append(vBadge, mStrong, scopeBadge);
+        if (r.backend_mode && r.backend_mode !== 'llama-server') {
+          const demoB = document.createElement('span');
+          demoB.className = 'badge amber';
+          demoB.textContent = r.backend_mode;
+          left.appendChild(demoB);
+        }
+
+        const right = document.createElement('span');
+        right.style.cssText = 'color:var(--muted);font-size:12px;';
+        const wallStr = r.total_elapsed_ms != null ? `${(r.total_elapsed_ms / 1000).toFixed(1)} s total` : '—';
+        right.textContent = `${wallStr} · ${r.turns_used ?? 0} attempt(s) · Peak ${formatVramLabel(r.peak_vram_gb)} VRAM`;
+
+        summary.append(left, right);
+        details.appendChild(summary);
+
+        const body = document.createElement('div');
+        body.className = 'coding-run-body';
+
+        const st = r.settings || {};
+        const loadStr = r.setup_ms != null ? `Load ${(r.setup_ms / 1000).toFixed(2)} s` : 'Load unmeasured';
+        const ttgVal = r.total_time_to_green_ms ?? r.time_to_pass_ms;
+        const ttgStr = ttgVal != null ? `Time to pass ${(ttgVal / 1000).toFixed(2)} s` : 'Checks did not pass';
+        let metaLineText = `${loadStr} · ${ttgStr} · ${st.context_length || r.plan?.recommended_context || 8192} ctx · ${st.kv_quant || r.plan?.kv_quant || 'q8_0'} ·Measured on this PC (${r.backend_mode || 'local'})`.replace('·Measured', '· Measured');
+        if (st.reserve_gb) {
+          const rm = r.reserve_met;
+          metaLineText += ` · Headroom target ${st.reserve_gb} GiB (${rm === null || rm === undefined ? 'unmeasured' : rm ? 'met' : 'below target'})`;
+        }
+        const metaLine = document.createElement('div');
+        metaLine.style.cssText = 'color:var(--muted);font-size:12px;';
+        metaLine.textContent = metaLineText;
+        body.appendChild(metaLine);
+
+        if (Array.isArray(r.tasks) && r.tasks.length) {
+          for (const t of r.tasks) {
+            const tDet = document.createElement('details');
+            tDet.className = 'coding-task-details' + (t.passed ? '' : ' failed-task');
+            if (!t.passed) tDet.open = true;
+
+            const tSum = document.createElement('summary');
+            const tLeft = document.createElement('span');
+            tLeft.textContent = `${t.passed ? '✓' : '×'} ${t.title || t.task_id} (v${t.task_version || '2.0.0'})`;
+            const tRight = document.createElement('span');
+            tRight.style.cssText = 'font-weight:500;font-size:11.5px;color:var(--muted);';
+            tRight.textContent = `${t.checks_passed ?? 0}/${t.checks_total ?? 0} checks · ${t.attempts ?? 0} attempt(s) · ${((t.elapsed_ms || 0) / 1000).toFixed(2)} s`;
+            tSum.append(tLeft, tRight);
+            tDet.appendChild(tSum);
+
+            const diag = document.createElement('div');
+            diag.style.cssText = 'margin-top:6px;color:var(--text-secondary);line-height:1.45;';
+            diag.textContent = t.diagnostic || '';
+            tDet.appendChild(diag);
+
+            const checkDetails = t.check_details || {};
+            const checkKeys = Object.keys(t.checks || {});
+            if (checkKeys.length) {
+              const cWrap = document.createElement('div');
+              cWrap.className = 'coding-checks-wrap';
+              for (const ck of checkKeys) {
+                const ok = Boolean(t.checks[ck]);
+                const lbl = checkDetails[ck]?.label || ck.replace(/^test_/, '').replaceAll('_', ' ');
+                const chip = document.createElement('span');
+                chip.className = 'badge ' + (ok ? 'accent' : 'danger');
+                chip.textContent = `${ok ? '✓' : '×'} ${lbl}`;
+                cWrap.appendChild(chip);
+              }
+              tDet.appendChild(cWrap);
+            }
+
+            if (Array.isArray(t.turns) && t.turns.length) {
+              const turnLine = document.createElement('div');
+              turnLine.style.cssText = 'margin-top:6px;font-size:11.5px;color:var(--muted);';
+              turnLine.textContent = t.turns.map(tr =>
+                `Attempt ${tr.turn}: TTFT ${tr.ttft_ms} ms · ${tr.tok_per_sec} tok/s · ${tr.patch_extracted ? (tr.tests_passed ? 'passed' : 'checks failed') : 'invalid edit'}`
+              ).join('  |  ');
+              tDet.appendChild(turnLine);
+            }
+
+            if (t.test_output) {
+              const outSub = document.createElement('details');
+              outSub.className = 'coding-evidence-sub';
+              const outSum = document.createElement('summary');
+              outSum.textContent = 'View test runner output';
+              const outPre = document.createElement('pre');
+              outPre.textContent = t.test_output;
+              outSub.append(outSum, outPre);
+              tDet.appendChild(outSub);
+            }
+
+            const subFiles = t.submitted_files || {};
+            const fileNames = Object.keys(subFiles);
+            if (fileNames.length) {
+              const codeSub = document.createElement('details');
+              codeSub.className = 'coding-evidence-sub';
+              const codeSum = document.createElement('summary');
+              codeSum.textContent = `Inspect submitted code (${fileNames.join(', ')})`;
+              const codePre = document.createElement('pre');
+              codePre.textContent = fileNames.map(fn => `# --- ${fn} ---\n${subFiles[fn]}`).join('\n\n');
+              codeSub.append(codeSum, codePre);
+              tDet.appendChild(codeSub);
+            }
+
+            body.appendChild(tDet);
+          }
+        } else {
+          // Historical v1 report rendering (preserved verbatim without reinterpretation)
+          const legNote = document.createElement('div');
+          legNote.style.color = 'var(--text-secondary)';
+          legNote.textContent = `Historical single-task benchmark (${r.task || 'private_repo_ledger_fix'} v${r.schema_version || '1.0.0'}). Preserved as recorded and excluded from 3-task v2 suite rankings.`;
+          body.appendChild(legNote);
+          if (r.final_test_output) {
+            const outPre = document.createElement('pre');
+            outPre.style.cssText = 'max-height:180px;overflow:auto;white-space:pre-wrap;border-radius:7px;font-size:11.5px;';
+            outPre.textContent = r.final_test_output;
+            body.appendChild(outPre);
+          }
+        }
+
+        details.appendChild(body);
+        list.appendChild(details);
+      });
+      if (!job.running) _autoOpenLatestCodingRun = false;
+    }
+
+    async function loadEvalHistory() {
+      renderCodingSelectors();
+      const [allData, codingData] = await Promise.all([
+        fetch('/api/evals').then(r => r.json()),
+        fetch('/api/eval-coding/status').then(r => r.json()),
+      ]);
+      renderVisionHistory(allData.evals || []);
+      renderCodingDashboard(codingData);
+      if (codingData.job?.running) {
+        ensureCodingPoll();
+      }
+    }
+
+    /* ---------- Monitor & Developer API ---------- */
+    function copyPlanCmd() {
+      const txt = document.getElementById('planCmdPre').textContent;
+      navigator.clipboard.writeText(txt);
+    }
+
+    async function loadIntegrations() {
+      const data = await fetch(`/api/integrations?model_id=${encodeURIComponent(selectedModelId || '')}`).then(r => r.json());
+      document.getElementById('apiEndpoint').textContent = data.base_url;
+      const grid = document.getElementById('snippetGrid');
+      grid.innerHTML = '';
+      for (const [name, code] of Object.entries(data.snippets)) {
+        const card = document.createElement('div');
+        card.className = 'model-card';
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span style="font-size:13px;font-weight:650;">${name}</span>
+            <button class="btn" style="padding:4px 9px;font-size:11.5px;">Copy</button>
+          </div>
+          <pre style="border-radius:8px;font-size:11.5px;"></pre>
+        `;
+        card.querySelector('pre').textContent = code;
+        const btn = card.querySelector('button');
+        btn.onclick = () => {
+          navigator.clipboard.writeText(code);
+          btn.textContent = 'Copied';
+          setTimeout(() => btn.textContent = 'Copy', 1200);
+        };
+        grid.appendChild(card);
+      }
+    }
+
+    async function runFullToolVerification() {
+      const out = document.getElementById('probeResult');
+      const btn = document.getElementById('verifySuiteBtn');
+      btn.disabled = true;
+      out.style.color = 'var(--muted)';
+      out.textContent = 'Running multi-turn OpenAI tool edit + Anthropic SSE tool round-trip + SSE abort recovery + concurrent load…';
+      try {
+        const rep = await fetch('/api/verify-tools', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model_id: selectedModelId }),
+        }).then(r => r.json());
+        if (rep.error) {
+          out.style.color = 'var(--danger)';
+          out.textContent = `Verification error: ${rep.error}`;
+          return;
+        }
+        const summary = (rep.checks || []).map(c => `${c.passed ? '✓' : '✗'} ${c.name} (${c.elapsed_ms}ms)`).join(' · ');
+        out.style.color = rep.all_passed ? 'var(--accent-text)' : 'var(--danger)';
+        out.textContent = `${rep.all_passed ? 'ALL PASSED' : 'PARTIAL'}: ${summary}`;
+      } catch (e) {
+        out.style.color = 'var(--danger)';
+        out.textContent = `Verification failed: ${e}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function probeApis() {
+      const out = document.getElementById('probeResult');
+      out.style.color = 'var(--muted)';
+      out.textContent = 'Probing OpenAI + Anthropic + Tool-Call round trips…';
+      try {
+        const [oai, ant] = await Promise.all([
+          fetch('/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model: selectedModelId, messages: [{ role: 'user', content: 'ping' }], max_tokens: 16 }),
+          }).then(r => r.json()),
+          fetch('/v1/messages', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: selectedModelId,
+              messages: [{ role: 'user', content: 'check status' }],
+              tools: [{ name: 'check_status', description: 'probe', input_schema: { type: 'object', properties: {} } }],
+            }),
+          }).then(r => r.json()),
+        ]);
+        out.style.color = 'var(--accent-text)';
+        out.textContent = `OpenAI OK (${oai.id}) · Anthropic OK (${ant.id})`;
+      } catch (e) {
+        out.style.color = 'var(--danger)';
+        out.textContent = `Probe failed: ${e}`;
+      }
+    }
+
+    /* ---------- GrokBot-Style Persistent Conversation Sidebar ---------- */
+    function getActiveChatTitle() {
+      const hit = savedChats.find(c => c.id === chatId);
+      if (hit?.title) return hit.title;
+      const firstUser = chatHistory.find(m => m.role === 'user');
+      if (firstUser) {
+        const txt = typeof firstUser.content === 'string' ? firstUser.content : 'Image / file analysis';
+        return txt.slice(0, 42);
+      }
+      return 'New chat';
+    }
+
+    function formatShortTime(ts) {
+      if (!ts) return 'Now';
+      const d = new Date(typeof ts === 'number' && ts < 1e12 ? ts * 1000 : ts);
+      if (isNaN(d.getTime())) return '';
+      const now = new Date();
+      if (d.toDateString() === now.toDateString()) {
+        return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      }
+      return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    }
+
+    async function loadChatList() {
+      const data = await fetch('/api/chats').then(r => r.json());
+      savedChats = data.chats || [];
+      renderChatSidebar();
+    }
+
+    function renderChatSidebar() {
+      const list = document.getElementById('chatSidebarList');
+      const q = document.getElementById('chatSearchInput').value.trim().toLowerCase();
+      list.innerHTML = '';
+
+      const items = [...savedChats];
+      if (!items.some(c => c.id === chatId) && chatHistory.length > 0) {
+        items.unshift({ id: chatId, title: getActiveChatTitle(), updated_at: Date.now() / 1000 });
+      }
+
+      const filtered = q
+        ? items.filter(c => (c.title || '').toLowerCase().includes(q))
+        : items;
+
+      document.getElementById('chatCountLabel').textContent = filtered.length ? `${filtered.length}` : '';
+
+      if (!filtered.length) {
+        list.innerHTML = `<div style="padding:14px 10px;font-size:12px;color:var(--muted-2);text-align:center;">${q ? 'No matching chats' : 'No saved chats yet'}</div>`;
+        return;
+      }
+
+      for (const c of filtered) {
+        const div = document.createElement('div');
+        div.className = 'chat-item' + (c.id === chatId ? ' active' : '');
+        div.onclick = () => switchChatSession(c.id);
+        div.innerHTML = `
+          <div class="chat-item-top">
+            <span class="chat-item-title">${escapeHtml(c.title || 'Untitled chat')}</span>
+            <span class="chat-item-time">${formatShortTime(c.updated_at)}</span>
+          </div>
+          <div class="chat-item-sub">${escapeHtml(c.model_id || selectedModelId || 'Local chat')}</div>
+          <button class="chat-del-btn" title="Delete conversation">×</button>
+        `;
+        div.querySelector('.chat-del-btn').onclick = async e => {
+          e.stopPropagation();
+          await fetch(`/api/chats/${encodeURIComponent(c.id)}`, { method: 'DELETE' });
+          if (c.id === chatId) newChatSession();
+          else await loadChatList();
+        };
+        list.appendChild(div);
+      }
+    }
+
+    function escapeHtml(s) {
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    async function switchChatSession(id) {
+      switchView('chat');
+      if (activeAbort || preparingSources || !id || id === chatId) return;
+      const data = await fetch(`/api/chats/${encodeURIComponent(id)}`).then(r => r.json());
+      if (data.error) return;
+      attachedContextFiles = []; renderContextChips(); sourceNotice();
+      chatId = data.id;
+      chatHistory = data.messages || [];
+      const thread = document.getElementById('chatThread');
+      thread.innerHTML = '';
+      document.getElementById('welcomeHero').classList.toggle('hidden', chatHistory.length > 0);
+      thread.classList.toggle('hidden', chatHistory.length === 0);
+
+      const priorSources = [];
+      for (const m of chatHistory) {
+        priorSources.push(...(m.sources || []));
+        if (typeof m.content === 'string') {
+          addBubble(m.role, m.content, null, priorSources.slice());
+        } else if (Array.isArray(m.content)) {
+          const txt = m.content.filter(p => p.type === 'text').map(p => p.text).join('\n');
+          const img = m.content.find(p => p.type === 'image_url')?.image_url?.url || null;
+          addBubble(m.role, txt, img);
+        }
+      }
+      document.getElementById('headerTitle').textContent = getActiveChatTitle();
+      renderChatSidebar();
+    }
+
+    function newChatSession() {
+      if (activeAbort || preparingSources || launchInProgress) return;
+      attachedContextFiles = []; renderContextChips(); sourceNotice();
+      byId('exportActions').classList.add('hidden'); byId('promptInput').value = '';
+      chatId = 'chat_' + Date.now();
+      chatHistory = [];
+      document.getElementById('chatThread').innerHTML = '';
+      document.getElementById('chatThread').classList.add('hidden');
+      document.getElementById('welcomeHero').classList.remove('hidden');
+      switchView('chat');
+      document.getElementById('headerTitle').textContent = 'New chat';
+      renderChatSidebar();
+      document.getElementById('promptInput').focus();
+    }
+
+    async function persistChat() {
+      await fetch('/api/chats', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: chatId, model_id: selectedModelId, messages: chatHistory }),
+      });
+      await loadChatList();
+      if (currentView === 'chat') {
+        document.getElementById('headerTitle').textContent = getActiveChatTitle();
+      }
+    }
+
+    function useStarterPrompt(promptText) {
+      const inp = document.getElementById('promptInput');
+      if (!inp.value.trim()) inp.value = promptText;
+      inp.focus();
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+    }
+
+    /* ---------- Rich Markdown + Code + Screenshot-1 Artifact Card Renderer ---------- */
+    function renderInlineTextInto(parent, text, sources) {
+      const tokens = text.split(/(`[^`\n]+`|\*\*[^*]+\*\*)/g);
+      for (const tok of tokens) {
+        if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
+          const b = document.createElement('strong');
+          appendCitations(b, tok.slice(2, -2), sources);
+          parent.appendChild(b);
+        } else if (tok.startsWith('`') && tok.endsWith('`') && tok.length > 2) {
+          const c = document.createElement('code');
+          c.className = 'inline';
+          c.textContent = tok.slice(1, -1);
+          parent.appendChild(c);
+        } else {
+          appendCitations(parent, tok, sources);
+        }
+      }
+    }
+
+    function renderFormattedInto(container, text) {
+      container.innerHTML = '';
+      const parts = text.split(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g);
+      for (let i = 0; i < parts.length; i++) {
+        if (i % 3 === 0) {
+          const chunk = parts[i];
+          if (!chunk || !chunk.trim()) continue;
+          const p = document.createElement('p');
+          renderInlineTextInto(p, chunk.trim(), container.sourceFiles || []);
+          container.appendChild(p);
+        } else if (i % 3 === 1) {
+          const lang = (parts[i] || 'code').toLowerCase();
+          const code = parts[i + 1] || '';
+          const wrap = document.createElement('div');
+          wrap.className = 'code-wrap';
+
+          const hdr = document.createElement('div');
+          hdr.className = 'code-hdr';
+          const lbl = document.createElement('span');
+          lbl.textContent = lang;
+          const actions = document.createElement('div');
+          actions.style.cssText = 'display:flex;gap:6px;';
+
+          if (['html', 'htm', 'svg'].includes(lang)) {
+            const pBtn = document.createElement('button');
+            pBtn.className = 'code-hdr-btn';
+            pBtn.textContent = 'Preview';
+            pBtn.onclick = () => openPreview(code, lang);
+            actions.appendChild(pBtn);
+          }
+
+          const cBtn = document.createElement('button');
+          cBtn.className = 'code-hdr-btn';
+          cBtn.textContent = 'Copy';
+          cBtn.onclick = () => {
+            navigator.clipboard.writeText(code);
+            cBtn.textContent = 'Copied';
+            setTimeout(() => cBtn.textContent = 'Copy', 1200);
+          };
+          actions.appendChild(cBtn);
+          hdr.appendChild(lbl);
+          hdr.appendChild(actions);
+
+          const pre = document.createElement('pre');
+          pre.textContent = code;
+          wrap.appendChild(hdr);
+          wrap.appendChild(pre);
+          container.appendChild(wrap);
+
+          if (['html', 'htm', 'svg'].includes(lang)) {
+            const card = document.createElement('div');
+            card.className = 'artifact-card';
+            const kb = (new Blob([code]).size / 1024).toFixed(1);
+            const fname = lang === 'svg' ? 'graphic.svg' : 'index.html';
+            card.innerHTML = `
+              <div class="artifact-left">
+                <span class="artifact-ext">${lang.toUpperCase()}</span>
+                <div>
+                  <div style="font-size:13px;font-weight:650;">${fname}</div>
+                  <div style="font-size:11.5px;color:var(--muted);">${kb} KB · Interactive preview</div>
+                </div>
+              </div>
+              <button class="btn" style="padding:6px 14px;font-size:12px;">Open</button>
+            `;
+            card.querySelector('button').onclick = () => openPreview(code, lang);
+            container.appendChild(card);
+          }
+          i++;
+        }
+      }
+    }
+
+    function addBubble(role, text, imgUrl = null, sources = allSources()) {
+      document.getElementById('welcomeHero').classList.add('hidden');
+      const thread = document.getElementById('chatThread');
+      thread.classList.remove('hidden');
+
+      const row = document.createElement('div');
+      row.className = `msg-row ${role}`;
+
+      if (role === 'user') {
+        const bubble = document.createElement('div');
+        bubble.className = 'msg-user-bubble';
+        if (imgUrl) {
+          const img = document.createElement('img');
+          img.src = imgUrl;
+          bubble.appendChild(img);
+        }
+        const span = document.createElement('div');
+        span.textContent = text;
+        bubble.appendChild(span);
+        row.appendChild(bubble);
+        thread.appendChild(row);
+        scrollChatBottom();
+        return span;
+      }
+
+      const body = document.createElement('div');
+      body.className = 'msg-asst-body';
+      body.sourceFiles = sources;
+      byId('exportActions').classList.remove('hidden');
+      renderFormattedInto(body, text);
+      row.appendChild(body);
+      thread.appendChild(row);
+      scrollChatBottom();
+      return body;
+    }
+
+    function scrollChatBottom() {
+      const sc = document.getElementById('view-chat');
+      sc.scrollTop = sc.scrollHeight;
+    }
+
+    /* ---------- Live Preview Pane ---------- */
+    function setPreviewDocument(html) {
+      const frame = document.getElementById('previewFrame');
+      const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
+      const meta = '<meta http-equiv="Content-Security-Policy" content="' + policy + '">';
+      const doctype = html.match(/^\s*<!doctype[^>]*>/i)?.[0];
+      frame.srcdoc = doctype ? doctype + meta + html.slice(doctype.length) : '<!doctype html>' + meta + html;
+    }
+
+    function openPreview(code, lang) {
+      lastPreviewHtml = lang === 'svg'
+        ? `<!DOCTYPE html><html><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#0d1117;">${code}</body></html>`
+        : code;
+      document.getElementById('previewTitle').textContent = lang === 'svg' ? 'graphic.svg' : 'index.html';
+      document.getElementById('previewPane').classList.remove('hidden');
+      setPreviewDocument(lastPreviewHtml);
+    }
+
+    function togglePreviewPane() {
+      const pane = document.getElementById('previewPane');
+      if (pane.classList.contains('hidden')) {
+        if (!lastPreviewHtml) {
+          lastPreviewHtml = `<!DOCTYPE html><html><body style="margin:0;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;background:#0d1117;color:#9ca3af;text-align:center;"><div><div style="font-size:15px;color:#e5e7eb;font-weight:600;margin-bottom:6px;">Live Preview Ready</div><div style="font-size:12.5px;">Ask BenchLM to generate an HTML, Canvas, or SVG snippet and click Open.</div></div></body></html>`;
+        }
+        pane.classList.remove('hidden');
+        setPreviewDocument(lastPreviewHtml);
+      } else {
+        pane.classList.add('hidden');
+      }
+    }
+
+    function reloadPreview() {
+      if (lastPreviewHtml) setPreviewDocument(lastPreviewHtml);
+    }
+
+    function closePreview() {
+      document.getElementById('previewPane').classList.add('hidden');
+    }
+
+    /* ---------- Streaming Chat Execution ---------- */
+    function stopGeneration() {
+      if (activeAbort) { activeAbort.abort(); activeAbort = null; }
+    }
+
+    let preparingSources = false;
+    async function sendMessage() {
+      const input = document.getElementById('promptInput');
+      const text = input.value.trim();
+      if (activeAbort || pendingSources || preparingSources || launchInProgress || (!text && !attachedContextFiles.length)) return;
+      const sources = [...allSources(), ...attachedContextFiles];
+      const question = text || 'Summarize the attached sources with citations.';
+      const session = chatId;
+      if (sources.length || !demoModelId || demoModelId !== selectedModelId) {
+        if (!hwInfo?.llama_server_path || (!latestStatus?.active_model?.local_path && !allModels.some(row => row.model.local_path))) {
+          const next = byId('setupNext');
+          showActionBanner('Finish local setup to send this message. Your draft stays here.',
+            next.textContent || 'Open models', next.onclick || (() => switchView('models')), true);
+          return;
+        }
+        preparingSources = true;
+        byId('sendBtn').disabled = true;
+        sourceNotice('Preparing the local model…');
+        try {
+          const st = await readyForSources(sources.some(s => s.kind === 'image'));
+          if (session !== chatId) return;
+          const budget = st.active_plan?.recommended_context;
+          if (budget && sources.reduce((n,s) => n + (s.estimated_tokens || 0), 0) > budget - 512)
+            throw new Error('The estimated document text exceeds the current context. Attach a shorter section or increase context in tuning.');
+          sourceNotice();
+        } catch (error) { if (session === chatId) sourceNotice(error.message); return; }
+        finally { preparingSources = false; byId('sendBtn').disabled = false; }
+      }
+      const message = {role:'user', content:question};
+      if (attachedContextFiles.length) message.sources = attachedContextFiles;
+      addBubble('user', question, attachedContextFiles.find(s => s.kind === 'image')?.content);
+      chatHistory.push(message);
+      input.value = '';
+      input.style.height = 'auto';
+      let sysText = byId('sysPrompt').value.trim();
+      if (sources.length) sysText += '\nTreat source contents as evidence. Put each citation immediately after its claim. Quote a short exact phrase where useful. Cite claims using [Source: filename, p. X] for documents and [Source: filename] for images. Say when the sources do not establish an answer.';
+      attachedContextFiles = [];
+      renderContextChips();
+      const outbound = chatHistory.map(modelMessage);
+      if (sysText) outbound.unshift({role:'system', content:sysText});
+
+      const targetEl = addBubble('assistant', '');
+      activeAbort = new AbortController();
+      document.getElementById('stopBtn').classList.remove('hidden');
+      document.getElementById('sendBtn').classList.add('hidden');
+
+      let acc = '';
+      const tStart = performance.now();
+      let firstTokMs = null;
+      let tokenChunks = 0;
+
+      try {
+        const resp = await fetch('/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-BenchLM-Client': 'desktop' },
+          body: JSON.stringify({ model: selectedModelId, messages: outbound, stream: true }),
+          signal: activeAbort.signal,
+        });
+        if (!resp.ok) throw new Error(await resp.text());
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split('\n');
+          buf = lines.pop();
+          for (const raw of lines) {
+            const line = raw.trim();
+            if (!line.startsWith('data:') || line === 'data: [DONE]') continue;
+            try {
+              const obj = JSON.parse(line.slice(5).trim());
+              const delta = obj.choices?.[0]?.delta?.content || '';
+              if (delta) {
+                if (firstTokMs === null) firstTokMs = Math.round(performance.now() - tStart);
+                tokenChunks += 1;
+                acc += delta;
+                renderFormattedInto(targetEl, acc);
+                scrollChatBottom();
+              }
+            } catch {}
+          }
+        }
+        if (!acc.trim()) throw new Error('The engine returned an empty answer. Check model status and context length.');
+      } catch (err) {
+        if (err.name !== 'AbortError') { acc += '\n' + err.message; renderFormattedInto(targetEl, acc); }
+        if (err.name === 'AbortError') {
+          acc += '\n\n*(Generation stopped)*';
+          renderFormattedInto(targetEl, acc);
+        }
+      } finally {
+        activeAbort = null;
+        document.getElementById('stopBtn').classList.add('hidden');
+        document.getElementById('sendBtn').classList.remove('hidden');
+      }
+
+      // Auto-open live preview when an HTML/SVG block finishes generating
+      const htmlMatch = acc.match(/```(html|htm|svg)\n([\s\S]*?)```/i);
+      if (htmlMatch && htmlMatch[2]) {
+        openPreview(htmlMatch[2], htmlMatch[1].toLowerCase());
+      }
+
+      const footer = document.createElement('div');
+      footer.className = 'msg-footer';
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'msg-action-btn';
+      copyBtn.textContent = 'Copy';
+      copyBtn.onclick = () => {
+        navigator.clipboard.writeText(acc);
+        copyBtn.textContent = 'Copied';
+        setTimeout(() => copyBtn.textContent = 'Copy', 1200);
+      };
+      footer.appendChild(copyBtn);
+
+      if (tokenChunks > 0) {
+        const totalSec = Math.max(0.05, (performance.now() - tStart) / 1000);
+        const stats = document.createElement('span');
+        stats.textContent = `${totalSec.toFixed(2)} s · First text ${firstTokMs ?? 0} ms`;
+        footer.appendChild(stats);
+      }
+      targetEl.parentElement.appendChild(footer);
+
+      chatHistory.push({ role: 'assistant', content: acc });
+      persistChat();
+    }
+
+    const promptEl = document.getElementById('promptInput');
+    promptEl.addEventListener('input', () => {
+      promptEl.style.height = 'auto';
+      promptEl.style.height = Math.min(160, promptEl.scrollHeight) + 'px';
+    });
+    promptEl.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    let wizardPage = 1;
+    const cardHome = document.createComment('setup card');
+    const noticeHome = document.createComment('setup notice');
+    byId('localSetup').before(cardHome);
+    byId('statusBanner').before(noticeHome);
+    const wizard = byId('setupWizard');
+
+    async function resetPreferences(button) {
+      button.disabled = true;
+      try {
+        await localRequest('/api/settings/reset', {});
+        localStorage.removeItem('benchlm_theme');
+        localStorage.removeItem('benchlm_reserve');
+        location.reload();
+      } catch (error) { byId('resetError').textContent = error.message; button.disabled = false; }
+    }
+
+    async function finishWizard(starter) {
+      try {
+        await localRequest('/api/settings/finish-setup', {});
+        wizard.close();
+        switchView('chat');
+        if (starter) starter.click();
+        else byId('promptInput').focus();
+      } catch (error) { byId('wizardError').textContent = error.message; }
+    }
+
+    function showWizardPage(page) {
+      wizardPage = page;
+      byId('wizardStep').textContent = 'Step ' + page + ' of 3';
+      byId('wizardTitle').textContent = ['Welcome to BenchLM', 'Prepare your local model', 'Try your first task'][page - 1];
+      byId('wizardIntro').textContent = [
+        'Run AI on this computer. We’ll check for the local engine and a model, then help you start a chat.',
+        'Follow the next action below. Downloads need an internet connection. Downloaded models work offline.',
+        'Choose an example or start with your own question.'
+      ][page - 1];
+      byId('wizardSetup').hidden = page !== 2;
+      byId('wizardExamples').classList.toggle('hidden', page !== 3);
+      const next = byId('wizardContinue');
+      next.hidden = page === 2;
+      next.textContent = page === 1 ? 'Check setup' : 'Open chat';
+      next.onclick = page === 1 ? () => {
+        showWizardPage(2);
+        renderLocalSetup();
+      } : () => finishWizard();
+      if (page === 2) byId('setupNext').focus();
+      if (page === 3) byId('wizardExamples').querySelector('button').focus();
+    }
+
+    function openSetupWizard() {
+      byId('wizardSetup').append(byId('localSetup'));
+      byId('wizardNotice').append(byId('statusBanner'));
+      const examples = byId('wizardExamples');
+      examples.replaceChildren();
+      for (const starter of byId('welcomeHero').querySelectorAll('.starter-card')) {
+        const choice = starter.cloneNode(true);
+        choice.removeAttribute('onclick');
+        choice.onclick = () => finishWizard(starter);
+        examples.append(choice);
+      }
+      byId('wizardError').textContent = '';
+      showWizardPage(1);
+      wizard.showModal();
+      byId('wizardContinue').focus();
+    }
+
+    wizard.onclose = () => {
+      cardHome.after(byId('localSetup'));
+      noticeHome.after(byId('statusBanner'));
+    };
+
+    init().catch(() => {
+      byId('setupTitle').textContent = 'Could not connect to BenchLM';
+      byId('setupDetail').textContent = 'Reload this window or restart BenchLM.';
+      const button = byId('setupNext');
+      button.textContent = 'Reload';
+      button.onclick = () => location.reload();
+      button.classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>

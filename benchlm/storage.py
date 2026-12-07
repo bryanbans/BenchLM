@@ -1,0 +1,178 @@
+"""Local storage layout, persistent config, and local chat history for BenchLM (~/.benchlm)."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+
+@dataclass
+class BenchConfig:
+    models_dir: str
+    default_model: str = "qwen2.5-coder-7b"
+    default_context: int = 8192
+    kv_quant: str = "q8_0"  # "f16", "q8_0", "q4_0"
+    port: int = 4141
+    api_key: str = ""
+    setup_complete: bool = False
+    workspace_mode: str = "basic"
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def benchlm_home() -> Path:
+    env = os.environ.get("BENCHLM_HOME")
+    base = Path(env).expanduser() if env else Path.home() / ".benchlm"
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def default_models_dir() -> Path:
+    d = benchlm_home() / "models"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def bin_dir() -> Path:
+    d = benchlm_home() / "bin"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def chats_dir() -> Path:
+    d = benchlm_home() / "chats"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def profiles_dir() -> Path:
+    d = benchlm_home() / "profiles"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def evals_dir() -> Path:
+    d = benchlm_home() / "evals"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def config_path() -> Path:
+    return benchlm_home() / "config.json"
+
+
+def load_config() -> BenchConfig:
+    cfg_file = config_path()
+    default_cfg = BenchConfig(models_dir=str(default_models_dir()))
+    if not cfg_file.exists():
+        return default_cfg
+    try:
+        raw = json.loads(cfg_file.read_text(encoding="utf-8-sig"))
+        return BenchConfig(
+            workspace_mode="advanced" if raw.get("workspace_mode") == "advanced" else "basic",
+            setup_complete=raw.get("setup_complete") is True,
+            models_dir=str(raw.get("models_dir") or default_cfg.models_dir),
+            default_model=str(raw.get("default_model") or default_cfg.default_model),
+            default_context=int(raw.get("default_context") or default_cfg.default_context),
+            kv_quant=str(raw.get("kv_quant") or default_cfg.kv_quant),
+            port=int(raw.get("port") or default_cfg.port),
+            api_key=str(raw.get("api_key") or ""),
+        )
+    except (OSError, ValueError, TypeError):
+        return default_cfg
+
+
+def save_config(cfg: BenchConfig) -> Path:
+    cfg_file = config_path()
+    cfg_file.write_text(json.dumps(cfg.to_dict(), indent=2), encoding="utf-8")
+    return cfg_file
+
+
+def _safe_chat_id(chat_id: str) -> str:
+    clean = re.sub(r"[^A-Za-z0-9_-]", "", chat_id)
+    if not clean:
+        raise ValueError("Invalid chat id")
+    return clean[:64]
+
+
+def list_chats(base_dir: Path | None = None) -> list[dict[str, Any]]:
+    root = base_dir or chats_dir()
+    root.mkdir(parents=True, exist_ok=True)
+    items: list[dict[str, Any]] = []
+    for fp in sorted(root.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            data = json.loads(fp.read_text(encoding="utf-8"))
+            items.append(
+                {
+                    "id": data.get("id", fp.stem),
+                    "title": data.get("title", "Untitled chat"),
+                    "model_id": data.get("model_id", ""),
+                    "updated_at": data.get("updated_at", fp.stat().st_mtime),
+                    "message_count": len(data.get("messages", [])),
+                }
+            )
+        except (OSError, ValueError):
+            continue
+    return items
+
+
+def load_chat(chat_id: str, base_dir: Path | None = None) -> dict[str, Any] | None:
+    root = base_dir or chats_dir()
+    fp = root / f"{_safe_chat_id(chat_id)}.json"
+    if not fp.is_file():
+        return None
+    try:
+        return json.loads(fp.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def save_chat(
+    chat_id: str,
+    messages: list[dict[str, Any]],
+    model_id: str = "",
+    title: str | None = None,
+    base_dir: Path | None = None,
+) -> dict[str, Any]:
+    root = base_dir or chats_dir()
+    root.mkdir(parents=True, exist_ok=True)
+    cid = _safe_chat_id(chat_id)
+    derived_title = title
+    if not derived_title:
+        for m in messages:
+            if m.get("role") == "user":
+                c = m.get("content", "")
+                if isinstance(c, str) and c.strip():
+                    derived_title = c.strip()[:48]
+                    break
+                if isinstance(c, list):
+                    for part in c:
+                        if isinstance(part, dict) and part.get("type") == "text" and part.get("text"):
+                            derived_title = str(part["text"]).strip()[:48]
+                            break
+                    if derived_title:
+                        break
+    payload = {
+        "id": cid,
+        "title": derived_title or "New chat",
+        "model_id": model_id,
+        "updated_at": round(time.time(), 2),
+        "messages": messages,
+    }
+    (root / f"{cid}.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return payload
+
+
+def delete_chat(chat_id: str, base_dir: Path | None = None) -> bool:
+    root = base_dir or chats_dir()
+    fp = root / f"{_safe_chat_id(chat_id)}.json"
+    if fp.is_file():
+        fp.unlink()
+        return True
+    return False

@@ -1,0 +1,75 @@
+﻿# Builds BOTH standalone Windows executables (no Python required for end users):
+#   1. dist\BenchLM.exe      — Windowed native desktop app (pywebview / Edge WebView2, zero terminal)
+#   2. dist\benchlm-cli.exe  — Standalone terminal CLI (PowerShell / CMD)
+$ErrorActionPreference = "Stop"
+$Root = Split-Path -Parent $PSScriptRoot
+Set-Location $Root
+
+$Venv = Join-Path $Root ".build-venv"
+if (-not (Test-Path $Venv)) {
+    python -m venv $Venv
+}
+$Py = Join-Path $Venv "Scripts\python.exe"
+
+& $Py -m pip install --quiet pyinstaller pywebview "pypdf>=6,<8" "Pillow>=10.1" "pypdfium2>=4,<6"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Output "Preparing minimal embedded stdlib runtime for AppContainer coding sandbox..."
+& $Py -c @"
+import shutil, sys, zipfile
+from pathlib import Path
+base = Path(sys.base_prefix)
+out = Path('build/sandbox_py')
+out.mkdir(parents=True, exist_ok=True)
+shutil.copy2(base / 'python.exe', out / 'python.exe')
+ver_tag = f'python{sys.version_info.major}{sys.version_info.minor}'
+lib = base / 'Lib'
+skip = {'site-packages', 'test', 'tests', 'idlelib', 'tkinter', 'turtledemo', 'pydoc_data', 'ensurepip', 'venv', '__pycache__', 'ctypes', 'msilib', 'curses', 'sqlite3', 'dbm', 'xmlrpc'}
+with zipfile.ZipFile(out / f'{ver_tag}.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
+    for p in lib.rglob('*.py'):
+        rel = p.relative_to(lib)
+        if rel.parts[0] in skip or '__pycache__' in rel.parts:
+            continue
+        zf.write(p, rel.as_posix())
+"@
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Output "Building standalone windowed Desktop App (dist\BenchLM.exe)..."
+& $Py -m PyInstaller `
+    --noconfirm `
+    --clean `
+    --onefile `
+    --windowed `
+    --name "BenchLM" `
+    --icon "benchlm\ui\benchlm.ico" `
+    --add-data "build\sandbox_py;benchlm\sandbox_py" `
+    --add-data "benchlm\fixtures;benchlm\fixtures" `
+    --add-data "benchlm\manifest.json;benchlm" `
+    --add-data "benchlm\ui\documents.js;benchlm\ui" `
+    --add-data "benchlm\ui\index.html;benchlm\ui" `
+    --add-data "benchlm\ui\logo.svg;benchlm\ui" `
+    --collect-all "webview" `
+    benchlm_desktop.py
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Output "Building standalone Terminal CLI (dist\benchlm-cli.exe)..."
+& $Py -m PyInstaller `
+    --noconfirm `
+    --clean `
+    --onefile `
+    --console `
+    --name "benchlm-cli" `
+    --icon "benchlm\ui\benchlm.ico" `
+    --add-data "build\sandbox_py;benchlm\sandbox_py" `
+    --add-data "benchlm\fixtures;benchlm\fixtures" `
+    --add-data "benchlm\manifest.json;benchlm" `
+    --add-data "benchlm\ui\documents.js;benchlm\ui" `
+    --add-data "benchlm\ui\index.html;benchlm\ui" `
+    --add-data "benchlm\ui\logo.svg;benchlm\ui" `
+    benchlm_cli_entry.py
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Output ""
+Write-Output "Build complete:"
+Write-Output "  Desktop App:  $Root\dist\BenchLM.exe"
+Write-Output "  Terminal CLI: $Root\dist\benchlm-cli.exe"

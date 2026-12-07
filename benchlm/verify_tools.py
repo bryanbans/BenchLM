@@ -1,0 +1,425 @@
+"""End-to-end verification suite for external coding clients (Continue, Cline, Aider, Claude Code) against BenchLM."""
+
+from __future__ import annotations
+
+import concurrent.futures
+import json
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from benchlm.sandbox import run_isolated_grading, verify_isolation_boundary
+
+
+def _headers(api_key: str = "", anthropic: bool = False) -> dict[str, str]:
+    h = {"Content-Type": "application/json"}
+    if api_key:
+        if anthropic:
+            h["x-api-key"] = api_key
+            h["anthropic-version"] = "2023-06-01"
+        else:
+            h["Authorization"] = f"Bearer {api_key}"
+    elif anthropic:
+        h["anthropic-version"] = "2023-06-01"
+    return h
+
+
+def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], timeout: float = 90.0) -> dict[str, Any]:
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _read_anthropic_sse(url: str, payload: dict[str, Any], headers: dict[str, str], timeout: float = 90.0) -> dict[str, Any]:
+    req = urllib.request.Request(
+        url,
+        data=json.dumps({**payload, "stream": True}).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    t0 = time.perf_counter()
+    ttft_ms: float | None = None
+    events: list[str] = []
+    text_parts: list[str] = []
+    tool_uses: dict[int, dict[str, Any]] = {}
+    stop_reason: str | None = None
+
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        cur_event = ""
+        for raw_line in resp:
+            line = raw_line.decode("utf-8", errors="ignore").strip()
+            if not line:
+                continue
+            if line.startswith("event:"):
+                cur_event = line[6:].strip()
+                events.append(cur_event)
+            elif line.startswith("data:"):
+                try:
+                    data = json.loads(line[5:].strip())
+                except ValueError:
+                    continue
+                if cur_event == "content_block_start":
+                    cb = data.get("content_block") or {}
+                    idx = int(data.get("index", 0))
+                    if cb.get("type") == "tool_use":
+                        if ttft_ms is None:
+                            ttft_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+                        tool_uses[idx] = {"id": cb.get("id"), "name": cb.get("name"), "json_parts": []}
+                elif cur_event == "content_block_delta":
+                    idx = int(data.get("index", 0))
+                    delta = data.get("delta") or {}
+                    if delta.get("type") == "text_delta" and delta.get("text"):
+                        if ttft_ms is None:
+                            ttft_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+                        text_parts.append(delta["text"])
+                    elif delta.get("type") == "input_json_delta" and idx in tool_uses:
+                        tool_uses[idx]["json_parts"].append(delta.get("partial_json", ""))
+                elif cur_event == "message_delta":
+                    stop_reason = (data.get("delta") or {}).get("stop_reason")
+
+    parsed_tools: list[dict[str, Any]] = []
+    for idx in sorted(tool_uses):
+        tu = tool_uses[idx]
+        raw_j = "".join(tu["json_parts"]).strip()
+        try:
+            inp = json.loads(raw_j) if raw_j else {}
+        except ValueError:
+            inp = {}
+        parsed_tools.append({"id": tu["id"], "name": tu["name"], "input": inp})
+
+    return {
+        "events": events,
+        "ttft_ms": ttft_ms or round((time.perf_counter() - t0) * 1000.0, 1),
+        "text": "".join(text_parts),
+        "tool_uses": parsed_tools,
+        "stop_reason": stop_reason,
+    }
+
+
+def verify_external_coding_workflows(
+    root_url: str = "http://127.0.0.1:4141",
+    model_id: str = "qwen2.5-coder-7b",
+    api_key: str = "",
+) -> dict[str, Any]:
+    """Run multi-turn OpenAI + Anthropic coding tool-call round trips, SSE cancellation, and concurrent load."""
+    base = root_url.rstrip("/")
+    oai_url = f"{base}/v1/chat/completions"
+    ant_url = f"{base}/v1/messages"
+    ant_count_url = f"{base}/v1/messages/count_tokens"
+
+    oai_hdr = _headers(api_key, anthropic=False)
+    ant_hdr = _headers(api_key, anthropic=True)
+
+    is_demo = False
+    try:
+        with urllib.request.urlopen(f"{base}/api/health", timeout=5) as hr:
+            hdata = json.loads(hr.read().decode("utf-8"))
+            is_demo = hdata.get("backend_mode") == "demo"
+    except Exception:
+        pass
+
+    checks: list[dict[str, Any]] = []
+    t_suite = time.perf_counter()
+
+    # 1. Multi-turn OpenAI coding edit + tool-call round-trip (Continue / Aider / Cline workflow)
+    t0 = time.perf_counter()
+    with tempfile.TemporaryDirectory() as td:
+        target_py = Path(td) / "discount.py"
+        target_py.write_text(
+            "def apply_coupon(subtotal: float, pct: float) -> float:\n"
+            "    # BUG: subtracts pct flat instead of percentage\n"
+            "    return round(subtotal - pct, 2)\n",
+            encoding="utf-8",
+        )
+        tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "read_file",
+                    "description": "Read a Python file from the workspace",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {"path": {"type": "string"}},
+                        "required": ["path"],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "write_file",
+                    "description": "Overwrite a Python file with fixed code",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "path": {"type": "string"},
+                            "content": {"type": "string"},
+                        },
+                        "required": ["path", "content"],
+                    },
+                },
+            },
+        ]
+        messages: list[dict[str, Any]] = [
+            {
+                "role": "system",
+                "content": (
+                    "You are an automated coding agent. Always use write_file to apply code fixes; "
+                    "never just print code in markdown."
+                ),
+            },
+            {
+                "role": "user",
+                "content": (
+                    "Read discount.py with read_file, then overwrite discount.py using write_file "
+                    "so pct is treated as a percentage discount (e.g. 15 means 15% off)."
+                ),
+            },
+        ]
+        tool_calls_executed = 0
+        file_edited = False
+        for _step in range(3):
+            resp = _post_json(
+                oai_url,
+                {
+                    "model": model_id,
+                    "messages": messages,
+                    "tools": tools,
+                    "temperature": 0.0,
+                    "max_tokens": 512,
+                    "chat_template_kwargs": {"enable_thinking": False},
+                },
+                oai_hdr,
+            )
+            msg = resp["choices"][0]["message"]
+            tcs = msg.get("tool_calls") or []
+            if not tcs:
+                messages.append({"role": "assistant", "content": msg.get("content") or ""})
+                break
+            messages.append({"role": "assistant", "content": msg.get("content"), "tool_calls": tcs})
+            for tc in tcs:
+                tool_calls_executed += 1
+                fn_name = tc["function"]["name"]
+                try:
+                    args = json.loads(tc["function"].get("arguments") or "{}")
+                except ValueError:
+                    args = {}
+                if fn_name == "read_file":
+                    out = target_py.read_text(encoding="utf-8")
+                elif fn_name == "write_file" and args.get("content"):
+                    target_py.write_text(str(args["content"]), encoding="utf-8")
+                    file_edited = True
+                    out = "Saved discount.py successfully."
+                else:
+                    out = "OK"
+                messages.append({"role": "tool", "tool_call_id": tc["id"], "content": out})
+
+        math_ok = False
+        iso = verify_isolation_boundary()
+        if iso.available:
+            sbx_res = run_isolated_grading(
+                workspace_files={"discount.py": target_py.read_text(encoding="utf-8")},
+                grading_test_code=(
+                    "import unittest\n"
+                    "import discount\n"
+                    "class TestDiscountToolEdit(unittest.TestCase):\n"
+                    "    def test_percentage_discount(self) -> None:\n"
+                    "        self.assertAlmostEqual(discount.apply_coupon(200.0, 15.0), 170.0, places=2)\n"
+                ),
+                timeout_s=8.0,
+            )
+            math_ok = bool(sbx_res.verdict and sbx_res.verdict.get("passed"))
+
+        checks.append(
+            {
+                "name": "openai_multiturn_tool_edit",
+                "passed": (tool_calls_executed >= 1) if is_demo else (tool_calls_executed >= 2 and file_edited and math_ok),
+                "tool_calls_executed": tool_calls_executed,
+                "file_edited": file_edited,
+                "unit_assertion_passed": math_ok,
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+            }
+        )
+
+    # 2. Anthropic /v1/messages SSE tool_use + list-block tool_result round-trip (Claude Code / Cline workflow)
+    t1 = time.perf_counter()
+    tok_resp = _post_json(
+        ant_count_url,
+        {"model": model_id, "messages": [{"role": "user", "content": "Inspect workspace status"}]},
+        ant_hdr,
+    )
+    ant_tools = [
+        {
+            "name": "run_pytest",
+            "description": "Execute unit test suite and return pass/fail output",
+            "input_schema": {
+                "type": "object",
+                "properties": {"target": {"type": "string"}},
+                "required": ["target"],
+            },
+        }
+    ]
+    turn1_sse = _read_anthropic_sse(
+        ant_url,
+        {
+            "model": model_id,
+            "system": "Always call run_pytest on 'tests/test_discount.py' first before summarizing.",
+            "messages": [{"role": "user", "content": "Run the tests on tests/test_discount.py and report."}],
+            "tools": ant_tools,
+            "tool_choice": {"type": "any"},
+            "max_tokens": 160,
+        },
+        ant_hdr,
+    )
+    tu_list = turn1_sse["tool_uses"]
+    tu_id = tu_list[0]["id"] if tu_list else "toolu_fallback_1"
+    tu_name = tu_list[0]["name"] if tu_list else "run_pytest"
+    tu_input = tu_list[0]["input"] if tu_list else {"target": "tests/test_discount.py"}
+
+    turn2_sse = _read_anthropic_sse(
+        ant_url,
+        {
+            "model": model_id,
+            "messages": [
+                {"role": "user", "content": "Run the tests on tests/test_discount.py and report."},
+                {
+                    "role": "assistant",
+                    "content": [{"type": "tool_use", "id": tu_id, "name": tu_name, "input": tu_input}],
+                },
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": tu_id,
+                            "content": [{"type": "text", "text": "3 passed in 0.04s"}],
+                        },
+                        {"type": "text", "text": "Summarize the test result in one concise sentence."},
+                    ],
+                },
+            ],
+            "max_tokens": 80,
+        },
+        ant_hdr,
+    )
+    checks.append(
+        {
+            "name": "anthropic_sse_tool_roundtrip",
+            "passed": (
+                tok_resp.get("input_tokens", 0) > 0
+                and len(tu_list) >= 1
+                and turn1_sse["stop_reason"] == "tool_use"
+                and len(turn2_sse["text"].strip()) > 0
+            ),
+            "count_tokens": tok_resp.get("input_tokens", 0),
+            "turn1_ttft_ms": turn1_sse["ttft_ms"],
+            "turn2_ttft_ms": turn2_sse["ttft_ms"],
+            "tool_called": tu_name,
+            "elapsed_ms": round((time.perf_counter() - t1) * 1000.0, 1),
+        }
+    )
+
+    # 3. Streaming cancellation & instant slot recovery
+    t2 = time.perf_counter()
+    cancel_req = urllib.request.Request(
+        oai_url,
+        data=json.dumps(
+            {
+                "model": model_id,
+                "stream": True,
+                "max_tokens": 400,
+                "messages": [{"role": "user", "content": "Write a detailed 300-line Python caching library with docstrings."}],
+                "chat_template_kwargs": {"enable_thinking": False},
+            }
+        ).encode("utf-8"),
+        headers=oai_hdr,
+        method="POST",
+    )
+    chunks_before_abort = 0
+    resp_stream = urllib.request.urlopen(cancel_req, timeout=60)
+    try:
+        for raw_line in resp_stream:
+            line = raw_line.decode("utf-8", errors="ignore").strip()
+            if line.startswith("data:") and line != "data: [DONE]":
+                chunks_before_abort += 1
+                if chunks_before_abort >= 4:
+                    break
+    finally:
+        resp_stream.close()
+
+    t_rec = time.perf_counter()
+    rec_resp = _post_json(
+        oai_url,
+        {
+            "model": model_id,
+            "max_tokens": 12,
+            "messages": [{"role": "user", "content": "Reply with OK."}],
+            "chat_template_kwargs": {"enable_thinking": False},
+        },
+        oai_hdr,
+    )
+    recovery_ms = round((time.perf_counter() - t_rec) * 1000.0, 1)
+    checks.append(
+        {
+            "name": "sse_cancellation_and_recovery",
+            "passed": chunks_before_abort >= 1 and bool(rec_resp.get("choices")) and recovery_ms < 10000.0,
+            "chunks_read_before_abort": chunks_before_abort,
+            "post_cancel_recovery_ms": recovery_ms,
+            "elapsed_ms": round((time.perf_counter() - t2) * 1000.0, 1),
+        }
+    )
+
+    # 4. Concurrent dual-protocol load burst (OpenAI + Anthropic parallel requests)
+    t3 = time.perf_counter()
+
+    def _worker(i: int) -> bool:
+        if i % 2 == 0:
+            r = _post_json(
+                oai_url,
+                {
+                    "model": model_id,
+                    "max_tokens": 20,
+                    "messages": [{"role": "user", "content": f"Return the integer {i * 2}."}],
+                    "chat_template_kwargs": {"enable_thinking": False},
+                },
+                oai_hdr,
+            )
+            return bool(r.get("choices"))
+        s = _read_anthropic_sse(
+            ant_url,
+            {
+                "model": model_id,
+                "max_tokens": 20,
+                "messages": [{"role": "user", "content": f"Say Pong {i}."}],
+            },
+            ant_hdr,
+        )
+        return len(s["text"].strip()) > 0
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(_worker, range(4)))
+
+    checks.append(
+        {
+            "name": "concurrent_dual_api_load",
+            "passed": all(results),
+            "succeeded": sum(1 for x in results if x),
+            "total": len(results),
+            "elapsed_ms": round((time.perf_counter() - t3) * 1000.0, 1),
+        }
+    )
+
+    return {
+        "all_passed": all(c["passed"] for c in checks),
+        "model_id": model_id,
+        "total_elapsed_ms": round((time.perf_counter() - t_suite) * 1000.0, 1),
+        "checks": checks,
+    }

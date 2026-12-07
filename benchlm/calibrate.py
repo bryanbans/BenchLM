@@ -1,0 +1,213 @@
+"""Live machine calibration: measures real load time, cold/warm TTFT, tok/s, and peak VRAM, and saves a Launch Profile."""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+from benchlm import __version__
+from benchlm.cases import installation_id
+from benchlm.engine import BenchEngine
+from benchlm.hardware import _detect_ram_gb, sample_nvidia_vram_gib
+from benchlm.profiles import LaunchProfile, now_utc_iso, save_profile
+
+
+def sample_vram_used_gb() -> float | None:
+    """Read current total NVIDIA VRAM used across GPUs in GB, or None if unavailable."""
+    return sample_nvidia_vram_gib("used")
+
+
+class ResourceSampler:
+    """Samples live peak VRAM and RAM delta on a background thread during calibration or evals."""
+
+    def __init__(self, interval_s: float = 0.5):
+        self.interval_s = interval_s
+        self.peak_vram_gb: float | None = None
+        self.peak_ram_used_gb: float = 0.0
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=2.0)
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            vram = sample_vram_used_gb()
+            if vram is not None:
+                if self.peak_vram_gb is None or vram > self.peak_vram_gb:
+                    self.peak_vram_gb = vram
+            total_ram, avail_ram = _detect_ram_gb()
+            used = round(max(0.0, total_ram - avail_ram), 2)
+            if used > self.peak_ram_used_gb:
+                self.peak_ram_used_gb = used
+            self._stop.wait(self.interval_s)
+
+
+def _stream_timed_turn(engine: BenchEngine, model_id: str, messages: list[dict[str, Any]], max_tokens: int = 96) -> tuple[str, float, float]:
+    """Run one streaming turn and return (reply_text, ttft_ms, tok_per_sec)."""
+    t0 = time.perf_counter()
+    ttft_ms: float | None = None
+    chunks: list[str] = []
+    chunk_count = 0
+
+    for raw in engine.stream_chat_completions(
+        {
+            "model": model_id,
+            "messages": messages,
+            "stream": True,
+            "max_tokens": max_tokens,
+            "chat_template_kwargs": {"enable_thinking": False},
+        }
+    ):
+        line = raw.decode("utf-8", errors="ignore").strip()
+        if not line.startswith("data:") or line == "data: [DONE]":
+            continue
+        try:
+            obj = json.loads(line[5:].strip())
+            delta = obj["choices"][0]["delta"]
+            piece = delta.get("content") or delta.get("reasoning_content") or ""
+            if piece:
+                if ttft_ms is None:
+                    ttft_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+                if delta.get("content"):
+                    chunks.append(delta["content"])
+                chunk_count += 1
+        except (ValueError, KeyError, IndexError):
+            pass
+
+    elapsed_s = max(0.01, time.perf_counter() - t0)
+    reply = "".join(chunks)
+    gen_s = max(0.01, elapsed_s - ((ttft_ms or 0.0) / 1000.0))
+    tok_count = max(1, chunk_count)
+    tps = round(tok_count / gen_s, 1)
+    return reply, (ttft_ms if ttft_ms is not None else round(elapsed_s * 1000.0, 1)), tps
+
+
+def calibrate_model(
+    engine: BenchEngine,
+    model_id: str,
+    context_length: int | None = None,
+    kv_quant: str | None = None,
+    profiles_root: Path | None = None,
+    wait_timeout_s: float = 120.0,
+) -> tuple[LaunchProfile, Path]:
+    """Run a live calibration (cold load, cold prompt, warm prefix follow-up, peak VRAM) and persist a LaunchProfile."""
+    ctx = context_length or engine.config.default_context
+    kv_q = kv_quant or engine.config.kv_quant
+    model = engine.resolve_model(model_id)
+
+    sampler = ResourceSampler(interval_s=0.4)
+    sampler.start()
+    t_launch = time.perf_counter()
+    try:
+        st = engine.launch(model_id, context_length=ctx, kv_quant=kv_q)
+        deadline = time.monotonic() + wait_timeout_s
+        while st["lifecycle"] == "loading" and time.monotonic() < deadline:
+            time.sleep(0.3)
+            st = engine.status()
+
+        cold_start_ms = round((time.perf_counter() - t_launch) * 1000.0, 1)
+        plan = engine.state.active_plan
+        assert plan is not None
+
+        if st["lifecycle"] != "ready":
+            err = st.get("last_error") or "Model did not reach ready state before timeout."
+            adj = (
+                f"Reduce context from {ctx} to {max(2048, ctx // 2)} and set KV cache to q4_0, "
+                "or choose a smaller model."
+            )
+            failed_profile = LaunchProfile(
+                schema_version="1.1.0", installation=installation_id(),
+                benchlm_version=__version__,
+                recorded_at_utc=now_utc_iso(),
+                status="failed",
+                backend_mode=st["backend_mode"],
+                model_id=model.id,
+                model_name=model.name,
+                quantization=model.quantization,
+                download_gb=model.size_gb,
+                os_name=engine.hardware.os_name,
+                gpu_name=engine.hardware.gpu_name,
+                gpu_vram_gb=engine.hardware.gpu_vram_gb,
+                gpu_backend=engine.hardware.gpu_backend,
+                ram_total_gb=engine.hardware.ram_total_gb,
+                context_length=plan.recommended_context,
+                kv_quant=plan.kv_quant,
+                gpu_layers=plan.gpu_layers,
+                total_layers=plan.total_layers,
+                moe_offload_pattern=plan.moe_offload_pattern,
+                cold_start_ms=cold_start_ms,
+                cold_ttft_ms=None,
+                cold_tok_per_sec=None,
+                warm_ttft_ms=None,
+                warm_tok_per_sec=None,
+                peak_vram_gb=sampler.peak_vram_gb,
+                peak_ram_gb=sampler.peak_ram_used_gb,
+                failure_reason=err,
+                recommended_adjustment=adj,
+            )
+            saved = save_profile(failed_profile, base_dir=profiles_root)
+            return failed_profile, saved
+
+        # Realistic shared coding prefix to exercise KV prefix caching
+        shared_prefix = (
+            "You are assisting with a Python local inference runtime. "
+            "Keep answers concise and accurate.\n\n"
+            "Context snippet:\n"
+            "```python\n"
+            "def split_layers(size_gb: float, layers: int, vram_gb: float) -> int:\n"
+            "    per_layer = size_gb / max(1, layers)\n"
+            "    return min(layers, int(max(0.0, vram_gb) / per_layer))\n"
+            "```"
+        )
+        history: list[dict[str, Any]] = [
+            {"role": "system", "content": shared_prefix},
+            {"role": "user", "content": "Explain what split_layers returns when vram_gb is 0, in two sentences."},
+        ]
+        reply1, cold_ttft, cold_tps = _stream_timed_turn(engine, model.id, history, max_tokens=72)
+        history.append({"role": "assistant", "content": reply1})
+        history.append({"role": "user", "content": "Now write a one-line pytest assertion for that edge case."})
+        _, warm_ttft, warm_tps = _stream_timed_turn(engine, model.id, history, max_tokens=64)
+
+        profile = LaunchProfile(
+            schema_version="1.1.0", installation=installation_id(),
+            benchlm_version=__version__,
+            recorded_at_utc=now_utc_iso(),
+            status="passed",
+            backend_mode=st["backend_mode"],
+            model_id=model.id,
+            model_name=model.name,
+            quantization=model.quantization,
+            download_gb=model.size_gb,
+            os_name=engine.hardware.os_name,
+            gpu_name=engine.hardware.gpu_name,
+            gpu_vram_gb=engine.hardware.gpu_vram_gb,
+            gpu_backend=engine.hardware.gpu_backend,
+            ram_total_gb=engine.hardware.ram_total_gb,
+            context_length=plan.recommended_context,
+            kv_quant=plan.kv_quant,
+            gpu_layers=plan.gpu_layers,
+            total_layers=plan.total_layers,
+            moe_offload_pattern=plan.moe_offload_pattern,
+            cold_start_ms=cold_start_ms,
+            cold_ttft_ms=cold_ttft,
+            cold_tok_per_sec=cold_tps,
+            warm_ttft_ms=warm_ttft,
+            warm_tok_per_sec=warm_tps,
+            peak_vram_gb=sampler.peak_vram_gb,
+            peak_ram_gb=sampler.peak_ram_used_gb,
+        )
+        saved = save_profile(profile, base_dir=profiles_root)
+        return profile, saved
+    finally:
+        sampler.stop()

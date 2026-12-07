@@ -1,0 +1,238 @@
+"""Tiered memory planner: splits dense and MoE models across GPU VRAM, system RAM, and SSD mmap."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+
+from benchlm.hardware import HardwareProfile
+from benchlm.models import ModelSpec
+
+_KV_FACTORS: dict[str, float] = {
+    "f16": 1.0,
+    "q8_0": 0.55,
+    "q4_0": 0.32,
+}
+
+
+@dataclass
+class ExecutionPlan:
+    model_id: str
+    model_name: str
+    total_required_gb: float
+    kv_cache_gb: float
+    kv_quant: str
+    gpu_layers: int
+    total_layers: int
+    vram_allocated_gb: float
+    ram_allocated_gb: float
+    ssd_mmap_gb: float
+    use_mmap: bool
+    flash_attn: bool
+    moe_offload_pattern: str | None
+    recommended_context: int
+    tier_mode: str  # "gpu_only", "hybrid_gpu_ram", "tiered_gpu_ram_ssd", "cpu_ram", "insufficient"
+    fit_label: str
+    estimated_speed: str
+    notes: str
+    llama_server_args: list[str]
+    reserve_gb: float = 0.0
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def _build_moe_offload_pattern(keep_gpu_expert_layers: int, total_layers: int) -> str:
+    """Build a llama.cpp `-ot` regex that keeps hot lower-layer experts in VRAM and spills upper experts to CPU RAM."""
+    if keep_gpu_expert_layers <= 0:
+        return r"\.ffn_.*_exps\.=CPU"
+    cpu_blocks = [str(i) for i in range(keep_gpu_expert_layers, total_layers)]
+    if not cpu_blocks:
+        return ""
+    joined = "|".join(cpu_blocks)
+    return rf"blk\.({joined})\.ffn_.*_exps\.=CPU"
+
+
+def plan_execution(
+    model: ModelSpec,
+    hw: HardwareProfile,
+    context_length: int | None = None,
+    kv_quant: str = "q8_0",
+    gpu_layers_override: int | None = None,
+    force_full_moe_cpu: bool = False,
+    reserve_gb: float = 0.0,
+) -> ExecutionPlan:
+    """Compute an optimal GPU + RAM + SSD memory plan (with MoE tensor offloading when applicable)."""
+    kv_q = kv_quant if kv_quant in _KV_FACTORS else "q8_0"
+    ctx = min(context_length or 8192, model.context_length)
+    if model.head_count and model.head_count_kv and model.embedding_length:
+        head_dim = max(64, model.embedding_length // max(1, model.head_count))
+        bytes_per_elem = 2.0 * _KV_FACTORS[kv_q]
+        kv_bytes = 2 * model.layers * model.head_count_kv * head_dim * ctx * bytes_per_elem
+        kv_cache_gb = round(0.35 + kv_bytes / (1024**3), 2)
+    else:
+        scale = max(0.5, model.size_gb / 10.0)
+        kv_cache_gb = round((0.45 + (ctx / 8192.0) * 0.95 * scale) * _KV_FACTORS[kv_q], 2)
+    total_required = round(model.size_gb + kv_cache_gb, 2)
+
+    # Use actually free VRAM (when reported by nvidia-smi) to prevent silent Windows WDDM PCIe thrashing
+    if hw.gpus:
+        free_vram = sum(g.vram_free_gb for g in hw.gpus)
+        effective_vram = min(hw.gpu_vram_gb - 1.2, max(0.0, free_vram - 0.8))
+    else:
+        effective_vram = hw.gpu_vram_gb - 1.2
+    if not 0 <= reserve_gb <= 1024:
+        raise ValueError("GPU memory reserve must be between 0 and 1024 GiB.")
+    if reserve_gb:
+        free = free_vram if hw.gpus else hw.gpu_vram_gb
+        effective_vram = min(effective_vram, free - reserve_gb - 0.8)
+    usable_vram = max(0.0, effective_vram) if hw.gpu_vram_gb >= 2.0 else 0.0
+    usable_ram = max(1.0, hw.ram_available_gb - 1.5)
+    usable_ssd = max(0.0, hw.disk_free_gb - 5.0)
+
+    moe_pattern: str | None = None
+
+    # 1. Allocate hot tensors/layers to GPU VRAM first
+    if usable_vram <= 0.0 or (gpu_layers_override is not None and gpu_layers_override <= 0):
+        gpu_layers = 0
+        vram_alloc = 0.0
+    elif total_required <= usable_vram and gpu_layers_override is None and not force_full_moe_cpu:
+        gpu_layers = model.layers
+        vram_alloc = total_required
+    elif model.is_moe and usable_vram >= max(3.0, model.size_gb * 0.12 + kv_cache_gb) and gpu_layers_override is None:
+        # MoE strategy: keep ALL attention/shared layers + KV cache on GPU (-ngl 999)
+        # and selectively offload routed expert FFNs to CPU RAM via -ot.
+        shared_attn_gb = round(model.size_gb * 0.12, 2)
+        experts_total_gb = round(model.size_gb - shared_attn_gb, 2)
+        base_gpu_gb = shared_attn_gb + kv_cache_gb
+        if force_full_moe_cpu or base_gpu_gb >= usable_vram:
+            keep_exp_layers = 0
+            vram_alloc = round(min(usable_vram, base_gpu_gb), 2)
+        else:
+            exp_budget = max(0.0, usable_vram - base_gpu_gb)
+            gb_per_exp_layer = experts_total_gb / max(1, model.layers)
+            keep_exp_layers = min(model.layers - 1, int(exp_budget / gb_per_exp_layer))
+            vram_alloc = round(min(usable_vram, base_gpu_gb + keep_exp_layers * gb_per_exp_layer), 2)
+        gpu_layers = model.layers
+        moe_pattern = _build_moe_offload_pattern(keep_exp_layers, model.layers) or None
+    else:
+        gb_per_layer = model.size_gb / max(1, model.layers)
+        if gpu_layers_override is not None:
+            gpu_layers = max(0, min(model.layers, gpu_layers_override))
+        else:
+            layer_budget = max(0.0, usable_vram - kv_cache_gb)
+            gpu_layers = min(model.layers, int(layer_budget / gb_per_layer))
+        vram_alloc = round(
+            min(usable_vram, gpu_layers * gb_per_layer + (kv_cache_gb if gpu_layers > 0 else 0.0)),
+            2,
+        )
+
+    remaining_gb = round(max(0.0, total_required - vram_alloc), 2)
+
+    # 2. Spill remaining tensors into system RAM
+    ram_alloc = round(min(remaining_gb, usable_ram), 2)
+    remaining_after_ram = round(max(0.0, remaining_gb - ram_alloc), 2)
+
+    # 3. Spill cold weights to SSD via OS memory-mapping (mmap)
+    ssd_mmap = round(remaining_after_ram, 2)
+    use_mmap = ssd_mmap > 0.0 or ram_alloc > 0.0
+    flash_attn = hw.gpu_backend in ("cuda", "metal", "rocm") and gpu_layers > 0
+
+    if ssd_mmap > usable_ssd:
+        tier_mode = "insufficient"
+        fit_label = "Insufficient Storage"
+        estimated_speed = "N/A"
+        notes = (
+            f"Needs {ssd_mmap:.1f} GB of free SSD space for weight streaming, "
+            f"but only {usable_ssd:.1f} GB is safely available."
+        )
+    elif gpu_layers == model.layers and not moe_pattern and ram_alloc == 0.0 and ssd_mmap == 0.0:
+        tier_mode = "gpu_only"
+        fit_label = "Optimal (Full GPU)"
+        estimated_speed = "40–95 tok/s"
+        notes = f"All {model.layers} layers and {ctx} ctx KV cache ({kv_q}) fit in GPU VRAM."
+    elif moe_pattern and ssd_mmap == 0.0:
+        tier_mode = "hybrid_gpu_ram"
+        fit_label = "MoE Hybrid (GPU + RAM)"
+        estimated_speed = "25–60 tok/s"
+        notes = (
+            f"Keeps all attention & shared layers on {hw.gpu_name} ({vram_alloc:.1f} GB) "
+            f"and offloads cold MoE experts ({ram_alloc:.1f} GB) to system RAM via `-ot`."
+        )
+    elif gpu_layers > 0 and ssd_mmap == 0.0:
+        tier_mode = "hybrid_gpu_ram"
+        fit_label = "Hybrid (GPU + RAM)"
+        estimated_speed = "12–32 tok/s"
+        notes = (
+            f"Offloads {gpu_layers}/{model.layers} layers to {hw.gpu_name} "
+            f"and keeps {ram_alloc:.1f} GB in system RAM."
+        )
+    elif gpu_layers == 0 and ssd_mmap == 0.0:
+        tier_mode = "cpu_ram"
+        fit_label = "CPU + RAM"
+        estimated_speed = "4–14 tok/s"
+        notes = "Runs entirely in system RAM using multi-threaded CPU kernels."
+    else:
+        tier_mode = "tiered_gpu_ram_ssd"
+        fit_label = "Tiered (GPU + RAM + SSD)"
+        estimated_speed = "1.5–6 tok/s"
+        notes = (
+            f"Exceeds VRAM + RAM; streams {ssd_mmap:.1f} GB of cold weights from SSD via mmap "
+            f"while keeping hot tensors in GPU ({vram_alloc:.1f} GB) and RAM ({ram_alloc:.1f} GB)."
+        )
+
+    model_arg = model.local_path or f"<models_dir>/{model.default_filename}"
+    ngl_arg = "999" if gpu_layers >= model.layers else str(gpu_layers)
+    llama_args = [
+        "llama-server",
+        "-m",
+        model_arg,
+        "--alias",
+        model.id,
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "4142",
+        "-c",
+        str(ctx),
+        "-np",
+        "1",
+        "--cache-reuse",
+        "256",
+        "-ngl",
+        ngl_arg,
+        "-t",
+        str(max(1, hw.cpu_cores // 2)),
+        "--cache-type-k",
+        kv_q,
+        "--cache-type-v",
+        kv_q,
+        "--jinja",
+        "--no-ui",
+    ]
+    if flash_attn:
+        llama_args.extend(["-fa", "on"])
+    if moe_pattern:
+        llama_args.extend(["-ot", moe_pattern])
+
+    return ExecutionPlan(
+        model_id=model.id,
+        model_name=model.name,
+        total_required_gb=total_required,
+        kv_cache_gb=kv_cache_gb,
+        kv_quant=kv_q,
+        gpu_layers=gpu_layers,
+        reserve_gb=reserve_gb,
+        total_layers=model.layers,
+        vram_allocated_gb=vram_alloc,
+        ram_allocated_gb=ram_alloc,
+        ssd_mmap_gb=ssd_mmap,
+        use_mmap=use_mmap,
+        flash_attn=flash_attn,
+        moe_offload_pattern=moe_pattern,
+        recommended_context=ctx,
+        tier_mode=tier_mode,
+        fit_label=fit_label,
+        estimated_speed=estimated_speed,
+        notes=notes,
+        llama_server_args=llama_args,
+    )

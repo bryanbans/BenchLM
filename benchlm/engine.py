@@ -1,0 +1,1157 @@
+"""Inference engine manager: llama-server lifecycle, readiness polling, SSE streaming, and dual OpenAI/Anthropic APIs with tool calls."""
+
+from __future__ import annotations
+
+import collections
+import contextlib
+import json
+import re
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Iterator
+
+from benchlm.downloader import DownloadManager
+from benchlm.gguf import inspect_gguf, scan_local_ggufs
+from benchlm.hardware import HardwareProfile, detect_hardware, sample_nvidia_vram_gib
+from benchlm.models import ModelSpec, get_model, load_catalog, model_from_gguf
+from benchlm.planner import ExecutionPlan, plan_execution
+from benchlm.storage import BenchConfig, load_config
+from benchlm.telemetry import ApiActivity, current_request
+
+
+_OOM_SIGNATURES = (
+    "out of memory",
+    "failed to allocate",
+    "alloc_buffer",
+    "cudamalloc",
+    "cuda error",
+    "insufficient memory",
+)
+
+
+def is_oom_log(log_lines: list[str]) -> bool:
+    """Detect GPU/VRAM allocation failures from llama-server log output."""
+    joined = "\n".join(log_lines[-30:]).lower()
+    return any(sig in joined for sig in _OOM_SIGNATURES)
+
+
+@dataclass
+class EngineState:
+    active_model: ModelSpec | None = None
+    active_plan: ExecutionPlan | None = None
+    backend_mode: str = "idle"  # "idle", "llama-server", "demo"
+    lifecycle: str = "idle"  # "idle", "loading", "ready", "error"
+    last_error: str | None = None
+    oom_retries: int = 0
+    gguf_path: str | None = None
+    mmproj_path: str | None = None
+    upstream_url: str | None = None
+    process: subprocess.Popen | None = None
+    started_at: float | None = None
+
+
+class BenchEngine:
+    """Coordinates model lifecycle, local GGUF discovery, and OpenAI/Anthropic inference."""
+
+    def __init__(
+        self,
+        hardware: HardwareProfile | None = None,
+        config: BenchConfig | None = None,
+        upstream_port: int = 4142,
+    ):
+        self.config = config or load_config()
+        self._custom_hw = hardware is not None
+        self.hardware = hardware or detect_hardware(self.config.models_dir)
+        self.upstream_port = upstream_port
+        self.state = EngineState()
+        self.downloads = DownloadManager(Path(self.config.models_dir))
+        self._logs: collections.deque[str] = collections.deque(maxlen=250)
+        self._log_lock = threading.Lock()
+        self._stop_health = threading.Event()
+        self.api_activity = ApiActivity()
+        self._api_vram_lock = threading.Lock()
+        self._api_vram_sample_at = float("-inf")
+        self._api_vram_free = None
+
+    def api_vram_free(self) -> float | None:
+        if not any(g.backend == "cuda" for g in self.hardware.gpus):
+            return None
+        if self._api_vram_lock.acquire(blocking=False):
+            try:
+                if time.monotonic() - self._api_vram_sample_at >= 3:
+                    self._api_vram_free = sample_nvidia_vram_gib("free")
+                    self._api_vram_sample_at = time.monotonic()
+            finally:
+                self._api_vram_lock.release()
+        return self._api_vram_free
+
+    def refresh_hardware(self) -> HardwareProfile:
+        if not self._custom_hw:
+            self.hardware = detect_hardware(self.config.models_dir)
+        return self.hardware
+
+    def _log(self, msg: str) -> None:
+        ts = time.strftime("%H:%M:%S")
+        with self._log_lock:
+            self._logs.append(f"[{ts}] {msg}")
+
+    def logs(self) -> list[str]:
+        with self._log_lock:
+            return list(self._logs)
+
+    def all_models(self, capability: str | None = None) -> list[ModelSpec]:
+        """Return authoritative catalog models + locally discovered GGUF models."""
+        models_dir = Path(self.config.models_dir)
+        local_ggufs = scan_local_ggufs(models_dir)
+        by_filename = {g.filename.lower(): g for g in local_ggufs if not g.is_vision_projector}
+
+        result: list[ModelSpec] = []
+        seen_paths: set[str] = set()
+
+        for m in load_catalog():
+            local_hit = by_filename.get(m.default_filename.lower())
+            if local_hit:
+                seen_paths.add(local_hit.path)
+                m = ModelSpec(
+                    **{
+                        **m.to_dict(),
+                        "capabilities": m.capabilities,
+                        "local_path": local_hit.path,
+                        "head_count": local_hit.head_count,
+                        "head_count_kv": local_hit.head_count_kv,
+                        "embedding_length": local_hit.embedding_length,
+                    }
+                )
+            if not capability or capability == "all" or capability in m.capabilities:
+                result.append(m)
+
+        for g in local_ggufs:
+            if g.is_vision_projector or g.path in seen_paths:
+                continue
+            spec = model_from_gguf(g)
+            if not capability or capability == "all" or capability in spec.capabilities:
+                result.append(spec)
+
+        return result
+
+    def resolve_model(self, model_id_or_path: str) -> ModelSpec:
+        p = Path(model_id_or_path).expanduser()
+        if p.is_file() and p.suffix.lower() == ".gguf":
+            return model_from_gguf(inspect_gguf(p))
+
+        for m in self.all_models():
+            if m.id == model_id_or_path:
+                return m
+
+        found = get_model(model_id_or_path)
+        if found:
+            return found
+        raise ValueError(f"Unknown model or GGUF path: {model_id_or_path}")
+
+    def status(self) -> dict[str, Any]:
+        # Check if a live process exited unexpectedly
+        proc = self.state.process
+        if proc is not None and proc.poll() is not None and self.state.lifecycle != "error":
+            self.state.lifecycle = "error"
+            self.state.last_error = f"llama-server exited with code {proc.returncode}"
+            self._log(f"ERROR: {self.state.last_error}")
+
+        return {
+            "backend_mode": self.state.backend_mode,
+            "lifecycle": self.state.lifecycle,
+            "last_error": self.state.last_error,
+            "active_model": self.state.active_model.to_dict() if self.state.active_model else None,
+            "active_plan": self.state.active_plan.to_dict() if self.state.active_plan else None,
+            "gguf_path": self.state.gguf_path,
+            "mmproj_path": self.state.mmproj_path,
+            "upstream_url": self.state.upstream_url,
+            "uptime_seconds": round(time.time() - self.state.started_at, 1)
+            if self.state.started_at
+            else 0.0,
+            "logs": self.logs()[-40:],
+        }
+
+    def stop(self) -> None:
+        self._stop_health.set()
+        if self.state.process and self.state.process.poll() is None:
+            self._log("Stopping llama-server process...")
+            self.state.process.terminate()
+            try:
+                self.state.process.wait(timeout=4)
+            except subprocess.TimeoutExpired:
+                self.state.process.kill()
+        self.state = EngineState()
+
+    def launch(
+        self,
+        model_id: str,
+        gguf_path: str | None = None,
+        mmproj_path: str | None = None,
+        context_length: int | None = None,
+        kv_quant: str | None = None,
+        gpu_offload: bool = True,
+        reserve_gb: float = 0,
+        _gpu_layers_override: int | None = None,
+        _force_full_moe_cpu: bool = False,
+        _oom_retries: int = 0,
+    ) -> dict[str, Any]:
+        """Launch a model with llama-server (with readiness polling & automatic OOM step-down) or Demo Runtime."""
+        model = self.resolve_model(
+            gguf_path if (gguf_path and Path(gguf_path).is_file() and not get_model(model_id)) else model_id
+        )
+        self.stop()
+        self._stop_health.clear()
+        self.refresh_hardware()
+
+        ctx = context_length or self.config.default_context
+        kv_q = kv_quant or self.config.kv_quant
+        effective_hw = self.hardware
+        if not gpu_offload:
+            from dataclasses import replace
+            effective_hw = replace(self.hardware, gpu_vram_gb=0.0, gpu_backend="cpu")
+        plan = plan_execution(
+            model,
+            effective_hw,
+            context_length=ctx,
+            kv_quant=kv_q,
+            gpu_layers_override=_gpu_layers_override,
+            force_full_moe_cpu=_force_full_moe_cpu,
+            reserve_gb=reserve_gb,
+        )
+
+        resolved_gguf: Path | None = None
+        if gguf_path:
+            cand = Path(gguf_path).expanduser()
+            if cand.is_file():
+                resolved_gguf = cand
+        elif model.local_path and Path(model.local_path).is_file():
+            resolved_gguf = Path(model.local_path)
+        else:
+            cand = Path(self.config.models_dir) / model.default_filename
+            if cand.is_file():
+                resolved_gguf = cand
+
+        resolved_mmproj: Path | None = None
+        if mmproj_path and Path(mmproj_path).expanduser().is_file():
+            resolved_mmproj = Path(mmproj_path).expanduser()
+        elif model.mmproj_filename:
+            cand_mm = Path(self.config.models_dir) / model.mmproj_filename
+            if cand_mm.is_file():
+                resolved_mmproj = cand_mm
+
+        llama_bin = self.hardware.llama_server_path
+
+        if llama_bin and resolved_gguf and resolved_gguf.is_file():
+            ngl_arg = "999" if plan.gpu_layers >= plan.total_layers else str(plan.gpu_layers)
+            cmd = [
+                llama_bin,
+                "-m",
+                str(resolved_gguf),
+                "--alias",
+                model.id,
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(self.upstream_port),
+                "-c",
+                str(plan.recommended_context),
+                "-np",
+                "1",
+                "--cache-reuse",
+                "256",
+                "-ngl",
+                ngl_arg,
+                "-t",
+                str(max(1, self.hardware.cpu_cores // 2)),
+                "--cache-type-k",
+                plan.kv_quant,
+                "--cache-type-v",
+                plan.kv_quant,
+                "--jinja",
+                "--no-ui",
+            ]
+            if plan.flash_attn:
+                cmd.extend(["-fa", "on"])
+            if plan.moe_offload_pattern:
+                cmd.extend(["-ot", plan.moe_offload_pattern])
+            if resolved_mmproj:
+                cmd.extend(["--mmproj", str(resolved_mmproj)])
+
+            self._log(f"Launching live engine: {' '.join(cmd)}")
+            try:
+                proc = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    errors="replace",
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except OSError as exc:
+                self._log(f"Failed to start llama-server: {exc}")
+                self.state = EngineState(
+                    active_model=model,
+                    active_plan=plan,
+                    backend_mode="llama-server",
+                    lifecycle="error",
+                    last_error=str(exc),
+                    oom_retries=_oom_retries,
+                    gguf_path=str(resolved_gguf),
+                )
+                return self.status()
+
+            upstream = f"http://127.0.0.1:{self.upstream_port}"
+            self.state = EngineState(
+                active_model=model,
+                active_plan=plan,
+                backend_mode="llama-server",
+                lifecycle="loading",
+                last_error=None,
+                oom_retries=_oom_retries,
+                gguf_path=str(resolved_gguf),
+                mmproj_path=str(resolved_mmproj) if resolved_mmproj else None,
+                upstream_url=upstream,
+                process=proc,
+                started_at=time.time(),
+            )
+            launch_ctx = {
+                "model_id": model.id,
+                "gguf_path": str(resolved_gguf),
+                "mmproj_path": str(resolved_mmproj) if resolved_mmproj else None,
+                "context_length": ctx,
+                "kv_quant": kv_q,
+                "gpu_offload": gpu_offload,
+                "oom_retries": _oom_retries,
+                "reserve_gb": reserve_gb,
+            }
+            threading.Thread(target=self._drain_proc_logs, args=(proc,), daemon=True).start()
+            threading.Thread(target=self._poll_readiness, args=(proc, upstream, launch_ctx), daemon=True).start()
+        else:
+            reason = "no llama-server binary found (run `benchlm setup`)" if not llama_bin else "no local .gguf weights found (run `benchlm pull`)"
+            self._log(f"Loaded {model.name} in Demo Runtime ({reason}).")
+            self.state = EngineState(
+                active_model=model,
+                active_plan=plan,
+                backend_mode="demo",
+                lifecycle="ready",
+                last_error=None,
+                gguf_path=str(resolved_gguf) if resolved_gguf else None,
+                mmproj_path=str(resolved_mmproj) if resolved_mmproj else None,
+                upstream_url=None,
+                process=None,
+                started_at=time.time(),
+            )
+
+        return self.status()
+
+    def _drain_proc_logs(self, proc: subprocess.Popen) -> None:
+        if not proc.stdout:
+            return
+        for line in proc.stdout:
+            clean = line.strip()
+            if clean:
+                self._log(f"[llama-server] {clean}")
+
+    def _poll_readiness(self, proc: subprocess.Popen, upstream: str, launch_ctx: dict[str, Any]) -> None:
+        """Poll llama-server /health until ready, automatically stepping down GPU layers on OOM."""
+        deadline = time.monotonic() + 180.0
+        while not self._stop_health.is_set() and time.monotonic() < deadline:
+            if proc.poll() is not None:
+                time.sleep(0.15)  # allow final stderr lines to drain
+                retries = int(launch_ctx.get("oom_retries", 0))
+                plan = self.state.active_plan
+                model = self.state.active_model
+                if is_oom_log(self.logs()) and retries < 2 and plan and model and plan.gpu_layers > 0:
+                    if model.is_moe and plan.moe_offload_pattern != r"\.ffn_.*_exps\.=CPU":
+                        self._log("Detected VRAM OOM on MoE model; retrying with all routed experts on CPU RAM (-ot).")
+                        self.launch(
+                            model_id=launch_ctx["model_id"],
+                            gguf_path=launch_ctx["gguf_path"],
+                            mmproj_path=launch_ctx["mmproj_path"],
+                            context_length=launch_ctx["context_length"],
+                            kv_quant=launch_ctx["kv_quant"],
+                            reserve_gb=launch_ctx["reserve_gb"],
+                            gpu_offload=True,
+                            _force_full_moe_cpu=True,
+                            _oom_retries=retries + 1,
+                        )
+                        return
+                    next_ngl = max(0, plan.gpu_layers - max(4, plan.gpu_layers // 4))
+                    self._log(
+                        f"Detected VRAM OOM at -ngl {plan.gpu_layers}; "
+                        f"automatically stepping down to -ngl {next_ngl} (retry {retries + 1}/2)."
+                    )
+                    self.launch(
+                        model_id=launch_ctx["model_id"],
+                        gguf_path=launch_ctx["gguf_path"],
+                        mmproj_path=launch_ctx["mmproj_path"],
+                        context_length=launch_ctx["context_length"],
+                        kv_quant=launch_ctx["kv_quant"],
+                        reserve_gb=launch_ctx["reserve_gb"],
+                        gpu_offload=next_ngl > 0,
+                        _gpu_layers_override=next_ngl,
+                        _oom_retries=retries + 1,
+                    )
+                    return
+
+                self.state.lifecycle = "error"
+                self.state.last_error = f"llama-server exited early (code {proc.returncode}). Check Logs."
+                self._log(f"ERROR: {self.state.last_error}")
+                return
+            try:
+                with urllib.request.urlopen(f"{upstream}/health", timeout=2.0) as resp:
+                    if resp.status == 200:
+                        self.state.lifecycle = "ready"
+                        self._log("llama-server is ready to serve requests.")
+                        return
+            except Exception:
+                pass
+            time.sleep(0.5)
+
+        if not self._stop_health.is_set() and self.state.lifecycle == "loading":
+            self.state.lifecycle = "error"
+            self.state.last_error = "Timed out waiting for llama-server /health."
+            self._log(f"ERROR: {self.state.last_error}")
+
+    def _ensure_loaded(self, requested_model: str | None) -> None:
+        if self.state.active_model:
+            return
+        catalog = load_catalog()
+        target = requested_model if (requested_model and get_model(requested_model)) else catalog[0].id
+        self.launch(target)
+
+    def _extract_tool_calls_from_text(
+        self, content: str, tools: list[dict[str, Any]] | None
+    ) -> list[dict[str, Any]]:
+        """Extract structured tool_calls from <tool_call>{...}</tool_call> or JSON blocks when tools are declared."""
+        if not tools or not isinstance(content, str) or "{" not in content:
+            return []
+        declared = {
+            (t.get("function") or {}).get("name")
+            for t in tools
+            if isinstance(t, dict)
+        }
+        decoder = json.JSONDecoder()
+        parsed_calls: list[dict[str, Any]] = []
+        now = int(time.time())
+        pos = 0
+        while pos < len(content):
+            brace = content.find("{", pos)
+            if brace == -1:
+                break
+            try:
+                obj, end = decoder.raw_decode(content, brace)
+            except ValueError:
+                pos = brace + 1
+                continue
+            pos = end
+            if isinstance(obj, dict):
+                name = obj.get("name")
+                if name and name in declared:
+                    args = obj.get("arguments", obj.get("input", {}))
+                    parsed_calls.append(
+                        {
+                            "id": f"call_{now}_{len(parsed_calls)}",
+                            "type": "function",
+                            "function": {
+                                "name": name,
+                                "arguments": args if isinstance(args, str) else json.dumps(args),
+                            },
+                        }
+                    )
+        return parsed_calls
+
+    def _normalize_fallback_tool_calls(self, oai_resp: dict[str, Any], tools: list[dict[str, Any]] | None) -> dict[str, Any]:
+        """Convert <tool_call>{...}</tool_call> or fenced JSON tool replies into structured tool_calls."""
+        if not tools:
+            return oai_resp
+        choices = oai_resp.get("choices") or []
+        if not choices:
+            return oai_resp
+        msg = choices[0].get("message") or {}
+        if msg.get("tool_calls"):
+            return oai_resp
+        content = msg.get("content") or ""
+        parsed_calls = self._extract_tool_calls_from_text(content, tools)
+        if parsed_calls:
+            msg["tool_calls"] = parsed_calls
+            msg["content"] = None
+            choices[0]["finish_reason"] = "tool_calls"
+        return oai_resp
+
+    @staticmethod
+    def _sanitize_outbound_payload(payload: dict[str, Any]) -> dict[str, Any]:
+        """Ensure assistant tool_calls messages use string content for Jinja templates and enable prompt cache reuse."""
+        clean = dict(payload)
+        clean.setdefault("cache_prompt", True)
+        raw_msgs = clean.get("messages")
+        if isinstance(raw_msgs, list):
+            norm_msgs: list[dict[str, Any]] = []
+            for m in raw_msgs:
+                if isinstance(m, dict) and m.get("tool_calls") and m.get("content") is None:
+                    norm_msgs.append({**m, "content": ""})
+                else:
+                    norm_msgs.append(m)
+            clean["messages"] = norm_msgs
+        return clean
+
+    def chat_completions(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Handle a non-streaming OpenAI-compatible /v1/chat/completions request."""
+        self._ensure_loaded(payload.get("model"))
+        if self.state.backend_mode == "llama-server" and self.state.upstream_url:
+            if self.state.lifecycle == "loading":
+                return self._error_oai("Model is still loading into GPU/RAM. Please retry in a few seconds.")
+            if self.state.lifecycle == "error":
+                return self._error_oai(self.state.last_error or "llama-server failed to start.")
+            out_payload = self._sanitize_outbound_payload({**payload, "stream": False})
+            resp = self._forward_json(f"{self.state.upstream_url}/v1/chat/completions", out_payload)
+            return self._normalize_fallback_tool_calls(resp, payload.get("tools"))
+        if (metrics := current_request.get()) is not None:
+            metrics.demo = True
+        return self._demo_completion(payload)
+
+    def stream_chat_completions(self, payload: dict[str, Any]) -> Iterator[bytes]:
+        """Yield OpenAI-compatible SSE chunks."""
+        self._ensure_loaded(payload.get("model"))
+        if self.state.backend_mode == "llama-server" and self.state.upstream_url:
+            if self.state.lifecycle != "ready":
+                msg = (
+                    "Model is still loading into GPU/RAM. Please wait a moment."
+                    if self.state.lifecycle == "loading"
+                    else (self.state.last_error or "llama-server unavailable.")
+                )
+                yield from self._emit_single_oai_sse(msg)
+                return
+            url = f"{self.state.upstream_url}/v1/chat/completions"
+            out_payload = self._sanitize_outbound_payload({**payload, "stream": True})
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(out_payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                resp = urllib.request.urlopen(req, timeout=180)
+                try:
+                    finished = False
+                    metrics = current_request.get()
+                    for raw_line in resp:
+                        if metrics is not None and raw_line.startswith(b"data:"):
+                            line = raw_line[5:].strip()
+                            if line == b"[DONE]":
+                                finished = True
+                            else:
+                                try:
+                                    event = json.loads(line)
+                                    metrics.observe_upstream(event)
+                                    metrics.error |= bool(event.get("error"))
+                                    finished |= any(
+                                        c.get("finish_reason") for c in event.get("choices", [])
+                                    )
+                                except (ValueError, TypeError, AttributeError):
+                                    pass
+                        yield raw_line
+                    if metrics is not None and not finished:
+                        metrics.error = True
+                finally:
+                    resp.close()
+                return
+            except urllib.error.URLError as exc:
+                yield from self._emit_single_oai_sse(f"Upstream error: {exc}")
+                return
+
+        if (metrics := current_request.get()) is not None:
+            metrics.demo = True
+        full = self._demo_completion(payload)
+        choice = full["choices"][0]
+        model_id = full["model"]
+        cid = full["id"]
+        created = full["created"]
+
+        # Stream tool calls if present
+        if choice["message"].get("tool_calls"):
+            chunk = {
+                "id": cid,
+                "object": "chat.completion.chunk",
+                "created": created,
+                "model": model_id,
+                "choices": [{"index": 0, "delta": {"tool_calls": choice["message"]["tool_calls"]}, "finish_reason": "tool_calls"}],
+            }
+            yield f"data: {json.dumps(chunk)}\n\n".encode("utf-8")
+            yield b"data: [DONE]\n\n"
+            return
+
+        text = choice["message"].get("content") or ""
+        tokens = text.split(" ")
+        for idx, tok in enumerate(tokens):
+            piece = tok if idx == 0 else " " + tok
+            chunk = {
+                "id": cid,
+                "object": "chat.completion.chunk",
+                "created": created,
+                "model": model_id,
+                "choices": [{"index": 0, "delta": {"content": piece}, "finish_reason": None}],
+            }
+            yield f"data: {json.dumps(chunk)}\n\n".encode("utf-8")
+            time.sleep(0.01)
+
+        final_chunk = {
+            "id": cid,
+            "object": "chat.completion.chunk",
+            "created": created,
+            "model": model_id,
+            "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+        }
+        yield f"data: {json.dumps(final_chunk)}\n\n".encode("utf-8")
+        yield b"data: [DONE]\n\n"
+
+    def _emit_single_oai_sse(self, text: str) -> Iterator[bytes]:
+        if (metrics := current_request.get()) is not None:
+            metrics.error = True
+        chunk = {
+            "id": f"benchlm-msg-{int(time.time())}",
+            "object": "chat.completion.chunk",
+            "created": int(time.time()),
+            "model": self.state.active_model.id if self.state.active_model else "benchlm",
+            "choices": [{"index": 0, "delta": {"content": text}, "finish_reason": "stop"}],
+        }
+        yield f"data: {json.dumps(chunk)}\n\n".encode("utf-8")
+        yield b"data: [DONE]\n\n"
+
+    @staticmethod
+    def _coerce_tool_result_text(raw_content: Any) -> str:
+        if isinstance(raw_content, str):
+            return raw_content
+        if isinstance(raw_content, list):
+            pieces: list[str] = []
+            for item in raw_content:
+                if isinstance(item, dict):
+                    if item.get("type") == "text":
+                        pieces.append(str(item.get("text", "")))
+                    else:
+                        pieces.append(json.dumps(item))
+                else:
+                    pieces.append(str(item))
+            return "\n".join(pieces)
+        if raw_content is None:
+            return ""
+        return json.dumps(raw_content) if isinstance(raw_content, dict) else str(raw_content)
+
+    def _anthropic_to_openai_payload(self, payload: dict[str, Any]) -> dict[str, Any]:
+        messages: list[dict[str, Any]] = []
+        if payload.get("system"):
+            sys_val = payload["system"]
+            if isinstance(sys_val, list):
+                sys_text = "\n".join(b.get("text", "") for b in sys_val if isinstance(b, dict))
+            else:
+                sys_text = str(sys_val)
+            messages.append({"role": "system", "content": sys_text})
+
+        for m in payload.get("messages", []):
+            role = m.get("role", "user")
+            content = m.get("content", "")
+            if isinstance(content, list):
+                parts: list[dict[str, Any]] = []
+                tool_calls: list[dict[str, Any]] = []
+                tool_results: list[dict[str, Any]] = []
+                for block in content:
+                    if not isinstance(block, dict):
+                        continue
+                    btype = block.get("type")
+                    if btype == "text":
+                        parts.append({"type": "text", "text": block.get("text", "")})
+                    elif btype == "image" and isinstance(block.get("source"), dict):
+                        src = block["source"]
+                        mt = src.get("media_type", "image/png")
+                        parts.append({"type": "image_url", "image_url": {"url": f"data:{mt};base64,{src.get('data', '')}"}})
+                    elif btype == "tool_use":
+                        tool_calls.append(
+                            {
+                                "id": block.get("id", "call_1"),
+                                "type": "function",
+                                "function": {
+                                    "name": block.get("name", ""),
+                                    "arguments": json.dumps(block.get("input", {})),
+                                },
+                            }
+                        )
+                    elif btype == "tool_result":
+                        tool_results.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": block.get("tool_use_id", "call_1"),
+                                "content": self._coerce_tool_result_text(block.get("content", "")),
+                            }
+                        )
+                if tool_results:
+                    messages.extend(tool_results)
+                if tool_calls:
+                    asst_text = "\n".join(p.get("text", "") for p in parts if p.get("type") == "text").strip()
+                    messages.append({"role": "assistant", "content": asst_text or None, "tool_calls": tool_calls})
+                elif parts:
+                    if len(parts) == 1 and parts[0].get("type") == "text":
+                        messages.append({"role": role, "content": parts[0]["text"]})
+                    else:
+                        messages.append({"role": role, "content": parts})
+            else:
+                messages.append({"role": role, "content": str(content)})
+
+        oai: dict[str, Any] = {"model": payload.get("model"), "messages": messages}
+        if payload.get("max_tokens") is not None:
+            oai["max_tokens"] = int(payload["max_tokens"])
+        if payload.get("temperature") is not None:
+            oai["temperature"] = float(payload["temperature"])
+        if payload.get("top_p") is not None:
+            oai["top_p"] = float(payload["top_p"])
+        if payload.get("stop_sequences"):
+            oai["stop"] = payload["stop_sequences"]
+        if payload.get("tools"):
+            oai["tools"] = [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": t.get("name", ""),
+                        "description": t.get("description", ""),
+                        "parameters": t.get("input_schema", {"type": "object", "properties": {}}),
+                    },
+                }
+                for t in payload["tools"]
+                if isinstance(t, dict)
+            ]
+            tc = payload.get("tool_choice")
+            if isinstance(tc, dict):
+                tc_type = tc.get("type")
+                if tc_type == "any":
+                    oai["tool_choice"] = "required"
+                elif tc_type == "auto":
+                    oai["tool_choice"] = "auto"
+                elif tc_type == "tool" and tc.get("name"):
+                    oai["tool_choice"] = {"type": "function", "function": {"name": tc["name"]}}
+        return oai
+
+    def count_anthropic_tokens(self, payload: dict[str, Any]) -> dict[str, int]:
+        """Fast local token count estimate for Anthropic /v1/messages/count_tokens clients (e.g., Claude Code)."""
+        oai_req = self._anthropic_to_openai_payload(payload)
+        chars = len(json.dumps(oai_req.get("messages", []))) + len(json.dumps(oai_req.get("tools", [])))
+        return {"input_tokens": max(1, chars // 4)}
+
+    def anthropic_messages(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Handle a non-streaming Anthropic /v1/messages request with tool_use support."""
+        oai_req = self._anthropic_to_openai_payload(payload)
+        oai_resp = self.chat_completions(oai_req)
+        msg = oai_resp["choices"][0]["message"]
+        usage = oai_resp.get("usage", {})
+
+        blocks: list[dict[str, Any]] = []
+        if msg.get("content"):
+            blocks.append({"type": "text", "text": msg["content"]})
+
+        stop_reason = "end_turn"
+        if msg.get("tool_calls"):
+            stop_reason = "tool_use"
+            for tc in msg["tool_calls"]:
+                fn = tc.get("function", {})
+                try:
+                    args_obj = json.loads(fn.get("arguments") or "{}")
+                except ValueError:
+                    args_obj = {}
+                blocks.append(
+                    {
+                        "type": "tool_use",
+                        "id": tc.get("id", f"toolu_{int(time.time())}"),
+                        "name": fn.get("name", "tool"),
+                        "input": args_obj,
+                    }
+                )
+
+        if not blocks:
+            blocks.append({"type": "text", "text": ""})
+
+        return {
+            "id": f"msg_{int(time.time())}",
+            "type": "message",
+            "role": "assistant",
+            "model": oai_resp.get("model", "benchlm"),
+            "content": blocks,
+            "stop_reason": stop_reason,
+            "usage": {
+                "input_tokens": usage.get("prompt_tokens", 0),
+                "output_tokens": usage.get("completion_tokens", 0),
+            },
+        }
+
+    def stream_anthropic_messages(self, payload: dict[str, Any]) -> Iterator[bytes]:
+        """Stream Anthropic-compatible SSE events live from the underlying OpenAI SSE stream (supporting cancellation & tool_use)."""
+        oai_req = self._anthropic_to_openai_payload(payload)
+        tools = oai_req.get("tools")
+        msg_id = f"msg_{int(time.time() * 1000)}"
+        model_id = str(payload.get("model") or (self.state.active_model.id if self.state.active_model else "benchlm"))
+        est_input = max(1, len(json.dumps(oai_req.get("messages", []))) // 4)
+
+        def _ev(event_name: str, data: dict[str, Any]) -> bytes:
+            return f"event: {event_name}\ndata: {json.dumps(data)}\n\n".encode("utf-8")
+
+        yield _ev(
+            "message_start",
+            {
+                "type": "message_start",
+                "message": {
+                    "id": msg_id,
+                    "type": "message",
+                    "role": "assistant",
+                    "content": [],
+                    "model": model_id,
+                    "stop_reason": None,
+                    "usage": {"input_tokens": est_input, "output_tokens": 0},
+                },
+            },
+        )
+
+        block_idx = 0
+        text_block_open = False
+        text_block_idx = 0
+        output_chunks = 0
+        raw_text_buffer: list[str] = []
+        buffering_xml_tool = False
+        tool_accum: dict[int, dict[str, Any]] = {}
+        emitted_any_block = False
+        has_tool_use = False
+
+        with contextlib.closing(self.stream_chat_completions({**oai_req, "stream": True})) as stream:
+            for raw_line in stream:
+                line = raw_line.decode("utf-8", errors="ignore").strip()
+                if not line.startswith("data:") or line == "data: [DONE]":
+                    continue
+                try:
+                    chunk = json.loads(line[5:].strip())
+                except ValueError:
+                    continue
+                choices = chunk.get("choices") or []
+                if not choices:
+                    continue
+                delta = choices[0].get("delta") or {}
+
+                # 1. Streamed text delta (with <tool_call> fallback buffering when tools are active)
+                piece = delta.get("content")
+                if piece:
+                    output_chunks += 1
+                    raw_text_buffer.append(piece)
+                    joined_so_far = "".join(raw_text_buffer)
+                    if tools and ("<tool_call>" in joined_so_far or joined_so_far.lstrip().startswith("<tool_call")):
+                        buffering_xml_tool = True
+                    if not buffering_xml_tool:
+                        if not text_block_open:
+                            text_block_idx = block_idx
+                            block_idx += 1
+                            text_block_open = True
+                            emitted_any_block = True
+                            yield _ev(
+                                "content_block_start",
+                                {"type": "content_block_start", "index": text_block_idx, "content_block": {"type": "text", "text": ""}},
+                            )
+                        yield _ev(
+                            "content_block_delta",
+                            {"type": "content_block_delta", "index": text_block_idx, "delta": {"type": "text_delta", "text": piece}},
+                        )
+
+                # 2. Native streamed OpenAI tool_calls delta
+                tcs = delta.get("tool_calls")
+                if tcs:
+                    if text_block_open:
+                        yield _ev("content_block_stop", {"type": "content_block_stop", "index": text_block_idx})
+                        text_block_open = False
+                    for tc in tcs:
+                        t_idx = int(tc.get("index", 0))
+                        fn = tc.get("function") or {}
+                        entry = tool_accum.setdefault(
+                            t_idx,
+                            {
+                                "id": tc.get("id") or f"toolu_{int(time.time())}_{t_idx}",
+                                "name": fn.get("name") or "",
+                                "started": False,
+                                "anthropic_idx": None,
+                                "pending_args": [],
+                            },
+                        )
+                        if tc.get("id"):
+                            entry["id"] = tc["id"]
+                        if fn.get("name"):
+                            entry["name"] = fn["name"]
+                        arg_frag = fn.get("arguments")
+                        if isinstance(arg_frag, dict):
+                            arg_frag = json.dumps(arg_frag)
+                        if arg_frag:
+                            output_chunks += 1
+                            entry["pending_args"].append(str(arg_frag))
+
+                        if entry["name"] and not entry["started"]:
+                            a_idx = block_idx
+                            block_idx += 1
+                            entry["started"] = True
+                            entry["anthropic_idx"] = a_idx
+                            emitted_any_block = True
+                            has_tool_use = True
+                            yield _ev(
+                                "content_block_start",
+                                {
+                                    "type": "content_block_start",
+                                    "index": a_idx,
+                                    "content_block": {"type": "tool_use", "id": entry["id"], "name": entry["name"], "input": {}},
+                                },
+                            )
+                        if entry["started"] and entry["pending_args"]:
+                            combined_frag = "".join(entry["pending_args"])
+                            entry["pending_args"].clear()
+                            yield _ev(
+                                "content_block_delta",
+                                {
+                                    "type": "content_block_delta",
+                                    "index": entry["anthropic_idx"],
+                                    "delta": {"type": "input_json_delta", "partial_json": combined_frag},
+                                },
+                            )
+
+        if text_block_open:
+            yield _ev("content_block_stop", {"type": "content_block_stop", "index": text_block_idx})
+            text_block_open = False
+
+        for t_idx in sorted(tool_accum):
+            entry = tool_accum[t_idx]
+            if entry["started"]:
+                if entry["pending_args"]:
+                    yield _ev(
+                        "content_block_delta",
+                        {
+                            "type": "content_block_delta",
+                            "index": entry["anthropic_idx"],
+                            "delta": {"type": "input_json_delta", "partial_json": "".join(entry["pending_args"])},
+                        },
+                    )
+                yield _ev("content_block_stop", {"type": "content_block_stop", "index": entry["anthropic_idx"]})
+
+        # Fallback if model emitted <tool_call>{...}</tool_call> text instead of native delta.tool_calls
+        if not has_tool_use and tools and raw_text_buffer:
+            full_text = "".join(raw_text_buffer)
+            fallback_calls = self._extract_tool_calls_from_text(full_text, tools)
+            for fc in fallback_calls:
+                a_idx = block_idx
+                block_idx += 1
+                emitted_any_block = True
+                has_tool_use = True
+                fn = fc["function"]
+                yield _ev(
+                    "content_block_start",
+                    {
+                        "type": "content_block_start",
+                        "index": a_idx,
+                        "content_block": {"type": "tool_use", "id": fc["id"], "name": fn["name"], "input": {}},
+                    },
+                )
+                yield _ev(
+                    "content_block_delta",
+                    {
+                        "type": "content_block_delta",
+                        "index": a_idx,
+                        "delta": {"type": "input_json_delta", "partial_json": fn["arguments"]},
+                    },
+                )
+                yield _ev("content_block_stop", {"type": "content_block_stop", "index": a_idx})
+
+        if not emitted_any_block:
+            yield _ev("content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}})
+            yield _ev("content_block_stop", {"type": "content_block_stop", "index": 0})
+
+        stop_reason = "tool_use" if has_tool_use else "end_turn"
+        yield _ev(
+            "message_delta",
+            {
+                "type": "message_delta",
+                "delta": {"stop_reason": stop_reason, "stop_sequence": None},
+                "usage": {"output_tokens": max(1, output_chunks)},
+            },
+        )
+        yield _ev("message_stop", {"type": "message_stop"})
+
+    def _error_oai(self, message: str) -> dict[str, Any]:
+        if (metrics := current_request.get()) is not None:
+            metrics.error = True
+        return {
+            "id": f"benchlm-err-{int(time.time())}",
+            "object": "chat.completion",
+            "created": int(time.time()),
+            "model": self.state.active_model.id if self.state.active_model else "unknown",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": message}, "finish_reason": "stop"}],
+        }
+
+    def _forward_json(self, url: str, payload: dict[str, Any]) -> dict[str, Any]:
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                result = json.loads(resp.read().decode("utf-8"))
+                if (metrics := current_request.get()) is not None:
+                    metrics.observe_upstream(result)
+                    metrics.error |= bool(result.get("error"))
+                return result
+        except urllib.error.URLError as exc:
+            return self._error_oai(f"Unable to reach local llama-server at {url}: {exc}.")
+
+    def _demo_completion(self, payload: dict[str, Any]) -> dict[str, Any]:
+        catalog = load_catalog()
+        model = self.state.active_model or catalog[0]
+        plan = self.state.active_plan or plan_execution(model, self.hardware)
+        messages = payload.get("messages", [])
+        tools = payload.get("tools") or []
+        now = int(time.time())
+
+        # If caller supplied tools and hasn't sent a tool result yet, return a realistic tool_call
+        has_tool_result = any(m.get("role") == "tool" for m in messages)
+        if tools and not has_tool_result:
+            first_fn = tools[0].get("function", {}) if isinstance(tools[0], dict) else {}
+            fn_name = first_fn.get("name", "check_status")
+            props = (first_fn.get("parameters") or {}).get("properties") or {}
+            sample_args = {k: "benchlm_probe" for k in list(props.keys())[:2]}
+            return {
+                "id": f"benchlm-tool-{now}",
+                "object": "chat.completion",
+                "created": now,
+                "model": model.id,
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "tool_calls": [
+                                {
+                                    "id": f"call_{now}",
+                                    "type": "function",
+                                    "function": {"name": fn_name, "arguments": json.dumps(sample_args)},
+                                }
+                            ],
+                        },
+                        "finish_reason": "tool_calls",
+                    }
+                ],
+                "usage": {"prompt_tokens": 24, "completion_tokens": 12, "total_tokens": 36},
+            }
+
+        last_text = ""
+        image_count = 0
+        for msg in reversed(messages):
+            if msg.get("role") == "user":
+                content = msg.get("content", "")
+                if isinstance(content, str):
+                    last_text = content
+                elif isinstance(content, list):
+                    text_parts = []
+                    for part in content:
+                        if isinstance(part, dict):
+                            if part.get("type") == "text":
+                                text_parts.append(part.get("text", ""))
+                            elif part.get("type") == "image_url":
+                                image_count += 1
+                    last_text = "\n".join(text_parts).strip()
+                break
+
+        lower = last_text.lower()
+        if image_count > 0:
+            reply = (
+                f"[BenchLM Demo • {model.name} • {plan.fit_label}]\n\n"
+                f"Received {image_count} image(s) locally with prompt: \"{last_text or 'Analyze this image'}\".\n\n"
+                "With `llama-server` and a vision `.gguf` + `--mmproj` projector loaded, BenchLM runs "
+                f"vision analysis 100% locally across {plan.vram_allocated_gb:.1f} GB VRAM, "
+                f"{plan.ram_allocated_gb:.1f} GB RAM, and {plan.ssd_mmap_gb:.1f} GB SSD mmap."
+            )
+        elif any(k in lower for k in ("code", "python", "function", "bug", "refactor", "script", "rust", "ts", "js")):
+            reply = (
+                f"[BenchLM Demo • {model.name} • {plan.fit_label}]\n\n"
+                "Sample local coding response over BenchLM's OpenAI/Anthropic-compatible API:\n\n"
+                "```python\n"
+                "def allocate_tiers(model_gb: float, vram_gb: float, ram_gb: float) -> dict[str, float]:\n"
+                "    gpu = min(model_gb, vram_gb)\n"
+                "    ram = min(model_gb - gpu, ram_gb)\n"
+                "    ssd = max(0.0, model_gb - gpu - ram)\n"
+                "    return {'gpu': round(gpu, 2), 'ram': round(ram, 2), 'ssd': round(ssd, 2)}\n"
+                "```\n\n"
+                f"Run `benchlm setup` and `benchlm pull {model.id}` to switch from Demo Runtime to live weights."
+            )
+        else:
+            reply = (
+                f"[BenchLM Demo • {model.name} • {plan.fit_label}]\n\n"
+                f"Prompt received locally: \"{last_text or '(empty)'}\"\n\n"
+                f"Tiered Memory Plan on your hardware:\n"
+                f"- GPU VRAM:   {plan.vram_allocated_gb:.1f} GB ({plan.gpu_layers}/{plan.total_layers} layers)\n"
+                f"- System RAM: {plan.ram_allocated_gb:.1f} GB\n"
+                f"- SSD mmap:   {plan.ssd_mmap_gb:.1f} GB (KV cache: {plan.kv_quant}, ctx: {plan.recommended_context})\n\n"
+                "Run `benchlm setup` to install `llama-server` and `benchlm pull` to download real GGUF weights."
+            )
+
+        return {
+            "id": f"benchlm-demo-{now}",
+            "object": "chat.completion",
+            "created": now,
+            "model": model.id,
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": reply}, "finish_reason": "stop"}],
+            "usage": {
+                "prompt_tokens": max(8, len(last_text.split()) * 2),
+                "completion_tokens": max(16, len(reply.split())),
+                "total_tokens": max(24, len(last_text.split()) * 2 + len(reply.split())),
+            },
+        }
+
+
+def build_integration_snippets(port: int, model_id: str, api_key: str = "") -> dict[str, str]:
+    base_url = f"http://127.0.0.1:{port}/v1"
+    root_url = f"http://127.0.0.1:{port}"
+    key = api_key or "benchlm-local"
+    return {
+        "Continue.dev (VS Code / JetBrains)": json.dumps(
+            {
+                "models": [
+                    {
+                        "title": f"BenchLM ({model_id})",
+                        "provider": "openai",
+                        "model": model_id,
+                        "apiBase": base_url,
+                        "apiKey": key,
+                    }
+                ]
+            },
+            indent=2,
+        ),
+        "Aider (Terminal Coding Agent)": (
+            f"set OPENAI_API_BASE={base_url}\n"
+            f"set OPENAI_API_KEY={key}\n"
+            f"aider --model openai/{model_id}"
+        ),
+        "Claude Code (Anthropic API)": (
+            f"set ANTHROPIC_BASE_URL={root_url}\n"
+            f"set ANTHROPIC_AUTH_TOKEN={key}\n"
+            f"claude --model {model_id}"
+        ),
+        "Cline / Cursor / OpenAI-Compatible": (
+            f"Provider: OpenAI Compatible\n"
+            f"Base URL: {base_url}\n"
+            f"API Key:  {key}\n"
+            f"Model ID: {model_id}"
+        ),
+        "Python OpenAI SDK": (
+            "from openai import OpenAI\n\n"
+            f"client = OpenAI(base_url='{base_url}', api_key='{key}')\n"
+            "resp = client.chat.completions.create(\n"
+            f"    model='{model_id}',\n"
+            "    messages=[{'role': 'user', 'content': 'Explain quicksort in 3 lines'}],\n"
+            ")\n"
+            "print(resp.choices[0].message.content)"
+        ),
+    }
