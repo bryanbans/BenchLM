@@ -1,54 +1,62 @@
 <p align="center"><img src="benchlm/ui/logo.svg" width="76" height="76" alt="BenchLM Aperture logo"></p>
 
-<h1 align="center">BenchLM</h1>
+<h1 align="center">Your AI. Your files. Your hardware.</h1>
 
-<p align="center"><strong>Turn your own work into the benchmark.</strong></p>
+<p align="center"><strong>BenchLM is a private AI assistant that runs on your own computer.</strong><br>
+Ask questions about a document, turn scattered notes into a plan, or draft a reply. Your files stay with you.</p>
 
-A leaderboard can't tell a print-shop owner which model will catch a missed pickup. **You decide what a good answer looks like.** Give two local models the same task, define the checks that matter, and see which one handles your work better.
+<p align="center">Curious which model handles your work best? Give two models the same task and compare their answers side by side.</p>
 
-<p align="center"><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>Download for Windows x64 ↓</strong></a> · <a href="examples/README.md">Explore the sample tasks</a> · <a href="docs/GUIDE.md">Read the guide</a></p>
+<p align="center"><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>Download for Windows x64 ↓</strong></a> · <a href="#meet-your-personal-ai">Try a sample task</a> · <a href="docs/GUIDE.md">Read the guide</a></p>
 
-## Try your first comparison
+<img src="docs/images/desktop.png" alt="BenchLM in Basic mode with a print-shop job queue and shop rules attached to a question about today's schedule" width="1280">
 
-1. **Download.** Extract the Windows ZIP. [Release notes and checksums](https://github.com/bryanbans/BenchLM/releases/latest)
-2. **Open.** Launch **BenchLM.exe**. Follow the setup guide to install the engine and a local model.
-3. **Work.** In Basic mode, attach a file and ask a question you can check. For the [sample print shop](examples/README.md#1-small-business-owner--catch-a-missed-pickup-before-it-happens), ask how many press minutes remain and which order will miss pickup.
-4. **Evaluate.** Switch to Advanced and choose **Make a benchmark**. Enter the answers you expect. With two models installed, run the saved task from **Hardware & benchmarks → Case library** and compare the results.
+## Meet your personal AI
 
-No account required. Once the engine and models are downloaded, you can run the comparison offline. Your files stay on your computer.
+Start in **Basic** with a question and the files you'd ordinarily open to answer it. Try one of these with the sample files and prompt provided.
 
-<img src="docs/images/desktop.png" alt="The print-shop job queue and shop rules attached to a question in BenchLM's Basic workspace" width="1280">
+| If you're trying to… | Ask BenchLM |
+| --- | --- |
+| [Run a small print shop](examples/README.md#1-small-business-owner--catch-a-missed-pickup-before-it-happens) | “Which jobs fit on the press today? Flag the pickup we'll miss and draft a message to the customer.” |
+| [Study for a lab quiz](examples/README.md#2-student--practice-the-reasoning-the-quiz-will-test) | “Quiz me on my field notes one question at a time. If I say the plants caused the temperature drop, ask me what else could explain it.” |
+| [Organize a busy week](examples/README.md#3-personal-organization--make-a-week-plan-that-respects-closing-times) | “Find a time when I'm free and the parcel desk is open. Tell me what to bring.” |
 
-## What makes one model a better fit?
+## Why local AI?
 
-The shop has **30 minutes** of press time left. The gallery order needs **75 uninterrupted minutes**. A model can write a convincing schedule and still promise a pickup the shop can't make. Those two facts give you something concrete to check.
+You can open a private document and ask about it without uploading it to a cloud service. You choose the model, and your computer runs it. Once you've downloaded the engine and a model, you can keep working offline. No account or subscription is required.
 
-## Two models, one recorded comparison
+## Get started
 
-Here is what a comparison looks like on BenchLM's built-in **Night Signals** coding suite. Both models tackled the same box-office bug, venue policy change, and festival scheduling problem.
+1. **Download.** Get the Windows x64 ZIP above and extract it. [Release notes and checksums](https://github.com/bryanbans/BenchLM/releases/latest)
+2. **Open.** Launch **BenchLM.exe**. The setup guide walks you through installing the engine and choosing your first model.
+3. **Work.** Attach a file in Basic mode, ask a question, and review the answer alongside your source.
+4. **Evaluate when you're ready.** Install a second model and try the same task with both.
 
-[![Qwen 2.5 Coder 7B passed 1 of 3 tasks and 7 of 13 checks in 35.3 seconds, peaking at 6.73 GB. Qwen 3 30B-A3B passed 2 tasks and 12 checks in 74.2 seconds, peaking at 14.55 GB.](docs/images/model-comparison.png)](docs/images/model-comparison.png)
+## Turn your own work into the benchmark
 
-Both fixed the box-office bug. Only the 30B model passed every venue-policy check. On this machine, that extra success took about twice the time and GPU memory. If you only needed the ledger fix, the smaller model did the job.
+Would you trust your assistant to promise a customer a pickup time? In the print-shop example, the press has **30 minutes free** and the gallery order needs **75 uninterrupted minutes**. A useful answer should catch the conflict before you send that email.
 
-*BenchLM 0.3.0, suite v2.0.0, Q4_K_M models, 8,192-token context, up to two attempts per task. Elapsed time includes setup. Peak memory is sampled across the whole GPU.* [Run the same suite](docs/GUIDE.md#multi-task-coding-benchmark-eval-coding-v2)
+**You decide what a good answer looks like.** In Advanced mode, choose **Make a benchmark** and enter the values you expect, such as the minutes remaining and the order at risk. Open **Hardware & benchmarks → Case library** and run the saved task with two installed models. Read their answers, see which checks passed, and compare elapsed time and peak GPU memory.
 
-## Pick a task you know well
+### Two models, one recorded comparison
 
-Each demo includes two fictional files, a ready-to-use prompt, and a checklist you can use to judge the answer yourself.
+On the built-in Night Signals coding suite, both models fixed the box-office bug. Only the larger model passed every venue-policy check. If the ledger fix was all you needed, the smaller model delivered it while using less memory.
 
-| For a… | Try this task | A detail worth checking |
-| --- | --- | --- |
-| Small business owner | [Plan today's print queue](examples/README.md#1-small-business-owner--catch-a-missed-pickup-before-it-happens) | Does the customer message offer Friday pickup as a proposal? |
-| Student | [Practice for a lab quiz](examples/README.md#2-student--practice-the-reasoning-the-quiz-will-test) | Does the tutor notice that shade could explain the temperature difference? |
-| Daily planner | [Turn scattered messages into a week plan](examples/README.md#3-personal-organization--make-a-week-plan-that-respects-closing-times) | Does the plan leave enough time to reach the parcel desk before it closes? |
+[![On an RTX 5070 Ti, Qwen 2.5 Coder 7B passed 7 of 13 checks in 35.3 seconds using 6.73 GB peak GPU memory. Qwen 3 30B-A3B passed 12 in 74.2 seconds using 14.55 GB.](docs/images/model-comparison.png)](docs/images/model-comparison.png)
 
-## Share a case
+<details>
+<summary>Run this comparison or share your own case</summary>
 
-Export a case from the Case library to share its fingerprint and redacted results. To let someone rerun a custom task, choose to include the prompt, checks, and source files. Imported results are labeled as unverified community reports. [Case export and import commands](docs/GUIDE.md#local-cases-and-source-inspection)
+One run per model on Windows 11 with BenchLM 0.3.0, suite v2.0.0, Q4_K_M models, an 8,192-token context, and up to two attempts per task. Elapsed time includes setup. Peak memory is sampled across the whole GPU. [Run the same suite](docs/GUIDE.md#multi-task-coding-benchmark-eval-coding-v2)
 
-## Go further
+Export a case to share its fingerprint and redacted results. You choose whether to include the prompt, checks, and source files for someone else to rerun. [Share a case](docs/GUIDE.md#local-cases-and-source-inspection)
 
-[Choose a model](docs/GUIDE.md#models) · [Check your hardware](docs/GUIDE.md#hardware) · [Connect a coding tool](docs/GUIDE.md#connect-coding-tools) · [Run from source](docs/GUIDE.md#quick-start-from-source) · [Installation help](docs/GUIDE.md#install)
+</details>
 
-[Report an issue](https://github.com/bryanbans/BenchLM/issues/new) · [MIT License](LICENSE)
+## Our philosophy
+
+You should be able to ask for help with the files on your desk and decide where those files go. You should also be able to tell when an answer deserves your trust. BenchLM puts both decisions in your hands.
+
+**For power users** · [Connect a coding tool](docs/GUIDE.md#connect-coding-tools) · [Explore hardware support](docs/GUIDE.md#hardware) · [Choose a model](docs/GUIDE.md#models) · [Run from source](docs/GUIDE.md#quick-start-from-source)
+
+[Installation help](docs/GUIDE.md#install) · [Report an issue](https://github.com/bryanbans/BenchLM/issues/new) · [MIT License](LICENSE)
