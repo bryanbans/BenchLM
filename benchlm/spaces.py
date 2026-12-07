@@ -158,6 +158,18 @@ def delete_space(space_id: str, base_dir: Path | None = None) -> bool:
     return False
 
 
+def save_space_connector(space_id: str, endpoint: str, base_dir: Path | None = None) -> dict:
+    space = load_space(space_id, base_dir)
+    if not space:
+        raise ValueError("Space not found.")
+    if endpoint:
+        space["mcp_endpoint"] = endpoint
+    else:
+        space.pop("mcp_endpoint", None)
+    _atomic_write_json(_space_json_path(space_id, base_dir), space)
+    return space
+
+
 def add_source_to_space(
     space_id: str,
     *,

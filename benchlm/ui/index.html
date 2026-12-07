@@ -1478,6 +1478,11 @@
     }
     #spaceDialog form, #spaceDialog label {grid-template-columns:minmax(0,1fr)}
     #spaceDialog :is(input,select,textarea) {width:100%;min-width:0}
+    .mcp-form {display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+    .mcp-form label {display:grid;gap:4px;font-size:13px;font-weight:600;grid-template-columns:minmax(0,1fr)}
+    .mcp-form :is(input,select,textarea,pre) {width:100%;min-width:0;padding:8px;background:var(--bg-subtle);color:var(--text);border:1px solid var(--border-strong);border-radius:8px}
+    .mcp-form pre {max-height:12rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+    .mcp-form .wizard-actions {flex-wrap:wrap}
   </style>
 </head>
 <body>
@@ -2213,6 +2218,34 @@
         <button type="submit" class="btn primary" id="saveSpaceBtn">Create Space</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="setup-dialog" id="mcpDialog" aria-labelledby="mcpHeading">
+    <div class="mcp-form">
+      <h2 id="mcpHeading">MCP connector</h2>
+      <p>Connect a trusted MCP server running on this PC. Only the inputs you enter here go to the server. You can preview its result before adding it to chat.</p>
+      <label>Streamable HTTP endpoint
+        <input id="mcpEndpoint" type="url" maxlength="512" placeholder="http://127.0.0.1:8765/mcp" autocomplete="off">
+      </label>
+      <div class="wizard-actions">
+        <button class="btn" type="button" onclick="saveMcpEndpoint(true)">Disconnect</button>
+        <button class="btn primary" type="button" onclick="saveMcpEndpoint()">Connect and browse</button>
+      </div>
+      <label id="mcpChoices" class="hidden">Resource or read-only tool
+        <select id="mcpSelection" onchange="selectMcpEntry()"></select>
+      </label>
+      <p id="mcpDescription" class="hidden"></p>
+      <label id="mcpArgumentLabel" class="hidden">Tool inputs (JSON)
+        <textarea id="mcpArguments" rows="4" maxlength="16000" spellcheck="false"></textarea>
+      </label>
+      <pre id="mcpPreview" class="hidden" tabindex="0" aria-label="Connector result"></pre>
+      <div id="mcpStatus" role="status"></div>
+      <div class="wizard-actions">
+        <button class="btn" type="button" onclick="byId('mcpDialog').close()">Close</button>
+        <button class="btn hidden" type="button" id="mcpRun" onclick="runMcpEntry()">Preview result</button>
+        <button class="btn primary hidden" type="button" id="mcpAttach" onclick="attachMcpResult()">Add to chat</button>
+      </div>
+    </div>
   </dialog>
 
   <dialog class="setup-dialog" id="resetDialog" aria-labelledby="resetHeading">

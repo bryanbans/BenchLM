@@ -655,6 +655,25 @@ def _cmd_run(args: argparse.Namespace) -> int:
     )
 
 
+def _cmd_mcp_folder(args: argparse.Namespace) -> int:
+    from benchlm.mcp_folder import create_folder_server
+
+    try:
+        server, endpoint = create_folder_server(args.folder, args.port)
+    except (OSError, ValueError) as exc:
+        print(f"Could not start the folder connector: {exc}", file=sys.stderr)
+        return 1
+    print("Paste this endpoint into MCP connector in your Private Space:", flush=True)
+    print(endpoint, flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     default_id = load_catalog()[0].id
     parser = argparse.ArgumentParser(
@@ -663,6 +682,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"benchlm {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+    p_mcp = sub.add_parser("mcp-folder", help="Share a selected folder as read-only MCP text resources")
+    p_mcp.add_argument("folder", help="Existing folder to share")
+    p_mcp.add_argument("--port", type=int, default=0, help="Loopback port (default: choose an available port)")
+    p_mcp.set_defaults(func=_cmd_mcp_folder)
 
     p_hw = sub.add_parser("hardware", help="Inspect local GPU(s), RAM, CPU, and SSD resources")
     p_hw.set_defaults(func=_cmd_hardware)

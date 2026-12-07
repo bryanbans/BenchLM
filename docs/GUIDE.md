@@ -8,11 +8,11 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.4.0/BenchLM-0.4.0-windows-x64.zip) and extract it.
+1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.5.0/BenchLM-0.5.0-windows-x64.zip) and extract it.
 2. Open **BenchLM.exe**. Follow the setup guide to install the local engine and download a model.
 3. Ask a question or use **+** to attach a file. To replay setup later, open **Settings → Setup guide**.
 
-The ZIP also includes the CLI, license notices, and **WINDOWS-NOTICES.md** with links to the Microsoft Visual C++ and WebView2 prerequisites. [Verify the ZIP’s SHA-256 checksum](https://github.com/bryanbans/BenchLM/releases/download/v0.4.0/windows-SHA256SUMS.txt).
+The ZIP also includes the CLI, license notices, and **WINDOWS-NOTICES.md** with links to the Microsoft Visual C++ and WebView2 prerequisites. [Verify the ZIP’s SHA-256 checksum](https://github.com/bryanbans/BenchLM/releases/download/v0.5.0/windows-SHA256SUMS.txt).
 
 ### Windows terminal
 
@@ -61,6 +61,21 @@ Switch to **Advanced**, then open **Coding tools & API** for endpoint details an
 **Monitor & Logs** shows whether requests reached BenchLM, along with response timing, tool-call counts, and available GPU headroom. [How API activity is measured](#external-coding-client-activity).
 
 <img src="images/activity.png" width="952" alt="BenchLM API activity card showing local request timing and GPU headroom">
+
+## Use an MCP connector
+
+1. To share a folder of text or source files, run the bundled folder server and leave its terminal open.
+
+   ```powershell
+   .\benchlm-cli.exe mcp-folder "C:\Projects\MyProject"
+   ```
+
+2. Open a Private Space and select **MCP connector**. Paste the loopback URL printed by the terminal and choose **Connect and browse**.
+3. Choose a resource or a tool marked read-only by the server. For a tool, enter its inputs, then select **Preview result**. Choose **Add to chat** to attach the preview as a text source.
+
+The endpoint is saved in that Space. **Disconnect** removes it. The bundled folder server lists up to 200 text files and skips hidden files, common build folders, and filesystem links. Close the terminal to stop sharing. The endpoint includes a temporary access token. Treat it like a password.
+
+You can also use a trusted local **Streamable HTTP** MCP server. BenchLM sends only the inputs you enter in the connector dialog. Each read or tool call starts with your click. Tool annotations come from the server, so connect only to servers you trust. The panel supports text resources and eligible tools using MCP Streamable HTTP over loopback HTTP. [MCP transport specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
 ## Product direction
 

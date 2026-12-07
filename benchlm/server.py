@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from benchlm.airlock import AIRLOCK, AirlockBlockedError
+from benchlm.mcp_connector import connector_action, connector_endpoint
 from benchlm.bench import build_redacted_diagnostics
 from benchlm.calibrate import calibrate_model
 from benchlm.engine import BenchEngine, build_integration_snippets
@@ -39,6 +40,7 @@ from benchlm.spaces import (
     remove_source_from_space,
     render_space_pdf_page,
     retrieve_relevant_pages,
+    save_space_connector,
     update_pin_in_space,
 )
 from benchlm.cases import (
@@ -671,6 +673,26 @@ def _create_handler(
                     self._send_json({"error": "Use BenchLM's own page to perform this action."}, 403)
                     return
 
+            if path.startswith("/api/spaces/mcp/"):
+                origin = self.headers.get("Origin")
+                authority = self.headers.get("Host", "")
+                local = False
+                try:
+                    connector_endpoint(f"http://{authority}")
+                    local = urlparse(f"http://{authority}").hostname in _LOOPBACK_HOSTS
+                except ValueError:
+                    pass
+                if (host not in _LOOPBACK_HOSTS or not local
+                        or (origin and origin != f"http://{authority}")
+                        or self.headers.get("Sec-Fetch-Site") not in (None, "same-origin")):
+                    self._send_json({"error": "Open connectors from BenchLM on this computer."}, 403)
+                    return
+                if (self.headers.get_content_type() != "application/json"
+                        or not self.headers.get("Content-Length", "").isdigit()
+                        or int(self.headers["Content-Length"]) > 32_768):
+                    self._send_json({"error": "Expected a small JSON connector request."}, 400)
+                    return
+
             if path == "/api/activity/clear":
                 engine.api_activity.clear()
                 self._send_json(engine.api_activity.snapshot(include_rows=True))
@@ -985,7 +1007,26 @@ def _create_handler(
 
             if path == "/api/spaces" or path.startswith("/api/spaces/"):
                 try:
-                    if path == "/api/spaces":
+                    if path.startswith("/api/spaces/mcp/"):
+                        sid = str(payload["space_id"])
+                        action = path.rsplit("/", 1)[1]
+                        if action == "save":
+                            endpoint = str(payload.get("endpoint") or "").strip()
+                            if AIRLOCK.ephemeral_mode:
+                                raise ValueError("Turn off Ephemeral Mode to save connector settings.")
+                            self._send_json(save_space_connector(
+                                sid, connector_endpoint(endpoint) if endpoint else "", spaces_root,
+                            ))
+                        elif action in ("browse", "read", "call"):
+                            sp = load_space(sid, spaces_root)
+                            if not sp or not sp.get("mcp_endpoint"):
+                                raise ValueError("Save a local MCP endpoint for this Space first.")
+                            self._send_json(connector_action(
+                                sp["mcp_endpoint"], action, str(payload.get("target") or ""), payload.get("arguments"),
+                            ))
+                        else:
+                            self._send_json({"error": "Unknown connector action."}, 404)
+                    elif path == "/api/spaces":
                         sp = create_or_update_space(
                             name=str(payload.get("name") or ""),
                             description=str(payload.get("description") or ""),

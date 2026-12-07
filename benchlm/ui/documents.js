@@ -862,6 +862,10 @@ let airlockState = {
 let savedSpaces = [];
 let activeSpace = null;
 let editingSpaceId = null;
+let mcpSpaceId = null;
+let mcpEntries = [];
+let mcpResult = null;
+let mcpBusy = false;
 let samplePacks = [];
 let briefMaskIds = false;
 
@@ -1158,6 +1162,128 @@ function onSpaceFilesPicked(ev) {
   ev.target.value = '';
 }
 
+function openMcpConnector() {
+  if (!activeSpace || mcpBusy) return;
+  mcpSpaceId = activeSpace.id;
+  mcpEntries = [];
+  byId('mcpEndpoint').value = activeSpace.mcp_endpoint || '';
+  byId('mcpSelection').replaceChildren();
+  byId('mcpChoices').classList.add('hidden');
+  byId('mcpStatus').textContent = '';
+  selectMcpEntry();
+  byId('mcpDialog').showModal();
+}
+
+function selectedMcpEntry() {
+  return mcpEntries[byId('mcpSelection').selectedIndex - 1];
+}
+
+function selectMcpEntry() {
+  const entry = selectedMcpEntry();
+  mcpResult = null;
+  byId('mcpPreview').classList.add('hidden');
+  byId('mcpAttach').classList.add('hidden');
+  byId('mcpRun').classList.toggle('hidden', !entry);
+  byId('mcpDescription').textContent = entry?.description || '';
+  byId('mcpDescription').classList.toggle('hidden', !entry?.description);
+  byId('mcpArgumentLabel').classList.toggle('hidden', entry?.kind !== 'call');
+  const properties = entry?.inputSchema?.properties || {};
+  const defaults = Object.fromEntries((entry?.inputSchema?.required || []).map(key => {
+    const field = properties[key] || {};
+    return [key, field.default ?? ({string: '', boolean: false, number: 0, integer: 0, array: [], object: {}}[field.type] ?? null)];
+  }));
+  byId('mcpArguments').value = JSON.stringify(defaults, null, 2);
+}
+
+async function mcpRequest(action, body) {
+  return await localRequest('/api/spaces/mcp/' + action, {space_id: mcpSpaceId, ...body});
+}
+
+async function withMcpStatus(message, work) {
+  if (mcpBusy) return;
+  mcpBusy = true;
+  const status = byId('mcpStatus');
+  const controls = [...byId('mcpDialog').querySelectorAll('button,input,select,textarea')];
+  controls.forEach(control => control.disabled = true);
+  status.textContent = message;
+  try { await work(status); }
+  catch (error) { status.textContent = error.message; }
+  finally {
+    mcpBusy = false;
+    controls.forEach(control => control.disabled = false);
+  }
+}
+
+function saveMcpEndpoint(disconnect = false) {
+  const endpoint = disconnect ? '' : byId('mcpEndpoint').value.trim();
+  if (!endpoint && !disconnect) {
+    byId('mcpStatus').textContent = 'Enter a local Streamable HTTP endpoint.';
+    return;
+  }
+  mcpEntries = [];
+  byId('mcpChoices').classList.add('hidden');
+  selectMcpEntry();
+  return withMcpStatus(disconnect ? 'Disconnecting…' : 'Connecting to the local server…', async status => {
+    const saved = await mcpRequest('save', {endpoint});
+    if (activeSpace?.id === saved.id) setActiveSpaceObject(saved);
+    byId('mcpEndpoint').value = saved.mcp_endpoint || '';
+    if (disconnect) {
+      status.textContent = 'Connector removed from this Space.';
+      return;
+    }
+    const catalog = await mcpRequest('browse');
+    mcpEntries = [
+      ...catalog.resources.filter(item => typeof item.uri === 'string').map(item => ({...item, kind: 'read', target: item.uri})),
+      ...catalog.tools.filter(item => typeof item.name === 'string').map(item => ({...item, kind: 'call', target: item.name})),
+    ];
+    byId('mcpSelection').replaceChildren(new Option('Choose an item'), ...mcpEntries.map(entry =>
+      new Option((entry.kind === 'read' ? 'Resource · ' : 'Tool · ') + (entry.title || entry.name || entry.target))));
+    byId('mcpChoices').classList.toggle('hidden', !mcpEntries.length);
+    status.textContent = mcpEntries.length ? 'Connected. Choose an item to preview.' : 'Connected. No listed resources or eligible tools.';
+  });
+}
+
+function runMcpEntry() {
+  const entry = selectedMcpEntry();
+  if (!entry || mcpBusy) return;
+  mcpResult = null;
+  byId('mcpPreview').classList.add('hidden');
+  byId('mcpAttach').classList.add('hidden');
+  return withMcpStatus('Reading from the local server…', async status => {
+    let args;
+    if (entry.kind === 'call') {
+      try { args = JSON.parse(byId('mcpArguments').value); }
+      catch { throw new Error('Enter valid JSON for the tool inputs.'); }
+      if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('Tool inputs must be a JSON object.');
+    }
+    const result = await mcpRequest(entry.kind, {target: entry.target, arguments: args});
+    mcpResult = {...result, label: entry.name || entry.target};
+    byId('mcpPreview').textContent = result.text;
+    byId('mcpPreview').classList.remove('hidden');
+    byId('mcpAttach').classList.remove('hidden');
+    status.textContent = result.truncated ? 'Preview shortened to 32,000 characters.' : 'Preview ready.';
+  });
+}
+
+function attachMcpResult() {
+  if (!mcpResult || mcpBusy || activeSpace?.id !== mcpSpaceId) return;
+  if (activeAbort || preparingSources || pendingSources) {
+    byId('mcpStatus').textContent = 'Wait for the current chat or attachment to finish.';
+    return;
+  }
+  const safeLabel = mcpResult.label.replace(/[\r\n\[\]/\\]/g, ' ').slice(0, 70);
+  const label = 'MCP - ' + safeLabel;
+  const used = new Set([...allSources(), ...attachedContextFiles].map(source => source.name));
+  let name = label + '.txt';
+  for (let index = 2; used.has(name); index++) name = label + ' (' + index + ').txt';
+  attachedContextFiles.push({
+    kind: 'document', name, pages: [mcpResult.text], estimated_tokens: Math.ceil(mcpResult.text.length / 4),
+  });
+  renderContextChips();
+  byId('mcpDialog').close();
+  sourceNotice('MCP result attached to this chat.');
+}
+
 async function removeSpaceSource(sourceName) {
   if (!activeSpace?.id) return;
   try {
@@ -1233,7 +1359,14 @@ function renderActiveSpaceBar() {
   settingsBtn.textContent = 'Space settings';
   settingsBtn.onclick = () => openCreateSpaceDialog(activeSpace);
 
-  actions.append(addFilesBtn, briefBtn, settingsBtn, closeBtn);
+  const connectorBtn = document.createElement('button');
+  connectorBtn.type = 'button';
+  connectorBtn.className = 'btn';
+  connectorBtn.style.cssText = 'padding:4px 8px;font-size:11.5px;';
+  connectorBtn.textContent = 'MCP connector';
+  connectorBtn.onclick = openMcpConnector;
+
+  actions.append(addFilesBtn, briefBtn, settingsBtn, connectorBtn, closeBtn);
   topRow.append(left, actions);
   bar.appendChild(topRow);
 
