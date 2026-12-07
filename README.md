@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.5.0/BenchLM-0.5.0-windows-x64.zip"><strong>⬇ Download BenchLM for Windows (x64)</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.5.0/BenchLM-0.5.0-windows-x64.zip"><strong>⬇ Download BenchLM v0.5.0 (Windows x64)</strong></a> &nbsp;·&nbsp;
   <a href="#what-you-can-do">What You Can Do</a> &nbsp;·&nbsp;
   <a href="#smart-secure-safe">Smart, Secure, Safe</a> &nbsp;·&nbsp;
   <a href="#models--hardware">Models &amp; Hardware</a> &nbsp;·&nbsp;
@@ -54,7 +54,7 @@ Cloud AI puts rate limits, subscriptions, changing models, and someone else's se
 
 ### 💬 Chat, reason, and learn without limits
 - **Top open models on your own PC:** Run **Qwen 3**, **DeepSeek-R1**, **Gemma 3**, **Llama 3.3**, or any custom `.gguf` model with zero message caps, zero accounts, and zero cloud lag.
-- **Modes built for real outcomes:** Switch in one click between **Everyday Assistant**, **Personal Tutor** *(quizzes you one scenario at a time and cites which page of your notes to revisit)*, **Prepare Questions &amp; Figures**, **Spot Gaps &amp; Checklists**, and **Concise Answers**.
+- **Modes &amp; reusable assistants:** Switch in one click between **Everyday Assistant**, **Personal Tutor** *(quizzes you one scenario at a time and cites your notes)*, **Prepare Questions &amp; Figures**, and **Spot Gaps &amp; Checklists**—or give any Space standing instructions and copy them to another Space.
 - **1-Click Second Opinion:** Never rely blindly on a single model. Click **Second opinion** on any answer to verify numbers, logic, or clauses side by side with a second local model.
 
 ### 💻 Write code, preview live apps, and power your dev tools
@@ -65,8 +65,8 @@ Cloud AI puts rate limits, subscriptions, changing models, and someone else's se
 ### 🖼️ Work with images, visual media, and real Office documents
 - **Local vision for images &amp; media:** Drop in UI mockups, screenshots, photos, charts, and diagrams with local multimodal models (**Qwen 2.5 VL**, **Gemma 3 Vision**) to inspect layouts, extract text, or debug visually.
 - **Native PDF, Word, Excel, &amp; email support:** Attach **`.pdf`**, **`.docx`**, **`.xlsx`**, **`.csv`**, **`.eml`**, Markdown, and code files directly—every claim links back to clickable `[Source: file, p. X]` citations and original PDF page previews.
-- **Private Spaces &amp; Working Briefs:** Organize entire project folders into persistent local **Spaces** with instant on-device page search, and pin takeaways or checklists into a clean, printable **Working Brief**.
-- **Local MCP connectors:** Browse a folder or trusted local MCP server, preview a resource or read-only tool result, and attach it to your chat. [Set up a connector](docs/GUIDE.md#use-an-mcp-connector)
+- **Private Spaces, guided samples &amp; Working Briefs:** Organize entire project folders into persistent local **Spaces** with instant on-device search, try built-in sample Spaces *(construction, law school, retirement)*, and pin findings or checklists into a clean, printable **Working Brief**.
+- **Local MCP connectors:** Pull in text from a selected local folder or trusted local MCP server—preview the result before attaching it to your chat. [Set up a connector](docs/GUIDE.md#use-an-mcp-connector)
 
 ---
 
