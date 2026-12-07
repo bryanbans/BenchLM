@@ -2,8 +2,8 @@
 
 <h1 align="center">BenchLM</h1>
 
-<p align="center"><strong>Benchmarks don’t tell you how a model will perform on your work.</strong></p>
-<p align="center">Give two local AI models the same task from your own files. Compare what they get right and what each run costs your hardware.</p>
+<p align="center"><strong>Turn your own work into the benchmark.</strong></p>
+<p align="center">Give two local AI models the same task using your own files. Compare answer quality, response speed, and GPU memory use, then choose the model that works best for you.</p>
 
 <p align="center"><strong>Compare each run</strong><br>
 Checks passed · Time to first token · Tokens per second · Peak GPU memory</p>
@@ -27,7 +27,9 @@ Checks passed · Time to first token · Tokens per second · Peak GPU memory</p>
 
 ## Why BenchLM?
 
-**Turn your own work into the benchmark.** Open a document in **Basic**, then build a case in **Advanced** using that file and the answers you expect. Run the same case with two local models and see which meets your checks and fits your hardware. You can also connect coding tools to a local model.
+**You decide what a good answer looks like.** Attach a file, write a prompt, and define the answers or checks that matter. BenchLM gives both models the same case so you can see which checks each one passes and how it runs on your computer.
+
+Use **Basic** for everyday chat and files. Switch to **Advanced** to create and compare cases or connect coding tools.
 
 ## See it in action
 
