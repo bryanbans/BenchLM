@@ -3,7 +3,10 @@
 <h1 align="center">BenchLM</h1>
 
 <p align="center"><strong>Benchmarks don’t tell you how a model will perform on your work.</strong></p>
-<p align="center">Give local AI models the same task. Compare their answers, speed, and memory use on your own computer.</p>
+<p align="center">Evaluate local AI models on real work, using your own tasks and files.</p>
+
+<p align="center">✓ Compare models side by side &nbsp; · &nbsp; ✓ Check answers against the same task<br>
+✓ Measure speed and memory use &nbsp; · &nbsp; ✓ Keep files on your computer</p>
 
 <p align="center"><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>↓ Download for Windows x64</strong></a> · <a href="https://github.com/bryanbans/BenchLM/releases/latest">Release notes and checksums</a></p>
 
@@ -24,7 +27,7 @@
 
 ## Why BenchLM?
 
-BenchLM helps you choose a model based on how it handles the work you want it to do. Start in **Basic** for everyday chat and files. Use **Advanced** to compare two models on the same case with the same checks, including cases you create from your own files. You can also connect coding tools to a local model.
+**Turn your own work into the benchmark.** Open a document in **Basic**, then build a case in **Advanced** using that file and the answers you expect. Run the same case with two local models and see which meets your checks and fits your hardware. You can also connect coding tools to a local model.
 
 ## See it in action
 
