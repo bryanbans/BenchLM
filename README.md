@@ -2,12 +2,21 @@
 
 <h1 align="center">BenchLM</h1>
 
-<p align="center"><strong>Your AI. Your files. Your hardware.</strong></p>
-<p align="center">Get real work done offline and discover which models perform best on your machine.</p>
+<p align="center"><strong>Benchmarks don’t tell you how a model will perform on your work.</strong></p>
+<p align="center">Give local AI models the same task. Compare their answers, speed, and memory use on your own computer.</p>
 
 <p align="center"><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip"><strong>↓ Download for Windows x64</strong></a> · <a href="https://github.com/bryanbans/BenchLM/releases/latest">Release notes and checksums</a></p>
 
-<p align="center"><a href="#see-it-in-action">Demos</a> · <a href="#start-in-three-steps">Install</a> · <a href="docs/GUIDE.md#models">Models</a> · <a href="docs/GUIDE.md#hardware">Hardware</a> · <a href="docs/GUIDE.md#connect-coding-tools">Coding tools</a> · <a href="docs/GUIDE.md">Help</a></p>
+<p align="center"><a href="#see-it-in-action">Demos</a> · <a href="#get-started">Install</a> · <a href="docs/GUIDE.md#models">Models</a> · <a href="docs/GUIDE.md#hardware">Hardware</a> · <a href="docs/GUIDE.md#connect-coding-tools">Coding tools</a> · <a href="docs/GUIDE.md">Help</a></p>
+
+## Get started
+
+1. **Download.** [Get the Windows x64 release](https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip) and extract the ZIP.
+2. **Open.** Launch **BenchLM.exe**. The setup guide helps you install the local engine and choose a model.
+3. **Work.** Ask a question, attach a file, or [try a guided demo](examples/README.md).
+4. **Evaluate.** In Advanced mode, open **Hardware & benchmarks → Case library** and run the same case with two installed models.
+
+**No account required. Your files stay on your computer.** Setup needs internet access. Built-in chat and file workflows can run offline afterward.
 
 <img src="docs/images/desktop.png" alt="BenchLM desktop in Basic mode with two sample print-shop files attached and a question ready to send" width="1280">
 
@@ -15,7 +24,7 @@
 
 ## Why BenchLM?
 
-**Start with a real task. Find out which model does it well on your machine.** Use **Basic** to work with your files offline after setup. Switch to **Advanced** to compare models on the same task, check the quality of their answers, and measure response speed and memory use before choosing one. You can also connect coding tools to the same local model.
+BenchLM helps you choose a model based on how it handles the work you want it to do. Start in **Basic** for everyday chat and files. Use **Advanced** to compare two models on the same case with the same checks, including cases you create from your own files. You can also connect coding tools to a local model.
 
 ## See it in action
 
@@ -26,12 +35,6 @@
 | Personal organization | [Turn messages into a realistic week plan](examples/README.md#3-personal-organization--make-a-week-plan-that-respects-closing-times) | A schedule that respects closing times, a checklist, and a reply to send. |
 
 Each demo includes fictional files, a prompt to paste, and a checklist to verify the answer. [Open all three demos](examples/README.md).
-
-## Start in three steps
-
-1. [Download and extract the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip).
-2. Open **BenchLM.exe** and follow the guide to install the local engine and choose a model.
-3. Ask a question or attach a file with **+**. [Try a demo](examples/README.md) if you want sample files and a prompt.
 
 [Installation help](docs/GUIDE.md#install) · [Choose a model](docs/GUIDE.md#models) · [Check hardware](docs/GUIDE.md#hardware) · [Connect coding tools](docs/GUIDE.md#connect-coding-tools) · [Build from source](docs/GUIDE.md#quick-start-from-source)
 
