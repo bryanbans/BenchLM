@@ -1,0 +1,196 @@
+# BenchLM technical guide
+
+[Back to the project overview](../README.md)
+
+[Install](#install) · [Models](#models) · [Hardware](#hardware) · [Coding tools](#connect-coding-tools) · [Build from source](#quick-start-from-source)
+
+## Install
+
+### Windows desktop
+
+1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/BenchLM-0.3.0-windows-x64.zip) and extract it.
+2. Open **BenchLM.exe**. Follow the setup guide to install the local engine and download a model.
+3. Ask a question or use **+** to attach a file. To replay setup later, open **Settings → Setup guide**.
+
+The ZIP also includes the CLI, license notices, and **WINDOWS-NOTICES.md** with links to the Microsoft Visual C++ and WebView2 prerequisites. [Verify the ZIP’s SHA-256 checksum](https://github.com/bryanbans/BenchLM/releases/download/v0.3.0/windows-SHA256SUMS.txt).
+
+### Windows terminal
+
+The same ZIP includes a standalone terminal executable:
+
+~~~powershell
+.\benchlm-cli.exe hardware
+.\benchlm-cli.exe setup --dry-run
+.\benchlm-cli.exe recommend --workload chat
+~~~
+
+[Build from source](#quick-start-from-source) · [Desktop and CLI packaging](#standalone-executables-no-python-required)
+
+## Models
+
+Open **Models** to see download sizes, available local weights, and estimated memory fit. Start with a model suited to your task.
+
+| Model | Use it for | Weight download |
+| --- | --- | ---: |
+| Qwen 2.5 Coder 7B | Local coding help and general text chat | 4.36 GB |
+| Qwen 2.5 VL 7B | Images, screenshots, and text chat | 5.15 GB + vision projector |
+| DeepSeek-R1 Distill Qwen 14B | Text reasoning and technical workflows | 8.37 GB |
+| Qwen3 30B-A3B | Exploring a larger model with GPU and system RAM offload | 17.28 GB |
+
+Weight size excludes scratch space and runtime memory. [See the full model and compatibility manifest](../benchlm/manifest.json).
+
+## Hardware
+
+| Platform | What you can use today |
+| --- | --- |
+| Windows x64 with NVIDIA CUDA | Downloadable app and CLI. Live inference, document chat, and API activity have been exercised on a GeForce RTX 5070 Ti. |
+| AMD and Intel | Vulkan is an engine path. The manifest tracks backend coverage per model. Verify the setup on your device. |
+| Apple Silicon | The repository includes a macOS build script and a Metal engine path. The current release’s desktop download is for Windows x64. |
+| CPU | A CPU backend is available for compatible models. Check the model’s RAM needs and expect speed to depend on the host. |
+
+BenchLM shows estimates before you download. For actual results on your machine, switch to **Advanced**, open **Hardware & benchmarks**, and run a calibration or a repeatable task. [See the benchmark and sandbox details](#multi-task-coding-benchmark-eval-coding-v2).
+
+## Connect coding tools
+
+Switch to **Advanced**, then open **Coding tools & API** for endpoint details and configuration examples. BenchLM serves OpenAI-compatible chat completions and Anthropic-compatible messages on loopback. Use a client that supports custom endpoints. Keep client networking and storage settings in mind when working with private data.
+
+~~~powershell
+.\benchlm-cli.exe connect
+~~~
+
+**Monitor & Logs** shows whether requests reached BenchLM, along with response timing, tool-call counts, and available GPU headroom. [How API activity is measured](#external-coding-client-activity).
+
+<img src="images/activity.png" width="952" alt="BenchLM API activity card showing local request timing and GPU headroom">
+
+## Product direction
+
+BenchLM aims to make local AI approachable on consumer hardware from NVIDIA, AMD, Intel, and Apple. A first-time user should be able to install the app, get a model recommendation for their task, see the expected download size and memory needs, and get a useful answer without learning runtime flags. The [compatibility manifest](../benchlm/manifest.json) tracks backend support by verification status. Hardware coverage, model capabilities, and third-party client behavior vary.
+
+| Workflow | What users should be able to do |
+| --- | --- |
+| Private chat and content creation | Ask questions, brainstorm, draft emails, and revise or generate text. |
+| Files and images | Summarize meeting notes, extract action items, inspect images with a vision-capable model, and analyze PDFs with links back to source pages. |
+| Coding | Explain code, debug changes, write scripts, and connect compatible tools to BenchLM's local OpenAI or Anthropic API. |
+| Research and learning | Explore unfamiliar topics, organize notes, and turn supplied material into study guides. |
+| Model exploration | Discover and run compatible local models, compare quality and speed, and understand memory limits before downloading larger weights. |
+
+Model recommendations, memory planning, and benchmarks help people decide what to run on their hardware. Coding-client telemetry helps them confirm that their tool is using the intended local model. Put advanced controls and benchmark details where users can find them when needed, and keep the everyday chat and file workflows simple.
+
+Prioritize the first useful offline session. A milestone should make it easier to install BenchLM, choose and run a suitable model, complete an everyday task, or connect and verify a local coding tool. Expand hardware and client coverage using reproducible checks, and label measured results and estimates clearly.
+
+## External coding-client activity
+
+Connect a tool using the settings in **Advanced → Coding tools & API**. Its connection summary shows recent external responses and requests in flight. In **Monitor & Logs**, expand a row under **Recent API & Coding-Client Activity** for its protocol, model, message and tool counts, response timings, and sampled NVIDIA VRAM headroom. Known client families are inferred from the User-Agent. Generic clients appear as **External client**.
+
+The ledger keeps up to 50 finished requests in memory and discards them when you clear activity or restart BenchLM. It does not save prompts, source code, tool arguments, credentials, or raw User-Agent strings. TTFT is measured from request arrival to the first delivered stream content or tool call. Generation speed uses llama-server timing when available. Eligible streams without upstream timing show an estimate marked with ≈. Demo requests are labeled and excluded from performance medians. VRAM is a device-wide headroom sample (cached for up to three seconds), and unavailable values are shown as a dash or “unavailable.”
+
+With BenchLM running, use `benchlm diagnostics --port 4141` for aggregate activity counts and medians alongside the existing diagnostics. Pass the server's actual loopback port if it differs. When the server is unavailable or the request cannot be authenticated, the CLI reports the activity source as offline.
+
+## Multi-file Python coding cases
+
+In **Hardware & benchmarks → Case library → New coding case**, attach, drop, or add Python files. **Make a benchmark** can also prefill up to six Python attachments from the current chat. Choose **Editable by model** for one to four files and mark callers or helpers **Read-only caller / helper**. Use qualified check expressions such as `desk.lamp() == 9` when multiple files define similarly named functions. **Test starter code against checks** runs the draft inside the isolated sandbox without inference or saving the case. Individual pass and fail results help distinguish a working reference implementation from a starter that still needs a fix.
+
+```powershell
+benchlm case create-coding --name "Signal scale" --prompt "Correct the scale without changing the desk caller." --file scale.py --readonly-file desk.py --check "desk.lamp() == 9" --dry-run
+```
+
+Repeat `--file` and `--readonly-file` to add modules. Use `--editable` to select editable targets explicitly. `--dry-run` prints check results to stderr and saves the case after a completed run, even when checks fail. The case ID is printed to stdout. If the sandbox cannot produce a verified result, the command exits without saving.
+
+## Local cases and source inspection
+
+Choose **Solve the festival schedule** to read a two-page programme, a schedule-change memo and a lobby-board image with an installed vision model. Click a citation to inspect the cited page or image. Text PDFs support original-page previews. Scans need an image attachment. Chat history retains sources for follow-up questions and Markdown exports retain the references.
+
+**Make a benchmark** saves either exact field-value checks (`field = expected answer`) for document/image Q&A or AST-validated **Python coding assertions** (`expr == expected`, `assert ...`, or `raises ValueError: ...`) from a chat or directly via **Hardware & benchmarks → Case library → New coding case**. Expected values and Python assertions are withheld from the model during inference, and coding cases execute exclusively inside the isolated sandbox. Choose one or two installed models to compare side by side; BenchLM records checks, submitted answers/patches, elapsed time, and sampled whole-GPU peak usage, generating an assertion-based comparison takeaway. The recommended setup has the lowest median peak among observed configurations that passed every recorded run of the selected case and met any measured headroom target. The tuning menu lets you reserve GPU memory for other apps. The reserve is a planning target and live headroom varies with other processes.
+
+Exporting a bundle includes a case fingerprint and redacted results. Built-in cases replay by version. To share a custom runnable case, explicitly include its question, checks and source contents. Imported figures appear as unverified community reports and are excluded from local recommendations. All exchange uses local files.
+
+```powershell
+python -m pip install -e .
+python benchlm.py eval-vision --variant saturday
+python benchlm.py case list
+python benchlm.py case run night-signals-v1/matinee qwen2.5-vl-7b --reserve-gb 4
+python benchlm.py case create-coding --name "Duration parser" --prompt "Write parse_duration(text: str) -> int in solution.py returning total minutes for strings like '1h 30m' or '45m', raising ValueError on negative or empty inputs." --check "parse_duration('1h 30m') == 90" --check "parse_duration('45m') == 45" --check "raises ValueError: parse_duration('-5m')"
+python benchlm.py case export night-signals-v1/saturday festival.json
+python benchlm.py case import festival.json
+```
+
+## Multi-Task Coding Benchmark (`eval-coding` v2)
+
+BenchLM includes a reproducible three-task coding suite (**`night-signals-ops` v2.0.0**) designed to answer whether a local model on your PC can handle realistic software maintenance and what it costs in wall time and GPU memory:
+
+1. **`single_file_bugfix`** (`box_office.py`) — Fix inclusive discount threshold boundaries (`>=`), voucher clamping, and negative-input validation.
+2. **`multifile_refactor`** (`venue_rules.py` + `booking.py`, read-only `festival_desk.py`) — Extract venue fee and capacity policy across two modules while preserving an existing caller contract.
+3. **`edge_case_algorithm`** (`scheduler.py`) — Repair an optimal festival itinerary selector across unsorted screenings, exact walking handoffs, symmetric/missing routes, and deterministic tie-breakers.
+
+### Scoring semantics, report storage, and execution isolation
+
+- **Independent scoring:** Each task runs in a fresh ephemeral workspace with authoritative grading tests kept outside the editable directory (`RX`-only ACL). Editing tests, read-only callers, or paths outside the task allowlist is rejected as an `invalid_edit`.
+- **Windows execution prerequisite & boundary:** On Windows 10/11, live grading runs inside a zero-capability **Windows AppContainer** (`PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES`) paired with a **Windows Job Object** (512 MiB memory cap, process cap, UI isolation, 10 s per-run timeout). Outbound/loopback network access and reads/writes to user directories (`~/.benchlm`, project repos, chats, profiles, models) are blocked by the Windows kernel. If verified isolation is unavailable on a host, BenchLM preserves generated patches for inspection and marks execution as unavailable instead of running untrusted code directly.
+- **Reports & historical compatibility:** Versioned JSON reports save to `~/.benchlm/evals/` (or `%BENCHLM_HOME%\evals`). Each report records per-task pass/fail, attempts, check-level diagnostics, model load time, total wall time, time-to-green, effective settings, and sampled whole-GPU peak VRAM (`null` / `unmeasured` when unavailable, never `0`). Historical v1 single-task reports (`private_repo_ledger_fix` v1.0.0) remain readable in the UI and CLI without being reinterpreted as 3-task v2 suite passes. Scoped setup recommendations require passing all 3 tasks (`3/3`) on `llama-server` on this installation while meeting any configured VRAM headroom target.
+
+```powershell
+# Run the full 3-task v2 coding suite on one model
+python benchlm.py eval-coding qwen2.5-coder-7b
+
+# Compare two installed models back-to-back on the same suite version
+python benchlm.py eval-coding qwen2.5-coder-7b --compare qwen3-30b-a3b
+
+# Iterate on a single task or set a GPU headroom target
+python benchlm.py eval-coding qwen2.5-coder-7b --task multifile_refactor --reserve-gb 2
+
+# View saved coding benchmark history (v2 suites, single tasks, and legacy v1 runs)
+python benchlm.py eval-coding --history
+```
+
+## Core Capabilities
+
+- **One Authoritative Compatibility Manifest** ([manifest.json](../benchlm/manifest.json)) — Single source of truth for CLI, Desktop UI, API, and recommender (`tested` / `packaged` / `experimental` backend matrix, download + scratch space, vision sidecar metadata).
+- **One-Command Engine Bootstrap (`benchlm setup`)** — Resolves and installs the matching official prebuilt `llama.cpp` (`llama-server`) binary for your OS and GPU (`cuda`, `metal`, `vulkan`, `cpu`) into `~/.benchlm/bin`.
+- **Deterministic First-Run Recommendation (`benchlm recommend`)** — Recommends a single best-fit model and practical context for your workload (`coding`, `chat`, `vision`), showing VRAM, RAM, SSD, and total disk footprint before downloading.
+- **Tiered Memory Planner (`benchlm plan`) & GQA-Aware GGUF Inspector (`benchlm inspect`)** — Parses local `.gguf` v2/v3 headers (`block_count`, `head_count`, `head_count_kv`, `context_length`) and computes GPU VRAM → System RAM → SSD `--mmap` splits with configurable context and KV-cache quantization (`f16`, `q8_0`, `q4_0`).
+- **Dual Local APIs + Streaming Desktop UI (`benchlm run`)** — Serves a desktop workbench (`http://127.0.0.1:4141`, or chromeless `--app` window on Windows) with live GPU VRAM / System RAM telemetry, single-slot full-context KV prefix caching (`-np 1 --cache-reuse 256`), Markdown + live HTML/SVG preview, Stop Generation with instant upstream slot abort, **OpenAI-compatible** `/v1/chat/completions` (SSE + vision + tools), and **Anthropic-compatible** `/v1/messages` (live SSE + `tool_use` + `/v1/messages/count_tokens`).
+- **Queued Resumable Multi-Artifact Downloader (`benchlm pull`, `benchlm rm`)** — Downloads main GGUF weights + vision `mmproj` projectors with pinned SHA-256 hashes, corrupt-partial auto-recovery, pause/resume/delete UI controls, disk-space preflight, and live MB/s + ETA.
+- **Local Benchmarks & Redacted Diagnostics (`benchlm bench`, `benchlm diagnostics`)** — Reproducible cold/warm local benchmark runner and credential-redacted diagnostics export.
+
+## Quick start from source
+
+Use Python 3.12 for the tested Windows configuration. In a terminal:
+
+~~~powershell
+git clone https://github.com/bryanbans/BenchLM.git
+cd BenchLM
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\benchlm.exe run --app
+~~~
+
+Follow the setup guide to install the local engine and download a model. Use the Windows build instructions below for the native desktop executable. Keep the server on loopback for personal use.
+
+## Standalone Executables (No Python Required)
+
+BenchLM ships both a **windowed desktop executable** (native WebView2/WKWebView window, zero terminal) and a **standalone terminal CLI executable**:
+
+- **Windows Build:**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1
+  ```
+  Outputs:
+  - `dist\BenchLM.exe` — Double-click Desktop App (zero terminal window)
+  - `dist\benchlm-cli.exe` — Standalone Terminal CLI (`dist\benchlm-cli.exe finder`, `hardware`, `calibrate`, `eval-coding`, `run`)
+
+- **Windows Per-User Install (adds `benchlm` to PATH + Start Menu shortcut, no admin required):**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File packaging\install_windows.ps1
+  ```
+
+- **macOS `.dmg` + CLI Build (run on macOS):**
+  ```sh
+  sh packaging/build_macos_dmg.sh
+  ```
+  Outputs `dist/BenchLM-macos.dmg` (`BenchLM.app`) and `dist/benchlm` (CLI).
+
+## Running Tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
