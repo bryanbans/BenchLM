@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 184" role="img" aria-label="Smart, Secure, Safe">
+  <g transform="translate(0, 4)">
+    <rect x="2" y="2" width="344" height="172" rx="16" fill="#f8fafc" stroke="#dbe2ec" stroke-width="1.5"/>
+    <rect x="2" y="28" width="5" height="120" rx="2.5" fill="#2563eb"/>
+    <text x="26" y="42" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Smart</text>
+    <text x="92" y="41" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12" font-weight="600" fill="#2563eb">· Hardware-Aware</text>
+    <text x="26" y="74" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="13.5" fill="#475569">
+      <tspan x="26" dy="0">Auto-detects your GPU, RAM, &amp; SSD.</tspan>
+      <tspan x="26" dy="21">Splits large models across VRAM + RAM</tspan>
+      <tspan x="26" dy="21">+ SSD with real measured speed checks.</tspan>
+    </text>
+  </g>
+
+  <g transform="translate(366, 4)">
+    <rect x="2" y="2" width="344" height="172" rx="16" fill="#f8fafc" stroke="#dbe2ec" stroke-width="1.5"/>
+    <rect x="2" y="28" width="5" height="120" rx="2.5" fill="#059669"/>
+    <text x="26" y="42" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Secure</text>
+    <text x="99" y="41" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12" font-weight="600" fill="#059669">· 100% On-Device</text>
+    <text x="26" y="74" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="13.5" fill="#475569">
+      <tspan x="26" dy="0">Binds strictly to 127.0.0.1. Works with</tspan>
+      <tspan x="26" dy="21">Wi-Fi off, plus 1-click Offline Lock and</tspan>
+      <tspan x="26" dy="21">memory-only Private Sessions.</tspan>
+    </text>
+  </g>
+
+  <g transform="translate(732, 4)">
+    <rect x="2" y="2" width="344" height="172" rx="16" fill="#f8fafc" stroke="#dbe2ec" stroke-width="1.5"/>
+    <rect x="2" y="28" width="5" height="120" rx="2.5" fill="#7e22ce"/>
+    <text x="26" y="42" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Safe</text>
+    <text x="78" y="41" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12" font-weight="600" fill="#7e22ce">· Sandboxed &amp; Verified</text>
+    <text x="26" y="74" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="13.5" fill="#475569">
+      <tspan x="26" dy="0">SHA-256 verified model downloads,</tspan>
+      <tspan x="26" dy="21">zero-capability OS sandbox for code,</tspan>
+      <tspan x="26" dy="21">and 1-click local personal-ID masking.</tspan>
+    </text>
+  </g>
+</svg>

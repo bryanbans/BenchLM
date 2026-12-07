@@ -21,6 +21,7 @@ class BenchConfig:
     api_key: str = ""
     setup_complete: bool = False
     workspace_mode: str = "basic"
+    airlock_locked: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -63,6 +64,12 @@ def evals_dir() -> Path:
     return d
 
 
+def spaces_dir() -> Path:
+    d = benchlm_home() / "spaces"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
 def config_path() -> Path:
     return benchlm_home() / "config.json"
 
@@ -83,6 +90,7 @@ def load_config() -> BenchConfig:
             kv_quant=str(raw.get("kv_quant") or default_cfg.kv_quant),
             port=int(raw.get("port") or default_cfg.port),
             api_key=str(raw.get("api_key") or ""),
+            airlock_locked=raw.get("airlock_locked") is True,
         )
     except (OSError, ValueError, TypeError):
         return default_cfg
@@ -113,6 +121,7 @@ def list_chats(base_dir: Path | None = None) -> list[dict[str, Any]]:
                     "id": data.get("id", fp.stem),
                     "title": data.get("title", "Untitled chat"),
                     "model_id": data.get("model_id", ""),
+                    "space_id": data.get("space_id", ""),
                     "updated_at": data.get("updated_at", fp.stat().st_mtime),
                     "message_count": len(data.get("messages", [])),
                 }
@@ -138,6 +147,7 @@ def save_chat(
     messages: list[dict[str, Any]],
     model_id: str = "",
     title: str | None = None,
+    space_id: str = "",
     base_dir: Path | None = None,
 ) -> dict[str, Any]:
     root = base_dir or chats_dir()
@@ -162,6 +172,7 @@ def save_chat(
         "id": cid,
         "title": derived_title or "New chat",
         "model_id": model_id,
+        "space_id": space_id or "",
         "updated_at": round(time.time(), 2),
         "messages": messages,
     }

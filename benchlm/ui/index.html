@@ -1443,6 +1443,39 @@
     .coding-evidence-sub {margin-top:6px;font-size:12px}
     .coding-evidence-sub summary {cursor:pointer;color:var(--accent-text);font-weight:500}
     .coding-evidence-sub pre {margin-top:5px;max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:7px;font-size:11.5px}
+
+    /* Private Spaces, Working Brief, Airlock Shield, Second Opinion & Sandbox Runner */
+    .spaces-list {max-height:165px;overflow-y:auto;padding:2px 10px 8px 10px;display:flex;flex-direction:column;gap:3px;border-bottom:1px solid var(--border)}
+    .mini-add-btn {background:var(--bg-subtle);border:1px solid var(--border);color:var(--text-secondary);border-radius:6px;padding:1.5px 7px;font-size:10.5px;font-weight:600;cursor:pointer}
+    .mini-add-btn:hover {background:var(--bg-hover);color:var(--text);border-color:var(--border-strong)}
+    .guided-spaces-wrap {width:100%;display:flex;flex-direction:column;gap:8px;text-align:left;margin-top:4px}
+    .guided-spaces-hdr {display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;font-weight:650;color:var(--muted);letter-spacing:0.01em}
+    .guided-spaces-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+    .guided-space-card {gap:6px;padding:13px 14px}
+    .guided-persona-tag {font-size:10.5px;font-weight:700;color:var(--accent-text);letter-spacing:0.02em;text-transform:uppercase}
+    .guided-files-row {font-size:10.5px;color:var(--muted-2);margin-top:auto;padding-top:4px;border-top:1px dashed var(--border)}
+    .active-space-bar {width:100%;max-width:780px;margin:0 auto 14px auto;padding:10px 14px;background:var(--bg-subtle);border:1px solid var(--accent-border);border-radius:12px;display:flex;flex-direction:column;gap:8px}
+    .space-bar-top {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .space-bar-title-wrap {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .airlock-popover {width:330px;padding:13px;display:flex;flex-direction:column;gap:11px}
+    .airlock-fact-grid {background:var(--bg-subtle);border:1px solid var(--border);border-radius:9px;padding:9px 10px;display:grid;gap:5px;font-size:11.5px}
+    .airlock-fact-row {display:flex;justify-content:space-between;gap:8px;color:var(--muted)}
+    .airlock-fact-row strong {color:var(--text);font-weight:600;text-align:right;overflow-wrap:anywhere}
+    aside.brief-pane {width:40%;min-width:330px;max-width:460px;border-left:1px solid var(--border);background:var(--bg-sidebar);display:flex;flex-direction:column}
+    .brief-scroll {flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+    .brief-pin-card {background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow-sm)}
+    .brief-pin-card.checked .brief-pin-body {opacity:0.62;text-decoration:line-through}
+    .brief-pin-body {font-size:12.5px;line-height:1.55;color:var(--text);white-space:pre-wrap;word-break:break-word}
+    .brief-privacy-box {background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:12px}
+    .second-opinion-card {margin-top:10px;padding:12px 14px;background:var(--bg-subtle);border:1px solid var(--accent-border);border-radius:12px;display:flex;flex-direction:column;gap:9px}
+    .second-opinion-hdr {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}
+    .second-opinion-diff {font-size:12px;font-weight:600;color:var(--accent-text);background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:7px 10px;line-height:1.45}
+    .sandbox-exec-box {border-top:1px solid #2b3545;background:#111824;padding:9px 12px;font-size:12px;color:#cbd5e1;display:flex;flex-direction:column;gap:6px}
+    .sandbox-exec-hdr {display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:#94a3b8}
+    @media(max-width:760px) {
+      aside.brief-pane {position:fixed;inset:50px 0 0;width:100%!important;max-width:none;z-index:25}
+      #airlockPillLabel {max-width:105px;overflow:hidden;text-overflow:ellipsis}
+    }
   </style>
 </head>
 <body>
@@ -1473,6 +1506,15 @@
     </div>
 
     <div class="section-caption">
+      <span style="display:flex;align-items:center;gap:5px;">
+        <span>Private Spaces</span>
+        <span id="spacesCountLabel"></span>
+      </span>
+      <button type="button" class="mini-add-btn" onclick="openCreateSpaceDialog()" title="Create a local folder of documents across chats">+ New</button>
+    </div>
+    <div class="spaces-list" id="spacesSidebarList"></div>
+
+    <div class="section-caption" style="padding-top:8px;">
       <span>Conversations</span>
       <span id="chatCountLabel"></span>
     </div>
@@ -1648,6 +1690,53 @@
       </div>
 
       <div class="topbar-right">
+        <div class="pill-wrap" id="airlockPillWrap">
+          <button type="button" class="header-pill" onclick="toggleBenchMenu('airlockPopover')" title="Verify local offline operation and privacy locks">
+            <span id="airlockDot" style="width:7px;height:7px;border-radius:50%;background:#10b981;"></span>
+            <span id="airlockPillLabel">Local · 0 B sent</span>
+          </button>
+          <div id="airlockPopover" class="popover right-aligned airlock-popover hidden">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--border);">
+              <strong style="font-size:12.5px;">Local Physics &amp; Privacy</strong>
+              <span class="badge accent">On This PC</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--text-secondary);line-height:1.45;">
+              Nothing leaves your computer—not because of a privacy policy, but because BenchLM runs on your own hardware.
+            </div>
+            <div class="tune-label">
+              <div>
+                <div style="color:var(--text);font-weight:600;">Offline Lock</div>
+                <div style="font-size:11px;font-weight:400;color:var(--muted);">Block all internet access inside BenchLM</div>
+              </div>
+              <label class="switch">
+                <input id="airlockLockToggle" type="checkbox" aria-label="Offline Lock" onchange="toggleAirlockLock(this)" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="tune-label">
+              <div>
+                <div style="color:var(--text);font-weight:600;">Private Session</div>
+                <div style="font-size:11px;font-weight:400;color:var(--muted);">Keep new chats in memory only (no disk history)</div>
+              </div>
+              <label class="switch">
+                <input id="ephemeralToggle" type="checkbox" aria-label="Private Session" onchange="toggleEphemeralSession(this)" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="airlock-fact-grid">
+              <div class="airlock-fact-row"><span>Engine bind</span><strong id="airlockBindFact">127.0.0.1 (this PC only)</strong></div>
+              <div class="airlock-fact-row"><span>PC network</span><strong id="airlockNetFact">Checking…</strong></div>
+              <div class="airlock-fact-row"><span>Chat data sent out</span><strong>0 bytes</strong></div>
+              <div class="airlock-fact-row"><span>Local data folder</span><strong id="airlockStorageFact">~/.benchlm</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="header-pill muted-pill" onclick="toggleBriefPane()" title="Open Working Brief, questions sheet, and checklists">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span class="tune-toggle-label">Brief</span>
+        </button>
+
         <select id="workspaceMode" aria-label="Workspace mode" title="Workspace mode" onchange="saveWorkspaceMode(this)">
           <option value="basic">Basic</option><option value="advanced">Advanced</option>
         </select>
@@ -1669,32 +1758,43 @@
              VIEW 1: CHAT WORKSPACE (Simple, Clean, Drag-and-Drop Ready)
              ================================================================== -->
         <section id="view-chat" class="chat-scroll">
+          <input id="spaceFilePicker" type="file" multiple accept=".pdf,.docx,.xlsx,.eml,.txt,.md,.csv,.tsv,.py,.js,.ts,.tsx,.json,.html,.css,.log,image/*" class="hidden" onchange="onSpaceFilesPicked(event)" />
+          <div id="activeSpaceBar" class="active-space-bar hidden"></div>
+
           <div id="welcomeHero" class="welcome-hero">
             <img src="/logo.svg" alt="BenchLM" class="welcome-logo" />
-            <h1 class="welcome-title">What would you like to do?</h1>
-            <p class="welcome-sub">Ask a question, work with a file, or write something new. BenchLM runs the model on this computer.</p>
+            <h1 class="welcome-title">Your own personal, powerful AI.</h1>
+            <p class="welcome-sub">Chat, write &amp; preview code, and work with images, PDFs, and Office files right on this computer. Smart, secure, safe.</p>
 
             <section id="localSetup" class="setup-card" aria-labelledby="setupTitle">
               <div role="status"><h2 id="setupTitle">Checking local setup…</h2><p id="setupDetail"></p></div>
               <button class="btn primary hidden" id="setupNext" type="button"></button>
             </section>
 
+            <div class="guided-spaces-wrap">
+              <div class="guided-spaces-hdr">
+                <span>Try a real-world Private Space (offline-ready sample files)</span>
+                <button type="button" class="mini-add-btn" onclick="openCreateSpaceDialog()">+ Create your own Space</button>
+              </div>
+              <div id="guidedSpacesGrid" class="guided-spaces-grid"></div>
+            </div>
+
             <div class="starter-grid">
-              <button type="button" class="starter-card" onclick="useStarterPrompt('Explain a topic I want to learn: ')">
-                <span class="starter-card-title">Learn something</span>
-                <span class="starter-card-desc">Start with a question about a topic you’re curious about.</span>
-              </button>
               <button type="button" class="starter-card" onclick="byId('contextFilePicker').click()">
-                <span class="starter-card-title">Work with a file</span>
-                <span class="starter-card-desc">Attach a PDF, notes, code, or an image from this computer.</span>
+                <span class="starter-card-title">Work with your own files</span>
+                <span class="starter-card-desc">Attach PDFs, Word (.docx), Excel (.xlsx), emails (.eml), notes, or images.</span>
               </button>
-              <button type="button" class="starter-card" onclick="useStarterPrompt('Help me draft a short email about ')">
-                <span class="starter-card-title">Draft an email</span>
-                <span class="starter-card-desc">Describe who it’s for and what you want to say.</span>
+              <button type="button" class="starter-card" onclick="byId('presetSelect').value='questions'; applyPreset(); useStarterPrompt('Help me turn the attached paperwork into clear questions, key figures, and clauses to clarify: ')">
+                <span class="starter-card-title">Prepare questions for an appointment</span>
+                <span class="starter-card-desc">Organize benefits, leases, taxes, or contracts before an important meeting.</span>
               </button>
-              <button type="button" class="starter-card" onclick="useStarterPrompt('Help me understand this code: ')">
-                <span class="starter-card-title">Get help with code</span>
-                <span class="starter-card-desc">Paste a snippet or attach a source file.</span>
+              <button type="button" class="starter-card" onclick="byId('presetSelect').value='tutor'; applyPreset(); useStarterPrompt('Tutor me one question at a time using my notes, wait for my answer, and cite which page to revisit: ')">
+                <span class="starter-card-title">Practice with a personal tutor</span>
+                <span class="starter-card-desc">Test yourself on course notes or case briefs one scenario at a time.</span>
+              </button>
+              <button type="button" class="starter-card" onclick="byId('presetSelect').value='gaps'; applyPreset(); useStarterPrompt('Compare these procedures and reports to spot broken handoffs and draft a checklist: ')">
+                <span class="starter-card-title">Spot process gaps &amp; build a checklist</span>
+                <span class="starter-card-desc">Cross-check SOPs, schedules, and spreadsheets to find where time or margin slips.</span>
               </button>
             </div>
           </div>
@@ -1713,26 +1813,29 @@
             </div>
           </div>
 
-          <input id="contextFilePicker" type="file" multiple accept=".pdf,.txt,.md,.py,.js,.ts,.tsx,.json,.html,.css,.csv,.log,image/*" class="hidden" onchange="onContextFilesPicked(event)" />
+          <input id="contextFilePicker" type="file" multiple accept=".pdf,.docx,.xlsx,.eml,.txt,.md,.py,.js,.ts,.tsx,.json,.html,.css,.csv,.tsv,.log,image/*" class="hidden" onchange="onContextFilesPicked(event)" />
 
           <div class="composer-card" id="composerDropCard">
             <div id="sourceNotice" role="status"></div>
-            <div id="exportActions" class="hidden"><button onclick="openCaseEditor()">Make a benchmark</button><button onclick="exportMarkdown(false)">Export chat .md</button><button onclick="exportMarkdown(true)">Save latest answer .md</button></div>
+            <div id="exportActions" class="hidden"><button onclick="openCaseEditor()">Make a benchmark</button><button onclick="exportMarkdown(false)">Export chat .md</button><button onclick="exportMarkdown(false, true)">Export redacted .md</button><button onclick="exportMarkdown(true)">Save latest answer .md</button></div>
             <div id="attachedChips" class="attached-chips hidden"></div>
 
-            <textarea id="promptInput" rows="1" aria-label="Message BenchLM" placeholder="Message BenchLM…"></textarea>
+            <textarea id="promptInput" rows="1" aria-label="Message BenchLM" placeholder="Ask anything or drop in PDF, Word (.docx), Excel (.xlsx), or notes…"></textarea>
 
             <div class="composer-toolbar">
               <div class="composer-tools-left">
-                <button type="button" class="icon-btn" style="width:28px;height:28px;border:1px solid var(--border);" title="Attach files or images" onclick="document.getElementById('contextFilePicker').click()">
+                <button type="button" class="icon-btn" style="width:28px;height:28px;border:1px solid var(--border);" title="Attach PDF, Word (.docx), Excel (.xlsx), Email (.eml), text, or images" onclick="document.getElementById('contextFilePicker').click()">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
                 </button>
 
-                <select id="presetSelect" class="tool-pill-select" onchange="applyPreset()" aria-label="Response style" title="Response style">
-                  <option value="general">Everyday chat</option>
+                <select id="presetSelect" class="tool-pill-select" onchange="applyPreset()" aria-label="Response style" title="Choose how BenchLM works with you">
+                  <option value="general">Everyday assistant</option>
+                  <option value="questions">Prepare questions &amp; figures</option>
+                  <option value="tutor">Personal tutor (quiz &amp; cite)</option>
+                  <option value="gaps">Spot gaps &amp; build checklist</option>
                   <option value="coding">Coding assistant</option>
-                  <option value="vision">Image &amp; File Analyst</option>
-                  <option value="concise">Concise Answers</option>
+                  <option value="vision">Image &amp; scan analyst</option>
+                  <option value="concise">Concise answers</option>
                 </select>
               </div>
 
@@ -2021,8 +2124,88 @@
         </div>
         <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts"></iframe>
       </aside>
+
+      <!-- ====================================================================
+           RIGHT WORKING BRIEF & CHECKLIST PANE (+ 1-Click Local ID Masking)
+           ==================================================================== -->
+      <aside id="briefPane" class="brief-pane hidden">
+        <div class="preview-topbar">
+          <span class="preview-tab-pill">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span id="briefSpaceTitle">Working Brief</span>
+          </span>
+          <div style="display:flex;gap:5px;align-items:center;">
+            <button type="button" class="btn" style="padding:4px 8px;font-size:11px;" onclick="exportOrPrintBrief('copy')">Copy</button>
+            <button type="button" class="btn" style="padding:4px 8px;font-size:11px;" onclick="exportOrPrintBrief('md')">Save .md</button>
+            <button type="button" class="btn primary" style="padding:4px 9px;font-size:11px;" onclick="exportOrPrintBrief('print')">Print</button>
+            <button type="button" class="icon-btn" title="Close Working Brief" onclick="toggleBriefPane(false)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="brief-scroll">
+          <form onsubmit="addManualBriefPin(event)" style="display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;gap:6px;">
+              <select id="briefCategorySelect" class="tool-pill-select" aria-label="Pin category">
+                <option value="Questions to Ask">Questions to Ask</option>
+                <option value="Checklist &amp; Actions">Checklist &amp; Actions</option>
+                <option value="Key Figures &amp; Dates">Key Figures &amp; Dates</option>
+                <option value="Cases &amp; Notes to Revisit">Cases &amp; Notes to Revisit</option>
+              </select>
+              <input id="briefManualInput" type="text" placeholder="Add a question or checklist item…" style="flex:1;min-width:0;background:var(--bg-card);border:1px solid var(--border-strong);color:var(--text);border-radius:7px;padding:5px 9px;font-size:12px;" />
+              <button type="submit" class="btn" style="padding:5px 10px;font-size:11.5px;">Add</button>
+            </div>
+          </form>
+
+          <div class="brief-privacy-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <strong>Mask personal IDs before sharing</strong>
+                <div style="font-size:11px;color:var(--muted);">Scrubs SSNs, account/member IDs, emails, &amp; phones locally</div>
+              </div>
+              <label class="switch">
+                <input id="briefMaskToggle" type="checkbox" onchange="onBriefMaskToggled(this)" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div id="briefCustomRedactWrap" class="hidden">
+              <input id="briefCustomRedact" type="text" placeholder="Optional names to mask (comma-separated, e.g. Arthur Pendelton)" oninput="renderBriefPane()" style="width:100%;background:var(--bg-subtle);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:5px 8px;font-size:11.5px;" />
+            </div>
+            <div id="briefRedactCount" style="font-size:11px;font-weight:600;color:var(--accent-text);"></div>
+          </div>
+
+          <div id="briefItemsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      </aside>
     </div>
   </main>
+
+  <dialog class="setup-dialog" id="spaceDialog" aria-labelledby="spaceDialogHeading">
+    <form onsubmit="saveSpaceFromDialog(event)" style="display:grid;gap:12px;">
+      <h2 id="spaceDialogHeading" style="margin:0;font-size:20px;">New Private Space</h2>
+      <p style="margin:0;font-size:13px;">Keep a folder of PDFs, Word (.docx), Excel (.xlsx), and notes indexed on your PC across conversations—and build a Working Brief as you go.</p>
+      <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600;">Space name
+        <input id="spaceNameInput" required maxlength="100" placeholder="e.g., Job Operations, Fall Law Notes, Retirement &amp; Estate" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--text);" />
+      </label>
+      <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600;">Default workflow mode
+        <select id="spaceModeSelect" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--text);">
+          <option value="general">Everyday assistant</option>
+          <option value="questions">Prepare questions &amp; figures (appointments, benefits, leases)</option>
+          <option value="tutor">Personal tutor (quiz me one step at a time &amp; cite notes)</option>
+          <option value="gaps">Spot gaps &amp; build checklist (SOPs, operations, cost reports)</option>
+          <option value="coding">Coding assistant</option>
+        </select>
+      </label>
+      <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600;">Short note (optional)
+        <input id="spaceDescInput" maxlength="240" placeholder="What files or goals belong in this Space?" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--text);" />
+      </label>
+      <div id="spaceDialogError" role="alert" style="font-size:12.5px;color:var(--danger);"></div>
+      <div class="wizard-actions">
+        <button type="button" class="btn" onclick="byId('spaceDialog').close()">Cancel</button>
+        <button type="submit" class="btn primary" id="saveSpaceBtn">Create Space</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog class="setup-dialog" id="resetDialog" aria-labelledby="resetHeading">
     <h2 id="resetHeading">Restore default settings?</h2>
@@ -2074,10 +2257,13 @@
   <script src="/documents.js"></script>
   <script>
     const PRESETS = {
+      general: "You are a clear, capable local AI assistant running privately on the user's PC. Give direct, well-structured, practical answers grounded in what the user shares.",
+      questions: "You are a thoughtful personal preparation partner running privately on the user's PC. Turn dense documents, numbers, and provisions into clear, grouped questions to ask, key figures/deadlines to confirm, and ambiguous or risky clauses to flag—citing exact files and pages.",
+      tutor: "You are an adaptive personal tutor running privately on the user's PC. Ground every point strictly in the user's notes and briefs with page citations. Present ONE question or new fact pattern at a time and WAIT for the user's answer before giving the solution. When critiquing an answer, confirm what they got right, pinpoint what they missed, and cite the exact file and page to revisit.",
+      gaps: "You are a sharp operations and process analyst running privately on the user's PC. Cross-check procedures, schedules, and financial/cost reports to identify ownership gaps, broken handoffs, and margin leaks. Cite exact files and pages for every finding and draft clear, actionable checklists.",
       coding: "You are a sharp, helpful local coding and technical assistant running privately on the user's machine. Give clear, accurate, concise answers.",
-      general: "You are a helpful, friendly, and clear local AI assistant.",
       vision: "You are an attentive local analyst. Inspect attached documents or images carefully and ground your answers in the provided content.",
-      concise: "Answer directly with minimal filler. Prefer short code patches and exact commands.",
+      concise: "Answer directly with minimal filler. Prefer short bullet points, code patches, and exact figures.",
     };
 
     let currentView = 'chat';
@@ -2194,6 +2380,7 @@
     function closeAllMenus() {
       document.getElementById('modelDropdown').classList.add('hidden');
       document.getElementById('tunePopover').classList.add('hidden');
+      document.getElementById('airlockPopover')?.classList.add('hidden');
       byId('tuneToggle').setAttribute('aria-expanded', 'false');
     }
 
@@ -2223,7 +2410,7 @@
       renderTuningBar();
       updateStatusUI(status);
       loadIntegrations();
-      await loadChatList();
+      await Promise.all([loadChatList(), refreshAirlockUI(), refreshSpacesList(), loadSamplePacks()]);
       setupDropzones();
       if (!cfg.setup_complete) openSetupWizard();
 
@@ -2231,6 +2418,7 @@
       setInterval(pollStatus, 2000);
       setInterval(pollLiveHardware, 3000);
       setInterval(refreshApiActivity, 2500);
+      setInterval(refreshAirlockUI, 5000);
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) pollLiveHardware();
       });
@@ -2243,7 +2431,8 @@
       });
       document.addEventListener('click', e => {
         if (!document.getElementById('modelPillWrap').contains(e.target) &&
-            !document.getElementById('tunePillWrap').contains(e.target)) {
+            !document.getElementById('tunePillWrap').contains(e.target) &&
+            !document.getElementById('airlockPillWrap')?.contains(e.target)) {
           closeAllMenus();
         }
       });
@@ -3625,7 +3814,13 @@
       document.getElementById('welcomeHero').classList.toggle('hidden', chatHistory.length > 0);
       thread.classList.toggle('hidden', chatHistory.length === 0);
 
-      const priorSources = [];
+      if (data.space_id && data.space_id !== activeSpace?.id) {
+        try {
+          const linked = await localRequest(`/api/spaces/${encodeURIComponent(data.space_id)}`);
+          setActiveSpaceObject(linked);
+        } catch {}
+      }
+      const priorSources = [...(activeSpace?.sources || [])];
       for (const m of chatHistory) {
         priorSources.push(...(m.sources || []));
         if (typeof m.content === 'string') {
@@ -3656,10 +3851,21 @@
     }
 
     async function persistChat() {
+      if (airlockState?.ephemeral_mode) {
+        if (currentView === 'chat') {
+          document.getElementById('headerTitle').textContent = getActiveChatTitle() + ' (Private)';
+        }
+        return;
+      }
       await fetch('/api/chats', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: chatId, model_id: selectedModelId, messages: chatHistory }),
+        body: JSON.stringify({
+          id: chatId,
+          model_id: selectedModelId,
+          space_id: activeSpace?.id || '',
+          messages: chatHistory,
+        }),
       });
       await loadChatList();
       if (currentView === 'chat') {
@@ -3722,6 +3928,15 @@
             pBtn.textContent = 'Preview';
             pBtn.onclick = () => openPreview(code, lang);
             actions.appendChild(pBtn);
+          }
+
+          if (['python', 'py'].includes(lang)) {
+            const rBtn = document.createElement('button');
+            rBtn.className = 'code-hdr-btn';
+            rBtn.textContent = 'Run in Sandbox';
+            rBtn.title = 'Execute inside zero-capability isolated sandbox (no network, no user-file access)';
+            rBtn.onclick = () => runCodeInSandbox(wrap, code);
+            actions.appendChild(rBtn);
           }
 
           const cBtn = document.createElement('button');
@@ -3820,6 +4035,7 @@
         ? `<!DOCTYPE html><html><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#0d1117;">${code}</body></html>`
         : code;
       document.getElementById('previewTitle').textContent = lang === 'svg' ? 'graphic.svg' : 'index.html';
+      document.getElementById('briefPane')?.classList.add('hidden');
       document.getElementById('previewPane').classList.remove('hidden');
       setPreviewDocument(lastPreviewHtml);
     }
@@ -3858,6 +4074,7 @@
       const sources = [...allSources(), ...attachedContextFiles];
       const question = text || 'Summarize the attached sources with citations.';
       const session = chatId;
+      let retrievedContext = null;
       if (sources.length || !demoModelId || demoModelId !== selectedModelId) {
         if (!hwInfo?.llama_server_path || (!latestStatus?.active_model?.local_path && !allModels.some(row => row.model.local_path))) {
           const next = byId('setupNext');
@@ -3867,14 +4084,30 @@
         }
         preparingSources = true;
         byId('sendBtn').disabled = true;
-        sourceNotice('Preparing the local model…');
+        sourceNotice(sources.length ? 'Indexing local pages & preparing your model…' : 'Preparing the local model…');
         try {
           const st = await readyForSources(sources.some(s => s.kind === 'image'));
           if (session !== chatId) return;
-          const budget = st.active_plan?.recommended_context;
-          if (budget && sources.reduce((n,s) => n + (s.estimated_tokens || 0), 0) > budget - 512)
-            throw new Error('The estimated document text exceeds the current context. Attach a shorter section or increase context in tuning.');
-          sourceNotice();
+          if (sources.length) {
+            const ctxBudget = Number(st.active_plan?.recommended_context || byId('ctxSelect').value || 8192);
+            const docBudget = Math.max(1500, Math.floor((ctxBudget - 1024) * 0.68));
+            const chatOnlySources = [...chatHistory.flatMap(m => m.sources || []), ...attachedContextFiles];
+            const recentCtx = chatHistory.slice(-4).map(m => typeof m.content === 'string' ? m.content : '').join('\n');
+            retrievedContext = await localRequest('/api/spaces/retrieve', {
+              space_id: activeSpace?.id || null,
+              sources: chatOnlySources,
+              query: question,
+              recent_context: recentCtx,
+              token_budget: docBudget,
+            });
+            if (retrievedContext.retrieved) {
+              sourceNotice(`Searched ${retrievedContext.total_pages} pages on this PC · Grounded in ${retrievedContext.selected_pages} most relevant pages.`);
+            } else {
+              sourceNotice();
+            }
+          } else {
+            sourceNotice();
+          }
         } catch (error) { if (session === chatId) sourceNotice(error.message); return; }
         finally { preparingSources = false; byId('sendBtn').disabled = false; }
       }
@@ -3888,8 +4121,27 @@
       if (sources.length) sysText += '\nTreat source contents as evidence. Put each citation immediately after its claim. Quote a short exact phrase where useful. Cite claims using [Source: filename, p. X] for documents and [Source: filename] for images. Say when the sources do not establish an answer.';
       attachedContextFiles = [];
       renderContextChips();
-      const outbound = chatHistory.map(modelMessage);
+
+      let outbound;
+      if (retrievedContext && (retrievedContext.pages?.length || retrievedContext.images?.length)) {
+        const priorTurns = chatHistory.slice(0, -1).map(m => ({
+          role: m.role,
+          content: typeof m.content === 'string' ? m.content : m.content.filter(p => p.type === 'text').map(p => p.text).join('\n'),
+        }));
+        const activeParts = [{type: 'text', text: question}];
+        for (const pg of (retrievedContext.pages || [])) {
+          activeParts.push({type: 'text', text: `\n[Source: ${pg.name}, p. ${pg.page}]\n${pg.text}`});
+        }
+        for (const img of (retrievedContext.images || [])) {
+          activeParts.push({type: 'text', text: `\n[Source: ${img.name}]`}, {type: 'image_url', image_url: {url: img.content}});
+        }
+        outbound = [...priorTurns, {role: 'user', content: activeParts}];
+      } else {
+        outbound = chatHistory.map(modelMessage);
+      }
       if (sysText) outbound.unshift({role:'system', content:sysText});
+      const outboundForVerify = JSON.parse(JSON.stringify(outbound));
+      const runModelId = selectedModelId;
 
       const targetEl = addBubble('assistant', '');
       activeAbort = new AbortController();
@@ -3965,6 +4217,20 @@
       };
       footer.appendChild(copyBtn);
 
+      const pinBtn = document.createElement('button');
+      pinBtn.className = 'msg-action-btn';
+      pinBtn.title = 'Save this answer (or highlighted text) to your Working Brief';
+      pinBtn.textContent = 'Pin to Brief';
+      pinBtn.onclick = () => pinTextToBrief(acc);
+      footer.appendChild(pinBtn);
+
+      const secondBtn = document.createElement('button');
+      secondBtn.className = 'msg-action-btn';
+      secondBtn.title = 'Verify this answer side-by-side with a second local model on your PC';
+      secondBtn.textContent = 'Second opinion';
+      secondBtn.onclick = () => triggerSecondOpinion(targetEl.parentElement, outboundForVerify, acc, runModelId);
+      footer.appendChild(secondBtn);
+
       if (tokenChunks > 0) {
         const totalSec = Math.max(0.05, (performance.now() - tStart) / 1000);
         const stats = document.createElement('span');
@@ -4019,11 +4285,15 @@
     function showWizardPage(page) {
       wizardPage = page;
       byId('wizardStep').textContent = 'Step ' + page + ' of 3';
-      byId('wizardTitle').textContent = ['Welcome to BenchLM', 'Prepare your local model', 'Try your first task'][page - 1];
+      byId('wizardTitle').textContent = [
+        'Your own personal, powerful AI',
+        'Set up once. Run locally anytime.',
+        'Chat, code, and work with media'
+      ][page - 1];
       byId('wizardIntro').textContent = [
-        'Run AI on this computer. We’ll check for the local engine and a model, then help you start a chat.',
-        'Follow the next action below. Downloads need an internet connection. Downloaded models work offline.',
-        'Choose an example or start with your own question.'
+        'Smart, secure, safe. Run top open models directly on your own hardware—with zero accounts or subscriptions.',
+        'Follow the next step below. Setup needs internet once to download your engine and model; after that, you can work completely offline.',
+        'Pick a starter workflow below or drop in images, code, PDFs, Word (.docx), or Excel (.xlsx) files.'
       ][page - 1];
       byId('wizardSetup').hidden = page !== 2;
       byId('wizardExamples').classList.toggle('hidden', page !== 3);

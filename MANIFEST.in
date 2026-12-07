@@ -1,5 +1,5 @@
 include benchlm.py benchlm_desktop.py benchlm_cli_entry.py benchlm.bat
-recursive-include examples *.txt *.md
+recursive-include examples *.txt *.md *.pdf *.docx *.xlsx
 recursive-include packaging *.ps1 *.sh
 include benchlm/ui/benchlm.ico
 recursive-include tests *.py

@@ -37,29 +37,43 @@ function dataUrl(file) {
 }
 
 function allSources() {
-  return chatHistory.flatMap(message => message.sources || []);
+  const spaceSources = (typeof activeSpace === 'object' && activeSpace?.sources) ? activeSpace.sources : [];
+  const msgSources = chatHistory.flatMap(message => message.sources || []);
+  const byName = new Map();
+  for (const s of [...spaceSources, ...msgSources]) {
+    if (s && s.name && !byName.has(s.name)) byName.set(s.name, s);
+  }
+  return Array.from(byName.values());
 }
 
-async function handleFiles(fileList) {
+async function handleFiles(fileList, targetSpaceId = null) {
   const session = chatId;
   const files = Array.from(fileList);
   switchView('chat');
   pendingSources++;
-  sourceNotice('Reading local files…');
+  sourceNotice(targetSpaceId ? 'Adding files to your Private Space…' : 'Reading local files…');
   const errors = [];
   try {
     for (const file of files) {
       try {
-        if (file.size > 12 * 1024 * 1024) throw new Error('Choose a file smaller than 12 MiB.');
+        if (file.size > 20 * 1024 * 1024) throw new Error('Choose a file smaller than 20 MiB.');
         if (/[\r\n\[\]]/.test(file.name)) throw new Error('Rename this file without brackets or line breaks.');
         const url = await dataUrl(file);
+        if (targetSpaceId) {
+          const payload = file.type.startsWith('image/')
+            ? {space_id: targetSpaceId, name: file.name, image_data_url: url}
+            : {space_id: targetSpaceId, name: file.name, data: url.split(',')[1]};
+          const updatedSpace = await localRequest('/api/spaces/sources/add', payload);
+          if (typeof setActiveSpaceObject === 'function') setActiveSpaceObject(updatedSpace);
+          continue;
+        }
         const source = file.type.startsWith('image/')
           ? {name: file.name, kind: 'image', content: url}
           : await localRequest('/api/extract-document', {name: file.name, data: url.split(',')[1]});
         if (file.name.toLowerCase().endsWith('.pdf')) source.pdf = url.split(',')[1];
         if (session !== chatId) return;
         if ([...allSources(), ...attachedContextFiles].some(s => s.name === source.name)) {
-          throw new Error('This filename is already in this chat. Rename the new copy to distinguish its citations.');
+          throw new Error('This filename is already in this chat or active Space. Rename the new copy to distinguish its citations.');
         }
         attachedContextFiles.push(source);
         if (source.pages?.some(p => !p)) errors.push(file.name + ' includes pages without readable text.');
@@ -67,6 +81,9 @@ async function handleFiles(fileList) {
     }
   } finally {
     pendingSources--;
+    if (targetSpaceId && typeof refreshSpacesList === 'function') {
+      await refreshSpacesList();
+    }
     if (session === chatId) {
       sourceNotice(errors.join(' '));
       renderContextChips();
@@ -108,13 +125,16 @@ function inspectSource(source, page, claim = '') {
   const revision = ++sourceRevision;
   byId('originalContent').replaceChildren();
   const original = byId('originalPage');
-  original.hidden = !source.pdf;
+  const canRenderPdf = Boolean(source.pdf || (source.has_pdf && source.space_id));
+  original.hidden = !canRenderPdf;
   original.disabled = false;
   original.textContent = 'View original PDF page';
   original.onclick = async () => {
     original.disabled = true;
     try {
-      const data = await localRequest('/api/document-page', {data:source.pdf, page});
+      const data = source.pdf
+        ? await localRequest('/api/document-page', {data:source.pdf, page})
+        : await localRequest('/api/spaces/document-page', {space_id:source.space_id, name:source.name, page});
       if (revision !== sourceRevision) return;
       const image = document.createElement('img');
       image.alt = source.name + ', page ' + page;
@@ -193,7 +213,7 @@ function modelMessage(message) {
   return {role, content: parts};
 }
 
-function exportMarkdown(latest) {
+async function exportMarkdown(latest, redact = false) {
   const messages = latest ? chatHistory.filter(m => m.role === 'assistant').slice(-1) : chatHistory;
   if (!messages.length) return sourceNotice('Send a message first to export an answer.');
   const blocks = messages.map(m => {
@@ -202,11 +222,24 @@ function exportMarkdown(latest) {
   });
   const sources = allSources();
   if (sources.length) blocks.push('## Sources\n\n' + sources.map(s => '- ' + s.name + (s.pages ? ' (' + s.pages.length + ' pages)' : ' (image)')).join('\n'));
-  const blob = new Blob(['# ' + getActiveChatTitle() + '\n\n' + blocks.join('\n\n') + '\n'], {type: 'text/markdown;charset=utf-8'});
+  let fullMd = '# ' + getActiveChatTitle() + '\n\n' + blocks.join('\n\n') + '\n';
+  if (redact) {
+    try {
+      const scrubbed = await localRequest('/api/redact', {text: fullMd});
+      fullMd = scrubbed.redacted_text;
+      sourceNotice(scrubbed.total_redactions
+        ? `Exported with ${scrubbed.total_redactions} personal identifier(s) masked locally.`
+        : 'Exported (no SSNs, account IDs, emails, or phone numbers detected).');
+    } catch (e) {
+      return sourceNotice('Could not mask personal IDs: ' + e.message);
+    }
+  }
+  const blob = new Blob([fullMd], {type: 'text/markdown;charset=utf-8'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = latest ? 'BenchLM-answer.md' : 'BenchLM-chat.md';
+  const suffix = redact ? '-redacted.md' : '.md';
+  a.download = (latest ? 'BenchLM-answer' : 'BenchLM-chat') + suffix;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
@@ -814,4 +847,804 @@ async function clearApiActivity() {
     activityBusy = false;
   }
 }
+
+/* ==========================================================================
+   Airlock Offline Shield, Private Spaces, Working Brief & Second Opinion
+   ========================================================================== */
+let airlockState = {
+  airlock_locked: false,
+  ephemeral_mode: false,
+  device_offline: false,
+  loopback_only: true,
+  bound_host: '127.0.0.1',
+  external_chat_bytes: 0,
+};
+let savedSpaces = [];
+let activeSpace = null;
+let samplePacks = [];
+let briefMaskIds = false;
+
+async function refreshAirlockUI() {
+  try {
+    const snap = await localRequest('/api/airlock');
+    airlockState = snap;
+    renderAirlockBadge(snap);
+  } catch {}
+}
+
+function renderAirlockBadge(snap) {
+  const pill = byId('airlockPillLabel');
+  const dot = byId('airlockDot');
+  if (!pill || !dot) return;
+  const privSuffix = snap.ephemeral_mode ? ' · Private' : '';
+  if (snap.device_offline) {
+    dot.style.background = '#10b981';
+    pill.textContent = 'Offline · On This PC' + privSuffix;
+  } else if (snap.airlock_locked) {
+    dot.style.background = '#10b981';
+    pill.textContent = 'Offline Lock ON · 0 B' + privSuffix;
+  } else if (snap.loopback_only) {
+    dot.style.background = 'var(--gpu)';
+    pill.textContent = 'Local · 0 B sent' + privSuffix;
+  } else {
+    dot.style.background = 'var(--ssd)';
+    pill.textContent = snap.bound_host + privSuffix;
+  }
+
+  const lockToggle = byId('airlockLockToggle');
+  if (lockToggle) lockToggle.checked = Boolean(snap.airlock_locked);
+  const ephToggle = byId('ephemeralToggle');
+  if (ephToggle) ephToggle.checked = Boolean(snap.ephemeral_mode);
+
+  const netFact = byId('airlockNetFact');
+  if (netFact) {
+    netFact.textContent = snap.device_offline
+      ? 'Airplane Mode / Disconnected (100% offline)'
+      : (snap.airlock_locked ? 'Blocked inside BenchLM (Offline Lock ON)' : 'Connected (chats stay on 127.0.0.1)');
+  }
+  const bindFact = byId('airlockBindFact');
+  if (bindFact) bindFact.textContent = snap.bound_host + (snap.loopback_only ? ' (this PC only)' : '');
+  const dirFact = byId('airlockStorageFact');
+  if (dirFact && snap.storage_dir) dirFact.textContent = snap.storage_dir;
+}
+
+async function toggleAirlockLock(checkbox) {
+  checkbox.disabled = true;
+  try {
+    const snap = await localRequest('/api/airlock', {airlock_locked: checkbox.checked});
+    airlockState = snap;
+    renderAirlockBadge(snap);
+  } catch (e) {
+    checkbox.checked = !checkbox.checked;
+    sourceNotice(e.message);
+  } finally {
+    checkbox.disabled = false;
+  }
+}
+
+async function toggleEphemeralSession(checkbox) {
+  checkbox.disabled = true;
+  try {
+    const snap = await localRequest('/api/airlock', {ephemeral_mode: checkbox.checked});
+    airlockState = snap;
+    renderAirlockBadge(snap);
+    sourceNotice(snap.ephemeral_mode
+      ? 'Private Session ON — new messages stay in memory and are not saved to disk.'
+      : 'Private Session OFF — chats save locally on this PC.');
+  } catch (e) {
+    checkbox.checked = !checkbox.checked;
+  } finally {
+    checkbox.disabled = false;
+  }
+}
+
+async function loadSamplePacks() {
+  try {
+    const data = await localRequest('/api/sample-packs');
+    samplePacks = data.packs || [];
+    renderSamplePackCards();
+  } catch {}
+}
+
+function renderSamplePackCards() {
+  const box = byId('guidedSpacesGrid');
+  if (!box) return;
+  box.replaceChildren();
+  for (const pack of samplePacks) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'starter-card guided-space-card';
+    const tag = document.createElement('span');
+    tag.className = 'guided-persona-tag';
+    tag.textContent = pack.persona;
+    const title = document.createElement('span');
+    title.className = 'starter-card-title';
+    title.textContent = pack.title;
+    const desc = document.createElement('span');
+    desc.className = 'starter-card-desc';
+    desc.textContent = pack.description;
+    const filesLine = document.createElement('span');
+    filesLine.className = 'guided-files-row';
+    filesLine.textContent = (pack.files || []).join(' · ');
+    btn.append(tag, title, desc, filesLine);
+    btn.onclick = () => loadSamplePackSpace(pack.id);
+    box.appendChild(btn);
+  }
+}
+
+async function loadSamplePackSpace(packId) {
+  if (activeAbort || preparingSources) return;
+  sourceNotice('Creating your local Private Space with sample files…');
+  try {
+    const res = await localRequest('/api/spaces/from-sample', {pack_id: packId});
+    await refreshSpacesList();
+    newChatSession();
+    setActiveSpaceObject(res.space);
+    if (res.default_mode && byId('presetSelect')) {
+      byId('presetSelect').value = res.default_mode;
+      applyPreset();
+    }
+    if (res.starter_prompt) {
+      const inp = byId('promptInput');
+      inp.value = res.starter_prompt;
+      inp.style.height = 'auto';
+      inp.style.height = Math.min(160, inp.scrollHeight) + 'px';
+      inp.focus();
+    }
+    sourceNotice(`Loaded "${res.space.name}" with ${res.space.sources.length} local files. Press Send to analyze.`);
+  } catch (e) {
+    sourceNotice(e.message);
+  }
+}
+
+async function refreshSpacesList() {
+  try {
+    const data = await localRequest('/api/spaces');
+    savedSpaces = data.spaces || [];
+    renderSpacesSidebar();
+  } catch {}
+}
+
+function renderSpacesSidebar() {
+  const list = byId('spacesSidebarList');
+  if (!list) return;
+  list.replaceChildren();
+  const countLbl = byId('spacesCountLabel');
+  if (countLbl) countLbl.textContent = savedSpaces.length ? String(savedSpaces.length) : '';
+
+  if (!savedSpaces.length) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'padding:6px 10px;font-size:11.5px;color:var(--muted-2);';
+    empty.textContent = 'Keep folders of PDFs, Word, & Excel files ready across chats.';
+    list.appendChild(empty);
+    return;
+  }
+
+  for (const sp of savedSpaces) {
+    const item = document.createElement('div');
+    const isAct = activeSpace?.id === sp.id;
+    item.className = 'chat-item' + (isAct ? ' active' : '');
+    item.onclick = () => activateSpace(sp.id);
+
+    const top = document.createElement('div');
+    top.className = 'chat-item-top';
+    const title = document.createElement('span');
+    title.className = 'chat-item-title';
+    title.textContent = sp.name;
+    const badge = document.createElement('span');
+    badge.className = 'chat-item-time';
+    badge.textContent = `${sp.source_count} ${sp.source_count === 1 ? 'file' : 'files'}`;
+    top.append(title, badge);
+
+    const sub = document.createElement('div');
+    sub.className = 'chat-item-sub';
+    sub.textContent = `${sp.total_pages} pg` + (sp.pin_count ? ` · ${sp.pin_count} in Brief` : '');
+
+    const del = document.createElement('button');
+    del.className = 'chat-del-btn';
+    del.title = 'Delete Private Space';
+    del.textContent = '×';
+    del.onclick = async e => {
+      e.stopPropagation();
+      if (!confirm(`Delete Private Space "${sp.name}" and its pinned brief from this PC?`)) return;
+      await fetch(`/api/spaces/${encodeURIComponent(sp.id)}`, {method: 'DELETE'});
+      if (activeSpace?.id === sp.id) clearActiveSpace();
+      await refreshSpacesList();
+    };
+
+    item.append(top, sub, del);
+    list.appendChild(item);
+  }
+}
+
+function setActiveSpaceObject(spaceObj) {
+  activeSpace = spaceObj;
+  renderSpacesSidebar();
+  renderActiveSpaceBar();
+  renderBriefPane();
+}
+
+async function activateSpace(spaceId) {
+  if (activeAbort || preparingSources) return;
+  try {
+    const sp = await localRequest(`/api/spaces/${encodeURIComponent(spaceId)}`);
+    switchView('chat');
+    setActiveSpaceObject(sp);
+    if (sp.default_mode && byId('presetSelect') && chatHistory.length === 0) {
+      byId('presetSelect').value = sp.default_mode;
+      applyPreset();
+    }
+    if (typeof renderChatSidebar === 'function') renderChatSidebar();
+  } catch (e) {
+    sourceNotice(e.message);
+  }
+}
+
+function clearActiveSpace() {
+  activeSpace = null;
+  byId('briefPane')?.classList.add('hidden');
+  renderSpacesSidebar();
+  renderActiveSpaceBar();
+  if (typeof renderChatSidebar === 'function') renderChatSidebar();
+}
+
+function openCreateSpaceDialog() {
+  byId('spaceNameInput').value = '';
+  byId('spaceDescInput').value = '';
+  byId('spaceModeSelect').value = 'general';
+  byId('spaceDialogError').textContent = '';
+  byId('spaceDialog').showModal();
+  byId('spaceNameInput').focus();
+}
+
+async function saveSpaceFromDialog(ev) {
+  ev.preventDefault();
+  const btn = byId('saveSpaceBtn');
+  btn.disabled = true;
+  try {
+    const sp = await localRequest('/api/spaces', {
+      name: byId('spaceNameInput').value,
+      description: byId('spaceDescInput').value,
+      default_mode: byId('spaceModeSelect').value,
+    });
+    byId('spaceDialog').close();
+    await refreshSpacesList();
+    switchView('chat');
+    setActiveSpaceObject(sp);
+    if (sp.default_mode && byId('presetSelect')) {
+      byId('presetSelect').value = sp.default_mode;
+      applyPreset();
+    }
+    sourceNotice(`Created "${sp.name}". Click "+ Add files" in the Space bar to drop in PDFs, Word (.docx), Excel (.xlsx), or notes.`);
+  } catch (e) {
+    byId('spaceDialogError').textContent = e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function onSpaceFilesPicked(ev) {
+  if (activeSpace?.id && ev.target.files?.length) {
+    handleFiles(ev.target.files, activeSpace.id);
+  }
+  ev.target.value = '';
+}
+
+async function removeSpaceSource(sourceName) {
+  if (!activeSpace?.id) return;
+  try {
+    const updated = await localRequest('/api/spaces/sources/remove', {
+      space_id: activeSpace.id,
+      name: sourceName,
+    });
+    setActiveSpaceObject(updated);
+    await refreshSpacesList();
+  } catch (e) {
+    sourceNotice(e.message);
+  }
+}
+
+function renderActiveSpaceBar() {
+  const bar = byId('activeSpaceBar');
+  if (!bar) return;
+  if (!activeSpace) {
+    bar.classList.add('hidden');
+    bar.replaceChildren();
+    return;
+  }
+  bar.classList.remove('hidden');
+  bar.replaceChildren();
+
+  const topRow = document.createElement('div');
+  topRow.className = 'space-bar-top';
+
+  const left = document.createElement('div');
+  left.className = 'space-bar-title-wrap';
+  const badge = document.createElement('span');
+  badge.className = 'badge accent';
+  badge.textContent = 'Private Space';
+  const title = document.createElement('strong');
+  title.style.fontSize = '13px';
+  title.textContent = activeSpace.name;
+  const sub = document.createElement('span');
+  sub.style.cssText = 'font-size:11.5px;color:var(--muted);';
+  const totalPages = (activeSpace.sources || []).reduce((n, s) => n + (s.pages ? s.pages.length : 1), 0);
+  sub.textContent = `${(activeSpace.sources || []).length} files · ${totalPages} pages indexed locally`;
+  left.append(badge, title, sub);
+
+  const actions = document.createElement('div');
+  actions.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;';
+
+  const addFilesBtn = document.createElement('button');
+  addFilesBtn.type = 'button';
+  addFilesBtn.className = 'btn';
+  addFilesBtn.style.cssText = 'padding:4px 9px;font-size:11.5px;';
+  addFilesBtn.textContent = '+ Add files';
+  addFilesBtn.onclick = () => byId('spaceFilePicker').click();
+
+  const briefBtn = document.createElement('button');
+  briefBtn.type = 'button';
+  briefBtn.className = 'btn primary';
+  briefBtn.style.cssText = 'padding:4px 10px;font-size:11.5px;';
+  const pinCnt = (activeSpace.pins || []).length;
+  briefBtn.textContent = `Working Brief (${pinCnt})`;
+  briefBtn.onclick = () => toggleBriefPane();
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'btn';
+  closeBtn.style.cssText = 'padding:4px 8px;font-size:11.5px;';
+  closeBtn.title = 'Exit Space and return to general chat';
+  closeBtn.textContent = 'Exit Space';
+  closeBtn.onclick = () => clearActiveSpace();
+
+  actions.append(addFilesBtn, briefBtn, closeBtn);
+  topRow.append(left, actions);
+  bar.appendChild(topRow);
+
+  const chips = document.createElement('div');
+  chips.className = 'attached-chips';
+  for (const src of (activeSpace.sources || [])) {
+    const chip = document.createElement('span');
+    chip.className = 'att-chip';
+    const inspectBtn = document.createElement('button');
+    inspectBtn.type = 'button';
+    inspectBtn.style.cssText = 'font-size:11.5px;color:var(--text-secondary);';
+    inspectBtn.textContent = sourceLabel(src);
+    inspectBtn.onclick = () => inspectSource(src, 1);
+    const rmBtn = document.createElement('button');
+    rmBtn.type = 'button';
+    rmBtn.textContent = '×';
+    rmBtn.title = 'Remove ' + src.name + ' from Space';
+    rmBtn.onclick = () => removeSpaceSource(src.name);
+    chip.append(inspectBtn, rmBtn);
+    chips.appendChild(chip);
+  }
+  if ((activeSpace.sources || []).length) bar.appendChild(chips);
+}
+
+/* ---------- Working Brief & Checklist Drawer (+ 1-Click ID Masking) ---------- */
+function toggleBriefPane(forceOpen = null) {
+  const pane = byId('briefPane');
+  if (!pane) return;
+  const shouldOpen = forceOpen !== null ? forceOpen : pane.classList.contains('hidden');
+  if (shouldOpen) {
+    byId('previewPane')?.classList.add('hidden');
+    pane.classList.remove('hidden');
+    renderBriefPane();
+  } else {
+    pane.classList.add('hidden');
+  }
+}
+
+async function ensureSpaceForPin() {
+  if (activeSpace?.id) return activeSpace;
+  const title = (typeof getActiveChatTitle === 'function' && getActiveChatTitle() !== 'New chat')
+    ? getActiveChatTitle()
+    : 'Personal Working Brief';
+  const sp = await localRequest('/api/spaces', {
+    name: title,
+    description: 'Created from chat to organize takeaways, questions, and checklists.',
+    default_mode: byId('presetSelect')?.value || 'general',
+  });
+  await refreshSpacesList();
+  setActiveSpaceObject(sp);
+  return sp;
+}
+
+async function pinTextToBrief(rawText, defaultCategory = 'Takeaways & Questions') {
+  const selection = window.getSelection?.()?.toString()?.trim();
+  const chosen = (selection && rawText.includes(selection)) ? selection : rawText.trim();
+  if (!chosen) return;
+  try {
+    const sp = await ensureSpaceForPin();
+    const cat = byId('briefCategorySelect')?.value || defaultCategory;
+    const updated = await localRequest('/api/spaces/pins/add', {
+      space_id: sp.id,
+      text: chosen.slice(0, 6000),
+      category: cat,
+    });
+    setActiveSpaceObject(updated);
+    await refreshSpacesList();
+    toggleBriefPane(true);
+  } catch (e) {
+    sourceNotice('Could not pin to Working Brief: ' + e.message);
+  }
+}
+
+async function addManualBriefPin(ev) {
+  ev.preventDefault();
+  const inp = byId('briefManualInput');
+  const txt = inp.value.trim();
+  if (!txt) return;
+  inp.disabled = true;
+  try {
+    const sp = await ensureSpaceForPin();
+    const cat = byId('briefCategorySelect')?.value || 'Takeaways & Questions';
+    const updated = await localRequest('/api/spaces/pins/add', {
+      space_id: sp.id,
+      text: txt,
+      category: cat,
+    });
+    inp.value = '';
+    setActiveSpaceObject(updated);
+    await refreshSpacesList();
+  } catch (e) {
+    sourceNotice(e.message);
+  } finally {
+    inp.disabled = false;
+  }
+}
+
+async function toggleBriefPinCheck(pinId, checked) {
+  if (!activeSpace?.id) return;
+  try {
+    const updated = await localRequest('/api/spaces/pins/update', {
+      space_id: activeSpace.id,
+      pin_id: pinId,
+      checked,
+    });
+    setActiveSpaceObject(updated);
+  } catch {}
+}
+
+async function deleteBriefPin(pinId) {
+  if (!activeSpace?.id) return;
+  try {
+    const updated = await localRequest('/api/spaces/pins/delete', {
+      space_id: activeSpace.id,
+      pin_id: pinId,
+    });
+    setActiveSpaceObject(updated);
+    await refreshSpacesList();
+  } catch {}
+}
+
+async function renderBriefPane() {
+  const pane = byId('briefPane');
+  if (!pane || pane.classList.contains('hidden')) return;
+  const titleEl = byId('briefSpaceTitle');
+  const listEl = byId('briefItemsList');
+  const maskStatus = byId('briefRedactCount');
+  if (!activeSpace) {
+    titleEl.textContent = 'Working Brief';
+    listEl.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:12px 0;">Pin any answer (or highlight a sentence and click <strong>Pin to Brief</strong>) to build an appointment sheet, checklist, or study guide.</div>';
+    maskStatus.textContent = '';
+    return;
+  }
+
+  titleEl.textContent = activeSpace.name;
+  const pins = activeSpace.pins || [];
+  if (!pins.length) {
+    listEl.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:12px 0;">No takeaways pinned yet. Click <strong>Pin to Brief</strong> below any BenchLM answer, or add a checklist item above.</div>';
+    maskStatus.textContent = '';
+    return;
+  }
+
+  let displayTexts = pins.map(p => p.text);
+  if (briefMaskIds) {
+    const customRaw = (byId('briefCustomRedact')?.value || '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+    try {
+      const joined = pins.map(p => p.text).join('\n<<<__PIN_SEP__>>>\n');
+      const res = await localRequest('/api/redact', {text: joined, custom_terms: customRaw});
+      displayTexts = res.redacted_text.split('\n<<<__PIN_SEP__>>>\n');
+      maskStatus.textContent = res.total_redactions
+        ? `Masked ${res.total_redactions} personal ID(s) locally`
+        : 'Checked — 0 personal IDs detected';
+    } catch {
+      maskStatus.textContent = '';
+    }
+  } else {
+    maskStatus.textContent = '';
+  }
+
+  listEl.replaceChildren();
+  pins.forEach((pin, idx) => {
+    const card = document.createElement('div');
+    card.className = 'brief-pin-card' + (pin.checked ? ' checked' : '');
+
+    const top = document.createElement('div');
+    top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
+    const catLbl = document.createElement('span');
+    catLbl.className = 'badge';
+    catLbl.textContent = pin.category || 'Takeaway';
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'msg-action-btn';
+    delBtn.textContent = 'Remove';
+    delBtn.onclick = () => deleteBriefPin(pin.id);
+    top.append(catLbl, delBtn);
+
+    const row = document.createElement('label');
+    row.style.cssText = 'display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-top:6px;';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = Boolean(pin.checked);
+    cb.style.marginTop = '3px';
+    cb.onchange = () => toggleBriefPinCheck(pin.id, cb.checked);
+
+    const body = document.createElement('div');
+    body.className = 'brief-pin-body';
+    renderInlineTextInto(body, displayTexts[idx] || pin.text, allSources());
+    row.append(cb, body);
+
+    card.append(top, row);
+    listEl.appendChild(card);
+  });
+}
+
+function onBriefMaskToggled(cb) {
+  briefMaskIds = cb.checked;
+  byId('briefCustomRedactWrap')?.classList.toggle('hidden', !briefMaskIds);
+  renderBriefPane();
+}
+
+async function exportOrPrintBrief(mode) {
+  if (!activeSpace?.id) return sourceNotice('Pin at least one item first.');
+  const customRaw = (byId('briefCustomRedact')?.value || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+  try {
+    const data = await localRequest('/api/spaces/brief', {
+      space_id: activeSpace.id,
+      redact: briefMaskIds,
+      custom_terms: customRaw,
+    });
+    if (mode === 'copy') {
+      await navigator.clipboard.writeText(data.markdown);
+      sourceNotice(data.redacted
+        ? `Copied Working Brief (${data.total_redactions} personal IDs masked locally).`
+        : 'Copied Working Brief to clipboard.');
+    } else if (mode === 'md') {
+      const blob = new Blob([data.markdown], {type: 'text/markdown;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (activeSpace.name.replace(/[^A-Za-z0-9_-]+/g, '-') || 'Working-Brief')
+        + (data.redacted ? '-redacted.md' : '.md');
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } else if (mode === 'print') {
+      const win = window.open('', '_blank', 'width=820,height=900');
+      if (!win) return sourceNotice('Use "Save .md" if pop-ups are disabled in this window.');
+      const escaped = data.markdown
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      win.document.write(
+        '<!doctype html><html><head><meta charset="utf-8"><title>' + activeSpace.name + ' — BenchLM Working Brief</title>'
+        + '<style>body{font-family:Segoe UI,system-ui,sans-serif;max-width:720px;margin:36px auto;padding:0 20px;color:#111827;line-height:1.6}'
+        + 'pre{white-space:pre-wrap;font-family:inherit;font-size:14px} .hdr{font-size:12px;color:#6b7280;border-bottom:1px solid #e5e7eb;padding-bottom:8px;margin-bottom:18px}</style></head>'
+        + '<body><div class="hdr">Prepared privately on this PC with BenchLM'
+        + (data.redacted ? ` · Personal identifiers masked (${data.total_redactions})` : '')
+        + '</div><pre>' + escaped + '</pre><script>window.print();<\/script></body></html>'
+      );
+      win.document.close();
+    }
+  } catch (e) {
+    sourceNotice(e.message);
+  }
+}
+
+/* ---------- 1-Click "Second Opinion" Inline Model Comparison ---------- */
+function extractKeyTokensForDiff(text) {
+  const moneyAndPct = [...text.matchAll(/\$[\d,]+(?:\.\d+)?|\b\d+(?:\.\d+)?%|\b\d{1,2}:\d{2}\b/g)].map(m => m[0]);
+  const cites = [...text.matchAll(/\[Source:\s*([^\]\n]+)\]/gi)].map(m => m[1].trim());
+  return {
+    figures: [...new Set(moneyAndPct)],
+    citations: [...new Set(cites)],
+  };
+}
+
+function buildSecondOpinionDiffSummary(primaryText, secondText, primaryModelName, secondModelName) {
+  const a = extractKeyTokensForDiff(primaryText);
+  const b = extractKeyTokensForDiff(secondText);
+  const sharedFigs = a.figures.filter(f => b.figures.includes(f));
+  const onlyAFigs = a.figures.filter(f => !b.figures.includes(f));
+  const onlyBFigs = b.figures.filter(f => !a.figures.includes(f));
+  const sharedCites = a.citations.filter(c => b.citations.includes(c));
+
+  const parts = [];
+  if (sharedFigs.length) parts.push(`Both models cited matching figures (${sharedFigs.slice(0, 5).join(', ')})`);
+  if (sharedCites.length) parts.push(`referenced the same source pages (${sharedCites.slice(0, 3).join('; ')})`);
+  let line = parts.length ? parts.join(' and ') + '.' : 'Compare how each model framed its reasoning and source citations below.';
+  if (onlyAFigs.length || onlyBFigs.length) {
+    const diffs = [];
+    if (onlyAFigs.length) diffs.push(`${primaryModelName} mentioned ${onlyAFigs.slice(0, 3).join(', ')}`);
+    if (onlyBFigs.length) diffs.push(`${secondModelName} mentioned ${onlyBFigs.slice(0, 3).join(', ')}`);
+    line += ' Numbers to double-check in sources: ' + diffs.join(' vs. ') + '.';
+  }
+  return line;
+}
+
+async function triggerSecondOpinion(msgRowEl, outboundSnapshot, primaryText, primaryModelId) {
+  if (activeAbort || preparingSources || launchInProgress) {
+    return sourceNotice('Wait for the current generation to finish before running a second opinion.');
+  }
+  const installed = allModels.map(r => r.model).filter(m => m.local_path && m.id !== primaryModelId);
+  if (!installed.length) {
+    return showActionBanner(
+      'Download a second local model in Models (for example DeepSeek-R1 14B or Qwen 2.5 7B) to cross-check answers side by side.',
+      'Open Models',
+      () => switchView('models'),
+      true
+    );
+  }
+
+  let box = msgRowEl.querySelector('.second-opinion-card');
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'second-opinion-card';
+    msgRowEl.appendChild(box);
+  }
+  box.replaceChildren();
+
+  const header = document.createElement('div');
+  header.className = 'second-opinion-hdr';
+  const titleSpan = document.createElement('strong');
+  titleSpan.textContent = 'Second opinion · Choose a second local model on this PC:';
+  const picker = document.createElement('select');
+  picker.className = 'tool-pill-select';
+  installed.forEach(m => picker.appendChild(new Option(m.name.replace(/\s+Instruct$/i, ''), m.id)));
+  const goBtn = document.createElement('button');
+  goBtn.type = 'button';
+  goBtn.className = 'btn primary';
+  goBtn.style.cssText = 'padding:4px 10px;font-size:11.5px;';
+  goBtn.textContent = 'Run verification';
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'msg-action-btn';
+  closeBtn.textContent = 'Close';
+  closeBtn.onclick = () => box.remove();
+
+  header.append(titleSpan, picker, goBtn, closeBtn);
+  const diffBar = document.createElement('div');
+  diffBar.className = 'second-opinion-diff hidden';
+  const body = document.createElement('div');
+  body.className = 'msg-asst-body';
+  body.sourceFiles = allSources();
+  box.append(header, diffBar, body);
+  scrollChatBottom();
+
+  const runComparison = async () => {
+    const secondId = picker.value;
+    const secondModel = installed.find(m => m.id === secondId) || installed[0];
+    const primaryModel = allModels.map(r => r.model).find(m => m.id === primaryModelId);
+    goBtn.disabled = true;
+    picker.disabled = true;
+    diffBar.classList.remove('hidden');
+    diffBar.textContent = `Loading ${secondModel.name} locally to verify this answer…`;
+    body.textContent = '';
+
+    const prevModelId = selectedModelId;
+    let acc2 = '';
+    const t0 = performance.now();
+    try {
+      selectedModelId = secondId;
+      renderModelSelectors();
+      await readyForSources(false);
+      diffBar.textContent = `Streaming independent reading from ${secondModel.name}…`;
+      const resp = await fetch('/v1/chat/completions', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-BenchLM-Client': 'desktop'},
+        body: JSON.stringify({model: secondId, messages: outboundSnapshot, stream: true}),
+      });
+      if (!resp.ok) throw new Error(await resp.text());
+      const reader = resp.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      while (true) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, {stream: true});
+        const lines = buf.split('\n');
+        buf = lines.pop();
+        for (const raw of lines) {
+          const line = raw.trim();
+          if (!line.startsWith('data:') || line === 'data: [DONE]') continue;
+          try {
+            const obj = JSON.parse(line.slice(5).trim());
+            const delta = obj.choices?.[0]?.delta?.content || '';
+            if (delta) {
+              acc2 += delta;
+              renderFormattedInto(body, acc2);
+              scrollChatBottom();
+            }
+          } catch {}
+        }
+      }
+      const elapsedS = ((performance.now() - t0) / 1000).toFixed(1);
+      const pName = primaryModel?.name?.replace(/\s+Instruct$/i, '') || primaryModelId;
+      const sName = secondModel.name.replace(/\s+Instruct$/i, '');
+      diffBar.textContent = `${sName} (${elapsedS} s) — `
+        + buildSecondOpinionDiffSummary(primaryText, acc2, pName, sName);
+
+      const actRow = document.createElement('div');
+      actRow.className = 'msg-footer';
+      actRow.style.marginTop = '8px';
+      const pin2 = document.createElement('button');
+      pin2.type = 'button';
+      pin2.className = 'msg-action-btn';
+      pin2.textContent = 'Pin second opinion to Brief';
+      pin2.onclick = () => pinTextToBrief(acc2);
+      actRow.appendChild(pin2);
+      box.appendChild(actRow);
+    } catch (e) {
+      diffBar.textContent = 'Second opinion could not complete: ' + e.message;
+      selectedModelId = prevModelId;
+      renderModelSelectors();
+    } finally {
+      goBtn.disabled = false;
+      picker.disabled = false;
+      goBtn.textContent = 'Re-run';
+    }
+  };
+
+  goBtn.onclick = runComparison;
+  if (installed.length === 1) {
+    await runComparison();
+  }
+}
+
+/* ---------- Local Zero-Capability Sandbox Python Runner ---------- */
+async function runCodeInSandbox(codeWrapEl, code) {
+  let outBox = codeWrapEl.querySelector('.sandbox-exec-box');
+  if (!outBox) {
+    outBox = document.createElement('div');
+    outBox.className = 'sandbox-exec-box';
+    codeWrapEl.appendChild(outBox);
+  }
+  outBox.textContent = 'Running inside isolated local sandbox (no network, no user-folder access)…';
+  const dataFiles = {};
+  for (const s of allSources()) {
+    if (s.pages && /\.(csv|tsv|txt|json|md)$/i.test(s.name)) {
+      dataFiles[s.name] = s.pages.join('\n');
+    }
+  }
+  try {
+    const res = await localRequest('/api/sandbox/execute', {code, data_files: dataFiles});
+    outBox.replaceChildren();
+    const hdr = document.createElement('div');
+    hdr.className = 'sandbox-exec-hdr';
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + (res.ok ? 'accent' : 'danger');
+    badge.textContent = res.available
+      ? (res.ok ? `Verified in Sandbox · ${res.elapsed_ms} ms` : 'Sandbox Error')
+      : 'Sandbox Unavailable';
+    const note = document.createElement('span');
+    note.textContent = 'Zero network · Zero access to PC files';
+    hdr.append(badge, note);
+
+    const pre = document.createElement('pre');
+    pre.textContent = [res.stdout, res.stderr].filter(Boolean).join('\n').trim() || '(Finished with no printed output — use print(...) to display values)';
+    outBox.append(hdr, pre);
+  } catch (e) {
+    outBox.textContent = 'Sandbox run failed: ' + e.message;
+  }
+}
+
 

@@ -1061,3 +1061,99 @@ def run_isolated_grading(
     finally:
         if psid.value:
             advapi32.FreeSid(psid)
+
+
+def run_isolated_script(
+    code: str,
+    data_files: dict[str, str] | None = None,
+    timeout_s: float = 6.0,
+) -> dict[str, Any]:
+    """Execute a Python snippet inside the zero-capability OS sandbox with optional read-only context files."""
+    if not isinstance(code, str) or not code.strip() or len(code) > 65536:
+        raise ValueError("Provide a non-empty Python script of at most 64 KiB.")
+
+    iso = verify_isolation_boundary()
+    if not iso.available:
+        return {
+            "available": False,
+            "ok": False,
+            "timed_out": False,
+            "stdout": "",
+            "stderr": iso.detail,
+            "elapsed_ms": 0.0,
+            "mechanism": iso.mechanism,
+        }
+
+    workspace: dict[str, str] = {"_user_script.py": code}
+    for raw_name, content in (data_files or {}).items():
+        clean_name = os.path.basename(str(raw_name or "")).strip()
+        if (
+            not clean_name
+            or clean_name in ("_user_script.py", "test_grading.py")
+            or len(clean_name) > 120
+            or any(ch in clean_name for ch in ("/", "\\", "\r", "\n", "\x00"))
+        ):
+            continue
+        if isinstance(content, str) and len(content) <= 250_000:
+            workspace[clean_name] = content
+
+    harness = '''import io
+import json
+import runpy
+import sys
+import traceback
+import unittest
+
+class TestRunUserScript(unittest.TestCase):
+    def test_execute(self) -> None:
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        old_out, old_err = sys.stdout, sys.stderr
+        ok = True
+        try:
+            sys.stdout, sys.stderr = out_buf, err_buf
+            runpy.run_path("_user_script.py", run_name="__main__")
+        except SystemExit as exc:
+            if exc.code not in (None, 0):
+                ok = False
+                err_buf.write(f"Exited with code {exc.code}\\n")
+        except BaseException:
+            ok = False
+            traceback.print_exc(file=err_buf)
+        finally:
+            sys.stdout, sys.stderr = old_out, old_err
+        payload = {"ok": ok, "stdout": out_buf.getvalue()[:16384], "stderr": err_buf.getvalue()[:16384]}
+        print("__BENCHLM_SCRIPT_OUT__:" + json.dumps(payload))
+        self.assertTrue(ok)
+'''
+    res = run_isolated_grading(workspace_files=workspace, grading_test_code=harness, timeout_s=timeout_s)
+    script_out = ""
+    script_err = ""
+    script_ok = False
+    marker = "__BENCHLM_SCRIPT_OUT__:"
+    combined_lines = (res.stdout + "\n" + ((res.verdict or {}).get("output") or "")).splitlines()
+    for ln in combined_lines:
+        if ln.startswith(marker):
+            try:
+                parsed = json.loads(ln[len(marker) :])
+                script_ok = bool(parsed.get("ok"))
+                script_out = str(parsed.get("stdout") or "")
+                script_err = str(parsed.get("stderr") or "")
+                break
+            except ValueError:
+                pass
+    if res.timed_out:
+        script_ok = False
+        script_err = (script_err + f"\nTimed out after {timeout_s:.1f}s inside isolated sandbox.").strip()
+    elif not script_out and not script_err and not script_ok:
+        script_err = (res.stderr or ((res.verdict or {}).get("output") or "")).strip()[:4000]
+
+    return {
+        "available": True,
+        "ok": script_ok,
+        "timed_out": res.timed_out,
+        "stdout": script_out,
+        "stderr": script_err,
+        "elapsed_ms": res.elapsed_ms,
+        "mechanism": iso.mechanism,
+    }

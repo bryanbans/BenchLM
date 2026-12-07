@@ -19,10 +19,28 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from benchlm.airlock import AIRLOCK, AirlockBlockedError
 from benchlm.bench import build_redacted_diagnostics
 from benchlm.calibrate import calibrate_model
 from benchlm.engine import BenchEngine, build_integration_snippets
 from benchlm.documents import extract_document, page_preview, MAX_FILE_BYTES
+from benchlm.redactor import redact_sensitive_text
+from benchlm.sample_packs import get_sample_packs_metadata, instantiate_sample_space
+from benchlm.sandbox import run_isolated_script
+from benchlm.spaces import (
+    add_pin_to_space,
+    add_source_to_space,
+    create_or_update_space,
+    delete_pin_from_space,
+    delete_space,
+    format_space_brief_markdown,
+    list_spaces,
+    load_space,
+    remove_source_from_space,
+    render_space_pdf_page,
+    retrieve_relevant_pages,
+    update_pin_in_space,
+)
 from benchlm.cases import (
     MAX_BUNDLE,
     digest,
@@ -92,7 +110,13 @@ def _open_desktop_window(url: str, app_mode: bool = False) -> None:
     webbrowser.open(url)
 
 
-def _create_handler(engine: BenchEngine, host: str, port: int, chats_root: Path | None = None):
+def _create_handler(
+    engine: BenchEngine,
+    host: str,
+    port: int,
+    chats_root: Path | None = None,
+    spaces_root: Path | None = None,
+):
     local_only = host in _LOOPBACK_HOSTS
 
     eval_lock = threading.Lock()
@@ -230,6 +254,15 @@ def _create_handler(engine: BenchEngine, host: str, port: int, chats_root: Path 
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
+            if path.startswith("/api/spaces/"):
+                from urllib.parse import unquote
+                sid = unquote(path.split("/api/spaces/", 1)[1])
+                try:
+                    ok = delete_space(sid, base_dir=spaces_root)
+                    self._send_json({"deleted": ok})
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
             if path.startswith("/api/models/"):
                 from urllib.parse import unquote
                 mid = unquote(path.split("/api/models/", 1)[1])
@@ -333,9 +366,39 @@ def _create_handler(engine: BenchEngine, host: str, port: int, chats_root: Path 
                 self._send_json(festival_case())
                 return
 
-            if path in ("/api/cases", "/api/evals", "/api/eval-coding/status", "/api/chats") or path.startswith("/api/chats/"):
+            if path == "/api/airlock":
+                self._send_json(AIRLOCK.snapshot(bound_host=host, storage_dir=str(benchlm_home())))
+                return
+
+            if path == "/api/sample-packs":
+                self._send_json({"packs": get_sample_packs_metadata()})
+                return
+
+            if (
+                path in ("/api/cases", "/api/evals", "/api/eval-coding/status", "/api/chats", "/api/spaces")
+                or path.startswith("/api/chats/")
+                or path.startswith("/api/spaces/")
+            ):
                 if not self._check_auth():
                     return
+
+            if path == "/api/spaces":
+                self._send_json({"spaces": list_spaces(base_dir=spaces_root)})
+                return
+
+            if path.startswith("/api/spaces/"):
+                from urllib.parse import unquote
+                sid = unquote(path.split("/api/spaces/", 1)[1])
+                try:
+                    sp = load_space(sid, base_dir=spaces_root)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                    return
+                if not sp:
+                    self._send_json({"error": "Space not found"}, HTTPStatus.NOT_FOUND)
+                    return
+                self._send_json(sp)
+                return
 
             if path == "/api/eval-coding/status":
                 self._send_json(_build_coding_dashboard_payload())
@@ -602,7 +665,7 @@ def _create_handler(engine: BenchEngine, host: str, port: int, chats_root: Path 
                 self._serve_inference(path)
                 return
 
-            if path in ("/api/activity/clear", "/api/cases/dry-run"):
+            if path in ("/api/activity/clear", "/api/cases/dry-run", "/api/airlock", "/api/sandbox/execute"):
                 origin = self.headers.get("Origin")
                 if origin and origin != f"http://{self.headers.get('Host', '')}":
                     self._send_json({"error": "Use BenchLM's own page to perform this action."}, 403)
@@ -614,8 +677,8 @@ def _create_handler(engine: BenchEngine, host: str, port: int, chats_root: Path 
                 return
 
             try:
-                if path in ("/api/extract-document", "/api/document-page") and int(self.headers.get("Content-Length", 0)) > MAX_FILE_BYTES * 4 // 3 + 2048:
-                    self._send_json({"error": "Choose a file smaller than 12 MiB."}, 413)
+                if path in ("/api/extract-document", "/api/document-page", "/api/spaces/sources/add") and int(self.headers.get("Content-Length", 0)) > MAX_FILE_BYTES * 4 // 3 + 4096:
+                    self._send_json({"error": "Choose a file smaller than 20 MiB."}, 413)
                     return
                 if path.startswith("/api/cases/") and int(self.headers.get("Content-Length", 0)) > MAX_BUNDLE * 2:
                     self._send_json({"error": "Case bundle too large."}, 413)
@@ -882,7 +945,161 @@ def _create_handler(engine: BenchEngine, host: str, port: int, chats_root: Path 
                     eval_lock.release()
                 return
 
+            if path == "/api/airlock":
+                from dataclasses import replace
+                if "airlock_locked" in payload:
+                    locked_val = bool(payload["airlock_locked"])
+                    AIRLOCK.set_locked(locked_val)
+                    updated_cfg = replace(engine.config, airlock_locked=locked_val)
+                    with contextlib.suppress(OSError):
+                        save_config(updated_cfg)
+                    engine.config = updated_cfg
+                if "ephemeral_mode" in payload:
+                    AIRLOCK.set_ephemeral_mode(bool(payload["ephemeral_mode"]))
+                self._send_json(AIRLOCK.snapshot(bound_host=host, storage_dir=str(benchlm_home())))
+                return
+
+            if path == "/api/redact":
+                try:
+                    custom = payload.get("custom_terms")
+                    terms = [str(x) for x in custom] if isinstance(custom, list) else None
+                    self._send_json(redact_sensitive_text(str(payload.get("text") or ""), custom_terms=terms))
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/sandbox/execute":
+                if not eval_lock.acquire(blocking=False):
+                    self._send_json({"error": "Another sandbox run or benchmark is currently running."}, HTTPStatus.CONFLICT)
+                    return
+                try:
+                    raw_files = payload.get("data_files")
+                    d_files = raw_files if isinstance(raw_files, dict) else None
+                    res = run_isolated_script(str(payload.get("code") or ""), data_files=d_files, timeout_s=6.0)
+                    self._send_json(res)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                finally:
+                    eval_lock.release()
+                return
+
+            if path == "/api/spaces" or path.startswith("/api/spaces/"):
+                try:
+                    if path == "/api/spaces":
+                        sp = create_or_update_space(
+                            name=str(payload.get("name") or ""),
+                            description=str(payload.get("description") or ""),
+                            default_mode=str(payload.get("default_mode") or "general"),
+                            space_id=payload.get("id") or None,
+                            base_dir=spaces_root,
+                        )
+                        self._send_json(sp)
+                    elif path == "/api/spaces/from-sample":
+                        created = instantiate_sample_space(str(payload.get("pack_id") or ""), base_dir=spaces_root)
+                        self._send_json(created)
+                    elif path == "/api/spaces/sources/add":
+                        sid = str(payload["space_id"])
+                        fname = str(payload["name"])
+                        if payload.get("image_data_url"):
+                            sp = add_source_to_space(
+                                sid,
+                                name=fname,
+                                image_data_url=str(payload["image_data_url"]),
+                                base_dir=spaces_root,
+                            )
+                        else:
+                            raw_b = base64.b64decode(payload["data"], validate=True)
+                            sp = add_source_to_space(sid, name=fname, raw_bytes=raw_b, base_dir=spaces_root)
+                        self._send_json(sp)
+                    elif path == "/api/spaces/sources/remove":
+                        sp = remove_source_from_space(
+                            str(payload["space_id"]),
+                            str(payload["name"]),
+                            base_dir=spaces_root,
+                        )
+                        self._send_json(sp)
+                    elif path == "/api/spaces/document-page":
+                        img = render_space_pdf_page(
+                            str(payload["space_id"]),
+                            str(payload["name"]),
+                            int(payload["page"]),
+                            base_dir=spaces_root,
+                        )
+                        self._send_json({"image": img})
+                    elif path == "/api/spaces/retrieve":
+                        combined_sources: list[dict[str, Any]] = []
+                        seen_names: set[str] = set()
+                        sid_opt = payload.get("space_id")
+                        if sid_opt:
+                            sp_obj = load_space(str(sid_opt), base_dir=spaces_root)
+                            if sp_obj:
+                                for s in sp_obj.get("sources", []):
+                                    combined_sources.append(s)
+                                    seen_names.add(s.get("name", ""))
+                        for extra in payload.get("sources") or []:
+                            if isinstance(extra, dict) and extra.get("name") and extra["name"] not in seen_names:
+                                combined_sources.append(extra)
+                                seen_names.add(extra["name"])
+                        budget = max(1200, min(28000, int(payload.get("token_budget") or 4800)))
+                        ret = retrieve_relevant_pages(
+                            combined_sources,
+                            str(payload.get("query") or ""),
+                            recent_context=str(payload.get("recent_context") or ""),
+                            token_budget=budget,
+                        )
+                        self._send_json(ret)
+                    elif path == "/api/spaces/pins/add":
+                        sp = add_pin_to_space(
+                            str(payload["space_id"]),
+                            text=str(payload.get("text") or ""),
+                            category=str(payload.get("category") or "Takeaways & Questions"),
+                            base_dir=spaces_root,
+                        )
+                        self._send_json(sp)
+                    elif path == "/api/spaces/pins/update":
+                        sp = update_pin_in_space(
+                            str(payload["space_id"]),
+                            str(payload["pin_id"]),
+                            checked=payload.get("checked") if "checked" in payload else None,
+                            text=payload.get("text"),
+                            category=payload.get("category"),
+                            base_dir=spaces_root,
+                        )
+                        self._send_json(sp)
+                    elif path == "/api/spaces/pins/delete":
+                        sp = delete_pin_from_space(
+                            str(payload["space_id"]),
+                            str(payload["pin_id"]),
+                            base_dir=spaces_root,
+                        )
+                        self._send_json(sp)
+                    elif path == "/api/spaces/brief":
+                        sp_obj = load_space(str(payload["space_id"]), base_dir=spaces_root)
+                        if not sp_obj:
+                            self._send_json({"error": "Space not found"}, HTTPStatus.NOT_FOUND)
+                            return
+                        custom = payload.get("custom_terms")
+                        terms = [str(x) for x in custom] if isinstance(custom, list) else None
+                        self._send_json(
+                            format_space_brief_markdown(
+                                sp_obj,
+                                redact=bool(payload.get("redact")),
+                                custom_redact_terms=terms,
+                            )
+                        )
+                    else:
+                        self._send_json({"error": "Unknown space action."}, HTTPStatus.NOT_FOUND)
+                except (KeyError, TypeError, ValueError) as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
             if path == "/api/setup":
+                if AIRLOCK.locked:
+                    self._send_json(
+                        {"error": "Offline Lock is ON. Turn off Offline Lock in the top bar before downloading engine updates."},
+                        HTTPStatus.FORBIDDEN,
+                    )
+                    return
                 try:
                     res = bootstrap_llama_server(
                         hw=engine.hardware,
@@ -892,6 +1109,8 @@ def _create_handler(engine: BenchEngine, host: str, port: int, chats_root: Path 
                     if res.get("installed"):
                         engine.refresh_hardware()
                     self._send_json(res)
+                except AirlockBlockedError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
                 except Exception as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_GATEWAY)
                 return
@@ -899,12 +1118,25 @@ def _create_handler(engine: BenchEngine, host: str, port: int, chats_root: Path 
             if path == "/api/chats":
                 chat_id = str(payload.get("id") or f"chat_{int(secrets.randbelow(10**9))}")
                 messages = payload.get("messages") or []
+                if AIRLOCK.ephemeral_mode or payload.get("ephemeral") is True:
+                    self._send_json(
+                        {
+                            "id": chat_id,
+                            "title": payload.get("title") or "Private session",
+                            "model_id": str(payload.get("model_id") or ""),
+                            "space_id": str(payload.get("space_id") or ""),
+                            "ephemeral": True,
+                            "messages": messages,
+                        }
+                    )
+                    return
                 try:
                     saved = save_chat(
                         chat_id=chat_id,
                         messages=messages,
                         model_id=str(payload.get("model_id") or ""),
                         title=payload.get("title"),
+                        space_id=str(payload.get("space_id") or ""),
                         base_dir=chats_root,
                     )
                     self._send_json(saved)
@@ -913,6 +1145,12 @@ def _create_handler(engine: BenchEngine, host: str, port: int, chats_root: Path 
                 return
 
             if path in ("/api/downloads/start", "/api/downloads/resume"):
+                if AIRLOCK.locked:
+                    self._send_json(
+                        {"error": "Offline Lock is ON. Turn off Offline Lock in the top bar before downloading a model."},
+                        HTTPStatus.FORBIDDEN,
+                    )
+                    return
                 model_id = payload.get("model_id")
                 try:
                     model = engine.resolve_model(str(model_id or ""))
@@ -1016,11 +1254,13 @@ def create_server(
     port: int = 4141,
     engine: BenchEngine | None = None,
     chats_root: Path | None = None,
+    spaces_root: Path | None = None,
 ) -> tuple[ThreadingHTTPServer, BenchEngine]:
     eng = engine or BenchEngine()
+    AIRLOCK.set_locked(bool(eng.config.airlock_locked))
     if host not in _LOOPBACK_HOSTS and not eng.config.api_key:
         eng.config.api_key = f"blm_{secrets.token_urlsafe(18)}"
-    handler_cls = _create_handler(eng, host, port, chats_root=chats_root)
+    handler_cls = _create_handler(eng, host, port, chats_root=chats_root, spaces_root=spaces_root)
     server = ThreadingHTTPServer((host, port), handler_cls)
     return server, eng
 
