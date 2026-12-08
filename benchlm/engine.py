@@ -41,9 +41,6 @@ _OOM_SIGNATURES = (
 )
 
 
-_OFFLOAD_LOG = re.compile(r"offloaded (\d+)/(\d+) layers to GPU")
-
-
 def is_oom_log(log_lines: list[str]) -> bool:
     """Detect GPU/VRAM allocation failures from llama-server log output."""
     joined = "\n".join(log_lines[-30:]).lower()
@@ -90,7 +87,6 @@ class BenchEngine:
         self._api_vram_lock = threading.Lock()
         self._api_vram_sample_at = float("-inf")
         self._api_vram_free = None
-        self._offloaded_layers: list[int] | None = None
 
     def placement_mode(self) -> str:
         """User-facing launches start with the faster measured placement unless the check is turned off."""
@@ -477,8 +473,6 @@ class BenchEngine:
             if clean:
                 if is_oom_log([clean]):
                     oom.set()
-                if match := _OFFLOAD_LOG.search(clean):
-                    self._offloaded_layers = [int(value) for value in match.groups()]
                 self._log(f"[llama-server] {clean}")
 
     def _poll_readiness(self, proc: subprocess.Popen, upstream: str, launch_ctx: dict[str, Any]) -> None:
@@ -583,7 +577,6 @@ class BenchEngine:
     # ----- placement check -------------------------------------------------------------------
 
     def _start_engine_process(self, cmd: list[str]) -> subprocess.Popen:
-        self._offloaded_layers = None
         self._log(f"Launching live engine: {' '.join(cmd)}")
         proc = subprocess.Popen(
             cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
@@ -652,8 +645,6 @@ class BenchEngine:
 
     def _measure_arm(self, upstream: str) -> dict[str, Any]:
         result = measure_upstream(upstream)
-        if self._offloaded_layers:
-            result["gpu_layers"], result["total_layers"] = self._offloaded_layers
         free = self.api_vram_free_now()
         if free is not None:
             result["vram_free_gib"] = free

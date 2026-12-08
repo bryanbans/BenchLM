@@ -78,9 +78,16 @@ def _file_stamp(path: str | None) -> list[Any]:
 def placement_key(
     *, gguf: str, mmproj: str | None, binary: str, command: list[str], gpus: list[dict[str, Any]],
 ) -> str:
-    """Identify one model file, launch settings, GPU, and engine build."""
+    """Identify one model file, launch settings, GPU, and engine build.
+
+    BenchLM's own layer and expert split depends on how much VRAM happens to be free at
+    launch, so those values are left out. Otherwise the saved result would rarely match.
+    """
     settings = [arg for arg in command[1:]]
-    for flag in ("-m", "--port", "--mmproj"):
+    if "-ot" in settings:
+        index = settings.index("-ot")
+        del settings[index:index + 2]
+    for flag in ("-m", "--port", "--mmproj", "-ngl"):
         if flag in settings:
             settings[settings.index(flag) + 1] = ""
     material = {

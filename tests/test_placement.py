@@ -82,7 +82,10 @@ class PlacementRulesTest(unittest.TestCase):
         moved[moved.index("--port") + 1] = "5555"
         longer = list(BENCH_CMD)
         longer[longer.index("-c") + 1] = "16384"
+        replanned = [arg for arg in BENCH_CMD if arg not in ("-ot", r"\.ffn_.*_exps\.=CPU")]
+        replanned[replanned.index("-ngl") + 1] = "36"
         self.assertEqual(base, placement.placement_key(command=moved, **args))
+        self.assertEqual(base, placement.placement_key(command=replanned, **args))
         self.assertNotEqual(base, placement.placement_key(command=longer, **args))
         self.assertNotEqual(base, placement.placement_key(
             command=BENCH_CMD, **{**args, "gpus": [{"name": "Other", "vram_gb": 8}]}))
