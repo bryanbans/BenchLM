@@ -80,6 +80,12 @@ Open **Guides** in the desktop app. Pick a task in **Basic**, or use **Advanced*
 - **Ask about files.** Use PDFs, scans, or Office documents. Start a vision model and retry a scan with your draft intact. Click a citation to check the original page.
 - **Run a benchmark.** Test one model or compare two on the same case. See which checks passed, how long each run took, and how much GPU memory it used when measured.
 
+<p align="center">
+  <img src="docs/images/guided-benchmark-demo.gif" alt="BenchLM in Basic mode opens Run a benchmark, runs the same invoice check on two local models, and shows that both passed with different runtimes and peak GPU memory." width="1000">
+</p>
+
+*Two local models on the same sample invoice check. Waiting is shortened.*
+
 [Use the desktop guides](docs/GUIDE.md#guided-workflows)
 
 ---
