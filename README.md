@@ -8,6 +8,8 @@
 
 <h1 align="center">Your own personal, powerful AI.<br>Right on your computer.</h1>
 
+<p align="center"><a href="#up-and-running-in-3-steps"><strong>Up and running in 3 steps</strong></a></p>
+
 <p align="center">
   <strong>Chat, write &amp; run code, and work with images, documents, and media—100% locally.</strong><br>
   Smart with your hardware &nbsp;·&nbsp; Secure on your machine &nbsp;·&nbsp; Safe by design
