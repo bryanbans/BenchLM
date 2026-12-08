@@ -44,13 +44,15 @@ Weight size excludes scratch space and runtime memory. [See the full model and c
 | Platform | What you can use today |
 | --- | --- |
 | Windows x64 with NVIDIA CUDA | Downloadable app and CLI. Live inference, document chat, and API activity have been exercised on a GeForce RTX 5070 Ti. |
-| AMD and Intel | Vulkan is an engine path. The manifest tracks backend coverage per model. Verify the setup on your device. |
+| AMD and Intel | Vulkan is an engine path. The manifest tracks backend coverage per model. BenchLM detects these GPUs on Windows. On Linux it doesn't detect them yet and plans for CPU. Verify the setup on your device. |
 | Apple Silicon | The repository includes a macOS build script and a Metal engine path. The current release’s desktop download is for Windows x64. |
 | CPU | A CPU backend is available for compatible models. Check the model’s RAM needs and expect speed to depend on the host. |
 
 BenchLM shows estimates before you download. For actual results on your machine, switch to **Advanced**, open **Hardware & benchmarks**, and run a calibration or a repeatable task. [See the benchmark and sandbox details](#multi-task-coding-benchmark-eval-coding-v2).
 
 ## Open your own GGUF
+
+On `main` now. It ships in the next release after v0.8.2.
 
 Use any `.gguf` you already have, from any folder. In the desktop app, open **Models → Open GGUF from disk**, or choose **Already have a .gguf model?** on the home screen. Pick the file, or paste its path.
 
@@ -173,6 +175,8 @@ benchlm bench-hardware qwen2.5-coder-7b --budget 8 --llama-server C:/runtime/lla
 The command defaults to a 16,384-token context and FP16 cache. Use `--json` for structured output and `--output-dir` to select the report location. GPU budgets on a larger card are software targets. The report records the physical GPU and sampled peak VRAM and flags runs that exceed the nominal target. Increase `--headroom-gib` when a run crosses that target.
 
 ### Look up tested configurations
+
+On `main` now. It ships in the next release after v0.8.2.
 
 Every published run and every `bench-hardware` run on your PC feeds a hardware lookup. Open **Can My PC Run It? → Tested configurations** and filter by GPU, VRAM, operating system, model, and minimum context length. Pick a workload (model started, full coding suite, multi-file refactor, tool calls, 12K-token prompt, or stayed within the VRAM budget), then turn on **Only configurations that completed the workload**. Each result lists the settings it was tested with: quantization, context, KV cache, placement policy, headroom, llama.cpp build, and BenchLM version. Select two or three rows and choose **Compare selected** to see them side by side, with differing settings highlighted. By default only the newest run of each configuration is shown. Turn on **Include older runs** to see superseded ones.
 

@@ -61,8 +61,8 @@
 Getting real work out of a local model usually means guessing which model fits your GPU, tuning runtime flags, and stitching together separate tools for documents, code, and your editor. BenchLM handles all of it in one app.
 
 - **No guesswork about hardware.** BenchLM reads your GPU, RAM, and disk, recommends a model that will actually run, and shows the download size and memory fit before you commit.
-- **Run models bigger than your GPU.** It spreads large models across GPU, system RAM, and SSD. A 30B mixture-of-experts model ran at about 43 tokens per second within a 12 GiB VRAM budget in [published benchmarks](docs/benchmarks/8-12-gib.md).
-- **Answers grounded in your files.** Ask questions across PDFs, Word documents, spreadsheets, and email. Every answer links back to the exact page it came from.
+- **Run models bigger than your GPU.** It spreads large models across GPU, system RAM, and SSD. A 30B mixture-of-experts model ran at about 41 tokens per second within a 12 GiB VRAM budget in the [v0.8.1 benchmarks](docs/benchmarks/8-12-gib.md).
+- **Answers grounded in your files.** Ask questions across PDFs, Word documents, spreadsheets, and email. Answers cite the file and page they drew from, so you can check them.
 - **Code that runs, not just code that prints.** Generated apps open in a live preview, and Python runs in a locked-down sandbox with the output right in the chat.
 - **One local model for all your tools.** Claude Code, Continue, Cline, and Aider connect through built-in OpenAI- and Anthropic-compatible APIs.
 - **Private by design.** Nothing leaves your machine. One switch blocks BenchLM from the internet entirely.
@@ -138,11 +138,11 @@ Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview b
 </p>
 
 ### 🧠 Smart: tuned to your hardware
-- **Bring your own GGUF.** Open any `.gguf` from disk. Before it launches, BenchLM checks the file for a complete download, a supported architecture and format, its tokenizer, the vision projector it needs, and whether it fits your memory. If it can't run, you get the exact reason and the next step. [How it works](docs/GUIDE.md#open-your-own-gguf)
-- **Automatic setup.** Detects **NVIDIA CUDA, AMD and Intel Vulkan, Apple Metal, or CPU-only** systems and picks the model, quantization, cache precision, and context length that fit.
+- **Bring your own GGUF** *(on `main`, ships in the next release)*. Open any `.gguf` from disk. Before it launches, BenchLM checks the file for a complete download, a supported architecture and format, its tokenizer, the vision projector it needs, and whether it fits your memory. If it can't run, you get the exact reason and the next step. [How it works](docs/GUIDE.md#open-your-own-gguf)
+- **Automatic setup.** Detects **NVIDIA GPUs, Apple Silicon, AMD and Intel GPUs on Windows, or CPU-only** systems and picks the model, quantization, cache precision, and context length that fit.
 - **GPU, RAM, and SSD working together.** Models that fit in VRAM run fully on the GPU. Larger ones spill over to system RAM and SSD, with mixture-of-experts layers placed deliberately and headroom left for your other apps.
 - **Your choice of quality or speed.** **Quality** is the default. **Balanced** and **Max Speed** trade some precision for lower memory use. [Compare them on your machine](docs/GUIDE.md#performance-profiles).
-- **Honest benchmarks.** Measure speed, latency, and VRAM yourself, or read the [published results](docs/benchmarks/8-12-gib.md). They compare BenchLM with llama.cpp on coding, tool calls, and long prompts, and they include the runs BenchLM lost. Filter every tested configuration by GPU, VRAM, OS, model, and context in the [hardware lookup](docs/GUIDE.md#look-up-tested-configurations).
+- **Honest benchmarks.** Measure speed, latency, and VRAM yourself, or read the [published results](docs/benchmarks/8-12-gib.md). They compare BenchLM with llama.cpp on coding, tool calls, and long prompts, and they include the runs BenchLM lost. Filter every tested configuration by GPU, VRAM, OS, model, and context in the [hardware lookup](docs/GUIDE.md#look-up-tested-configurations) *(on `main`, ships in the next release)*.
 
 <details>
 <summary><strong>Compare two models side by side</strong></summary>
@@ -184,7 +184,7 @@ Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview b
 | **16 GB GPU · 64 GB RAM** | Qwen 2.5 Coder 7B, DeepSeek-R1 14B, Gemma 3 12B Vision | Qwen 3 30B MoE, Qwen 2.5 Coder 32B, Llama 3.3 70B |
 | **24 GB GPU · 64 GB RAM** | Everything up to Qwen 3 30B MoE and Qwen 2.5 Coder 32B | Llama 3.3 70B |
 
-Fits come from BenchLM's own planner. Check any machine with `benchlm-cli finder --vram 12 --ram 32`. Measured speeds: Qwen 2.5 Coder 7B generated about **141 tokens per second** within an 8 GiB VRAM budget, and Qwen 3 30B MoE about **43 tokens per second** within 12 GiB. Those runs used an RTX 5070 Ti capped to those budgets with 64 GB of system RAM, so a card with that much memory will usually run somewhat slower. [Full results](docs/benchmarks/8-12-gib.md)
+Fits come from BenchLM's own planner. Check any machine with `benchlm-cli finder --vram 12 --ram 32`. Measured speeds in the v0.8.1 runs: Qwen 2.5 Coder 7B generated about **140 tokens per second** within an 8 GiB VRAM budget, and Qwen 3 30B MoE about **41 tokens per second** within 12 GiB. Those runs used an RTX 5070 Ti capped to those budgets with 64 GB of system RAM, so a card with that much memory will usually run somewhat slower. [Full results](docs/benchmarks/8-12-gib.md)
 
 <a id="models"></a>
 ### Ready-to-run models *(or bring your own GGUF)*
