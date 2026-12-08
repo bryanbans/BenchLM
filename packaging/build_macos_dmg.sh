@@ -24,8 +24,8 @@ COMMON=(--noconfirm --clean --target-arch arm64
   --osx-bundle-identifier ai.benchlm.desktop --collect-all webview benchlm_desktop.py
 "$PY" -m PyInstaller "${COMMON[@]}" --onefile --console --name benchlm benchlm_cli_entry.py
 
-lipo -verify_arch arm64 dist/BenchLM.app/Contents/MacOS/BenchLM
-lipo -verify_arch arm64 dist/benchlm
+test "$(lipo -archs dist/BenchLM.app/Contents/MacOS/BenchLM)" = arm64
+test "$(lipo -archs dist/benchlm)" = arm64
 codesign --verify --deep --strict dist/BenchLM.app
 dist/benchlm --version
 STAGE="$(mktemp -d)"

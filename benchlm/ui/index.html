@@ -1856,6 +1856,7 @@
               <button class="btn primary" id="retryEngineBtn" type="button" onclick="retryEngine()">Retry model</button>
               <button class="btn" id="retryCpuBtn" type="button" onclick="retryEngine(true)">Try CPU with a shorter context</button>
               <button class="btn" id="repairEngineBtn" type="button" onclick="setupEngine('cpu')">Repair engine</button>
+              <button class="btn" id="recoveryModelsBtn" type="button" onclick="openRecoveryModels()">Choose another model</button>
             </div>
             <details>
               <summary>Startup logs</summary>
@@ -2920,6 +2921,12 @@
       return launchSelected(request.automatic, request.context_length, request);
     }
 
+    function openRecoveryModels() {
+      if (byId('setupWizard').open) byId('setupWizard').close();
+      switchView('models');
+      byId('nav-models').focus();
+    }
+
     function renderEngineRecovery(st) {
       const card = byId('engineRecovery');
       const failed = st.lifecycle === 'error';
@@ -2933,7 +2940,7 @@
       if (byId('engineRecoveryMessage').textContent !== reason) byId('engineRecoveryMessage').textContent = reason;
       const logs = st.logs?.join('\n') || 'No startup logs were recorded.';
       if (byId('engineRecoveryLogs').textContent !== logs) byId('engineRecoveryLogs').textContent = logs;
-      for (const id of ['retryEngineBtn', 'retryCpuBtn', 'repairEngineBtn']) byId(id).disabled = launchInProgress || setupInProgress;
+      for (const id of ['retryEngineBtn', 'retryCpuBtn', 'repairEngineBtn', 'recoveryModelsBtn']) byId(id).disabled = launchInProgress || setupInProgress;
     }
 
     async function stopEngineUI() {
