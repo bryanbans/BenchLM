@@ -125,6 +125,9 @@ class BenchEngine:
                         "head_count": local_hit.head_count,
                         "head_count_kv": local_hit.head_count_kv,
                         "embedding_length": local_hit.embedding_length,
+                        "routed_expert_bytes": local_hit.routed_expert_bytes,
+                        "attention_key_length": local_hit.attention_key_length,
+                        "attention_value_length": local_hit.attention_value_length,
                     }
                 )
             if not capability or capability == "all" or capability in m.capabilities:

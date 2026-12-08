@@ -53,18 +53,19 @@ class ResourceSampler:
             self._stop.wait(self.interval_s)
 
 
-def _stream_timed_turn(engine: BenchEngine, model_id: str, messages: list[dict[str, Any]], max_tokens: int = 96) -> tuple[str, float, float]:
-    """Run one streaming turn and return (reply_text, ttft_ms, tok_per_sec)."""
+def _stream_timed_turn(engine: BenchEngine, model_id: str, messages: list[dict[str, Any]], max_tokens: int = 96) -> tuple[str, float | None, float | None, float | None, int | None]:
+    """Measure first visible token latency and capture runtime timing counters."""
     t0 = time.perf_counter()
     ttft_ms: float | None = None
     chunks: list[str] = []
-    chunk_count = 0
+    prefill_tps = decode_tps = prompt_tokens = None
 
     for raw in engine.stream_chat_completions(
         {
             "model": model_id,
             "messages": messages,
             "stream": True,
+            "stream_options": {"include_usage": True},
             "max_tokens": max_tokens,
             "chat_template_kwargs": {"enable_thinking": False},
         }
@@ -74,23 +75,24 @@ def _stream_timed_turn(engine: BenchEngine, model_id: str, messages: list[dict[s
             continue
         try:
             obj = json.loads(line[5:].strip())
-            delta = obj["choices"][0]["delta"]
+            timings = obj.get("timings") or {}
+            prefill_tps = timings.get("prompt_per_second", prefill_tps)
+            decode_tps = timings.get("predicted_per_second", decode_tps)
+            prompt_tokens = (obj.get("usage") or {}).get("prompt_tokens", prompt_tokens)
+            choices = obj.get("choices") or []
+            if not choices:
+                continue
+            delta = choices[0].get("delta") or {}
             piece = delta.get("content") or delta.get("reasoning_content") or ""
             if piece:
                 if ttft_ms is None:
                     ttft_ms = round((time.perf_counter() - t0) * 1000.0, 1)
                 if delta.get("content"):
                     chunks.append(delta["content"])
-                chunk_count += 1
-        except (ValueError, KeyError, IndexError):
+        except ValueError:
             pass
 
-    elapsed_s = max(0.01, time.perf_counter() - t0)
-    reply = "".join(chunks)
-    gen_s = max(0.01, elapsed_s - ((ttft_ms or 0.0) / 1000.0))
-    tok_count = max(1, chunk_count)
-    tps = round(tok_count / gen_s, 1)
-    return reply, (ttft_ms if ttft_ms is not None else round(elapsed_s * 1000.0, 1)), tps
+    return "".join(chunks), ttft_ms, decode_tps, prefill_tps, prompt_tokens
 
 
 def calibrate_model(
@@ -100,8 +102,10 @@ def calibrate_model(
     kv_quant: str | None = None,
     profiles_root: Path | None = None,
     wait_timeout_s: float = 120.0,
+    reserve_gb: float = 0.0,
+    workload_text: str | None = None,
 ) -> tuple[LaunchProfile, Path]:
-    """Run a live calibration (cold load, cold prompt, warm prefix follow-up, peak VRAM) and persist a LaunchProfile."""
+    """Run a calibration and save the cold and warm timings and peak memory."""
     ctx = context_length or engine.config.default_context
     kv_q = kv_quant or engine.config.kv_quant
     model = engine.resolve_model(model_id)
@@ -110,7 +114,7 @@ def calibrate_model(
     sampler.start()
     t_launch = time.perf_counter()
     try:
-        st = engine.launch(model_id, context_length=ctx, kv_quant=kv_q)
+        st = engine.launch(model_id, context_length=ctx, kv_quant=kv_q, reserve_gb=reserve_gb)
         deadline = time.monotonic() + wait_timeout_s
         while st["lifecycle"] == "loading" and time.monotonic() < deadline:
             time.sleep(0.3)
@@ -127,7 +131,7 @@ def calibrate_model(
                 "or choose a smaller model."
             )
             failed_profile = LaunchProfile(
-                schema_version="1.1.0", installation=installation_id(),
+                schema_version="1.2.0", installation=installation_id(),
                 benchlm_version=__version__,
                 recorded_at_utc=now_utc_iso(),
                 status="failed",
@@ -155,6 +159,7 @@ def calibrate_model(
                 peak_ram_gb=sampler.peak_ram_used_gb,
                 failure_reason=err,
                 recommended_adjustment=adj,
+                reserve_gb=reserve_gb,
             )
             saved = save_profile(failed_profile, base_dir=profiles_root)
             return failed_profile, saved
@@ -170,20 +175,25 @@ def calibrate_model(
             "    return min(layers, int(max(0.0, vram_gb) / per_layer))\n"
             "```"
         )
+        if workload_text:
+            shared_prefix += "\n\nAdditional context for the calibration workload:\n" + workload_text
         history: list[dict[str, Any]] = [
             {"role": "system", "content": shared_prefix},
             {"role": "user", "content": "Explain what split_layers returns when vram_gb is 0, in two sentences."},
         ]
-        reply1, cold_ttft, cold_tps = _stream_timed_turn(engine, model.id, history, max_tokens=72)
+        reply1, cold_ttft, cold_tps, cold_prefill, cold_prompt_tokens = _stream_timed_turn(engine, model.id, history, max_tokens=72)
         history.append({"role": "assistant", "content": reply1})
         history.append({"role": "user", "content": "Now write a one-line pytest assertion for that edge case."})
-        _, warm_ttft, warm_tps = _stream_timed_turn(engine, model.id, history, max_tokens=64)
+        _, warm_ttft, warm_tps, warm_prefill, warm_prompt_tokens = _stream_timed_turn(engine, model.id, history, max_tokens=64)
 
+        failed = st["backend_mode"] == "llama-server" and (
+            cold_tps is None or warm_tps is None or cold_ttft is None or warm_ttft is None
+        )
         profile = LaunchProfile(
-            schema_version="1.1.0", installation=installation_id(),
+            schema_version="1.2.0", installation=installation_id(),
             benchlm_version=__version__,
             recorded_at_utc=now_utc_iso(),
-            status="passed",
+            status="failed" if failed else "passed",
             backend_mode=st["backend_mode"],
             model_id=model.id,
             model_name=model.name,
@@ -206,6 +216,12 @@ def calibrate_model(
             warm_tok_per_sec=warm_tps,
             peak_vram_gb=sampler.peak_vram_gb,
             peak_ram_gb=sampler.peak_ram_used_gb,
+            cold_prefill_tok_per_sec=cold_prefill,
+            warm_prefill_tok_per_sec=warm_prefill,
+            cold_prompt_tokens=cold_prompt_tokens,
+            warm_prompt_tokens=warm_prompt_tokens,
+            reserve_gb=reserve_gb,
+            failure_reason="Runtime did not report complete generation timings for both turns." if failed else None,
         )
         saved = save_profile(profile, base_dir=profiles_root)
         return profile, saved

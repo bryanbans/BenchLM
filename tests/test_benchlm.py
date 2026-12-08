@@ -10,6 +10,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -48,7 +49,7 @@ def _mock_hw(vram: float, ram_avail: float, disk_free: float = 200.0) -> Hardwar
     )
 
 
-def _write_synthetic_gguf(path: Path) -> None:
+def _write_synthetic_gguf(path: Path, moe: bool = False) -> None:
     def _s(val: str) -> bytes:
         b = val.encode("utf-8")
         return struct.pack("<Q", len(b)) + b
@@ -63,13 +64,32 @@ def _write_synthetic_gguf(path: Path) -> None:
         (_s("qwen2.attention.head_count"), 4, struct.pack("<I", 28)),
         (_s("qwen2.attention.head_count_kv"), 4, struct.pack("<I", 4)),
     ]
+    tensors = []
+    if moe:
+        kvs.extend(
+            (_s(f"qwen2.{name}"), 4, struct.pack("<I", value))
+            for name, value in (
+                ("expert_count", 8), ("attention.key_length", 256), ("attention.value_length", 256),
+            )
+        )
+        tensors = [
+            ("token_embd.weight", 0),
+            ("blk.0.ffn_gate_exps.weight", 64),
+            ("blk.1.ffn_gate_exps.weight", 192),
+            ("blk.1.ffn_gate_shexp.weight", 448),
+        ]
     buf = bytearray()
     buf.extend(GGUF_MAGIC)
-    buf.extend(struct.pack("<IQQ", 3, 128, len(kvs)))
+    buf.extend(struct.pack("<IQQ", 3, len(tensors) if moe else 128, len(kvs)))
     for k, vtype, vbytes in kvs:
         buf.extend(k)
         buf.extend(struct.pack("<I", vtype))
         buf.extend(vbytes)
+    if tensors:
+        for name, offset in tensors:
+            buf.extend(_s(name))
+            buf.extend(struct.pack("<IQIQ", 1, 1, 0, offset))
+        buf.extend(bytes(-len(buf) % 32 + 512))
     path.write_bytes(bytes(buf))
 
 
@@ -91,6 +111,32 @@ class TestManifestGGUFAndPlanner(unittest.TestCase):
             spec = model_from_gguf(info)
             plan = plan_execution(spec, _mock_hw(vram=16.0, ram_avail=32.0), context_length=16384, kv_quant="q8_0")
             self.assertEqual(plan.tier_mode, "gpu_only")
+
+    def test_moe_uses_routed_tensor_sizes_on_constrained_cards(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "uneven-moe.gguf"
+            _write_synthetic_gguf(path, moe=True)
+            info = inspect_gguf(path)
+        self.assertEqual(info.routed_expert_bytes, (128, 256) + (0,) * 34)
+
+        gib = 1024**3
+        model = replace(
+            model_from_gguf(info), size_gb=17, layers=4,
+            routed_expert_bytes=(2 * gib, 4 * gib, 5 * gib, 5 * gib),
+        )
+        plan8 = plan_execution(model, _mock_hw(vram=8, ram_avail=32))
+        plan12 = plan_execution(model, _mock_hw(vram=12, ram_avail=32))
+        self.assertEqual(plan8.moe_offload_pattern, r"blk\.(1|2|3)\.ffn_.*_exps\.=CPU")
+        self.assertEqual(plan12.moe_offload_pattern, r"blk\.(2|3)\.ffn_.*_exps\.=CPU")
+        self.assertGreater(
+            plan8.kv_cache_gb,
+            plan_execution(
+                replace(model, attention_key_length=None, attention_value_length=None),
+                _mock_hw(vram=8, ram_avail=32),
+            ).kv_cache_gb,
+        )
+        self.assertLessEqual(plan8.vram_allocated_gb, 6.8)
+        self.assertLessEqual(plan12.vram_allocated_gb, 10.8)
 
     def test_kv_quant_and_tiered_ssd_plan(self) -> None:
         m32 = get_model("qwen2.5-coder-32b")
@@ -431,7 +477,8 @@ class TestFinderCalibrationAndCodingEval(unittest.TestCase):
                 profile, saved = calibrate_model(eng, "qwen2.5-coder-7b", profiles_root=prof_dir)
                 self.assertEqual(profile.status, "passed")
                 self.assertTrue(saved.is_file())
-                self.assertGreater(profile.warm_tok_per_sec or 0.0, 0.0)
+                self.assertEqual(profile.backend_mode, "demo")
+                self.assertIsNone(profile.warm_tok_per_sec)
 
                 code = extract_python_file("```python\ndef calculate_total(items):\n    return 0.0\n```")
                 self.assertIsNotNone(code)

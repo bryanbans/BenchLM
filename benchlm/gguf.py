@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import struct
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -85,6 +86,10 @@ class GGUFInfo:
     quantization: str
     is_vision_projector: bool
 
+    routed_expert_bytes: tuple[int, ...] = ()
+    attention_key_length: int | None = None
+    attention_value_length: int | None = None
+
     def to_dict(self) -> dict:
         return asdict(self)
 
@@ -137,16 +142,21 @@ def inspect_gguf(path: str | Path) -> GGUFInfo:
         "general.name",
         "general.architecture",
         "general.file_type",
+        "general.alignment",
+        "split.count",
         ".block_count",
         ".context_length",
         ".embedding_length",
         ".attention.head_count",
         ".attention.head_count_kv",
+        ".attention.key_length",
+        ".attention.value_length",
         ".expert_count",
         "clip.projector_type",
     )
     meta: dict[str, object] = {}
 
+    routed_expert_bytes: tuple[int, ...] = ()
     with fp.open("rb") as fh:
         magic = _read_exact(fh, 4)
         if magic != GGUF_MAGIC:
@@ -162,6 +172,18 @@ def inspect_gguf(path: str | Path) -> GGUFInfo:
             val = _skip_or_read_value(fh, vtype, keep=keep)
             if keep and val is not None:
                 meta[key] = val
+
+        arch = meta.get("general.architecture")
+        block_count = meta.get(f"{arch}.block_count")
+        alignment = meta.get("general.alignment", 32)
+        if (
+            kv_count <= 4096 and meta.get("split.count", 1) == 1
+            and isinstance(block_count, int) and 0 < block_count <= 1024
+            and isinstance(meta.get(f"{arch}.expert_count"), int)
+            and meta[f"{arch}.expert_count"] > 1
+            and isinstance(alignment, int) and 0 < alignment <= 4096
+        ):
+            routed_expert_bytes = _read_expert_sizes(fh, tensor_count, block_count, alignment, fp.stat().st_size)
 
     arch = str(meta.get("general.architecture") or "unknown")
     name = str(meta.get("general.name") or fp.stem)
@@ -195,7 +217,50 @@ def inspect_gguf(path: str | Path) -> GGUFInfo:
         expert_count=expert_count,
         quantization=quant,
         is_vision_projector=is_vision_proj,
+        routed_expert_bytes=routed_expert_bytes,
+        attention_key_length=meta.get(f"{arch}.attention.key_length"),
+        attention_value_length=meta.get(f"{arch}.attention.value_length"),
     )
+
+
+_ROUTED_EXPERT_TENSOR = re.compile(r"blk\.(\d+)\.ffn_.*_exps\.")
+
+
+def _read_expert_sizes(
+    fh: BinaryIO, tensor_count: int, layers: int, alignment: int, file_size: int,
+) -> tuple[int, ...]:
+    """Read routed expert allocation sizes from the aligned tensor directory."""
+    if not 0 < tensor_count <= 100_000:
+        return ()
+    tensors: list[tuple[int, int | None]] = []
+    try:
+        for _ in range(tensor_count):
+            name = _read_string(fh, max_len=4096)
+            (dimensions,) = struct.unpack("<I", _read_exact(fh, 4))
+            if not 0 < dimensions <= 4:
+                return ()
+            fh.seek(dimensions * 8 + 4, 1)  # dimensions and tensor type
+            (offset,) = struct.unpack("<Q", _read_exact(fh, 8))
+            match = _ROUTED_EXPERT_TENSOR.match(name)
+            layer = int(match[1]) if match else None
+            if layer is not None and layer >= layers:
+                return ()
+            tensors.append((offset, layer))
+    except ValueError:
+        return ()
+
+    data_start = ((fh.tell() + alignment - 1) // alignment) * alignment
+    data_size = file_size - data_start
+    tensors.sort(key=lambda tensor: tensor[0])
+    if tensors[0][0] != 0:
+        return ()
+    totals = [0] * layers
+    for (offset, layer), (next_offset, _) in zip(tensors, tensors[1:] + [(data_size, None)]):
+        if offset % alignment or not offset < next_offset <= data_size:
+            return ()
+        if layer is not None:
+            totals[layer] += next_offset - offset
+    return tuple(totals) if any(totals) else ()
 
 
 def _find_suffix(meta: dict[str, object], suffix: str) -> object | None:

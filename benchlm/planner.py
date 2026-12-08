@@ -67,7 +67,9 @@ def plan_execution(
     if model.head_count and model.head_count_kv and model.embedding_length:
         head_dim = max(64, model.embedding_length // max(1, model.head_count))
         bytes_per_elem = 2.0 * _KV_FACTORS[kv_q]
-        kv_bytes = 2 * model.layers * model.head_count_kv * head_dim * ctx * bytes_per_elem
+        key_dim = model.attention_key_length or head_dim
+        value_dim = model.attention_value_length or head_dim
+        kv_bytes = model.layers * model.head_count_kv * (key_dim + value_dim) * ctx * bytes_per_elem
         kv_cache_gb = round(0.35 + kv_bytes / (1024**3), 2)
     else:
         scale = max(0.5, model.size_gb / 10.0)
@@ -90,6 +92,15 @@ def plan_execution(
     usable_ssd = max(0.0, hw.disk_free_gb - 5.0)
 
     moe_pattern: str | None = None
+    # Installed GGUFs provide actual routed expert sizes, including mixed quantization
+    # and layers without experts. The catalog can still estimate before download.
+    expert_sizes = [size / (1024**3) for size in model.routed_expert_bytes]
+    expert_total = sum(expert_sizes)
+    if len(expert_sizes) != model.layers or not 0 < expert_total < model.size_gb:
+        expert_total = model.size_gb * 0.88
+        expert_sizes = [expert_total / max(1, model.layers)] * model.layers
+    shared_attn_gb = model.size_gb - expert_total
+    base_gpu_gb = shared_attn_gb + kv_cache_gb
 
     # 1. Allocate hot tensors/layers to GPU VRAM first
     if usable_vram <= 0.0 or (gpu_layers_override is not None and gpu_layers_override <= 0):
@@ -98,20 +109,18 @@ def plan_execution(
     elif total_required <= usable_vram and gpu_layers_override is None and not force_full_moe_cpu:
         gpu_layers = model.layers
         vram_alloc = total_required
-    elif model.is_moe and usable_vram >= max(3.0, model.size_gb * 0.12 + kv_cache_gb) and gpu_layers_override is None:
-        # MoE strategy: keep ALL attention/shared layers + KV cache on GPU (-ngl 999)
-        # and selectively offload routed expert FFNs to CPU RAM via -ot.
-        shared_attn_gb = round(model.size_gb * 0.12, 2)
-        experts_total_gb = round(model.size_gb - shared_attn_gb, 2)
-        base_gpu_gb = shared_attn_gb + kv_cache_gb
-        if force_full_moe_cpu or base_gpu_gb >= usable_vram:
-            keep_exp_layers = 0
-            vram_alloc = round(min(usable_vram, base_gpu_gb), 2)
-        else:
-            exp_budget = max(0.0, usable_vram - base_gpu_gb)
-            gb_per_exp_layer = experts_total_gb / max(1, model.layers)
-            keep_exp_layers = min(model.layers - 1, int(exp_budget / gb_per_exp_layer))
-            vram_alloc = round(min(usable_vram, base_gpu_gb + keep_exp_layers * gb_per_exp_layer), 2)
+    elif model.is_moe and usable_vram >= max(3.0, base_gpu_gb) and gpu_layers_override is None:
+        # Keep attention, shared weights and the KV cache on GPU; fill the remaining
+        # VRAM with whole layers of routed experts.
+        keep_exp_layers = 0
+        gpu_used_gb = base_gpu_gb
+        if not force_full_moe_cpu:
+            for layer_size in expert_sizes:
+                if gpu_used_gb + layer_size > usable_vram:
+                    break
+                gpu_used_gb += layer_size
+                keep_exp_layers += 1
+        vram_alloc = round(min(usable_vram, gpu_used_gb), 2)
         gpu_layers = model.layers
         moe_pattern = _build_moe_offload_pattern(keep_exp_layers, model.layers) or None
     else:

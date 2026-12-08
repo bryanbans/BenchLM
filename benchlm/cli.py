@@ -342,6 +342,11 @@ def _cmd_finder(args: argparse.Namespace) -> int:
 
 
 def _cmd_calibrate(args: argparse.Namespace) -> int:
+    try:
+        workload = Path(args.prompt_file).read_text(encoding="utf-8") if args.prompt_file else None
+    except (OSError, UnicodeError) as exc:
+        print(f"Could not read calibration prompt: {exc}", file=sys.stderr)
+        return 1
     eng = BenchEngine(upstream_port=args.upstream_port)
     try:
         profile, saved_path = calibrate_model(
@@ -349,6 +354,8 @@ def _cmd_calibrate(args: argparse.Namespace) -> int:
             model_id=args.model_id,
             context_length=args.context,
             kv_quant=args.kv_quant,
+            reserve_gb=args.reserve_gb,
+            workload_text=workload,
         )
     finally:
         eng.stop()
@@ -364,8 +371,16 @@ def _cmd_calibrate(args: argparse.Namespace) -> int:
         print(f"MoE Offload:     -ot {profile.moe_offload_pattern}")
     if profile.status == "passed":
         print(f"Cold Start:      {profile.cold_start_ms} ms")
-        print(f"Cold Turn:       TTFT {profile.cold_ttft_ms} ms | {profile.cold_tok_per_sec} tok/s")
-        print(f"Warm Prefix:     TTFT {profile.warm_ttft_ms} ms | {profile.warm_tok_per_sec} tok/s")
+        for label, ttft, prefill, decode, tokens in (
+            ("Cold Turn", profile.cold_ttft_ms, profile.cold_prefill_tok_per_sec,
+             profile.cold_tok_per_sec, profile.cold_prompt_tokens),
+            ("Warm Prefix", profile.warm_ttft_ms, profile.warm_prefill_tok_per_sec,
+             profile.warm_tok_per_sec, profile.warm_prompt_tokens),
+        ):
+            prefill_label = f"{prefill:.1f} tok/s" if prefill is not None else "unavailable"
+            decode_label = f"{decode:.1f} tok/s" if decode is not None else "unavailable"
+            print(f"{label:<16} TTFT {ttft} ms | prefill {prefill_label} | decode {decode_label}"
+                  + (f" | {tokens} input tokens" if tokens is not None else ""))
         print(f"Peak VRAM / RAM: {profile.peak_vram_gb} GB VRAM / {profile.peak_ram_gb} GB RAM")
     else:
         print(f"Failure:         {profile.failure_reason}")
@@ -775,6 +790,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_cal.add_argument("model_id", nargs="?", default=default_id)
     p_cal.add_argument("--context", type=int, default=8192)
     p_cal.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_cal.add_argument("--reserve-gb", type=float, default=0.0, help="Reserve this much GPU memory")
+    p_cal.add_argument("--prompt-file", help="Include this UTF-8 file in both calibration turns")
     p_cal.add_argument("--upstream-port", type=int, default=4148)
     p_cal.add_argument("--json", action="store_true")
     p_cal.set_defaults(func=_cmd_calibrate)

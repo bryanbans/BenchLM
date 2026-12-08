@@ -46,9 +46,13 @@ class ModelSpec:
     head_count: int | None = None
     head_count_kv: int | None = None
     embedding_length: int | None = None
+    routed_expert_bytes: tuple[int, ...] = ()
+    attention_key_length: int | None = None
+    attention_value_length: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
+        data.pop("routed_expert_bytes")
         data["capabilities"] = list(self.capabilities)
         return data
 
@@ -118,6 +122,9 @@ def model_from_gguf(info: GGUFInfo) -> ModelSpec:
         head_count=info.head_count,
         head_count_kv=info.head_count_kv,
         embedding_length=info.embedding_length,
+        routed_expert_bytes=info.routed_expert_bytes,
+        attention_key_length=info.attention_key_length,
+        attention_value_length=info.attention_value_length,
     )
 
 

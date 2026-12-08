@@ -45,6 +45,12 @@ class LaunchProfile:
     failure_reason: str | None = None
     recommended_adjustment: str | None = None
 
+    cold_prefill_tok_per_sec: float | None = None
+    warm_prefill_tok_per_sec: float | None = None
+    cold_prompt_tokens: int | None = None
+    warm_prompt_tokens: int | None = None
+    reserve_gb: float = 0.0
+
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
@@ -80,6 +86,11 @@ class LaunchProfile:
             installation=raw.get("installation"),
             failure_reason=raw.get("failure_reason"),
             recommended_adjustment=raw.get("recommended_adjustment"),
+            cold_prefill_tok_per_sec=raw.get("cold_prefill_tok_per_sec"),
+            warm_prefill_tok_per_sec=raw.get("warm_prefill_tok_per_sec"),
+            cold_prompt_tokens=raw.get("cold_prompt_tokens"),
+            warm_prompt_tokens=raw.get("warm_prompt_tokens"),
+            reserve_gb=raw.get("reserve_gb", 0.0),
         )
 
 
@@ -91,6 +102,8 @@ def save_profile(profile: LaunchProfile, base_dir: Path | None = None) -> Path:
     root = base_dir or profiles_dir()
     root.mkdir(parents=True, exist_ok=True)
     fname = f"{_safe_slug(profile.model_id)}__{profile.context_length}__{profile.kv_quant}.json"
+    if profile.reserve_gb:
+        fname = f"{Path(fname).stem}__reserve-{profile.reserve_gb:g}.json"
     out = root / fname
     out.write_text(json.dumps(profile.to_dict(), indent=2), encoding="utf-8")
     return out
