@@ -125,6 +125,12 @@ wire_api = "responses"
 
 Verified with Codex CLI reading a Python file, editing it, and running its unit test using a local model. [Codex setup and verification](docs/GUIDE.md#codex-cli)
 
+<p align="center">
+  <img src="docs/images/codex-local-demo.gif" alt="Codex CLI reads a Python discount function, corrects the percentage calculation, and passes its unit test. BenchLM’s activity monitor shows the local OpenAI Responses tool calls." width="1000">
+</p>
+
+*Selected output from a real Codex CLI run with Qwen3 30B-A3B. Waiting is shortened.*
+
 Continue, Cline, Aider, and the OpenAI SDKs can also connect to BenchLM. [Coding tool setup](docs/GUIDE.md#connect-coding-tools)
 
 ---
@@ -132,13 +138,16 @@ Continue, Cline, Aider, and the OpenAI SDKs can also connect to BenchLM. [Coding
 <a id="see-it-in-action"></a>
 ## See it in action
 
-### Chat with your documents, completely offline
+<a id="chat-with-your-documents-completely-offline"></a>
+### Ask a scanned PDF a question, completely offline
 
-Turn on Offline Lock, drop in a PDF, and ask a question. Click a page citation to check the answer against the original. For scanned pages, start a local vision model first. [Read scanned PDFs](docs/GUIDE.md#read-a-scanned-pdf-locally)
+With Offline Lock on and a local vision model running, attach a scan and ask a question. Click the page citation to compare the OCR text with the original scan. [Read scanned PDFs](docs/GUIDE.md#read-a-scanned-pdf-locally)
 
 <p align="center">
-  <img src="docs/images/offline-pdf-demo.gif" alt="With Offline Lock on, BenchLM answers a question from a PDF and opens the cited page." width="1120">
+  <img src="docs/images/offline-pdf-demo.gif" alt="With Offline Lock on, BenchLM reads an image-only festival PDF, answers where and when an inspection takes place, and opens the OCR text and original scan from the citation." width="1050">
 </p>
+
+*Image-only sample PDF. Waiting is shortened.*
 
 ### Build an app in chat and use it immediately
 
@@ -189,6 +198,17 @@ Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview b
 - **GPU and RAM working together.** BenchLM can offload part of a larger model to system RAM and reserve GPU memory for other apps. In one matched test on an RTX 5070 Ti, Qwen3 30B-A3B processed an 8K-token prompt at **3,241 tokens/sec**, up from **1,577**, with generation speed about the same. [v0.8.5 measurements](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.5)
 - **Your choice of quality or speed.** **Quality** is the default. **Balanced** and **Max Speed** trade some precision for lower memory use. [Compare them on your machine](docs/GUIDE.md#performance-profiles).
 - **Honest benchmarks.** Measure decode and prefill speed, latency, and VRAM yourself, or read the [published results](docs/benchmarks/8-12-gib.md). They compare BenchLM with llama.cpp on coding, tool calls, and long prompts, and they include the runs BenchLM lost. Filter every tested configuration by GPU, VRAM, OS, model, and context in the [hardware lookup](docs/GUIDE.md#look-up-tested-configurations).
+
+<details>
+<summary><strong>See the GGUF check catch a missing vision projector</strong></summary>
+
+<p align="center">
+  <img src="docs/images/gguf-projector-demo.gif" alt="BenchLM checks a local vision GGUF, reports that its projector is missing, and confirms that image input is enabled after the matching projector is supplied." width="1050">
+</p>
+
+*BenchLM explains which companion file enables image input, then checks the pair again.*
+
+</details>
 
 <details>
 <summary><strong>Compare two models side by side</strong></summary>
