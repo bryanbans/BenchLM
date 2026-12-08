@@ -31,6 +31,7 @@ from benchlm import __version__
 from benchlm.calibrate import ResourceSampler
 from benchlm.cases import compile_coding_assertions, digest, installation_id, validate_case
 from benchlm.engine import BenchEngine
+from benchlm.runtime_profiles import RUNTIME_PROFILES
 from benchlm.profiles import now_utc_iso
 from benchlm.sandbox import IsolationStatus, run_isolated_grading, verify_isolation_boundary
 from benchlm.storage import evals_dir
@@ -1133,12 +1134,12 @@ def _stream_model_reply(
     model_id: str,
     messages: list[dict[str, str]],
     max_tokens: int = 2048,
-) -> tuple[str, float, float, float, bool]:
-    """Stream one model turn and return `(reply, ttft_ms, turn_ms, tok_per_sec, timed_out)`."""
+) -> tuple[str, float, float, float | None, bool]:
+    """Measure a turn and capture decode speed when the runtime reports it."""
     t_turn = time.perf_counter()
     ttft_ms: float | None = None
     chunks: list[str] = []
-    tok_chunks = 0
+    decode_tps = None
     timed_out = False
 
     for raw in engine.stream_chat_completions(
@@ -1146,6 +1147,7 @@ def _stream_model_reply(
             "model": model_id,
             "messages": messages,
             "stream": True,
+            "stream_options": {"include_usage": True},
             "temperature": 0,
             "seed": 42,
             "max_tokens": max_tokens,
@@ -1160,6 +1162,9 @@ def _stream_model_reply(
             continue
         try:
             obj = json.loads(line[5:].strip())
+            rate = (obj.get("timings") or {}).get("predicted_per_second")
+            if isinstance(rate, (int, float)) and rate > 0:
+                decode_tps = round(rate, 1)
             delta = obj["choices"][0]["delta"]
             piece = delta.get("content") or delta.get("reasoning_content") or ""
             if piece:
@@ -1167,15 +1172,12 @@ def _stream_model_reply(
                     ttft_ms = round((time.perf_counter() - t_turn) * 1000.0, 1)
                 if delta.get("content"):
                     chunks.append(delta["content"])
-                tok_chunks += 1
         except (ValueError, KeyError, IndexError):
             pass
 
     reply = "".join(chunks)[:MAX_REPLY_CHARS]
     turn_ms = round((time.perf_counter() - t_turn) * 1000.0, 1)
-    gen_s = max(0.01, (turn_ms - (ttft_ms or 0.0)) / 1000.0)
-    tps = round(tok_chunks / gen_s, 1) if tok_chunks > 0 else 0.0
-    return reply, (ttft_ms if ttft_ms is not None else turn_ms), turn_ms, tps, timed_out
+    return reply, (ttft_ms if ttft_ms is not None else turn_ms), turn_ms, decode_tps, timed_out
 
 
 def _run_single_task(
@@ -1375,10 +1377,11 @@ def run_coding_eval(
     evals_root: Path | None = None,
     wait_timeout_s: float = 150.0,
     on_progress: Callable[[dict[str, Any]], None] | None = None,
+    runtime_profile: str | None = None,
 ) -> tuple[dict[str, Any], Path]:
     """Run the reproducible v2 3-task coding suite (or a selected single task) and save a versioned JSON report."""
     ctx = int(context_length or engine.config.default_context)
-    kv_q = str(kv_quant or engine.config.kv_quant)
+    kv_q = str(kv_quant or RUNTIME_PROFILES[runtime_profile or engine.config.runtime_profile])
     res_gb = float(reserve_gb or 0.0)
     bounded_turns = max(1, min(4, int(max_turns)))
 
@@ -1407,6 +1410,7 @@ def run_coding_eval(
     model = engine.resolve_model(model_id)
     iso = verify_isolation_boundary()
     settings = {
+        "runtime_profile": runtime_profile,
         "context_length": ctx,
         "kv_quant": kv_q,
         "reserve_gb": res_gb,
@@ -1436,7 +1440,9 @@ def run_coding_eval(
     t_setup = time.perf_counter()
 
     try:
-        st = engine.launch(model_id, context_length=ctx, kv_quant=kv_q, reserve_gb=res_gb)
+        st = engine.launch(
+            model_id, context_length=ctx, kv_quant=kv_quant, reserve_gb=res_gb, runtime_profile=runtime_profile,
+        )
         deadline = time.monotonic() + wait_timeout_s
         while st["lifecycle"] == "loading" and time.monotonic() < deadline:
             time.sleep(0.3)
@@ -1445,6 +1451,12 @@ def run_coding_eval(
         setup_ms = round((time.perf_counter() - t_setup) * 1000.0, 1)
         plan = engine.state.active_plan
         plan_dict = plan.to_dict() if plan else None
+        if plan:
+            settings.update(
+                context_length=plan.recommended_context,
+                kv_quant=plan.kv_quant,
+                runtime_profile=st.get("runtime_profile"),
+            )
 
         if st["lifecycle"] != "ready":
             err_msg = st.get("last_error") or "Model failed to reach ready state before timeout."
@@ -1926,7 +1938,7 @@ def run_personal_coding_case(
 
     settings = {
         "context_length": int(context_length or engine.config.default_context),
-        "kv_quant": str(kv_quant or engine.config.kv_quant),
+        "kv_quant": str(kv_quant or RUNTIME_PROFILES[engine.config.runtime_profile]),
         "reserve_gb": float(reserve_gb or 0.0),
     }
     if (
@@ -1976,7 +1988,12 @@ def run_personal_coding_case(
     try:
         engine.stop()
         sampler.start()
-        st = engine.launch(model.id, **settings)
+        st = engine.launch(
+            model.id, context_length=settings["context_length"],
+            kv_quant=kv_quant, reserve_gb=settings["reserve_gb"],
+        )
+        if st["active_plan"]:
+            settings["kv_quant"] = st["active_plan"]["kv_quant"]
         while st["lifecycle"] == "loading" and _elapsed() < 150000:
             time.sleep(0.25)
             st = engine.status()

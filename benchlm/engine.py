@@ -19,7 +19,8 @@ from benchlm.downloader import DownloadManager
 from benchlm.gguf import inspect_gguf, scan_local_ggufs
 from benchlm.hardware import HardwareProfile, detect_hardware, sample_nvidia_vram_gib
 from benchlm.models import ModelSpec, get_model, load_catalog, model_from_gguf
-from benchlm.planner import ExecutionPlan, plan_automatic, plan_execution
+from benchlm.planner import ExecutionPlan, plan_automatic, plan_execution, plan_with_profile
+from benchlm.runtime_profiles import RUNTIME_PROFILES, profile_for_cache
 from benchlm.storage import BenchConfig, load_config
 from benchlm.telemetry import ApiActivity, current_request
 
@@ -44,6 +45,7 @@ def is_oom_log(log_lines: list[str]) -> bool:
 class EngineState:
     active_model: ModelSpec | None = None
     active_plan: ExecutionPlan | None = None
+    runtime_profile: str | None = None
     backend_mode: str = "idle"  # "idle", "llama-server", "demo"
     lifecycle: str = "idle"  # "idle", "loading", "ready", "error"
     last_error: str | None = None
@@ -174,6 +176,7 @@ class BenchEngine:
             "last_error": self.state.last_error,
             "active_model": self.state.active_model.to_dict() if self.state.active_model else None,
             "active_plan": self.state.active_plan.to_dict() if self.state.active_plan else None,
+            "runtime_profile": self.state.runtime_profile,
             "gguf_path": self.state.gguf_path,
             "mmproj_path": self.state.mmproj_path,
             "upstream_url": self.state.upstream_url,
@@ -204,11 +207,15 @@ class BenchEngine:
         gpu_offload: bool = True,
         reserve_gb: float = 0,
         automatic: bool = False,
+        runtime_profile: str | None = None,
         _gpu_layers_override: int | None = None,
         _force_full_moe_cpu: bool = False,
         _oom_retries: int = 0,
     ) -> dict[str, Any]:
         """Launch a model with llama-server (with readiness polling & automatic OOM step-down) or Demo Runtime."""
+        profile = runtime_profile or (profile_for_cache(kv_quant) if kv_quant else self.config.runtime_profile)
+        if profile not in RUNTIME_PROFILES:
+            raise ValueError("Choose Quality, Balanced, or Max Speed.")
         model = self.resolve_model(
             gguf_path if (gguf_path and Path(gguf_path).is_file() and not get_model(model_id)) else model_id
         )
@@ -241,17 +248,21 @@ class BenchEngine:
 
         effective_hw = self.hardware if gpu_offload else replace(self.hardware, gpu_vram_gb=0.0, gpu_backend="cpu")
         if automatic:
-            plan = plan_automatic(model, effective_hw, context_limit=context_length, kv_quant=kv_quant, reserve_gb=reserve_gb)
-        else:
-            plan = plan_execution(
-                model,
-                effective_hw,
-                context_length=context_length or self.config.default_context,
-                kv_quant=kv_quant or self.config.kv_quant,
-                gpu_layers_override=_gpu_layers_override,
-                force_full_moe_cpu=_force_full_moe_cpu,
-                reserve_gb=reserve_gb,
+            plan = plan_automatic(
+                model, effective_hw, context_limit=context_length, kv_quant=kv_quant,
+                runtime_profile=profile, reserve_gb=reserve_gb,
             )
+        else:
+            settings = {
+                "context_length": context_length or self.config.default_context,
+                "gpu_layers_override": _gpu_layers_override,
+                "force_full_moe_cpu": _force_full_moe_cpu,
+                "reserve_gb": reserve_gb,
+            }
+            if kv_quant:
+                plan = plan_execution(model, effective_hw, kv_quant=kv_quant, **settings)
+            else:
+                plan = plan_with_profile(model, effective_hw, profile, **settings)
 
         llama_bin = self.hardware.llama_server_path
 
@@ -278,6 +289,7 @@ class BenchEngine:
                 self.state = EngineState(
                     active_model=model,
                     active_plan=plan,
+                    runtime_profile=profile,
                     backend_mode="llama-server",
                     lifecycle="error",
                     last_error=str(exc),
@@ -290,6 +302,7 @@ class BenchEngine:
             self.state = EngineState(
                 active_model=model,
                 active_plan=plan,
+                runtime_profile=profile,
                 backend_mode="llama-server",
                 lifecycle="loading",
                 last_error=None,
@@ -308,6 +321,7 @@ class BenchEngine:
                 "context_length": plan.recommended_context,
                 "kv_quant": plan.kv_quant,
                 "automatic": automatic,
+                "runtime_profile": profile,
                 "requested_kv_quant": kv_quant,
                 "gpu_offload": gpu_offload,
                 "oom_retries": _oom_retries,
@@ -322,6 +336,7 @@ class BenchEngine:
             self.state = EngineState(
                 active_model=model,
                 active_plan=plan,
+                runtime_profile=profile,
                 backend_mode="demo",
                 lifecycle="ready",
                 last_error=None,
@@ -356,7 +371,8 @@ class BenchEngine:
                 plan = self.state.active_plan
                 model = self.state.active_model
                 if launch_ctx["oom"].is_set() and retries < 2 and plan and model and plan.gpu_layers > 0:
-                    if launch_ctx["automatic"] and plan.tier_mode == "gpu_only" and plan.recommended_context > 4096:
+                    if (launch_ctx["automatic"] and launch_ctx["runtime_profile"] != "quality"
+                            and plan.tier_mode == "gpu_only" and plan.recommended_context > 4096):
                         smaller = max(4096, min(8192, plan.recommended_context // 2))
                         self._log(f"Detected VRAM OOM; retrying automatic placement with {smaller} context tokens.")
                         self.launch(
@@ -367,6 +383,7 @@ class BenchEngine:
                             kv_quant=launch_ctx["requested_kv_quant"],
                             reserve_gb=launch_ctx["reserve_gb"],
                             automatic=True,
+                            runtime_profile=launch_ctx["runtime_profile"],
                             _oom_retries=retries + 1,
                         )
                         return
@@ -381,6 +398,7 @@ class BenchEngine:
                             reserve_gb=launch_ctx["reserve_gb"],
                             gpu_offload=True,
                             _force_full_moe_cpu=True,
+                            runtime_profile=launch_ctx["runtime_profile"],
                             _oom_retries=retries + 1,
                         )
                         return
@@ -398,6 +416,7 @@ class BenchEngine:
                         reserve_gb=launch_ctx["reserve_gb"],
                         gpu_offload=next_ngl > 0,
                         _gpu_layers_override=next_ngl,
+                        runtime_profile=launch_ctx["runtime_profile"],
                         _oom_retries=retries + 1,
                     )
                     return

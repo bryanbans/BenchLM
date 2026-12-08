@@ -621,6 +621,14 @@
       flex-direction: column;
       gap: 11px;
     }
+    .runtime-profile-control {min-width:0}
+    .runtime-profile-control p {margin:0;color:var(--muted);font-size:12px;line-height:1.45}
+    .runtime-profile-control .runtime-active {color:var(--text-secondary);font-weight:600}
+    .runtime-profile-actions {display:flex;flex-wrap:wrap;gap:6px}
+    .runtime-profile-actions .btn:disabled {opacity:.55;cursor:default}
+    .runtime-profile-report {overflow-x:auto;margin-top:12px}
+    .runtime-profile-report .data-table {min-width:520px}
+    .runtime-profile-report caption {text-align:left;color:var(--text-secondary);margin-bottom:8px}
     .tune-row {
       display: flex;
       flex-direction: column;
@@ -655,8 +663,8 @@
     }
 
     #workspaceMode {font-family:inherit;font-weight:600;font-size:12px;min-height:30px;border-radius:8px;border:1px solid var(--accent-border);background:var(--bg-active);color:var(--accent-text);padding:3px 6px;cursor:pointer}
-    [data-workspace="basic"] :is(#advancedNav,#nav-finder,.headroom-row,#topbarVramPill,#previewToggleBtn,#exportActions button:first-child,#tunePopover > :not(.wizard-actions)) {display:none!important}
-    [data-workspace="basic"] #tunePopover {width:max-content;max-width:calc(100vw - 20px)}
+    [data-workspace="basic"] :is(#advancedNav,#nav-finder,.headroom-row,#topbarVramPill,#previewToggleBtn,#exportActions button:first-child,#tunePopover > :not(.wizard-actions,.runtime-profile-control)) {display:none!important}
+    #tunePopover {max-width:calc(100vw - 20px)}
     #modelPillWrap,#headerModelLabel,.topbar-left {min-width:0}
     #headerModelLabel {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     #modelPillWrap > button {max-width:100%}
@@ -1620,12 +1628,27 @@
 
         <!-- Power-User Tuning Popover Pill (Progressive Disclosure!) -->
         <div class="pill-wrap" id="tunePillWrap">
-          <button type="button" class="header-pill muted-pill" onclick="toggleBenchMenu('tunePopover')" id="tuneToggle" aria-label="Model settings" aria-controls="tunePopover" aria-expanded="false" title="Advanced model settings">
+          <button type="button" class="header-pill muted-pill" onclick="toggleBenchMenu('tunePopover')" id="tuneToggle" aria-label="Model settings" aria-controls="tunePopover" aria-expanded="false" title="Model settings and performance profiles">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-            <span class="tune-toggle-label">Model settings</span>
+            <span class="tune-toggle-label" id="runtimeProfilePill">Quality</span>
           </button>
 
           <div id="tunePopover" class="popover tune-popover hidden">
+            <div class="tune-row runtime-profile-control">
+              <label class="tune-label" for="runtimeProfileSelect">Performance profile</label>
+              <select id="runtimeProfileSelect" aria-describedby="runtimeProfileNote" onchange="renderRuntimeProfile()">
+                <option value="quality">Quality</option>
+                <option value="balanced">Balanced</option>
+                <option value="max_speed">Max Speed</option>
+              </select>
+              <p id="runtimeProfileNote"></p>
+              <p id="runtimeProfileActive" class="runtime-active" role="status"></p>
+              <div class="runtime-profile-actions">
+                <button type="button" class="btn primary" id="applyRuntimeProfile" onclick="applyRuntimeProfile()">Apply profile</button>
+                <button type="button" class="btn" onclick="openProfileComparison()">Compare profiles</button>
+              </div>
+              <p id="runtimeProfileError" role="alert"></p>
+            </div>
             <div style="font-size:12.5px;font-weight:700;padding-bottom:6px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
               <span>Advanced model settings</span>
               <span class="badge accent" id="tuneFitBadge">Auto Fit</span>
@@ -1652,14 +1675,7 @@
                   <option value="32768">32K (Max)</option>
                 </select>
               </div>
-              <div class="tune-row">
-                <label class="tune-label" for="kvSelect">Cache precision</label>
-                <select id="kvSelect" onchange="onTuningChanged()">
-                  <option value="q8_0" selected>Q8_0 (Balanced)</option>
-                  <option value="q4_0">Q4_0 (Save VRAM)</option>
-                  <option value="f16">FP16 (Uncompressed)</option>
-                </select>
-              </div>
+              <input id="kvSelect" type="hidden" value="f16">
             </div>
 
             <div class="tune-row">
@@ -2003,10 +2019,12 @@
               <div class="case-actions" style="margin-top:4px;">
                 <button type="button" class="btn" onclick="switchView('chat'); tryFestival()">Try the festival in chat</button>
                 <button class="btn primary" id="codingRunBtn" onclick="startCodingBenchmarkUI()">Run coding suite</button>
+                <button type="button" class="btn" id="profileCompareBtn" onclick="startCodingBenchmarkUI(true)">Compare 3 profiles</button>
                 <span id="codingEmptyModelNote" style="font-size:12.5px;color:var(--muted);"></span>
               </div>
 
               <div id="codingProgressBox" class="coding-progress hidden" role="status" aria-live="polite"></div>
+              <div id="profileComparisonBox" class="coding-compare-card runtime-profile-report hidden"></div>
               <div id="codingComparisonBox" class="coding-compare-card hidden"></div>
               <div id="codingBestBox" class="coding-best-box"></div>
               <div id="evalHistoryList" style="font-size:12.5px;color:var(--muted);">No coding benchmarks recorded yet. Choose an installed model above and click “Run coding suite”.</div>
@@ -2319,6 +2337,13 @@
     let savedProfilesByModel = {};
     let recommendedId = null;
     let chatRecommendation = null;
+    let runtimeProfile = 'quality';
+    let changingProfile = false;
+    const performanceProfiles = {
+      quality: {name: 'Quality', kv: 'f16', description: 'FP16 cache preserves precision. It can use more memory.'},
+      balanced: {name: 'Balanced', kv: 'q8_0', description: '8-bit cache uses less memory. Outputs may change.'},
+      max_speed: {name: 'Max Speed', kv: 'q4_0', description: '4-bit cache saves the most memory. Check coding accuracy and tool calls before relying on it.'},
+    };
     let autoTuningModel = null;
     let wizardModelId = null;
     let setupInProgress = false;
@@ -2368,7 +2393,6 @@
       document.documentElement.dataset.workspace = advanced ? 'advanced' : 'basic';
       byId('workspaceMode').value = document.documentElement.dataset.workspace;
       byId('advancedNav').open = advanced;
-      byId('tuneToggle').querySelector('.tune-toggle-label').textContent = advanced ? 'Model settings' : 'Settings';
       byId('tuneToggle').setAttribute('aria-label', advanced ? 'Model settings' : 'Settings');
       closeAllMenus();
       if (!advanced && ['finder','monitor','connect'].includes(currentView)) switchView('chat');
@@ -2444,6 +2468,9 @@
         fetch('/api/profiles').then(r => r.json()),
       ]);
       applyWorkspaceMode(cfg.workspace_mode);
+      runtimeProfile = performanceProfiles[cfg.runtime_profile] ? cfg.runtime_profile : 'quality';
+      byId('runtimeProfileSelect').value = runtimeProfile;
+      byId('kvSelect').value = performanceProfiles[runtimeProfile].kv;
       indexProfiles(profs?.profiles || []);
       hwInfo = hw;
       latestStatus = status;
@@ -2760,7 +2787,54 @@
       switchView('chat');
     }
 
-    async function launchSelected(automatic = document.documentElement.dataset.workspace !== 'advanced') {
+    function renderRuntimeProfile() {
+      const selected = byId('runtimeProfileSelect').value;
+      const choice = performanceProfiles[selected];
+      const plan = latestStatus?.active_plan;
+      const profile = performanceProfiles[latestStatus?.runtime_profile] || performanceProfiles[runtimeProfile];
+      byId('runtimeProfileNote').textContent = choice.description;
+      byId('runtimeProfilePill').textContent = profile.name;
+      const actual = plan && latestStatus.backend_mode === 'llama-server'
+        ? `${latestStatus.lifecycle === 'ready' ? 'Active' : 'Launch'}: ${profile.name} · ${plan.kv_quant === 'f16' ? 'FP16' : plan.kv_quant.toUpperCase()} cache · ${Number(plan.recommended_context).toLocaleString()} tokens · ${plan.fit_label}${plan.kv_quant !== profile.kv ? ' (FP16 fallback)' : ''}`
+        : `Next launch: ${performanceProfiles[runtimeProfile].name}`;
+      const target = byId('runtimeProfileActive');
+      if (target.textContent !== actual) target.textContent = actual;
+      byId('applyRuntimeProfile').disabled = changingProfile || (
+        selected === runtimeProfile && (!plan || latestStatus.runtime_profile === selected)
+      );
+    }
+
+    async function applyRuntimeProfile() {
+      const selected = byId('runtimeProfileSelect').value;
+      if (changingProfile || launchInProgress || activeAbort || preparingSources) return;
+      changingProfile = true;
+      byId('runtimeProfileError').textContent = '';
+      renderRuntimeProfile();
+      try {
+        await localRequest('/api/settings/runtime-profile', {profile: selected});
+        runtimeProfile = selected;
+        byId('kvSelect').value = performanceProfiles[selected].kv;
+        if (latestStatus?.backend_mode === 'llama-server' && latestStatus.active_model) {
+          selectedModelId = latestStatus.active_model.id;
+          await launchSelected(true, latestStatus.active_plan?.recommended_context);
+        }
+        await refreshSetupRecommendation();
+      } catch (error) {
+        byId('runtimeProfileError').textContent = error.message;
+      } finally {
+        changingProfile = false;
+        renderRuntimeProfile();
+      }
+    }
+
+    function openProfileComparison() {
+      closeAllMenus();
+      switchView('finder');
+      byId('codingBenchCard').scrollIntoView({block: 'start'});
+      byId('codingModelSelect').focus();
+    }
+
+    async function launchSelected(automatic = document.documentElement.dataset.workspace !== 'advanced', contextLimit = null) {
       if (launchInProgress || activeAbort || preparingSources) return;
       launchInProgress = true;
       autoTuningModel = automatic ? selectedModelId : null;
@@ -2770,8 +2844,8 @@
         const status = await localRequest('/api/launch', {
           model_id: selectedModelId,
           gguf_path: automatic ? null : byId('ggufInput').value.trim() || null,
-          context_length: automatic ? null : Number(byId('ctxSelect').value),
-          kv_quant: automatic ? null : byId('kvSelect').value,
+          context_length: automatic ? contextLimit : Number(byId('ctxSelect').value),
+          runtime_profile: runtimeProfile,
           reserve_gb: reserveValue(),
           gpu_offload: automatic || byId('gpuToggle').checked,
           automatic,
@@ -2783,7 +2857,7 @@
       } catch (error) {
         demoModelId = null;
         switchView('chat');
-        showActionBanner('Could not start the model. ' + error.message, 'Retry model', () => launchSelected(automatic));
+        showActionBanner('Could not start the model. ' + error.message, 'Retry model', () => launchSelected(automatic, contextLimit));
       } finally {
         launchInProgress = false;
         renderLocalSetup();
@@ -2815,6 +2889,7 @@
       const newError = st.lifecycle === 'error' &&
         (latestStatus?.lifecycle !== 'error' || latestStatus.last_error !== st.last_error);
       latestStatus = st;
+      renderRuntimeProfile();
       if (autoTuningModel && autoTuningModel === st.active_model?.id && st.active_plan) {
         const context = String(st.active_plan.recommended_context);
         const contextSelect = byId('ctxSelect');
@@ -3299,6 +3374,7 @@
       const scope = byId('codingTaskSelect')?.value || 'all';
       if (!btn.dataset.running) {
         btn.disabled = !models.length;
+        byId('profileCompareBtn').disabled = !models.length;
       }
       if (hasCompare) {
         btn.textContent = scope === 'all' ? 'Compare 2 models on suite' : 'Compare 2 models on task';
@@ -3318,7 +3394,7 @@
       await startCodingBenchmarkUI();
     }
 
-    async function startCodingBenchmarkUI() {
+    async function startCodingBenchmarkUI(compareProfiles = false) {
       const primary = byId('codingModelSelect')?.value;
       const second = byId('codingCompareSelect')?.value;
       const task = byId('codingTaskSelect')?.value || 'all';
@@ -3333,32 +3409,24 @@
       runBtn.disabled = true;
       runBtn.dataset.running = '1';
       hdrBtn.disabled = true;
-      _autoOpenLatestCodingRun = true;
+      byId('profileCompareBtn').disabled = true;
+      _autoOpenLatestCodingRun = !compareProfiles;
 
       try {
-        const res = await fetch('/api/eval-coding/start', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            models,
-            task,
-            context_length: Number(byId('ctxSelect').value),
-            kv_quant: byId('kvSelect').value,
-            reserve_gb: reserveValue(),
-            max_turns: 2,
-          }),
-        }).then(r => r.json());
+        const settings = {
+          context_length: Number(byId('ctxSelect').value),
+          reserve_gb: reserveValue(),
+        };
+        const res = await localRequest(compareProfiles ? '/api/eval-profiles/start' : '/api/eval-coding/start',
+          compareProfiles ? {model_id: primary, ...settings} : {
+            models, task, max_turns: 2, ...settings,
+          });
 
-        if (res.error) {
-          note.textContent = `Coding benchmark: ${res.error}`;
-          runBtn.disabled = false;
-          delete runBtn.dataset.running;
-          hdrBtn.disabled = false;
-          return;
-        }
+
         renderCodingDashboard(res);
         ensureCodingPoll();
       } catch (err) {
+        byId('profileCompareBtn').disabled = false;
         note.textContent = `Coding benchmark failed to start: ${err.message || err}`;
         runBtn.disabled = false;
         delete runBtn.dataset.running;
@@ -3388,12 +3456,54 @@
       return (typeof val === 'number' && isFinite(val)) ? `${val.toFixed(2)} GiB` : 'unmeasured';
     }
 
+    function renderProfileComparison(report) {
+      const container = byId('profileComparisonBox');
+      container.classList.toggle('hidden', !report);
+      container.replaceChildren();
+      if (!report) return;
+      const table = document.createElement('table');
+      table.className = 'data-table';
+      table.createCaption().textContent = `${report.model_name} · ${report.quantization} · ${report.context_length.toLocaleString()} tokens · ${report.gpu_name}`;
+      const headers = table.createTHead().insertRow();
+      for (const label of ['Profile', 'Actual cache / placement', 'Coding tasks', 'Tool round trips', 'Decode', 'Coding time', 'Tool time', 'Peak VRAM']) {
+        const th = document.createElement('th');
+        th.scope = 'col';
+        th.textContent = label;
+        headers.append(th);
+      }
+      const body = table.createTBody();
+      const seconds = ms => ms == null ? '—' : `${(ms / 1000).toFixed(1)} s`;
+      for (const item of report.profiles) {
+        const row = body.insertRow();
+        const multi = item.tasks.find(task => task.id === 'multifile_refactor');
+        const placement = item.kv_quant
+          ? `${item.kv_quant === 'f16' ? 'FP16' : item.kv_quant.toUpperCase()} · ${item.placement}${item.kv_quant !== item.requested_kv ? ' (fallback)' : ''}`
+          : 'Unavailable';
+        const coding = item.coding_status === 'startup_failed' ? 'Model failed to start'
+          : item.grading_available ? `${item.tasks_passed}/${item.tasks_total} · Multi-file ${multi?.passed ? 'passed' : 'failed'}`
+          : 'Grading unavailable';
+        const tools = item.tool_checks.length
+          ? item.tool_checks.map(check => `${check.name.startsWith('openai') ? 'OpenAI' : 'Anthropic'} ${check.passed ? 'passed' : 'failed'}`).join(' · ')
+          : 'Unavailable';
+        for (const value of [performanceProfiles[item.profile]?.name || item.profile, placement, coding,
+                             tools, item.median_decode_tps == null ? '—' : `${item.median_decode_tps} tok/s`,
+                             seconds(item.coding_ms), seconds(item.tools_ms), formatVramLabel(item.peak_vram_gb)]) {
+          row.insertCell().textContent = value;
+        }
+      }
+      const note = document.createElement('p');
+      note.className = 'coding-sub';
+      note.textContent = 'Coding time includes failed attempts. Check pass counts before comparing elapsed times.';
+      container.append(note, table);
+    }
+
     function renderCodingDashboard(payload) {
       if (!payload) return;
       const suite = payload.suite || {};
       const iso = suite.isolation || {};
       const job = payload.job || {};
       const reports = payload.reports || [];
+      renderProfileComparison(payload.latest_profile_comparison);
 
       if (suite.suite_id) {
         byId('codingSuiteBadge').textContent = `${suite.suite_id} v${suite.suite_version}`;
@@ -3414,17 +3524,22 @@
       const runBtn = byId('codingRunBtn');
       const hdrBtn = byId('evalBtn');
       if (job.running) {
+        byId('profileCompareBtn').disabled = true;
         runBtn.disabled = true;
         runBtn.dataset.running = '1';
         hdrBtn.disabled = true;
         progBox.classList.remove('hidden');
         progBox.replaceChildren();
 
-        const modelStep = job.models_total > 1 ? `Model ${job.model_index} of ${job.models_total} · ` : '';
+        const modelStep = job.profile_comparison
+          ? `${performanceProfiles[job.current_profile]?.name || 'Profile'} (${job.model_index} of ${job.models_total}) · `
+          : job.models_total > 1 ? `Model ${job.model_index} of ${job.models_total} · ` : '';
         const mLabel = job.current_model_name || job.current_model_id || 'Local model';
         let phaseText = `${modelStep}${mLabel} — `;
         if (job.phase === 'loading_model' || job.phase === 'starting') {
           phaseText += 'Loading model weights into memory…';
+        } else if (job.phase === 'tool_calls') {
+          phaseText += 'Checking OpenAI and Anthropic tool calls…';
         } else {
           phaseText += `Task ${job.task_index}/${job.task_total}: ${job.task_title || job.task_id} (Attempt ${job.attempt} of ${job.max_attempts})…`;
         }

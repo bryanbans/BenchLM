@@ -108,6 +108,8 @@ def verify_external_coding_workflows(
     root_url: str = "http://127.0.0.1:4141",
     model_id: str = "qwen2.5-coder-7b",
     api_key: str = "",
+    *,
+    roundtrips_only: bool = False,
 ) -> dict[str, Any]:
     """Run multi-turn OpenAI + Anthropic coding tool-call round trips, SSE cancellation, and concurrent load."""
     base = root_url.rstrip("/")
@@ -212,9 +214,9 @@ def verify_external_coding_workflows(
                     args = json.loads(tc["function"].get("arguments") or "{}")
                 except ValueError:
                     args = {}
-                if fn_name == "read_file":
+                if fn_name == "read_file" and args.get("path") == "discount.py":
                     out = target_py.read_text(encoding="utf-8")
-                elif fn_name == "write_file" and args.get("content"):
+                elif fn_name == "write_file" and args.get("path") == "discount.py" and args.get("content"):
                     target_py.write_text(str(args["content"]), encoding="utf-8")
                     file_edited = True
                     out = "Saved discount.py successfully."
@@ -276,6 +278,7 @@ def verify_external_coding_workflows(
             "tools": ant_tools,
             "tool_choice": {"type": "any"},
             "max_tokens": 160,
+            "temperature": 0,
         },
         ant_hdr,
     )
@@ -307,6 +310,7 @@ def verify_external_coding_workflows(
                 },
             ],
             "max_tokens": 80,
+            "temperature": 0,
         },
         ant_hdr,
     )
@@ -317,7 +321,13 @@ def verify_external_coding_workflows(
                 tok_resp.get("input_tokens", 0) > 0
                 and len(tu_list) >= 1
                 and turn1_sse["stop_reason"] == "tool_use"
-                and len(turn2_sse["text"].strip()) > 0
+                and (
+                    bool(turn2_sse["text"].strip()) if is_demo else (
+                        tu_name == "run_pytest"
+                        and tu_input.get("target") == "tests/test_discount.py"
+                        and "3" in turn2_sse["text"] and "pass" in turn2_sse["text"].lower()
+                    )
+                )
             ),
             "count_tokens": tok_resp.get("input_tokens", 0),
             "turn1_ttft_ms": turn1_sse["ttft_ms"],
@@ -326,6 +336,17 @@ def verify_external_coding_workflows(
             "elapsed_ms": round((time.perf_counter() - t1) * 1000.0, 1),
         }
     )
+
+    def report() -> dict[str, Any]:
+        return {
+            "all_passed": all(c["passed"] for c in checks),
+            "model_id": model_id,
+            "total_elapsed_ms": round((time.perf_counter() - t_suite) * 1000.0, 1),
+            "checks": checks,
+        }
+
+    if roundtrips_only:
+        return report()
 
     # 3. Streaming cancellation & instant slot recovery
     t2 = time.perf_counter()
@@ -417,9 +438,4 @@ def verify_external_coding_workflows(
         }
     )
 
-    return {
-        "all_passed": all(c["passed"] for c in checks),
-        "model_id": model_id,
-        "total_elapsed_ms": round((time.perf_counter() - t_suite) * 1000.0, 1),
-        "checks": checks,
-    }
+    return report()

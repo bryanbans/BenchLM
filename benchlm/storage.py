@@ -10,18 +10,21 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from benchlm.runtime_profiles import DEFAULT_RUNTIME_PROFILE, RUNTIME_PROFILES
+
 
 @dataclass
 class BenchConfig:
     models_dir: str
     default_model: str = "qwen2.5-coder-7b"
     default_context: int = 8192
-    kv_quant: str = "q8_0"  # "f16", "q8_0", "q4_0"
+    kv_quant: str = "f16"  # "f16", "q8_0", "q4_0"
     port: int = 4141
     api_key: str = ""
     setup_complete: bool = False
     workspace_mode: str = "basic"
     airlock_locked: bool = False
+    runtime_profile: str = DEFAULT_RUNTIME_PROFILE
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -81,7 +84,9 @@ def load_config() -> BenchConfig:
         return default_cfg
     try:
         raw = json.loads(cfg_file.read_text(encoding="utf-8-sig"))
+        profile = str(raw.get("runtime_profile", DEFAULT_RUNTIME_PROFILE))
         return BenchConfig(
+            runtime_profile=profile if profile in RUNTIME_PROFILES else DEFAULT_RUNTIME_PROFILE,
             workspace_mode="advanced" if raw.get("workspace_mode") == "advanced" else "basic",
             setup_complete=raw.get("setup_complete") is True,
             models_dir=str(raw.get("models_dir") or default_cfg.models_dir),

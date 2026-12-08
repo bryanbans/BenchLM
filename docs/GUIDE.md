@@ -129,6 +129,36 @@ python benchlm.py case export night-signals-v1/saturday festival.json
 python benchlm.py case import festival.json
 ```
 
+## Performance profiles
+
+Open **Model settings** in the desktop toolbar, choose a profile, then select **Apply profile**. BenchLM shows the running profile, actual KV cache precision, context window, and memory placement. The choice is saved for future launches.
+
+| Profile | KV cache | Trade-off |
+| --- | --- | --- |
+| **Quality** (default) | FP16 | Baseline with full cache precision. BenchLM keeps the target context when it fits across GPU and RAM. |
+| **Balanced** | Q8_0 | Uses less cache memory. Generated code and tool calls can change. |
+| **Max Speed** | Q4_0 | Uses the least cache memory and can help a model fit more of its workload on the GPU. It can also reduce correctness. |
+
+Switching profiles keeps the same model weights and sampling settings. GPU and RAM placement can change with the cache footprint. BenchLM falls back to FP16 when the selected quantized cache is unavailable and shows the actual cache in the desktop. Automatic Quality recommendations skip the compact Q3 option. You can still select an installed GGUF manually.
+
+### Compare profiles on your machine
+
+Open **Model settings → Compare profiles**, pick an installed coding model, then select **Compare 3 profiles**. The comparison uses the same model weights, context window, GPU reserve, and two-attempt limit for all three runs. It grades the full coding suite in the sandbox and checks OpenAI and Anthropic tool round trips. The previous profile and model are restored afterward.
+
+The report separates task and tool-call pass counts, median runtime-reported decode speed, elapsed coding and tool time, and peak VRAM. Failed attempts count toward elapsed time, so read the pass counts alongside timings.
+
+### Example results
+
+One Windows run used Qwen 2.5 Coder 7B Q4_K_M, an 8,192-token context, and a GeForce RTX 5070 Ti. All three profiles kept inference fully on the GPU.
+
+| Profile | Coding tasks | Tool round trips | Median decode | Coding time | Peak VRAM |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Quality | 1/3 | 1/2 | 142.0 tok/s | 27.0 s | 7.07 GiB |
+| Balanced | 1/3 | 1/2 | 135.5 tok/s | 27.7 s | 7.02 GiB |
+| Max Speed | 0/3 | 0/2 | 132.4 tok/s | 62.8 s | 6.63 GiB |
+
+The multi-file task and Anthropic round trip failed across all three profiles. Quality and Balanced passed the OpenAI edit. Max Speed used less VRAM and completed fewer tasks. Results depend on the model, context, and hardware.
+
 ## Multi-Task Coding Benchmark (`eval-coding` v2)
 
 BenchLM includes a reproducible three-task coding suite (**`night-signals-ops` v2.0.0**) designed to answer whether a local model on your PC can handle realistic software maintenance and what it costs in wall time and GPU memory:

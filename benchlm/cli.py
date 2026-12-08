@@ -276,7 +276,10 @@ def _cmd_recommend(args: argparse.Namespace) -> int:
     cfg = load_config()
     hw = detect_hardware(cfg.models_dir)
     eng = BenchEngine(hardware=hw, config=cfg)
-    rec = recommend_for_hardware(hw, workload=args.workload, kv_quant=args.kv_quant, models=eng.all_models())
+    rec = recommend_for_hardware(
+        hw, workload=args.workload, kv_quant=args.kv_quant,
+        models=eng.all_models(), runtime_profile=cfg.runtime_profile,
+    )
     if args.json:
         print(json.dumps(rec.to_dict(), indent=2))
         return 0
@@ -717,19 +720,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_list = sub.add_parser("list", help="List catalog + local GGUF models with fit ratings")
     p_list.add_argument("--capability", choices=["all", "chat", "coding", "vision"], default="all")
     p_list.add_argument("--context", type=int, default=8192)
-    p_list.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_list.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="f16")
     p_list.set_defaults(func=_cmd_list)
 
     p_ins = sub.add_parser("inspect", help="Parse a local .gguf header and show its tiered memory plan")
     p_ins.add_argument("gguf_path", help="Path to a local .gguf file")
     p_ins.add_argument("--context", type=int, default=8192)
-    p_ins.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_ins.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="f16")
     p_ins.set_defaults(func=_cmd_inspect)
 
     p_plan = sub.add_parser("plan", help="Show tiered GPU/RAM/SSD execution plan for a model or .gguf")
     p_plan.add_argument("model_id", help="Model ID from `benchlm list` or path to a .gguf file")
     p_plan.add_argument("--context", type=int, default=8192)
-    p_plan.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_plan.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="f16")
     p_plan.add_argument("--reserve-gb", type=float, default=0, help="Target free GPU memory in GiB")
     p_plan.set_defaults(func=_cmd_plan)
 
@@ -786,14 +789,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_find.add_argument("--ram", type=float, default=None, help="Override system RAM in GB")
     p_find.add_argument("--workload", choices=["all", "coding", "chat", "vision"], default="all")
     p_find.add_argument("--context", type=int, default=8192)
-    p_find.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_find.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="f16")
     p_find.add_argument("--json", action="store_true")
     p_find.set_defaults(func=_cmd_finder)
 
     p_cal = sub.add_parser("calibrate", help="Measure real load time, TTFT, tok/s, and peak VRAM and save a Launch Profile")
     p_cal.add_argument("model_id", nargs="?", default=default_id)
     p_cal.add_argument("--context", type=int, default=8192)
-    p_cal.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_cal.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], help="Override the selected runtime profile for this run")
     p_cal.add_argument("--reserve-gb", type=float, default=0.0, help="Reserve this much GPU memory")
     p_cal.add_argument("--prompt-file", help="Include this UTF-8 file in both calibration turns")
     p_cal.add_argument("--upstream-port", type=int, default=4148)
@@ -812,7 +815,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--max-turns", type=int, default=2, help="Maximum attempts per task (1-4)")
     p_eval.add_argument("--reserve-gb", type=float, default=0, help="Target free GPU memory in GiB")
     p_eval.add_argument("--context", type=int, default=8192)
-    p_eval.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_eval.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], help="Override the selected runtime profile for this run")
     p_eval.add_argument("--history", action="store_true", help="List saved coding benchmark reports without running inference")
     p_eval.add_argument("--upstream-port", type=int, default=4149)
     p_eval.add_argument("--json", action="store_true")

@@ -57,6 +57,8 @@ from benchlm.cases import (
 )
 from benchlm.storage import benchlm_home
 from benchlm.eval_vision import festival_case, run_vision_eval
+from benchlm.eval_profiles import compare_runtime_profiles
+from benchlm.runtime_profiles import RUNTIME_PROFILES
 from benchlm.eval_coding import (
     SUITE_ID,
     SUITE_VERSION,
@@ -138,6 +140,8 @@ def _create_handler(
         "max_attempts": 0,
         "completed_reports": [],
         "comparison": None,
+        "profile_comparison": False,
+        "current_profile": None,
         "error": None,
     }
 
@@ -178,6 +182,9 @@ def _create_handler(
             "job": job_snap,
             "recommendation": recommend_coding_setup(coding_reports),
             "latest_comparison": job_snap.get("comparison") or auto_comparison,
+            "latest_profile_comparison": next(
+                (r for r in all_reports if r.get("kind") == "runtime_profile_comparison"), None
+            ),
             "reports": coding_reports[:16],
         }
 
@@ -353,6 +360,7 @@ def _create_handler(
                     rec = recommend_for_hardware(
                         hw, workload=wl, kv_quant=kv_q, models=engine.all_models(),
                         reserve_gb=float(query.get("reserve_gb", ["0"])[0]),
+                        runtime_profile=engine.config.runtime_profile,
                     )
                     self._send_json(rec.to_dict())
                 except ValueError as exc:
@@ -492,7 +500,7 @@ def _create_handler(
                 ram_raw = query.get("ram", [None])[0]
                 wl = query.get("workload", ["all"])[0]
                 ctx = int(query.get("context", [str(engine.config.default_context)])[0])
-                kv_q = query.get("kv_quant", [engine.config.kv_quant])[0]
+                kv_q = query.get("kv_quant", [RUNTIME_PROFILES[engine.config.runtime_profile]])[0]
                 res = query_hardware_finder(
                     engine.hardware,
                     vram_gb=float(vram_raw) if vram_raw not in (None, "") else None,
@@ -524,7 +532,7 @@ def _create_handler(
             if path == "/api/models":
                 cap = query.get("capability", ["all"])[0]
                 ctx = int(query.get("context", [str(engine.config.default_context)])[0])
-                kv_q = query.get("kv_quant", [engine.config.kv_quant])[0]
+                kv_q = query.get("kv_quant", [RUNTIME_PROFILES[engine.config.runtime_profile]])[0]
                 models_root = Path(engine.config.models_dir)
                 items = []
                 for m in engine.all_models(cap):
@@ -540,7 +548,7 @@ def _create_handler(
                 catalog = load_catalog()
                 model_id = query.get("model_id", [catalog[0].id])[0]
                 ctx = int(query.get("context", [str(engine.config.default_context)])[0])
-                kv_q = query.get("kv_quant", [engine.config.kv_quant])[0]
+                kv_q = query.get("kv_quant", [RUNTIME_PROFILES[engine.config.runtime_profile]])[0]
                 try:
                     model = engine.resolve_model(model_id)
                 except ValueError as exc:
@@ -798,6 +806,13 @@ def _create_handler(
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 
+            if path in ("/api/launch", "/api/stop", "/api/settings/reset", "/api/settings/runtime-profile"):
+                with coding_job_lock:
+                    comparing_profiles = coding_job["running"] and coding_job["profile_comparison"]
+                if comparing_profiles:
+                    self._send_json({"error": "Wait for the profile comparison to finish."}, HTTPStatus.CONFLICT)
+                    return
+
             if path == "/api/launch":
                 model_id = payload.get("model_id")
                 if not model_id:
@@ -813,6 +828,7 @@ def _create_handler(
                         reserve_gb=float(payload.get("reserve_gb", 0)),
                         gpu_offload=bool(payload.get("gpu_offload", True)),
                         automatic=payload.get("automatic") is True,
+                        runtime_profile=payload.get("runtime_profile"),
                     )
                     self._send_json(status)
                 except ValueError as exc:
@@ -841,6 +857,55 @@ def _create_handler(
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 finally:
                     eval_lock.release()
+                return
+
+            if path == "/api/eval-profiles/start":
+                try:
+                    model = engine.resolve_model(str(payload.get("model_id") or ""))
+                    if not model.local_path or not engine.hardware.llama_server_path:
+                        raise ValueError("Install a local engine and model before comparing profiles.")
+                    context = int(payload.get("context_length") or min(engine.config.default_context, model.context_length))
+                    reserve = float(payload.get("reserve_gb", 0))
+                    if not 256 <= context <= model.context_length or not 0 <= reserve <= 1024:
+                        raise ValueError("Choose a supported context window and GPU memory reserve.")
+                except (ValueError, TypeError) as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                    return
+                if not eval_lock.acquire(blocking=False):
+                    self._send_json({"error": "Another benchmark is currently running."}, HTTPStatus.CONFLICT)
+                    return
+                with coding_job_lock:
+                    coding_job.update(
+                        running=True, profile_comparison=True, current_profile="quality", phase="starting",
+                        current_model_id=model.id, current_model_name=model.name, model_index=1,
+                        models_total=len(RUNTIME_PROFILES), task_index=0, task_total=3,
+                        attempt=0, max_attempts=2, completed_reports=[], comparison=None, error=None,
+                    )
+
+                def profile_progress(profile: str, event: dict[str, Any]) -> None:
+                    with coding_job_lock:
+                        coding_job.update(
+                            current_profile=profile, model_index=list(RUNTIME_PROFILES).index(profile) + 1,
+                            phase=event["phase"], task_title=event.get("task_title"),
+                            task_index=event.get("task_index", 0), attempt=event.get("attempt", 0),
+                        )
+
+                def profile_worker() -> None:
+                    try:
+                        compare_runtime_profiles(
+                            engine, model.id, f"http://127.0.0.1:{self._bound_port()}",
+                            context_length=context, reserve_gb=reserve, on_progress=profile_progress,
+                        )
+                        with coding_job_lock:
+                            coding_job.update(running=False, phase="completed")
+                    except Exception as exc:
+                        with coding_job_lock:
+                            coding_job.update(running=False, phase="error", error=str(exc))
+                    finally:
+                        eval_lock.release()
+
+                threading.Thread(target=profile_worker, daemon=True).start()
+                self._send_json(_build_coding_dashboard_payload())
                 return
 
             if path == "/api/eval-coding/start":
@@ -877,6 +942,8 @@ def _create_handler(
                 with coding_job_lock:
                     coding_job.update(
                         running=True,
+                        profile_comparison=False,
+                        current_profile=None,
                         phase="starting",
                         model_index=1,
                         models_total=len(models),
@@ -1242,7 +1309,10 @@ def _create_handler(
                     self._send_json({"error": f"Failed to delete model files: {exc}"}, HTTPStatus.CONFLICT)
                 return
 
-            if path in ("/api/settings/reset", "/api/settings/finish-setup", "/api/settings/workspace-mode"):
+            if path in (
+                "/api/settings/reset", "/api/settings/finish-setup",
+                "/api/settings/workspace-mode", "/api/settings/runtime-profile",
+            ):
                 origin = self.headers.get("Origin")
                 if origin and origin != f"http://{self.headers.get('Host', '')}":
                     self._send_json({"error": "Use the BenchLM window for this action."}, 403)
@@ -1251,6 +1321,12 @@ def _create_handler(
                 config = engine.config
                 if path.endswith("/reset"):
                     updated = type(config)(models_dir=config.models_dir, api_key=config.api_key, port=config.port)
+                elif path.endswith("/runtime-profile"):
+                    profile = payload.get("profile")
+                    if not isinstance(profile, str) or profile not in RUNTIME_PROFILES:
+                        self._send_json({"error": "Choose Quality, Balanced, or Max Speed."}, 400)
+                        return
+                    updated = replace(config, runtime_profile=profile)
                 elif path.endswith("/workspace-mode"):
                     mode = payload.get("mode")
                     if mode not in ("basic", "advanced"):

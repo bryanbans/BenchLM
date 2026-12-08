@@ -107,14 +107,13 @@ def calibrate_model(
 ) -> tuple[LaunchProfile, Path]:
     """Run a calibration and save the cold and warm timings and peak memory."""
     ctx = context_length or engine.config.default_context
-    kv_q = kv_quant or engine.config.kv_quant
     model = engine.resolve_model(model_id)
 
     sampler = ResourceSampler(interval_s=0.4)
     sampler.start()
     t_launch = time.perf_counter()
     try:
-        st = engine.launch(model_id, context_length=ctx, kv_quant=kv_q, reserve_gb=reserve_gb)
+        st = engine.launch(model_id, context_length=ctx, kv_quant=kv_quant, reserve_gb=reserve_gb)
         deadline = time.monotonic() + wait_timeout_s
         while st["lifecycle"] == "loading" and time.monotonic() < deadline:
             time.sleep(0.3)

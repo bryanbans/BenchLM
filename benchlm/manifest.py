@@ -8,6 +8,7 @@ from typing import Any
 from benchlm.hardware import HardwareProfile
 from benchlm.models import ModelSpec, load_catalog, load_manifest_raw
 from benchlm.planner import PLACEMENT_RANK, ExecutionPlan, plan_automatic
+from benchlm.runtime_profiles import DEFAULT_RUNTIME_PROFILE
 
 
 @dataclass
@@ -38,6 +39,7 @@ def recommend_for_hardware(
     kv_quant: str | None = None,
     *,
     models: list[ModelSpec] | None = None,
+    runtime_profile: str = DEFAULT_RUNTIME_PROFILE,
     reserve_gb: float = 0.0,
 ) -> Recommendation:
     """Resolve a single deterministic model + context recommendation shared by CLI and Desktop UI."""
@@ -48,7 +50,11 @@ def recommend_for_hardware(
     for spec in (load_catalog() if models is None else models):
         if wl not in spec.capabilities:
             continue
-        plan = plan_automatic(spec, hw, kv_quant=kv_quant, reserve_gb=reserve_gb)
+        if runtime_profile == DEFAULT_RUNTIME_PROFILE and spec.id == "qwen2.5-coder-7b-q3_k_m":
+            continue
+        plan = plan_automatic(
+            spec, hw, kv_quant=kv_quant, runtime_profile=runtime_profile, reserve_gb=reserve_gb,
+        )
         support_tier = spec.support.get(hw.gpu_backend, "experimental")
         installed = bool(spec.local_path and (not spec.mmproj_filename or spec.local_mmproj_path))
         download_gb = 0.0 if spec.local_path else spec.size_gb

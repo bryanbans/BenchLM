@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 
 from benchlm.hardware import HardwareProfile
 from benchlm.models import ModelSpec
+from benchlm.runtime_profiles import DEFAULT_RUNTIME_PROFILE, RUNTIME_PROFILES
 
 PLACEMENT_RANK = {
     "gpu_only": 4,
@@ -261,28 +262,48 @@ def plan_execution(
     )
 
 
+def plan_with_profile(
+    model: ModelSpec, hw: HardwareProfile, profile: str, **settings,
+) -> ExecutionPlan:
+    """Apply a preset, retaining FP16 on backends without supported quantized KV."""
+    precision = RUNTIME_PROFILES[profile]
+    plan = plan_execution(model, hw, kv_quant=precision, **settings)
+    if precision != "f16" and not plan.flash_attn:
+        plan = plan_execution(model, hw, kv_quant="f16", **settings)
+    return plan
+
+
 def plan_automatic(
     model: ModelSpec,
     hw: HardwareProfile,
     *,
     context_limit: int | None = None,
     kv_quant: str | None = None,
+    runtime_profile: str | None = None,
     reserve_gb: float = 0.0,
 ) -> ExecutionPlan:
     """Prefer GPU residency, then keep the largest practical context within that tier."""
     ceiling = max(1, min(context_limit or model.default_context, model.context_length))
     contexts = [ceiling] + [size for size in (16384, 8192, 4096, 2048) if size < ceiling]
     quantized_cache = hw.gpu_backend in ("cuda", "metal", "rocm")
-    precisions = (kv_quant,) if kv_quant else (("q8_0", "q4_0", "f16") if quantized_cache else ("f16",))
+    if runtime_profile or kv_quant:
+        precisions = (kv_quant or RUNTIME_PROFILES[runtime_profile],)
+    else:
+        precisions = ("q8_0", "q4_0", "f16") if quantized_cache else ("f16",)
     best = None
     best_rank = -1
     for context in contexts:
         for precision in precisions:
-            plan = plan_execution(model, hw, context_length=context, kv_quant=precision, reserve_gb=reserve_gb)
-            if kv_quant is None and precision != "f16" and not plan.flash_attn:
+            if runtime_profile and kv_quant is None:
+                plan = plan_with_profile(model, hw, runtime_profile, context_length=context, reserve_gb=reserve_gb)
+            else:
+                plan = plan_execution(model, hw, context_length=context, kv_quant=precision, reserve_gb=reserve_gb)
+            if runtime_profile is None and kv_quant is None and precision != "f16" and not plan.flash_attn:
                 continue
             rank = PLACEMENT_RANK[plan.tier_mode]
-            if rank == PLACEMENT_RANK["gpu_only"]:
+            if rank == PLACEMENT_RANK["gpu_only"] or (
+                runtime_profile == DEFAULT_RUNTIME_PROFILE and rank >= PLACEMENT_RANK["cpu_ram"]
+            ):
                 return plan
             if rank > best_rank:
                 best, best_rank = plan, rank

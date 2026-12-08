@@ -160,8 +160,8 @@ class TestManifestGGUFAndPlanner(unittest.TestCase):
         self.assertGreater(rec_code.total_disk_needed_gb, rec_code.download_gb)
 
     def test_automatic_recommendations_balance_weights_context_and_placement(self) -> None:
-        compact = recommend_for_hardware(_mock_hw(vram=6, ram_avail=24))
-        higher_precision = recommend_for_hardware(_mock_hw(vram=8, ram_avail=24))
+        compact = recommend_for_hardware(_mock_hw(vram=6, ram_avail=24), runtime_profile="max_speed")
+        higher_precision = recommend_for_hardware(_mock_hw(vram=8, ram_avail=24), runtime_profile="balanced")
         self.assertEqual(compact.model["quantization"], "Q3_K_M")
         self.assertEqual(higher_precision.model["quantization"], "Q5_K_M")
         self.assertEqual(compact.plan["tier_mode"], "gpu_only")
@@ -187,6 +187,28 @@ class TestManifestGGUFAndPlanner(unittest.TestCase):
         self.assertEqual(rec.download_gb, 0)
         cpu = plan_automatic(q5, _mock_hw(vram=0, ram_avail=24))
         self.assertEqual((cpu.tier_mode, cpu.kv_quant), ("cpu_ram", "f16"))
+
+    def test_quality_default_and_opt_in_cache_profiles(self) -> None:
+        model = get_model("qwen2.5-coder-7b")
+        assert model is not None
+        hw = _mock_hw(vram=8, ram_avail=24)
+        rec = recommend_for_hardware(hw)
+        self.assertEqual(rec.plan["kv_quant"], "f16")
+        self.assertNotEqual(rec.model["quantization"], "Q3_K_M")
+        quality = plan_automatic(model, hw, context_limit=16384, runtime_profile="quality")
+        self.assertEqual((quality.recommended_context, quality.kv_quant), (16384, "f16"))
+        self.assertEqual(plan_automatic(model, hw, runtime_profile="balanced").kv_quant, "q8_0")
+        self.assertEqual(plan_automatic(model, hw, runtime_profile="max_speed").kv_quant, "q4_0")
+        cpu = _mock_hw(vram=0, ram_avail=24)
+        self.assertEqual(plan_automatic(model, cpu, runtime_profile="max_speed").kv_quant, "f16")
+
+        with tempfile.TemporaryDirectory() as td:
+            eng = BenchEngine(hardware=hw, config=BenchConfig(models_dir=td, kv_quant="q4_0"))
+            status = eng.launch(model.id, automatic=True)
+            self.assertEqual(status["runtime_profile"], "quality")
+            self.assertEqual(status["active_plan"]["kv_quant"], "f16")
+            status = eng.launch(model.id, runtime_profile="max_speed")
+            self.assertEqual(status["active_plan"]["kv_quant"], "q4_0")
 
     def test_moe_tensor_offload_and_oom_detection(self) -> None:
         moe = get_model("qwen3-30b-a3b")
