@@ -7,6 +7,14 @@ from dataclasses import asdict, dataclass
 from benchlm.hardware import HardwareProfile
 from benchlm.models import ModelSpec
 
+PLACEMENT_RANK = {
+    "gpu_only": 4,
+    "hybrid_gpu_ram": 3,
+    "cpu_ram": 2,
+    "tiered_gpu_ram_ssd": 1,
+    "insufficient": 0,
+}
+
 _KV_FACTORS: dict[str, float] = {
     "f16": 1.0,
     "q8_0": 0.55,
@@ -63,7 +71,7 @@ def plan_execution(
 ) -> ExecutionPlan:
     """Compute an optimal GPU + RAM + SSD memory plan (with MoE tensor offloading when applicable)."""
     kv_q = kv_quant if kv_quant in _KV_FACTORS else "q8_0"
-    ctx = min(context_length or 8192, model.context_length)
+    ctx = max(1, min(context_length or 8192, model.context_length))
     if model.head_count and model.head_count_kv and model.embedding_length:
         head_dim = max(64, model.embedding_length // max(1, model.head_count))
         bytes_per_elem = 2.0 * _KV_FACTORS[kv_q]
@@ -74,7 +82,9 @@ def plan_execution(
     else:
         scale = max(0.5, model.size_gb / 10.0)
         kv_cache_gb = round((0.45 + (ctx / 8192.0) * 0.95 * scale) * _KV_FACTORS[kv_q], 2)
-    total_required = round(model.size_gb + kv_cache_gb, 2)
+    projector_gb = model.mmproj_size_gb or (model.scratch_gb if model.mmproj_filename else 0.0)
+    runtime_gb = kv_cache_gb + projector_gb
+    total_required = round(model.size_gb + runtime_gb, 2)
 
     # Use actually free VRAM (when reported by nvidia-smi) to prevent silent Windows WDDM PCIe thrashing
     if hw.gpus:
@@ -88,7 +98,7 @@ def plan_execution(
         free = free_vram if hw.gpus else hw.gpu_vram_gb
         effective_vram = min(effective_vram, free - reserve_gb - 0.8)
     usable_vram = max(0.0, effective_vram) if hw.gpu_vram_gb >= 2.0 else 0.0
-    usable_ram = max(1.0, hw.ram_available_gb - 1.5)
+    usable_ram = max(0.0, hw.ram_available_gb - 1.5)
     usable_ssd = max(0.0, hw.disk_free_gb - 5.0)
 
     moe_pattern: str | None = None
@@ -100,7 +110,7 @@ def plan_execution(
         expert_total = model.size_gb * 0.88
         expert_sizes = [expert_total / max(1, model.layers)] * model.layers
     shared_attn_gb = model.size_gb - expert_total
-    base_gpu_gb = shared_attn_gb + kv_cache_gb
+    base_gpu_gb = shared_attn_gb + runtime_gb
 
     # 1. Allocate hot tensors/layers to GPU VRAM first
     if usable_vram <= 0.0 or (gpu_layers_override is not None and gpu_layers_override <= 0):
@@ -128,16 +138,18 @@ def plan_execution(
         if gpu_layers_override is not None:
             gpu_layers = max(0, min(model.layers, gpu_layers_override))
         else:
-            layer_budget = max(0.0, usable_vram - kv_cache_gb)
+            layer_budget = max(0.0, usable_vram - runtime_gb)
             gpu_layers = min(model.layers, int(layer_budget / gb_per_layer))
         vram_alloc = round(
-            min(usable_vram, gpu_layers * gb_per_layer + (kv_cache_gb if gpu_layers > 0 else 0.0)),
+            min(usable_vram, gpu_layers * gb_per_layer + (runtime_gb if gpu_layers > 0 else 0.0)),
             2,
         )
 
     remaining_gb = round(max(0.0, total_required - vram_alloc), 2)
 
     # 2. Spill remaining tensors into system RAM
+    if hw.gpu_backend == "metal":
+        usable_ram = max(0.0, usable_ram - vram_alloc)
     ram_alloc = round(min(remaining_gb, usable_ram), 2)
     remaining_after_ram = round(max(0.0, remaining_gb - ram_alloc), 2)
 
@@ -218,6 +230,8 @@ def plan_execution(
         "--jinja",
         "--no-ui",
     ]
+    if gpu_layers == 0 and projector_gb:
+        llama_args.append("--no-mmproj-offload")
     if flash_attn:
         llama_args.extend(["-fa", "on"])
     if moe_pattern:
@@ -245,3 +259,32 @@ def plan_execution(
         notes=notes,
         llama_server_args=llama_args,
     )
+
+
+def plan_automatic(
+    model: ModelSpec,
+    hw: HardwareProfile,
+    *,
+    context_limit: int | None = None,
+    kv_quant: str | None = None,
+    reserve_gb: float = 0.0,
+) -> ExecutionPlan:
+    """Prefer GPU residency, then keep the largest practical context within that tier."""
+    ceiling = max(1, min(context_limit or model.default_context, model.context_length))
+    contexts = [ceiling] + [size for size in (16384, 8192, 4096, 2048) if size < ceiling]
+    quantized_cache = hw.gpu_backend in ("cuda", "metal", "rocm")
+    precisions = (kv_quant,) if kv_quant else (("q8_0", "q4_0", "f16") if quantized_cache else ("f16",))
+    best = None
+    best_rank = -1
+    for context in contexts:
+        for precision in precisions:
+            plan = plan_execution(model, hw, context_length=context, kv_quant=precision, reserve_gb=reserve_gb)
+            if kv_quant is None and precision != "f16" and not plan.flash_attn:
+                continue
+            rank = PLACEMENT_RANK[plan.tier_mode]
+            if rank == PLACEMENT_RANK["gpu_only"]:
+                return plan
+            if rank > best_rank:
+                best, best_rank = plan, rank
+    assert best is not None
+    return best

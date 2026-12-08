@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.1.0",
-  "updated_at": "2026-12-06",
+  "schema_version": "1.2.0",
+  "updated_at": "2026-12-07",
   "models": [
     {
       "id": "qwen2.5-coder-7b",
@@ -11,6 +11,9 @@
       "size_gb": 4.36,
       "scratch_gb": 1.0,
       "layers": 28,
+      "head_count": 28,
+      "head_count_kv": 4,
+      "embedding_length": 3584,
       "context_length": 32768,
       "default_context": 16384,
       "is_moe": false,
@@ -26,6 +29,64 @@
         "rocm": "packaged",
         "vulkan": "packaged",
         "cpu": "tested"
+      }
+    },
+    {
+      "id": "qwen2.5-coder-7b-q3_k_m",
+      "name": "Qwen 2.5 Coder 7B (Q3_K_M)",
+      "family": "Qwen",
+      "parameters": "7B",
+      "quantization": "Q3_K_M",
+      "size_gb": 3.55,
+      "scratch_gb": 1.0,
+      "layers": 28,
+      "head_count": 28,
+      "head_count_kv": 4,
+      "embedding_length": 3584,
+      "context_length": 32768,
+      "default_context": 16384,
+      "is_moe": false,
+      "capabilities": ["coding", "chat"],
+      "description": "Compact weights for GPUs with limited available VRAM.",
+      "hf_repo": "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF",
+      "default_filename": "qwen2.5-coder-7b-instruct-q3_k_m.gguf",
+      "sha256": "ff5c64615cf8a44651d208e9d8da1f753feefc21605e6c1ee67957aa77257c3c",
+      "mmproj_filename": null,
+      "support": {
+        "cuda": "packaged",
+        "metal": "packaged",
+        "rocm": "packaged",
+        "vulkan": "packaged",
+        "cpu": "packaged"
+      }
+    },
+    {
+      "id": "qwen2.5-coder-7b-q5_k_m",
+      "name": "Qwen 2.5 Coder 7B (Q5_K_M)",
+      "family": "Qwen",
+      "parameters": "7B",
+      "quantization": "Q5_K_M",
+      "size_gb": 5.08,
+      "scratch_gb": 1.0,
+      "layers": 28,
+      "head_count": 28,
+      "head_count_kv": 4,
+      "embedding_length": 3584,
+      "context_length": 32768,
+      "default_context": 16384,
+      "is_moe": false,
+      "capabilities": ["coding", "chat"],
+      "description": "Higher-precision weights when GPU memory allows.",
+      "hf_repo": "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF",
+      "default_filename": "qwen2.5-coder-7b-instruct-q5_k_m.gguf",
+      "sha256": "586844eac4d6d6321689f0192c8aa8e69cd8625974a5cc2d925b1a03366e4d16",
+      "mmproj_filename": null,
+      "support": {
+        "cuda": "packaged",
+        "metal": "packaged",
+        "rocm": "packaged",
+        "vulkan": "packaged",
+        "cpu": "packaged"
       }
     },
     {

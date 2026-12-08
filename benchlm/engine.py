@@ -11,7 +11,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -19,7 +19,7 @@ from benchlm.downloader import DownloadManager
 from benchlm.gguf import inspect_gguf, scan_local_ggufs
 from benchlm.hardware import HardwareProfile, detect_hardware, sample_nvidia_vram_gib
 from benchlm.models import ModelSpec, get_model, load_catalog, model_from_gguf
-from benchlm.planner import ExecutionPlan, plan_execution
+from benchlm.planner import ExecutionPlan, plan_automatic, plan_execution
 from benchlm.storage import BenchConfig, load_config
 from benchlm.telemetry import ApiActivity, current_request
 
@@ -114,6 +114,10 @@ class BenchEngine:
         seen_paths: set[str] = set()
 
         for m in load_catalog():
+            if m.mmproj_filename:
+                path = models_dir / m.mmproj_filename
+                if path.is_file():
+                    m = replace(m, local_mmproj_path=str(path), mmproj_size_gb=path.stat().st_size / 1024**3)
             local_hit = by_filename.get(m.default_filename.lower())
             if local_hit:
                 seen_paths.add(local_hit.path)
@@ -159,7 +163,7 @@ class BenchEngine:
     def status(self) -> dict[str, Any]:
         # Check if a live process exited unexpectedly
         proc = self.state.process
-        if proc is not None and proc.poll() is not None and self.state.lifecycle != "error":
+        if proc is not None and proc.poll() is not None and self.state.lifecycle == "ready":
             self.state.lifecycle = "error"
             self.state.last_error = f"llama-server exited with code {proc.returncode}"
             self._log(f"ERROR: {self.state.last_error}")
@@ -199,6 +203,7 @@ class BenchEngine:
         kv_quant: str | None = None,
         gpu_offload: bool = True,
         reserve_gb: float = 0,
+        automatic: bool = False,
         _gpu_layers_override: int | None = None,
         _force_full_moe_cpu: bool = False,
         _oom_retries: int = 0,
@@ -210,22 +215,6 @@ class BenchEngine:
         self.stop()
         self._stop_health.clear()
         self.refresh_hardware()
-
-        ctx = context_length or self.config.default_context
-        kv_q = kv_quant or self.config.kv_quant
-        effective_hw = self.hardware
-        if not gpu_offload:
-            from dataclasses import replace
-            effective_hw = replace(self.hardware, gpu_vram_gb=0.0, gpu_backend="cpu")
-        plan = plan_execution(
-            model,
-            effective_hw,
-            context_length=ctx,
-            kv_quant=kv_q,
-            gpu_layers_override=_gpu_layers_override,
-            force_full_moe_cpu=_force_full_moe_cpu,
-            reserve_gb=reserve_gb,
-        )
 
         resolved_gguf: Path | None = None
         if gguf_path:
@@ -247,41 +236,30 @@ class BenchEngine:
             if cand_mm.is_file():
                 resolved_mmproj = cand_mm
 
+        if resolved_mmproj:
+            model = replace(model, mmproj_size_gb=resolved_mmproj.stat().st_size / 1024**3)
+
+        effective_hw = self.hardware if gpu_offload else replace(self.hardware, gpu_vram_gb=0.0, gpu_backend="cpu")
+        if automatic:
+            plan = plan_automatic(model, effective_hw, context_limit=context_length, kv_quant=kv_quant, reserve_gb=reserve_gb)
+        else:
+            plan = plan_execution(
+                model,
+                effective_hw,
+                context_length=context_length or self.config.default_context,
+                kv_quant=kv_quant or self.config.kv_quant,
+                gpu_layers_override=_gpu_layers_override,
+                force_full_moe_cpu=_force_full_moe_cpu,
+                reserve_gb=reserve_gb,
+            )
+
         llama_bin = self.hardware.llama_server_path
 
         if llama_bin and resolved_gguf and resolved_gguf.is_file():
-            ngl_arg = "999" if plan.gpu_layers >= plan.total_layers else str(plan.gpu_layers)
-            cmd = [
-                llama_bin,
-                "-m",
-                str(resolved_gguf),
-                "--alias",
-                model.id,
-                "--host",
-                "127.0.0.1",
-                "--port",
-                str(self.upstream_port),
-                "-c",
-                str(plan.recommended_context),
-                "-np",
-                "1",
-                "--cache-reuse",
-                "256",
-                "-ngl",
-                ngl_arg,
-                "-t",
-                str(max(1, self.hardware.cpu_cores // 2)),
-                "--cache-type-k",
-                plan.kv_quant,
-                "--cache-type-v",
-                plan.kv_quant,
-                "--jinja",
-                "--no-ui",
-            ]
-            if plan.flash_attn:
-                cmd.extend(["-fa", "on"])
-            if plan.moe_offload_pattern:
-                cmd.extend(["-ot", plan.moe_offload_pattern])
+            # Reuse the planner's placement flags so previews and launches agree.
+            cmd = [llama_bin, *plan.llama_server_args[1:]]
+            cmd[cmd.index("-m") + 1] = str(resolved_gguf)
+            cmd[cmd.index("--port") + 1] = str(self.upstream_port)
             if resolved_mmproj:
                 cmd.extend(["--mmproj", str(resolved_mmproj)])
 
@@ -322,17 +300,21 @@ class BenchEngine:
                 process=proc,
                 started_at=time.time(),
             )
+            oom = threading.Event()
             launch_ctx = {
                 "model_id": model.id,
                 "gguf_path": str(resolved_gguf),
                 "mmproj_path": str(resolved_mmproj) if resolved_mmproj else None,
-                "context_length": ctx,
-                "kv_quant": kv_q,
+                "context_length": plan.recommended_context,
+                "kv_quant": plan.kv_quant,
+                "automatic": automatic,
+                "requested_kv_quant": kv_quant,
                 "gpu_offload": gpu_offload,
                 "oom_retries": _oom_retries,
+                "oom": oom,
                 "reserve_gb": reserve_gb,
             }
-            threading.Thread(target=self._drain_proc_logs, args=(proc,), daemon=True).start()
+            threading.Thread(target=self._drain_proc_logs, args=(proc, oom), daemon=True).start()
             threading.Thread(target=self._poll_readiness, args=(proc, upstream, launch_ctx), daemon=True).start()
         else:
             reason = "no llama-server binary found (run `benchlm setup`)" if not llama_bin else "no local .gguf weights found (run `benchlm pull`)"
@@ -352,24 +334,42 @@ class BenchEngine:
 
         return self.status()
 
-    def _drain_proc_logs(self, proc: subprocess.Popen) -> None:
+    def _drain_proc_logs(self, proc: subprocess.Popen, oom: threading.Event) -> None:
         if not proc.stdout:
             return
         for line in proc.stdout:
             clean = line.strip()
             if clean:
+                if is_oom_log([clean]):
+                    oom.set()
                 self._log(f"[llama-server] {clean}")
 
     def _poll_readiness(self, proc: subprocess.Popen, upstream: str, launch_ctx: dict[str, Any]) -> None:
         """Poll llama-server /health until ready, automatically stepping down GPU layers on OOM."""
         deadline = time.monotonic() + 180.0
-        while not self._stop_health.is_set() and time.monotonic() < deadline:
+        while self.state.process is proc and not self._stop_health.is_set() and time.monotonic() < deadline:
             if proc.poll() is not None:
                 time.sleep(0.15)  # allow final stderr lines to drain
+                if self.state.process is not proc or self._stop_health.is_set():
+                    return
                 retries = int(launch_ctx.get("oom_retries", 0))
                 plan = self.state.active_plan
                 model = self.state.active_model
-                if is_oom_log(self.logs()) and retries < 2 and plan and model and plan.gpu_layers > 0:
+                if launch_ctx["oom"].is_set() and retries < 2 and plan and model and plan.gpu_layers > 0:
+                    if launch_ctx["automatic"] and plan.tier_mode == "gpu_only" and plan.recommended_context > 4096:
+                        smaller = max(4096, min(8192, plan.recommended_context // 2))
+                        self._log(f"Detected VRAM OOM; retrying automatic placement with {smaller} context tokens.")
+                        self.launch(
+                            model_id=launch_ctx["model_id"],
+                            gguf_path=launch_ctx["gguf_path"],
+                            mmproj_path=launch_ctx["mmproj_path"],
+                            context_length=smaller,
+                            kv_quant=launch_ctx["requested_kv_quant"],
+                            reserve_gb=launch_ctx["reserve_gb"],
+                            automatic=True,
+                            _oom_retries=retries + 1,
+                        )
+                        return
                     if model.is_moe and plan.moe_offload_pattern != r"\.ffn_.*_exps\.=CPU":
                         self._log("Detected VRAM OOM on MoE model; retrying with all routed experts on CPU RAM (-ot).")
                         self.launch(
@@ -394,7 +394,7 @@ class BenchEngine:
                         gguf_path=launch_ctx["gguf_path"],
                         mmproj_path=launch_ctx["mmproj_path"],
                         context_length=launch_ctx["context_length"],
-                        kv_quant=launch_ctx["kv_quant"],
+                        kv_quant="f16" if launch_ctx["automatic"] and next_ngl == 0 else launch_ctx["kv_quant"],
                         reserve_gb=launch_ctx["reserve_gb"],
                         gpu_offload=next_ngl > 0,
                         _gpu_layers_override=next_ngl,
@@ -408,7 +408,7 @@ class BenchEngine:
                 return
             try:
                 with urllib.request.urlopen(f"{upstream}/health", timeout=2.0) as resp:
-                    if resp.status == 200:
+                    if resp.status == 200 and self.state.process is proc:
                         self.state.lifecycle = "ready"
                         self._log("llama-server is ready to serve requests.")
                         return
@@ -416,7 +416,7 @@ class BenchEngine:
                 pass
             time.sleep(0.5)
 
-        if not self._stop_health.is_set() and self.state.lifecycle == "loading":
+        if self.state.process is proc and not self._stop_health.is_set() and self.state.lifecycle == "loading":
             self.state.lifecycle = "error"
             self.state.last_error = "Timed out waiting for llama-server /health."
             self._log(f"ERROR: {self.state.last_error}")
@@ -426,7 +426,7 @@ class BenchEngine:
             return
         catalog = load_catalog()
         target = requested_model if (requested_model and get_model(requested_model)) else catalog[0].id
-        self.launch(target)
+        self.launch(target, automatic=True)
 
     def _extract_tool_calls_from_text(
         self, content: str, tools: list[dict[str, Any]] | None

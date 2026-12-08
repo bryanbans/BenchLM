@@ -49,6 +49,8 @@ class ModelSpec:
     routed_expert_bytes: tuple[int, ...] = ()
     attention_key_length: int | None = None
     attention_value_length: int | None = None
+    mmproj_size_gb: float | None = None
+    local_mmproj_path: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -84,6 +86,12 @@ def load_catalog() -> tuple[ModelSpec, ...]:
                 scratch_gb=float(entry.get("scratch_gb", 1.5)),
                 default_context=int(entry.get("default_context", 8192)),
                 is_moe=bool(entry.get("is_moe", False)),
+                head_count=entry.get("head_count"),
+                head_count_kv=entry.get("head_count_kv"),
+                embedding_length=entry.get("embedding_length"),
+                attention_key_length=entry.get("attention_key_length"),
+                attention_value_length=entry.get("attention_value_length"),
+                mmproj_size_gb=entry.get("mmproj_size_gb"),
                 sha256=entry.get("sha256"),
                 mmproj_sha256=entry.get("mmproj_sha256"),
                 support=dict(entry.get("support") or {}),

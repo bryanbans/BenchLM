@@ -771,6 +771,8 @@
     }
     .setup-card > div {flex: 1 1 230px; min-width: 0}
     .setup-card h2 {font-size: 14px; margin: 0}
+    .setup-dialog .setup-card h2 {font-size:16px;margin:0}
+    .setup-card .setup-config {color:var(--text);font-weight:600;margin-top:8px}
     .setup-card p {font-size: 12.5px; color: var(--muted); margin: 4px 0 0; line-height: 1.45}
     
     .advanced-nav summary {font-size: 12px; color: var(--text-secondary); cursor: pointer; padding: 9px 10px}
@@ -1643,6 +1645,7 @@
               <div class="tune-row">
                 <label class="tune-label" for="ctxSelect">Context Window</label>
                 <select id="ctxSelect" onchange="onTuningChanged()">
+                  <option value="2048">2K tokens</option>
                   <option value="4096">4K tokens</option>
                   <option value="8192" selected>8K (Standard)</option>
                   <option value="16384">16K (Long)</option>
@@ -1774,7 +1777,11 @@
             <p class="welcome-sub">Chat, write &amp; preview code, and work with images, PDFs, and Office files right on this computer. Smart, secure, safe.</p>
 
             <section id="localSetup" class="setup-card" aria-labelledby="setupTitle">
-              <div role="status"><h2 id="setupTitle">Checking local setup…</h2><p id="setupDetail"></p></div>
+              <div role="status">
+                <h2 id="setupTitle">Checking local setup…</h2>
+                <p id="setupDetail"></p>
+                <p id="setupConfig" class="setup-config" hidden></p>
+              </div>
               <button class="btn primary hidden" id="setupNext" type="button"></button>
             </section>
 
@@ -2312,6 +2319,8 @@
     let savedProfilesByModel = {};
     let recommendedId = null;
     let chatRecommendation = null;
+    let autoTuningModel = null;
+    let wizardModelId = null;
     let setupInProgress = false;
     let launchInProgress = false;
     let requestedDownload = null;
@@ -2431,7 +2440,7 @@
         fetch('/api/hardware?refresh=1').then(r => r.json()),
         fetch('/api/status').then(r => r.json()),
         fetch('/api/config').then(r => r.json()),
-        fetch('/api/recommend?workload=chat').then(r => r.json()),
+        fetch(`/api/recommend?workload=chat&reserve_gb=${reserveValue()}`).then(r => r.json()).catch(() => null),
         fetch('/api/profiles').then(r => r.json()),
       ]);
       applyWorkspaceMode(cfg.workspace_mode);
@@ -2730,29 +2739,42 @@
       }
     }
 
-    async function selectAndLaunchModel(mid, demo = false) {
+    async function refreshSetupRecommendation() {
+      try {
+        chatRecommendation = await localRequest(`/api/recommend?workload=chat&reserve_gb=${reserveValue()}`);
+        recommendedId = chatRecommendation.model?.id || null;
+      } catch {
+        chatRecommendation = null;
+        recommendedId = null;
+      }
+      renderLocalSetup();
+    }
+
+    async function selectAndLaunchModel(mid, demo = false, automatic) {
       if (activeAbort || preparingSources || launchInProgress) return;
       demoModelId = demo ? mid : null;
       selectedModelId = mid;
       renderModelSelectors();
       renderTuningBar();
-      await launchSelected();
+      await launchSelected(automatic);
       switchView('chat');
     }
 
-    async function launchSelected() {
+    async function launchSelected(automatic = document.documentElement.dataset.workspace !== 'advanced') {
       if (launchInProgress || activeAbort || preparingSources) return;
       launchInProgress = true;
+      autoTuningModel = automatic ? selectedModelId : null;
       byId('statusBanner').classList.add('hidden');
       renderLocalSetup();
       try {
         const status = await localRequest('/api/launch', {
           model_id: selectedModelId,
-          gguf_path: byId('ggufInput').value.trim() || null,
-          context_length: Number(byId('ctxSelect').value),
-          kv_quant: byId('kvSelect').value,
+          gguf_path: automatic ? null : byId('ggufInput').value.trim() || null,
+          context_length: automatic ? null : Number(byId('ctxSelect').value),
+          kv_quant: automatic ? null : byId('kvSelect').value,
           reserve_gb: reserveValue(),
-          gpu_offload: byId('gpuToggle').checked,
+          gpu_offload: automatic || byId('gpuToggle').checked,
+          automatic,
         });
         updateStatusUI(status);
         loadIntegrations();
@@ -2761,7 +2783,7 @@
       } catch (error) {
         demoModelId = null;
         switchView('chat');
-        showActionBanner('Could not start the model. ' + error.message, 'Retry model', launchSelected);
+        showActionBanner('Could not start the model. ' + error.message, 'Retry model', () => launchSelected(automatic));
       } finally {
         launchInProgress = false;
         renderLocalSetup();
@@ -2793,6 +2815,21 @@
       const newError = st.lifecycle === 'error' &&
         (latestStatus?.lifecycle !== 'error' || latestStatus.last_error !== st.last_error);
       latestStatus = st;
+      if (autoTuningModel && autoTuningModel === st.active_model?.id && st.active_plan) {
+        const context = String(st.active_plan.recommended_context);
+        const contextSelect = byId('ctxSelect');
+        if (![...contextSelect.options].some(option => option.value === context)) {
+          contextSelect.add(new Option(`${Number(context).toLocaleString()} tokens`, context));
+        }
+        contextSelect.value = context;
+        byId('kvSelect').value = st.active_plan.kv_quant;
+        byId('gpuToggle').checked = st.active_plan.gpu_layers > 0;
+        renderTuningBar();
+        if (st.lifecycle !== 'loading') {
+          autoTuningModel = null;
+          onTuningChanged().catch(() => {});
+        }
+      }
       const dot = document.getElementById('sidebarLiveDot');
       const hdrDot = document.getElementById('headerStatusDot');
       const sName = document.getElementById('sidebarModelName');
@@ -2813,7 +2850,7 @@
         if (newError) showActionBanner(
           `Couldn't start the model. ${st.last_error || 'Check Monitor & Logs.'}`,
           'Retry Start',
-          () => launchSelected(),
+          () => launchSelected(Boolean(wizardModelId && wizardModelId === selectedModelId) || undefined),
           false
         );
       } else if (launchInProgress || st.lifecycle === 'loading') {
@@ -2843,10 +2880,19 @@
       const st = latestStatus;
       if (!st) return;
       const job = setupDownloadJob;
-      const installed = allModels.find(row => row.model.id === selectedModelId && row.model.local_path)
-        || allModels.find(row => row.model.local_path);
       const rec = chatRecommendation;
+      const inWizard = byId('setupWizard').open && wizardPage === 2;
       let title, detail, label, action;
+      const ready = st.backend_mode === 'llama-server' && st.lifecycle === 'ready';
+      const setupModel = ready ? st.active_model : rec?.can_start ? rec.model : null;
+      const setupPlan = ready ? st.active_plan : rec?.can_start ? rec.plan : null;
+      const placement = {gpu_only: 'GPU', hybrid_gpu_ram: 'GPU + system RAM', cpu_ram: 'CPU + system RAM'};
+      const configText = setupModel && setupPlan ? [
+        setupModel.quantization + ' weights',
+        Number(setupPlan.recommended_context).toLocaleString() + '-token context',
+        setupPlan.kv_quant.toUpperCase() + ' cache',
+        placement[setupPlan.tier_mode] || setupPlan.fit_label,
+      ].join(' · ') : '';
 
       if (setupInProgress) {
         title = 'Setting up the local engine…';
@@ -2854,47 +2900,54 @@
       } else if (launchInProgress || st.lifecycle === 'loading') {
         title = 'Starting the model…';
         detail = 'You can write a message while it starts.';
-      } else if (st.backend_mode === 'llama-server' && st.lifecycle === 'ready') {
+      } else if (ready) {
         title = 'Ready for local chat';
         detail = st.active_model?.name + ' is running on this computer.';
+        label = inWizard ? 'Continue' : null;
+        action = inWizard ? () => showWizardPage(3) : null;
       } else if (!hwInfo?.llama_server_path) {
         title = 'Set up local AI';
-        detail = 'Install the local engine once, then choose a model. Setup requires internet access.';
+        detail = rec?.can_start
+          ? 'After installing the engine, start with ' + rec.model.name + '.'
+          : 'Install the local engine once to run models on this computer.';
         label = 'Set up local engine';
         action = setupEngine;
-      } else if (installed) {
-        title = st.lifecycle === 'error' ? 'The model could not start' : 'Start a local model';
-        detail = installed.model.name + ' is already downloaded.';
-        label = st.lifecycle === 'error' ? 'Retry model' : 'Start model';
-        action = () => selectAndLaunchModel(installed.model.id);
       } else if (job && ['queued', 'downloading', 'verifying'].includes(job.status)) {
         title = 'Downloading your model…';
-        detail = 'Follow the download in the sidebar. When it finishes, start the model here.';
+        detail = 'You can start the model here once the download is verified.';
       } else if (job && ['paused', 'error'].includes(job.status)) {
         title = 'Model download stopped';
         detail = 'Resume the download to continue setup.';
         label = 'Resume download';
         action = () => resumeDownload(job.model_id);
-      } else if (rec?.model && rec.plan?.tier_mode !== 'insufficient' &&
-                 rec.total_disk_needed_gb <= hwInfo.disk_free_gb && rec.support_tier !== 'experimental') {
-        title = 'Download a model for chat';
-        detail = rec.model.name + ' · ' + rec.download_gb + ' GB download. Recommended for this computer.';
-        label = 'Download model';
-        action = () => pullModelById(rec.model.id);
+      } else if (rec?.can_start) {
+        title = 'Recommended for this computer';
+        detail = rec.model.name + (rec.installed ? ' · Already downloaded' : ` · ${rec.download_gb} GB download`);
+        label = rec.installed ? 'Start model' : 'Download model';
+        action = rec.installed ? () => {
+          if (inWizard) wizardModelId = rec.model.id;
+          return selectAndLaunchModel(rec.model.id, false, true);
+        } : () => pullModelById(rec.model.id);
       } else {
         title = 'Choose a model';
-        detail = 'Check model size, available storage, and hardware compatibility before downloading.';
+        detail = rec
+          ? 'BenchLM could not find a supported model that fits the available memory and storage. Browse models to see other options.'
+          : 'BenchLM could not check your hardware. Try the setup check again or browse models.';
         label = 'Browse models';
         action = () => { if (byId('setupWizard').open) byId('setupWizard').close(); switchView('models'); };
       }
 
+      const tuning = byId('setupConfig');
+      if (tuning.textContent !== (configText || '')) tuning.textContent = configText || '';
+      tuning.hidden = !configText;
       const button = byId('setupNext');
       if (byId('setupTitle').textContent !== title) byId('setupTitle').textContent = title;
       if (byId('setupDetail').textContent !== detail) byId('setupDetail').textContent = detail;
       if (button.textContent !== (label || '')) button.textContent = label || '';
       button.classList.toggle('hidden', !action);
       button.onclick = action || null;
-      if (byId('setupWizard').open && wizardPage === 2 && st.backend_mode === 'llama-server' && st.lifecycle === 'ready') showWizardPage(3);
+      if (inWizard && wizardModelId && wizardModelId === st.active_model?.id &&
+          st.backend_mode === 'llama-server' && st.lifecycle === 'ready') showWizardPage(3);
     }
 
     async function setupEngine() {
@@ -2909,6 +2962,7 @@
         await localRequest('/api/setup', {backend: 'auto', dry_run: false});
         hwInfo = await localRequest('/api/hardware');
         renderHardware(hwInfo, await localRequest('/api/config'));
+        await refreshSetupRecommendation();
       } catch (error) {
         switchView('chat');
         showActionBanner('Could not set up the local engine. ' + error.message, 'Retry setup', setupEngine);
@@ -2997,7 +3051,7 @@
       for (const j of jobs) {
         if (j.status === 'completed' && !_knownCompletedJobs.has(j.model_id)) {
           _knownCompletedJobs.add(j.model_id);
-          await onTuningChanged();
+          await Promise.all([onTuningChanged(), refreshSetupRecommendation()]);
           pollLiveHardware();
         } else if (j.status !== 'completed') {
           _knownCompletedJobs.delete(j.model_id);
@@ -4317,7 +4371,7 @@
 
     async function finishWizard(starter) {
       try {
-        await localRequest('/api/settings/finish-setup', {});
+        await localRequest('/api/settings/finish-setup', {model_id: wizardModelId});
         wizard.close();
         switchView('chat');
         if (starter) starter.click();
@@ -4335,7 +4389,7 @@
       ][page - 1];
       byId('wizardIntro').textContent = [
         'Smart, secure, safe. Run top open models directly on your own hardware—with zero accounts or subscriptions.',
-        'Follow the next step below. Setup needs internet once to download your engine and model; after that, you can work completely offline.',
+        'BenchLM recommends a model and settings for this computer. Once the engine and model are installed, you can work offline.',
         'Pick a starter workflow below or drop in images, code, PDFs, Word (.docx), or Excel (.xlsx) files.'
       ][page - 1];
       byId('wizardSetup').hidden = page !== 2;
@@ -4346,6 +4400,7 @@
       next.onclick = page === 1 ? () => {
         showWizardPage(2);
         renderLocalSetup();
+        refreshSetupRecommendation();
       } : () => finishWizard();
       if (page === 2) byId('setupNext').focus();
       if (page === 3) byId('wizardExamples').querySelector('button').focus();
@@ -4363,6 +4418,7 @@
         examples.append(choice);
       }
       byId('wizardError').textContent = '';
+      wizardModelId = null;
       showWizardPage(1);
       wizard.showModal();
       byId('wizardContinue').focus();

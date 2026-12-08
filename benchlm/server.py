@@ -347,8 +347,16 @@ def _create_handler(
 
             if path == "/api/recommend":
                 wl = query.get("workload", ["coding"])[0]
-                kv_q = query.get("kv_quant", [engine.config.kv_quant])[0]
-                self._send_json(recommend_for_hardware(engine.hardware, workload=wl, kv_quant=kv_q).to_dict())
+                kv_q = query.get("kv_quant", [None])[0]
+                hw = engine.refresh_hardware()
+                try:
+                    rec = recommend_for_hardware(
+                        hw, workload=wl, kv_quant=kv_q, models=engine.all_models(),
+                        reserve_gb=float(query.get("reserve_gb", ["0"])[0]),
+                    )
+                    self._send_json(rec.to_dict())
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 
             if path in ("/api/activity", "/api/activity/summary"):
@@ -804,6 +812,7 @@ def _create_handler(
                         kv_quant=payload.get("kv_quant"),
                         reserve_gb=float(payload.get("reserve_gb", 0)),
                         gpu_offload=bool(payload.get("gpu_offload", True)),
+                        automatic=payload.get("automatic") is True,
                     )
                     self._send_json(status)
                 except ValueError as exc:
@@ -1249,7 +1258,12 @@ def _create_handler(
                         return
                     updated = replace(config, workspace_mode=mode)
                 else:
-                    updated = replace(config, setup_complete=True)
+                    active = engine.state.active_model
+                    chosen = payload.get("model_id")
+                    if active and active.id == chosen and engine.state.lifecycle == "ready" and engine.state.backend_mode == "llama-server":
+                        updated = replace(config, setup_complete=True, default_model=active.id)
+                    else:
+                        updated = replace(config, setup_complete=True)
                 try:
                     save_config(updated)
                 except OSError:
@@ -1331,6 +1345,7 @@ def serve_benchlm(
         mmproj_path=mmproj_path,
         context_length=context_length,
         kv_quant=kv_quant, reserve_gb=reserve_gb,
+        automatic=context_length is None and kv_quant is None,
     )
 
     ui_url = f"http://{host}:{port}"

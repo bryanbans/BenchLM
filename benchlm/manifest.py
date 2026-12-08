@@ -7,21 +7,7 @@ from typing import Any
 
 from benchlm.hardware import HardwareProfile
 from benchlm.models import ModelSpec, load_catalog, load_manifest_raw
-from benchlm.planner import ExecutionPlan, plan_execution
-
-_TIER_RANK = {
-    "gpu_only": 4,
-    "hybrid_gpu_ram": 3,
-    "cpu_ram": 2,
-    "tiered_gpu_ram_ssd": 1,
-    "insufficient": 0,
-}
-
-_SUPPORT_RANK = {
-    "tested": 3,
-    "packaged": 2,
-    "experimental": 1,
-}
+from benchlm.planner import PLACEMENT_RANK, ExecutionPlan, plan_automatic
 
 
 @dataclass
@@ -35,6 +21,8 @@ class Recommendation:
     scratch_gb: float
     total_disk_needed_gb: float
     rationale: str
+    installed: bool
+    can_start: bool
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -47,30 +35,47 @@ def load_manifest() -> dict[str, Any]:
 def recommend_for_hardware(
     hw: HardwareProfile,
     workload: str = "coding",
-    kv_quant: str = "q8_0",
+    kv_quant: str | None = None,
+    *,
+    models: list[ModelSpec] | None = None,
+    reserve_gb: float = 0.0,
 ) -> Recommendation:
     """Resolve a single deterministic model + context recommendation shared by CLI and Desktop UI."""
     raw = load_manifest_raw()
     wl = workload.lower() if workload.lower() in ("chat", "coding", "vision") else "coding"
 
-    candidates: list[tuple[tuple[int, int, float], ModelSpec, ExecutionPlan, str]] = []
-    for spec in load_catalog():
+    candidates: list[tuple[tuple, ModelSpec, ExecutionPlan, str, bool, bool, float, float]] = []
+    for spec in (load_catalog() if models is None else models):
         if wl not in spec.capabilities:
             continue
-        plan = plan_execution(spec, hw, context_length=spec.default_context, kv_quant=kv_quant)
+        plan = plan_automatic(spec, hw, kv_quant=kv_quant, reserve_gb=reserve_gb)
         support_tier = spec.support.get(hw.gpu_backend, "experimental")
-        tier_score = _TIER_RANK.get(plan.tier_mode, 0)
-        supp_score = _SUPPORT_RANK.get(support_tier, 0)
-        score = (tier_score, supp_score, spec.size_gb if tier_score >= 3 else -spec.size_gb)
-        candidates.append((score, spec, plan, support_tier))
+        installed = bool(spec.local_path and (not spec.mmproj_filename or spec.local_mmproj_path))
+        download_gb = 0.0 if spec.local_path else spec.size_gb
+        if spec.mmproj_filename and not spec.local_mmproj_path:
+            download_gb += spec.mmproj_size_gb or spec.scratch_gb
+        download_gb = round(download_gb, 2)
+        # Match the downloader preflight while giving installed files credit.
+        total_disk = 0.0 if installed else round(max(
+            download_gb, (0.0 if spec.local_path else spec.size_gb) + spec.scratch_gb
+        ), 2)
+        rank = PLACEMENT_RANK[plan.tier_mode]
+        can_start = rank >= PLACEMENT_RANK["cpu_ram"] and total_disk <= hw.disk_free_gb
+        supported = installed or support_tier != "experimental"
+        can_start = can_start and supported
+        score = (
+            can_start, rank, supported,
+            rank == PLACEMENT_RANK["hybrid_gpu_ram"] and spec.is_moe and plan.vram_allocated_gb >= 4,
+            installed, spec.size_gb if rank == PLACEMENT_RANK["gpu_only"] else -spec.size_gb,
+        )
+        candidates.append((score, spec, plan, support_tier, installed, can_start, download_gb, total_disk))
 
     if not candidates:
         raise ValueError(f"No manifest models match workload '{wl}'")
 
-    candidates.sort(key=lambda item: item[0], reverse=True)
-    _, best_spec, best_plan, support_tier = candidates[0]
-
-    total_disk = round(best_spec.size_gb + best_spec.scratch_gb, 2)
+    _, best_spec, best_plan, support_tier, installed, can_start, download_gb, total_disk = max(
+        candidates, key=lambda item: item[0]
+    )
     rationale = (
         f"Selected {best_spec.name} for {wl} on {hw.gpu_name} ({hw.gpu_vram_gb:.1f} GB VRAM, "
         f"{hw.ram_available_gb:.1f} GB free RAM): {best_plan.fit_label} at {best_plan.recommended_context} "
@@ -83,8 +88,10 @@ def recommend_for_hardware(
         model=best_spec.to_dict(),
         plan=best_plan.to_dict(),
         support_tier=support_tier,
-        download_gb=best_spec.size_gb,
-        scratch_gb=best_spec.scratch_gb,
+        download_gb=download_gb,
+        scratch_gb=round(total_disk - download_gb, 2),
         total_disk_needed_gb=total_disk,
         rationale=rationale,
+        installed=installed,
+        can_start=can_start,
     )

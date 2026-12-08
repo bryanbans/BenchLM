@@ -275,19 +275,23 @@ def _cmd_chat(args: argparse.Namespace) -> int:
 def _cmd_recommend(args: argparse.Namespace) -> int:
     cfg = load_config()
     hw = detect_hardware(cfg.models_dir)
-    rec = recommend_for_hardware(hw, workload=args.workload, kv_quant=args.kv_quant)
+    eng = BenchEngine(hardware=hw, config=cfg)
+    rec = recommend_for_hardware(hw, workload=args.workload, kv_quant=args.kv_quant, models=eng.all_models())
     if args.json:
         print(json.dumps(rec.to_dict(), indent=2))
         return 0
     print(f"BenchLM First-Run Recommendation ({rec.workload} • manifest v{rec.schema_version})")
     print("=" * 64)
     print(f"Model:          {rec.model['name']} ({rec.model['id']})")
+    print(f"Weights:        {rec.model['quantization']}")
     print(f"Support Tier:   {rec.support_tier} ({hw.gpu_backend})")
     print(f"Fit Mode:       {rec.plan['fit_label']} ({rec.plan['estimated_speed']})")
     print(f"Context / KV:   {rec.plan['recommended_context']} tokens / {rec.plan['kv_quant']}")
     print(f"Memory Split:   GPU {rec.plan['vram_allocated_gb']} GB | RAM {rec.plan['ram_allocated_gb']} GB | SSD {rec.plan['ssd_mmap_gb']} GB")
     print(f"Disk Needed:    {rec.total_disk_needed_gb} GB ({rec.download_gb} GB download + {rec.scratch_gb} GB scratch)")
     print(f"Why:            {rec.rationale}")
+    if not rec.can_start:
+        print("No supported model fits the available memory and storage.")
     return 0
 
 
@@ -763,7 +767,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_rec = sub.add_parser("recommend", help="Get one authoritative model + context recommendation for this machine")
     p_rec.add_argument("--workload", choices=["coding", "chat", "vision"], default="coding")
-    p_rec.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="q8_0")
+    p_rec.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], help="Override automatic cache precision")
     p_rec.add_argument("--json", action="store_true", help="Output JSON")
     p_rec.set_defaults(func=_cmd_recommend)
 

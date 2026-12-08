@@ -46,7 +46,7 @@ def main() -> int:
     catalog = load_catalog()
     initial_model = engine.config.default_model or catalog[0].id
     threading.Thread(
-        target=lambda: engine.launch(initial_model),
+        target=lambda: engine.launch(initial_model, automatic=True),
         daemon=True,
     ).start()
 

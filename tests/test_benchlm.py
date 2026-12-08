@@ -24,7 +24,7 @@ from benchlm.gguf import GGUF_MAGIC, inspect_gguf
 from benchlm.hardware import GPUDevice, HardwareProfile
 from benchlm.manifest import load_manifest, recommend_for_hardware
 from benchlm.models import get_model, load_catalog, model_from_gguf
-from benchlm.planner import plan_execution
+from benchlm.planner import plan_automatic, plan_execution
 from benchlm.profiles import LaunchProfile, save_profile
 from benchlm.server import create_server
 from benchlm.setup_engine import select_release_asset
@@ -158,6 +158,35 @@ class TestManifestGGUFAndPlanner(unittest.TestCase):
         self.assertIn("coding", rec_code.model["capabilities"])
         self.assertIn("vision", rec_vis.model["capabilities"])
         self.assertGreater(rec_code.total_disk_needed_gb, rec_code.download_gb)
+
+    def test_automatic_recommendations_balance_weights_context_and_placement(self) -> None:
+        compact = recommend_for_hardware(_mock_hw(vram=6, ram_avail=24))
+        higher_precision = recommend_for_hardware(_mock_hw(vram=8, ram_avail=24))
+        self.assertEqual(compact.model["quantization"], "Q3_K_M")
+        self.assertEqual(higher_precision.model["quantization"], "Q5_K_M")
+        self.assertEqual(compact.plan["tier_mode"], "gpu_only")
+
+        q5 = get_model("qwen2.5-coder-7b-q5_k_m")
+        moe = get_model("qwen3-30b-a3b")
+        assert q5 is not None and moe is not None
+        hw = _mock_hw(vram=7, ram_avail=24)
+        self.assertEqual(plan_execution(q5, hw, context_length=16384).tier_mode, "hybrid_gpu_ram")
+        optimized = plan_automatic(q5, hw)
+        self.assertEqual(optimized.tier_mode, "gpu_only")
+        self.assertEqual(optimized.recommended_context, 8192)
+        self.assertNotIn("-ot", optimized.llama_server_args)
+        hybrid = plan_automatic(moe, _mock_hw(vram=8, ram_avail=24))
+        self.assertEqual(hybrid.tier_mode, "hybrid_gpu_ram")
+        self.assertIn("-ot", hybrid.llama_server_args)
+
+        no_disk = recommend_for_hardware(_mock_hw(vram=8, ram_avail=24, disk_free=2))
+        self.assertFalse(no_disk.can_start)
+        installed = replace(q5, local_path="installed.gguf")
+        rec = recommend_for_hardware(_mock_hw(vram=8, ram_avail=24, disk_free=2), models=[installed])
+        self.assertTrue(rec.can_start)
+        self.assertEqual(rec.download_gb, 0)
+        cpu = plan_automatic(q5, _mock_hw(vram=0, ram_avail=24))
+        self.assertEqual((cpu.tier_mode, cpu.kv_quant), ("cpu_ram", "f16"))
 
     def test_moe_tensor_offload_and_oom_detection(self) -> None:
         moe = get_model("qwen3-30b-a3b")
