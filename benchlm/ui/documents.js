@@ -800,7 +800,8 @@ function buildActivityRow(row) {
   details.dataset.id = row.id;
   details.className = 'activity-row';
   const heading = document.createElement('summary');
-  const protocol = row.protocol === 'openai' ? 'OpenAI' : 'Anthropic';
+  const protocols = { openai: 'OpenAI', responses: 'OpenAI Responses', anthropic: 'Anthropic' };
+  const protocol = protocols[row.protocol] || row.protocol;
   const outcome = {ok: 'OK', cancelled: 'Cancelled', error: 'Error'}[row.outcome];
   heading.textContent = [activityTime(row.timestamp), row.client, protocol, outcome,
     row.tool_calls ? row.tool_calls + ' tool calls' : null, row.demo ? 'Demo' : null].filter(Boolean).join(' · ');

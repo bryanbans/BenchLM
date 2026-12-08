@@ -65,6 +65,10 @@ class EngineState:
     placement: dict[str, Any] | None = None
 
 
+class ResponsesUnavailable(RuntimeError):
+    """The local inference engine cannot handle a Responses request yet."""
+
+
 class BenchEngine:
     """Coordinates model lifecycle, local GGUF discovery, and OpenAI/Anthropic inference."""
 
@@ -817,6 +821,22 @@ class BenchEngine:
             clean["messages"] = norm_msgs
         return clean
 
+    def open_responses(self, path: str, payload: dict[str, Any]):
+        """Open the pinned llama.cpp Responses endpoint without forwarding client credentials."""
+        self._ensure_loaded(payload.get("model"))
+        state = self.state
+        if state.backend_mode != "llama-server" or state.lifecycle != "ready" or not state.upstream_url:
+            raise ResponsesUnavailable(state.last_error or "Start a local model and wait until it is ready.")
+        body = {**payload, "store": False} if path == "/v1/responses" else payload
+        request = urllib.request.Request(
+            state.upstream_url + path, data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            return urllib.request.urlopen(request, timeout=180)
+        except urllib.error.HTTPError as exc:
+            return exc
+
     def chat_completions(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Handle a non-streaming OpenAI-compatible /v1/chat/completions request."""
         self._ensure_loaded(payload.get("model"))
@@ -1501,6 +1521,19 @@ def build_integration_snippets(port: int, model_id: str, api_key: str = "") -> d
             f"set ANTHROPIC_BASE_URL={root_url}\n"
             f"set ANTHROPIC_AUTH_TOKEN={key}\n"
             f"claude --model {model_id}"
+        ),
+        "Codex CLI (OpenAI Responses)": (
+            "# Merge into ~/.codex/config.toml above any existing tables.\n"
+            f"model = {json.dumps(model_id, ensure_ascii=False)}\n"
+            'model_provider = "benchlm"\n'
+            'model_reasoning_effort = "none"\n'
+            'web_search = "disabled"\n\n'
+            '[model_providers.benchlm]\n'
+            'name = "BenchLM"\n'
+            f'base_url = "{base_url}"\n'
+            'wire_api = "responses"'
+            + ('\n# Set BENCHLM_API_KEY in the shell before launching Codex.\n'
+               'env_key = "BENCHLM_API_KEY"' if api_key else "")
         ),
         "Cline / Cursor / OpenAI-Compatible": (
             f"Provider: OpenAI Compatible\n"

@@ -99,7 +99,7 @@ From the terminal:
 
 ## Connect coding tools
 
-Switch to **Advanced**, then open **Coding tools & API** for endpoint details and configuration examples. BenchLM serves OpenAI-compatible chat completions and Anthropic-compatible messages on loopback. Use a client that supports custom endpoints. Keep client networking and storage settings in mind when working with private data.
+Switch to **Advanced**, then open **Coding tools & API** for endpoint details and configuration examples. BenchLM serves OpenAI-compatible chat completions and Responses, plus Anthropic-compatible messages on loopback. Use a client that supports custom endpoints. Keep client networking and storage settings in mind when working with private data.
 
 ~~~powershell
 .\benchlm-cli.exe connect
@@ -108,6 +108,28 @@ Switch to **Advanced**, then open **Coding tools & API** for endpoint details an
 **Monitor & Logs** shows whether requests reached BenchLM, along with response timing, tool-call counts, and available GPU headroom. [How API activity is measured](#external-coding-client-activity).
 
 <img src="images/activity.png" width="952" alt="BenchLM API activity card showing local request timing and GPU headroom">
+
+### Codex CLI
+
+1. Start a tool-capable local model in BenchLM. The Responses API requires llama.cpp build b13041 or a compatible build.
+2. Add the following to your Codex configuration at `~/.codex/config.toml`. Put the first three keys before any TOML tables. Match the model ID and port shown by BenchLM.
+3. Run `codex` from the project folder. In BenchLM, open **Monitor & Logs** and look for **Codex CLI** activity on **OpenAI Responses**.
+
+~~~toml
+model = "qwen3-30b-a3b"
+model_provider = "benchlm"
+model_reasoning_effort = "none"
+web_search = "disabled"
+
+[model_providers.benchlm]
+name = "BenchLM"
+base_url = "http://127.0.0.1:4141/v1"
+wire_api = "responses"
+~~~
+
+If you set an API key in BenchLM, add `env_key = "BENCHLM_API_KEY"` under `[model_providers.benchlm]` and set `BENCHLM_API_KEY` in the shell that launches Codex. This setup uses the local model for inference. Codex handles workspace permissions and tool execution. Check your Codex configuration for any other enabled integrations. [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference#model_providersidwire_api)
+
+Verified with Codex CLI 0.174.0 and local Qwen3 30B-A3B at 16K context on Windows x64 with an RTX 5070 Ti. Codex read a Python file, applied a requested edit through its shell, ran the unit test, and reported the passing result. Start with a small edit and ask Codex to run a specific test.
 
 ## Use an MCP connector
 

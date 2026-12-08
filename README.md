@@ -70,7 +70,7 @@ Getting real work out of a local model usually means guessing which model fits y
 ---
 
 <a id="claude-code-on-your-own-gpu"></a>
-## Run Claude Code on your own GPU
+## Run Claude Code or Codex CLI on your own GPU
 
 BenchLM serves an Anthropic-compatible API, so Claude Code works against a local model with no API bill and no code leaving your machine. BenchLM also picks a model that fits your GPU, and its monitor shows every request, tool call, token rate, and VRAM reading as it happens.
 
@@ -81,6 +81,8 @@ claude --model qwen2.5-coder-7b
 ```
 
 The same server speaks the OpenAI API too, so **Continue**, **Cline**, **Aider**, and the OpenAI SDKs connect the same way. Streamed tool-call round trips pass for both APIs in the [v0.8.1 benchmark checks](docs/benchmarks/8-12-gib.md#tool-call-follow-up-in-v081). [Setup for every client](docs/GUIDE.md#connect-coding-tools)
+
+**Codex CLI** can use a local model through BenchLM's OpenAI Responses endpoint. Codex handles workspace tools and streams each model turn through BenchLM. [Set up Codex CLI](docs/GUIDE.md#codex-cli).
 
 ---
 

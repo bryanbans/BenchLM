@@ -1,6 +1,7 @@
 import json
 import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from unittest.mock import patch
@@ -29,6 +30,70 @@ class MilestoneFourTests(unittest.TestCase):
             req.data = json.dumps(body).encode()
         with urlopen(req, timeout=15) as response:
             return response.read()
+
+    def test_responses_native_stream_and_input_tokens(self):
+        requests = []
+        item = {"type": "response.output_item.added", "output_index": 0,
+                "item": {"type": "function_call", "name": "private-tool"}}
+        done = {"type": "response.completed", "response": {"usage": {"input_tokens": 32}}}
+        events = b"".join(
+            f"event: {event['type']}\ndata: {json.dumps(event)}\n\n".encode()
+            for event in (item, done)
+        )
+
+        class NativeResponses(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                requests.append((self.path, body, self.headers.get("Authorization")))
+                stream = self.path == "/v1/responses"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream" if stream else "application/json")
+                self.end_headers()
+                self.wfile.write(events if stream else b'{"input_tokens": 32}')
+
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), NativeResponses)
+        worker = threading.Thread(target=upstream.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(upstream.server_close)
+        self.addCleanup(worker.join, 2)
+        self.addCleanup(upstream.shutdown)
+        self.engine.state.backend_mode = "llama-server"
+        self.engine.state.lifecycle = "ready"
+        self.engine.state.upstream_url = f"http://127.0.0.1:{upstream.server_port}"
+        payload = {"stream": True, "store": True, "input": "private-input"}
+        with patch.object(self.engine, "_ensure_loaded"):
+            for path in ("/v1/responses", "/v1/responses/input_tokens"):
+                request = Request(self.root + path, data=json.dumps(payload).encode(),
+                                  headers={"User-Agent": "codex_exec/0.174.0", "Authorization": "Bearer private-key"})
+                with urlopen(request, timeout=15) as response:
+                    data = response.read()
+                    if path == "/v1/responses":
+                        self.assertEqual(response.headers.get_content_type(), "text/event-stream")
+                        self.assertEqual(data, events)
+                    else:
+                        self.assertEqual(json.loads(data), {"input_tokens": 32})
+
+        self.assertEqual(requests, [
+            ("/v1/responses", {**payload, "store": False}, None),
+            ("/v1/responses/input_tokens", payload, None),
+        ])
+        ledger = json.loads(self.request("/api/activity"))
+        self.assertEqual(ledger["protocols"], {"responses": 2})
+        streamed = next(row for row in ledger["recent"] if row["stream"])
+        self.assertEqual(streamed["outcome"], "ok")
+        self.assertEqual(streamed["client"], "Codex CLI")
+        self.assertEqual(streamed["tool_calls"], 1)
+        self.assertEqual(streamed["input_tokens"], 32)
+        for private in ("private-tool", "private-input", "private-key"):
+            self.assertNotIn(private, json.dumps(ledger))
+
+    def test_responses_requires_native_engine(self):
+        with patch.object(self.engine, "_ensure_loaded"):
+            with self.assertRaises(HTTPError) as error:
+                self.request("/v1/responses", {"input": "Hello", "stream": True})
+        with error.exception as response:
+            self.assertEqual(response.code, 503)
+            self.assertIn("Start a local model", json.load(response)["error"]["message"])
 
     def test_anthropic_standalone_tool_call_and_result(self):
         url = self.root + "/v1/messages"

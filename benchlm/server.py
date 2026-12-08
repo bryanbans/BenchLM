@@ -23,7 +23,7 @@ from benchlm.airlock import AIRLOCK, AirlockBlockedError
 from benchlm.mcp_connector import connector_action, connector_endpoint
 from benchlm.bench import build_redacted_diagnostics
 from benchlm.calibrate import calibrate_model
-from benchlm.engine import BenchEngine, build_integration_snippets
+from benchlm.engine import BenchEngine, ResponsesUnavailable, build_integration_snippets
 from benchlm.documents import extract_document, page_preview, MAX_FILE_BYTES
 from benchlm.redactor import redact_sensitive_text
 from benchlm.sample_packs import get_sample_packs_metadata, instantiate_sample_space
@@ -624,6 +624,20 @@ def _create_handler(
                     return False
                 return True
 
+            def start_sse():
+                nonlocal headers_started, outcome
+                headers_started = True
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Access-Control-Allow-Origin", self._cors_origin())
+                try:
+                    self.end_headers()
+                except ConnectionError:
+                    outcome = "cancelled"
+                    return False
+                return True
+
             try:
                 try:
                     body = self._read_json()
@@ -634,19 +648,45 @@ def _create_handler(
                     self._send_json({"error": "Invalid JSON body"}, HTTPStatus.BAD_REQUEST)
                     return
 
-                count_only = path == "/v1/messages/count_tokens"
+                count_only = path in ("/v1/messages/count_tokens", "/v1/responses/input_tokens")
                 anthropic = API_PATHS[path] == "anthropic"
                 streaming = bool(payload.get("stream")) and not count_only
-                if streaming:
-                    headers_started = True
-                    self.send_response(HTTPStatus.OK)
-                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-                    self.send_header("Cache-Control", "no-cache")
-                    self.send_header("Access-Control-Allow-Origin", self._cors_origin())
+                if API_PATHS[path] == "responses":
                     try:
-                        self.end_headers()
-                    except ConnectionError:
-                        outcome = "cancelled"
+                        upstream = engine.open_responses(path, payload)
+                    except ResponsesUnavailable as exc:
+                        self._send_json({"error": {"message": str(exc), "type": "server_error"}},
+                                        HTTPStatus.SERVICE_UNAVAILABLE)
+                        return
+                    with upstream:
+                        status = upstream.code
+                        sse = status == HTTPStatus.OK and upstream.headers.get_content_type() == "text/event-stream"
+                        if sse:
+                            if not start_sse():
+                                return
+                            for chunk in upstream:
+                                if not deliver(chunk):
+                                    return
+                                metrics.observe_sse(chunk)
+                            metrics.error |= not metrics.complete
+                        else:
+                            if status == HTTPStatus.NOT_FOUND:
+                                data = {"error": {"type": "server_error", "message":
+                                    "The local engine does not expose this Responses endpoint. Install llama.cpp b13041 or a compatible build."}}
+                            else:
+                                data = json.load(upstream)
+                            metrics.observe(data)
+                            metrics.error |= status >= 400 or streaming
+                            headers_started = True
+                            try:
+                                self._send_json(data, status)
+                            except ConnectionError:
+                                outcome = "cancelled"
+                                return
+                    outcome = "error" if metrics.error else "ok"
+                    return
+                if streaming:
+                    if not start_sse():
                         return
                     generate = engine.stream_anthropic_messages if anthropic else engine.stream_chat_completions
                     with contextlib.closing(generate(payload)) as stream:
