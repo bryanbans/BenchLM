@@ -7,3 +7,4 @@ recursive-include packaging *.py
 include packaging/WINDOWS-NOTICES.md
 include docs/GUIDE.md
 recursive-include docs/benchmarks *.md *.json
+include docs/PLATFORM-VALIDATION.md

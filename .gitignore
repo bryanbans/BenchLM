@@ -13,3 +13,6 @@ dist/
 *.exe
 *.dmg
 .DS_Store
+.build-venv-linux/
+.build-venv-macos/
+*.deb

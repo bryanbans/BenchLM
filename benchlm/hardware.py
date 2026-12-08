@@ -8,10 +8,11 @@ import os
 import platform
 import shutil
 import subprocess
+import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from benchlm.storage import bin_dir
+from benchlm.storage import benchlm_home
 
 
 @dataclass
@@ -57,6 +58,18 @@ class HardwareProfile:
         return data
 
 
+def native_subprocess_env() -> dict[str, str] | None:
+    """Use system libraries for external programs launched by a frozen Linux app."""
+    if not (sys.platform.startswith("linux") and getattr(sys, "frozen", False)):
+        return None
+    env = os.environ.copy()
+    original = env.pop("LD_LIBRARY_PATH_ORIG", None)
+    env.pop("LD_LIBRARY_PATH", None)
+    if original is not None:
+        env["LD_LIBRARY_PATH"] = original
+    return env
+
+
 def _run_quiet(cmd: list[str], timeout: float = 3.0) -> str | None:
     try:
         res = subprocess.run(
@@ -65,6 +78,7 @@ def _run_quiet(cmd: list[str], timeout: float = 3.0) -> str | None:
             text=True,
             timeout=timeout,
             check=False,
+            env=native_subprocess_env(),
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         if res.returncode == 0 and res.stdout.strip():
@@ -190,7 +204,7 @@ def _detect_windows_cim_gpus() -> tuple[GPUDevice, ...]:
 
 
 def _find_llama_server() -> str | None:
-    local_bin = bin_dir()
+    local_bin = benchlm_home() / 'bin'
     for candidate in ("llama-server.exe", "llama-server"):
         p = local_bin / candidate
         if p.is_file():
