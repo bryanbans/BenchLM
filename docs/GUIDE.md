@@ -112,7 +112,7 @@ Switch to **Advanced**, then open **Coding tools & API** for endpoint details an
 ### Codex CLI
 
 1. Start a tool-capable local model in BenchLM. The Responses API requires llama.cpp build b13041 or a compatible build.
-2. Add the following to your Codex configuration at `~/.codex/config.toml`. Put the first three keys before any TOML tables. Match the model ID and port shown by BenchLM.
+2. Add the following to your Codex configuration at `~/.codex/config.toml`. Put the model and web-search settings above the first TOML table. Match the model ID and port shown by BenchLM.
 3. Run `codex` from the project folder. In BenchLM, open **Monitor & Logs** and look for **Codex CLI** activity on **OpenAI Responses**.
 
 ~~~toml

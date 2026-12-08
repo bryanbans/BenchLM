@@ -29,7 +29,8 @@
 
 <p align="center">
   <a href="#why-benchlm">Why BenchLM</a> &nbsp;·&nbsp;
-  <a href="#claude-code-on-your-own-gpu">Claude Code</a> &nbsp;·&nbsp;
+  <a href="#claude-code">Claude Code</a> &nbsp;·&nbsp;
+  <a href="#codex-cli">Codex CLI</a> &nbsp;·&nbsp;
   <a href="#see-it-in-action">Demos</a> &nbsp;·&nbsp;
   <a href="#what-you-can-do">Features</a> &nbsp;·&nbsp;
   <a href="#smart-secure-safe">Smart, Secure, Safe</a> &nbsp;·&nbsp;
@@ -64,7 +65,7 @@ Getting real work out of a local model usually means guessing which model fits y
 - **Run models bigger than your GPU.** It spreads large models across GPU, system RAM, and SSD, and the first time a model spills into RAM it times its own placement against llama.cpp's built-in fit and keeps the faster one. A 30B mixture-of-experts model ran at about 41 tokens per second within a 12 GiB VRAM budget in the [v0.8.1 benchmarks](docs/benchmarks/8-12-gib.md).
 - **Answers grounded in your files.** Ask questions across PDFs, Word documents, spreadsheets, and email. Start a local vision model to read scanned PDF pages too. Click a citation to verify the answer against the original page.
 - **Code that runs, not just code that prints.** Generated apps open in a live preview, and Python runs in a locked-down sandbox with the output right in the chat.
-- **One local model for all your tools.** Claude Code, Continue, Cline, and Aider connect through built-in OpenAI- and Anthropic-compatible APIs.
+- **One local model for all your tools.** Claude Code, Codex CLI, Continue, Cline, and Aider connect through built-in OpenAI- and Anthropic-compatible APIs.
 - **Private by design.** Nothing leaves your machine. One switch blocks BenchLM from the internet entirely.
 
 ---
@@ -72,7 +73,11 @@ Getting real work out of a local model usually means guessing which model fits y
 <a id="claude-code-on-your-own-gpu"></a>
 ## Run Claude Code or Codex CLI on your own GPU
 
-BenchLM serves an Anthropic-compatible API, so Claude Code works against a local model with no API bill and no code leaving your machine. BenchLM also picks a model that fits your GPU, and its monitor shows every request, tool call, token rate, and VRAM reading as it happens.
+Start a local coding model in BenchLM and connect either client over loopback. **Monitor & Logs** shows API activity, tool-call counts, and GPU headroom.
+
+### Claude Code
+
+Use BenchLM's Anthropic-compatible Messages API. With Qwen2.5 Coder 7B running, launch Claude Code from PowerShell.
 
 ```powershell
 $env:ANTHROPIC_BASE_URL = "http://127.0.0.1:4141"
@@ -80,9 +85,27 @@ $env:ANTHROPIC_AUTH_TOKEN = "benchlm-local"
 claude --model qwen2.5-coder-7b
 ```
 
-The same server speaks the OpenAI API too, so **Continue**, **Cline**, **Aider**, and the OpenAI SDKs connect the same way. Streamed tool-call round trips pass for both APIs in the [v0.8.1 benchmark checks](docs/benchmarks/8-12-gib.md#tool-call-follow-up-in-v081). [Setup for every client](docs/GUIDE.md#connect-coding-tools)
+If you set an API key in BenchLM, use it in place of `benchlm-local`. [Anthropic tool-call benchmark](docs/benchmarks/8-12-gib.md#tool-call-follow-up-in-v081)
 
-**Codex CLI** can use a local model through BenchLM's OpenAI Responses endpoint. Codex handles workspace tools and streams each model turn through BenchLM. [Set up Codex CLI](docs/GUIDE.md#codex-cli).
+### Codex CLI
+
+Use BenchLM's OpenAI Responses API. With Qwen3 30B-A3B running, add this to `~/.codex/config.toml` and run `codex` from your project folder.
+
+```toml
+model = "qwen3-30b-a3b"
+model_provider = "benchlm"
+model_reasoning_effort = "none"
+web_search = "disabled"
+
+[model_providers.benchlm]
+name = "BenchLM"
+base_url = "http://127.0.0.1:4141/v1"
+wire_api = "responses"
+```
+
+Verified with Codex CLI reading a Python file, editing it, and running its unit test using a local model. [Codex setup and verification](docs/GUIDE.md#codex-cli)
+
+Continue, Cline, Aider, and the OpenAI SDKs can also connect to BenchLM. [Coding tool setup](docs/GUIDE.md#connect-coding-tools)
 
 ---
 
