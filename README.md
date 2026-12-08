@@ -83,8 +83,8 @@ Cloud AI puts rate limits, subscriptions, changing models, and someone else's se
 
 ### 🧠 Smart — Tuned automatically for your hardware
 - **Know before you download:** BenchLM detects your **NVIDIA CUDA, AMD/Intel Vulkan, Apple Metal, or CPU** hardware and shows exact memory fit and expected speed up front.
-- **GPU + RAM + SSD tiered execution:** Intelligently splits model layers, MoE experts (`-ot`), and KV cache across **GPU VRAM → System RAM → SSD `--mmap`**, while reserving GPU headroom for your other apps.
-- **Measured benchmarks, not guesswork:** Measure real tokens/sec, first-token latency, and peak VRAM on your machine, or run multi-file coding and vision benchmarks to compare models objectively.
+- **GPU + RAM + SSD tiered execution:** Splits model layers, MoE experts (`-ot`), and KV cache across **GPU VRAM → System RAM → SSD `--mmap`**, while reserving GPU headroom for your other apps. For large MoE models, BenchLM reads expert sizes from the installed GGUF to make better use of limited GPU memory.
+- **Measured benchmarks, not guesswork:** Measure how fast your model reads a prompt and generates a reply, along with first-token latency and peak VRAM. Run multi-file coding and vision benchmarks to compare models objectively.
 
 <details>
 <summary><strong>See side-by-side local model verification</strong></summary>
