@@ -317,6 +317,48 @@ def _cmd_bench(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_bench_hardware(args: argparse.Namespace) -> int:
+    from benchlm.hardware_bench import compare_hardware
+
+    def progress(message: str) -> None:
+        if not args.json:
+            print(message, file=sys.stderr, flush=True)
+
+    try:
+        report, saved = compare_hardware(
+            load_config(), args.model_id, budgets=tuple(args.budget or (8, 12)),
+            context_length=args.context, kv_quant=args.kv_quant, headroom_gib=args.headroom_gib,
+            binary=args.llama_server, evals_root=args.output_dir, on_progress=progress,
+        )
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"Hardware benchmark: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(f"{report['model_name']} | {report['context_length']:,} context | {report['kv_quant']} cache")
+        for row in report["rows"]:
+            if not row["ready"]:
+                print(f"{row['target_gpu_gib']} GiB {row['policy']} | Startup failed")
+                continue
+            coding = sum(item["passed"] for item in row["tasks"])
+            tools = sum(item["passed"] for item in row["tool_checks"])
+            verified = row["longest_verified_prompt"]
+            verified_label = f"{verified:,}" if verified is not None else "unverified"
+            vram = _fmt_vram(row["peak_vram_gib"])
+            ram = _fmt_vram(row["peak_ram_used_gib"])
+            print(
+                f"{row['target_gpu_gib']} GiB {row['policy']} | "
+                f"{row['coding_decode_tok_per_sec'] or 'unavailable'} tok/s decode | "
+                f"{verified_label} prompt tokens verified | "
+                f"{vram} peak VRAM / {ram} peak system RAM | "
+                f"Coding {coding}/{len(row['tasks'])} | Tool checks {tools}/2"
+                + (" | Above nominal VRAM" if row["exceeds_nominal_budget"] else "")
+            )
+        print(f"Saved report: {saved}")
+    return 0
+
+
 def _cmd_finder(args: argparse.Namespace) -> int:
     cfg = load_config()
     hw = detect_hardware(cfg.models_dir)
@@ -778,6 +820,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("model_id", nargs="?", default=None)
     p_bench.add_argument("--json", action="store_true", help="Output versioned JSON report")
     p_bench.set_defaults(func=_cmd_bench)
+
+    p_hw_bench = sub.add_parser("bench-hardware", help="Compare BenchLM and pinned llama.cpp on coding, tools, and context")
+    p_hw_bench.add_argument("model_id", help="Installed text model ID or GGUF path")
+    p_hw_bench.add_argument("--budget", choices=[8, 12], type=int, action="append", help="VRAM budget in GiB, repeat for both. Default: 8 and 12")
+    p_hw_bench.add_argument("--context", type=int, default=16384)
+    p_hw_bench.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="f16")
+    p_hw_bench.add_argument("--headroom-gib", type=float, default=1.2, help="Leave additional room inside the nominal VRAM budget")
+    p_hw_bench.add_argument("--llama-server", type=Path, help="Path to pinned build b13041. Default: installed engine")
+    p_hw_bench.add_argument("--output-dir", type=Path, help="Directory for benchmark reports")
+    p_hw_bench.add_argument("--json", action="store_true", help="Print the complete comparison as JSON")
+    p_hw_bench.set_defaults(func=_cmd_bench_hardware)
 
     p_diag = sub.add_parser("diagnostics", help="Export a credential-redacted diagnostics bundle")
     p_diag.add_argument("--out", default=None, help="Optional file path to save JSON")

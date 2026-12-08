@@ -1797,6 +1797,10 @@
                 <h2 id="setupTitle">Checking local setup…</h2>
                 <p id="setupDetail"></p>
                 <p id="setupConfig" class="setup-config" hidden></p>
+                <p id="setupBenchmarkEvidence" hidden>
+                  <a class="source-link" href="https://github.com/bryanbans/BenchLM/blob/main/docs/benchmarks/8-12-gib.md"
+                     target="_blank" rel="noopener noreferrer">See the 8–12 GiB benchmarks</a>
+                </p>
               </div>
               <button class="btn primary hidden" id="setupNext" type="button"></button>
             </section>
@@ -3015,6 +3019,9 @@
       const tuning = byId('setupConfig');
       if (tuning.textContent !== (configText || '')) tuning.textContent = configText || '';
       tuning.hidden = !configText;
+      const vram = Number(hwInfo?.gpu_vram_gb);
+      byId('setupBenchmarkEvidence').hidden =
+        !(inWizard && configText && hwInfo?.gpu_backend === 'cuda' && vram >= 7.75 && vram <= 12.25);
       const button = byId('setupNext');
       if (byId('setupTitle').textContent !== title) byId('setupTitle').textContent = title;
       if (byId('setupDetail').textContent !== detail) byId('setupDetail').textContent = detail;

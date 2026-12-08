@@ -22,6 +22,7 @@ from benchlm.eval_coding import extract_python_file, run_coding_eval
 from benchlm.finder import query_hardware_finder
 from benchlm.gguf import GGUF_MAGIC, inspect_gguf
 from benchlm.hardware import GPUDevice, HardwareProfile
+from benchlm.hardware_bench import _PlacementBenchmarkEngine, _probe_prompt
 from benchlm.manifest import load_manifest, recommend_for_hardware
 from benchlm.models import get_model, load_catalog, model_from_gguf
 from benchlm.planner import plan_automatic, plan_execution
@@ -209,6 +210,28 @@ class TestManifestGGUFAndPlanner(unittest.TestCase):
             self.assertEqual(status["active_plan"]["kv_quant"], "f16")
             status = eng.launch(model.id, runtime_profile="max_speed")
             self.assertEqual(status["active_plan"]["kv_quant"], "q4_0")
+
+    def test_hardware_benchmark_changes_placement_only(self) -> None:
+        model = get_model("qwen3-30b-a3b")
+        assert model is not None
+        hw = _mock_hw(vram=12, ram_avail=36)
+        plan = plan_execution(model, hw, context_length=16384, kv_quant="f16")
+        with tempfile.TemporaryDirectory() as td:
+            engine = _PlacementBenchmarkEngine(hardware=hw, config=BenchConfig(models_dir=td))
+            path = Path(td) / "model.gguf"
+            benchlm = engine._launch_command("llama-server", plan, path, None)
+            engine.fit_margin_mib = 2048
+            baseline = engine._launch_command("llama-server", plan, path, None)
+        self.assertIn("-ot", benchlm)
+        self.assertNotIn("-ot", baseline)
+        self.assertEqual(baseline[baseline.index("-ngl") + 1], "auto")
+        self.assertEqual(baseline[-4:], ["--fit", "on", "--fit-target", "2048"])
+        for flag in ("-m", "-c", "--cache-type-k", "--cache-type-v", "-np", "-t", "-fa"):
+            self.assertEqual(baseline[baseline.index(flag) + 1], benchlm[benchlm.index(flag) + 1])
+        self.assertIn("--no-context-shift", baseline)
+        long_prompt = _probe_prompt(100)
+        self.assertLess(long_prompt.index("LARK-2794"), long_prompt.index("CEDAR-6318"))
+        self.assertGreater(len(_probe_prompt(200)), len(long_prompt))
 
     def test_moe_tensor_offload_and_oom_detection(self) -> None:
         moe = get_model("qwen3-30b-a3b")

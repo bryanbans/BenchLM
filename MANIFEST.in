@@ -5,3 +5,5 @@ include benchlm/ui/benchlm.ico
 recursive-include tests *.py
 recursive-include packaging *.py
 include packaging/WINDOWS-NOTICES.md
+include docs/GUIDE.md
+recursive-include docs/benchmarks *.md *.json

@@ -53,7 +53,14 @@ class ResourceSampler:
             self._stop.wait(self.interval_s)
 
 
-def _stream_timed_turn(engine: BenchEngine, model_id: str, messages: list[dict[str, Any]], max_tokens: int = 96) -> tuple[str, float | None, float | None, float | None, int | None]:
+def _stream_timed_turn(
+    engine: BenchEngine,
+    model_id: str,
+    messages: list[dict[str, Any]],
+    max_tokens: int = 96,
+    *,
+    request_options: dict[str, Any] | None = None,
+) -> tuple[str, float | None, float | None, float | None, int | None]:
     """Measure first visible token latency and capture runtime timing counters."""
     t0 = time.perf_counter()
     ttft_ms: float | None = None
@@ -68,6 +75,7 @@ def _stream_timed_turn(engine: BenchEngine, model_id: str, messages: list[dict[s
             "stream_options": {"include_usage": True},
             "max_tokens": max_tokens,
             "chat_template_kwargs": {"enable_thinking": False},
+            **(request_options or {}),
         }
     ):
         line = raw.decode("utf-8", errors="ignore").strip()

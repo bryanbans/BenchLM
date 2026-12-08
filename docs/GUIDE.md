@@ -8,11 +8,11 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.5.0/BenchLM-0.5.0-windows-x64.zip) and extract it.
+1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and extract it.
 2. Open **BenchLM.exe**. Follow the setup guide to install the local engine and download a model.
 3. Ask a question or use **+** to attach a file. To replay setup later, open **Settings → Setup guide**.
 
-The ZIP also includes the CLI, license notices, and **WINDOWS-NOTICES.md** with links to the Microsoft Visual C++ and WebView2 prerequisites. [Verify the ZIP’s SHA-256 checksum](https://github.com/bryanbans/BenchLM/releases/download/v0.5.0/windows-SHA256SUMS.txt).
+The ZIP also includes the CLI, license notices, and **WINDOWS-NOTICES.md** with links to the Microsoft Visual C++ and WebView2 prerequisites. [Verify the ZIP’s SHA-256 checksum](https://github.com/bryanbans/BenchLM/releases/latest/download/windows-SHA256SUMS.txt).
 
 ### Windows terminal
 
@@ -128,6 +128,19 @@ python benchlm.py case create-coding --name "Duration parser" --prompt "Write pa
 python benchlm.py case export night-signals-v1/saturday festival.json
 python benchlm.py case import festival.json
 ```
+
+## Matched hardware benchmarks
+
+BenchLM's [8–12 GiB benchmark results](benchmarks/8-12-gib.md) pair runtime-reported coding decode speed, the longest successful context probe, peak VRAM and system RAM, coding success, and OpenAI and Anthropic tool-call checks. Each comparison uses the same model file and pinned llama.cpp build in both arms. The benchmark varies placement policy.
+
+On a single CUDA GPU, install the required weights, extract [llama.cpp build b13041](https://github.com/ggml-org/llama.cpp/releases/tag/b13041), and run:
+
+```powershell
+benchlm bench-hardware qwen3-30b-a3b --budget 8 --budget 12 --llama-server C:/runtime/llama-server.exe
+benchlm bench-hardware qwen2.5-coder-7b --budget 8 --llama-server C:/runtime/llama-server.exe
+```
+
+The command defaults to a 16,384-token context and FP16 cache. Use `--json` for structured output and `--output-dir` to select the report location. GPU budgets on a larger card are software targets. The report records the physical GPU and sampled peak VRAM and flags runs that exceed the nominal target. Increase `--headroom-gib` when a run crosses that target.
 
 ## Performance profiles
 

@@ -267,12 +267,7 @@ class BenchEngine:
         llama_bin = self.hardware.llama_server_path
 
         if llama_bin and resolved_gguf and resolved_gguf.is_file():
-            # Reuse the planner's placement flags so previews and launches agree.
-            cmd = [llama_bin, *plan.llama_server_args[1:]]
-            cmd[cmd.index("-m") + 1] = str(resolved_gguf)
-            cmd[cmd.index("--port") + 1] = str(self.upstream_port)
-            if resolved_mmproj:
-                cmd.extend(["--mmproj", str(resolved_mmproj)])
+            cmd = self._launch_command(llama_bin, plan, resolved_gguf, resolved_mmproj)
 
             self._log(f"Launching live engine: {' '.join(cmd)}")
             try:
@@ -348,6 +343,17 @@ class BenchEngine:
             )
 
         return self.status()
+
+    def _launch_command(
+        self, binary: str, plan: ExecutionPlan, gguf: Path, mmproj: Path | None,
+    ) -> list[str]:
+        # Reuse the planner's placement flags so previews and launches agree.
+        command = [binary, *plan.llama_server_args[1:]]
+        command[command.index("-m") + 1] = str(gguf)
+        command[command.index("--port") + 1] = str(self.upstream_port)
+        if mmproj:
+            command.extend(["--mmproj", str(mmproj)])
+        return command
 
     def _drain_proc_logs(self, proc: subprocess.Popen, oom: threading.Event) -> None:
         if not proc.stdout:

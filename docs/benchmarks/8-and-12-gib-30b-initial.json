@@ -1,0 +1,323 @@
+{
+  "kind": "matched_hardware_benchmark",
+  "schema_version": "1.0.0",
+  "recorded_at_utc": "2026-12-08T03:49:04Z",
+  "benchlm_version": "0.7.0",
+  "model_id": "qwen3-30b-a3b",
+  "model_name": "Qwen 3 30B-A3B (MoE)",
+  "model_quantization": "Q4_K_M",
+  "model_sha256": "9f1a24700a339b09c06009b729b5c809e0b64c213b8af5b711b3dbdfd0c5ba48",
+  "llama_cpp": {
+    "release": "https://github.com/ggml-org/llama.cpp/releases/tag/b13041",
+    "version": "version: 1.1.1-dev (build 13041, commit 56354d960)\nbuilt with Clang 22.1.8 for Windows x86_64",
+    "binary_sha256": "7e3ed4f7576e6cb8bd5aa8e5f58d2ce278178e18e2374c10530df7c806a3618e"
+  },
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "gpu_vram_gib": 15.9,
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "cpu_cores": 16,
+    "ram_gib": 63.1,
+    "os": "Windows 11"
+  },
+  "context_length": 16384,
+  "kv_quant": "f16",
+  "rows": [
+    {
+      "policy": "benchlm",
+      "target_gpu_gib": 8,
+      "allocation_target_gib": 6.8,
+      "fit_margin_mib": null,
+      "ready": true,
+      "startup_error": null,
+      "gpu_layers": null,
+      "benchlm_expert_override": "blk\\.(11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*_exps\\.=CPU",
+      "requested_cache": "f16",
+      "coding_decode_tok_per_sec": 40.0,
+      "coding_ms": 136044.7,
+      "tasks": [
+        {
+          "id": "single_file_bugfix",
+          "status": "passed",
+          "passed": true
+        },
+        {
+          "id": "multifile_refactor",
+          "status": "passed",
+          "passed": true
+        },
+        {
+          "id": "edge_case_algorithm",
+          "status": "failed",
+          "passed": false
+        }
+      ],
+      "tool_checks": [
+        {
+          "name": "openai_multiturn_tool_edit",
+          "passed": true,
+          "tool_calls_executed": 2,
+          "file_edited": true,
+          "unit_assertion_passed": true,
+          "elapsed_ms": 5565.3
+        },
+        {
+          "name": "anthropic_sse_tool_roundtrip",
+          "passed": false,
+          "count_tokens": 14,
+          "turn1_ttft_ms": 3748.4,
+          "turn2_ttft_ms": 2600.5,
+          "tool_called": "run_pytest",
+          "elapsed_ms": 6826.2
+        }
+      ],
+      "context_probes": [
+        {
+          "target_prompt_tokens": 4096,
+          "prompt_tokens": 4039,
+          "passed": true,
+          "ttft_ms": 4683.8,
+          "decode_tok_per_sec": 38.8,
+          "prefill_tok_per_sec": 863.6
+        },
+        {
+          "target_prompt_tokens": 12288,
+          "prompt_tokens": 12221,
+          "passed": true,
+          "ttft_ms": 13129.5,
+          "decode_tok_per_sec": 2.5,
+          "prefill_tok_per_sec": 936.2
+        }
+      ],
+      "longest_verified_prompt": 12221,
+      "idle_vram_gib": 1.8,
+      "peak_vram_gib": 8.62,
+      "peak_vram_delta_gib": 6.82,
+      "peak_ram_used_gib": 34.6,
+      "exceeds_nominal_budget": true,
+      "errors": {}
+    },
+    {
+      "policy": "llama_cpp_auto_fit",
+      "target_gpu_gib": 8,
+      "allocation_target_gib": 6.8,
+      "fit_margin_mib": 7270,
+      "ready": true,
+      "startup_error": null,
+      "gpu_layers": null,
+      "benchlm_expert_override": null,
+      "requested_cache": "f16",
+      "coding_decode_tok_per_sec": 44.0,
+      "coding_ms": 106213.1,
+      "tasks": [
+        {
+          "id": "single_file_bugfix",
+          "status": "passed",
+          "passed": true
+        },
+        {
+          "id": "multifile_refactor",
+          "status": "passed",
+          "passed": true
+        },
+        {
+          "id": "edge_case_algorithm",
+          "status": "failed",
+          "passed": false
+        }
+      ],
+      "tool_checks": [
+        {
+          "name": "openai_multiturn_tool_edit",
+          "passed": true,
+          "tool_calls_executed": 2,
+          "file_edited": true,
+          "unit_assertion_passed": true,
+          "elapsed_ms": 4825.3
+        },
+        {
+          "name": "anthropic_sse_tool_roundtrip",
+          "passed": false,
+          "count_tokens": 14,
+          "turn1_ttft_ms": 3402.5,
+          "turn2_ttft_ms": 2177.1,
+          "tool_called": "run_pytest",
+          "elapsed_ms": 5928.9
+        }
+      ],
+      "context_probes": [
+        {
+          "target_prompt_tokens": 4096,
+          "prompt_tokens": 4039,
+          "passed": true,
+          "ttft_ms": 4321.0,
+          "decode_tok_per_sec": 42.5,
+          "prefill_tok_per_sec": 936.2
+        },
+        {
+          "target_prompt_tokens": 12288,
+          "prompt_tokens": 12221,
+          "passed": true,
+          "ttft_ms": 12359.2,
+          "decode_tok_per_sec": 41.1,
+          "prefill_tok_per_sec": 994.6
+        }
+      ],
+      "longest_verified_prompt": 12221,
+      "idle_vram_gib": 1.72,
+      "peak_vram_gib": 9.94,
+      "peak_vram_delta_gib": 8.22,
+      "peak_ram_used_gib": 33.0,
+      "exceeds_nominal_budget": true,
+      "errors": {}
+    },
+    {
+      "policy": "benchlm",
+      "target_gpu_gib": 12,
+      "allocation_target_gib": 10.8,
+      "fit_margin_mib": null,
+      "ready": true,
+      "startup_error": null,
+      "gpu_layers": null,
+      "benchlm_expert_override": "blk\\.(23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*_exps\\.=CPU",
+      "requested_cache": "f16",
+      "coding_decode_tok_per_sec": 53.5,
+      "coding_ms": 90867.2,
+      "tasks": [
+        {
+          "id": "single_file_bugfix",
+          "status": "passed",
+          "passed": true
+        },
+        {
+          "id": "multifile_refactor",
+          "status": "passed",
+          "passed": true
+        },
+        {
+          "id": "edge_case_algorithm",
+          "status": "failed",
+          "passed": false
+        }
+      ],
+      "tool_checks": [
+        {
+          "name": "openai_multiturn_tool_edit",
+          "passed": true,
+          "tool_calls_executed": 2,
+          "file_edited": true,
+          "unit_assertion_passed": true,
+          "elapsed_ms": 4016.3
+        },
+        {
+          "name": "anthropic_sse_tool_roundtrip",
+          "passed": false,
+          "count_tokens": 14,
+          "turn1_ttft_ms": 2821.7,
+          "turn2_ttft_ms": 1823.8,
+          "tool_called": "run_pytest",
+          "elapsed_ms": 4944.1
+        }
+      ],
+      "context_probes": [
+        {
+          "target_prompt_tokens": 4096,
+          "prompt_tokens": 4039,
+          "passed": true,
+          "ttft_ms": 3441.3,
+          "decode_tok_per_sec": 52.0,
+          "prefill_tok_per_sec": 1176.2
+        },
+        {
+          "target_prompt_tokens": 12288,
+          "prompt_tokens": 12221,
+          "passed": true,
+          "ttft_ms": 9891.5,
+          "decode_tok_per_sec": 49.5,
+          "prefill_tok_per_sec": 1247.5
+        }
+      ],
+      "longest_verified_prompt": 12221,
+      "idle_vram_gib": 1.85,
+      "peak_vram_gib": 12.93,
+      "peak_vram_delta_gib": 11.08,
+      "peak_ram_used_gib": 33.2,
+      "exceeds_nominal_budget": true,
+      "errors": {}
+    },
+    {
+      "policy": "llama_cpp_auto_fit",
+      "target_gpu_gib": 12,
+      "allocation_target_gib": 10.8,
+      "fit_margin_mib": 3092,
+      "ready": true,
+      "startup_error": null,
+      "gpu_layers": null,
+      "benchlm_expert_override": null,
+      "requested_cache": "f16",
+      "coding_decode_tok_per_sec": 60.0,
+      "coding_ms": 85762.8,
+      "tasks": [
+        {
+          "id": "single_file_bugfix",
+          "status": "passed",
+          "passed": true
+        },
+        {
+          "id": "multifile_refactor",
+          "status": "passed",
+          "passed": true
+        },
+        {
+          "id": "edge_case_algorithm",
+          "status": "failed",
+          "passed": false
+        }
+      ],
+      "tool_checks": [
+        {
+          "name": "openai_multiturn_tool_edit",
+          "passed": true,
+          "tool_calls_executed": 2,
+          "file_edited": true,
+          "unit_assertion_passed": true,
+          "elapsed_ms": 3982.1
+        },
+        {
+          "name": "anthropic_sse_tool_roundtrip",
+          "passed": false,
+          "count_tokens": 14,
+          "turn1_ttft_ms": 2354.1,
+          "turn2_ttft_ms": 1648.7,
+          "tool_called": "run_pytest",
+          "elapsed_ms": 4219.9
+        }
+      ],
+      "context_probes": [
+        {
+          "target_prompt_tokens": 4096,
+          "prompt_tokens": 4039,
+          "passed": true,
+          "ttft_ms": 3014.3,
+          "decode_tok_per_sec": 58.5,
+          "prefill_tok_per_sec": 1342.9
+        },
+        {
+          "target_prompt_tokens": 12288,
+          "prompt_tokens": 12221,
+          "passed": true,
+          "ttft_ms": 8848.2,
+          "decode_tok_per_sec": 55.1,
+          "prefill_tok_per_sec": 1393.8
+        }
+      ],
+      "longest_verified_prompt": 12221,
+      "idle_vram_gib": 1.8,
+      "peak_vram_gib": 14.19,
+      "peak_vram_delta_gib": 12.39,
+      "peak_ram_used_gib": 33.2,
+      "exceeds_nominal_budget": true,
+      "errors": {}
+    }
+  ]
+}
