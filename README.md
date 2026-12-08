@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.8.1/BenchLM-0.8.1-windows-x64.zip"><strong>⬇ Download for Windows x64</strong></a>
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.8.2/BenchLM-0.8.2-windows-x64.zip"><strong>⬇ Download for Windows x64</strong></a>
   &nbsp;·&nbsp;
   <a href="#up-and-running-in-3-steps"><strong>Up and running in 3 steps</strong></a>
 </p>
@@ -160,7 +160,7 @@ Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview b
 - **Private Sessions.** Chat without saving any history to disk.
 
 ### 🛡️ Safe: guardrails you don't have to think about
-- **Locked-down code execution.** AI-generated Python runs in an OS-level sandbox (Windows AppContainer, Linux `bwrap`, or macOS `sandbox-exec`) with no network, no access to your files, and a 512 MiB memory cap.
+- **Locked-down code execution.** AI-generated Python runs in an OS-level sandbox (Windows AppContainer, Linux `bwrap`, or macOS `sandbox-exec`) with no network, no access to your files, and a 512 MiB memory cap. Isolated Python execution is unavailable in the packaged macOS and Ubuntu previews.
 - **Verified downloads.** Every catalog model is checked against a pinned SHA-256 checksum. Interrupted downloads resume automatically.
 - **Built-in redaction.** Mask Social Security numbers, account numbers, emails, and phone numbers before you share a brief.
 
@@ -168,7 +168,7 @@ Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview b
 
 ## Up and running in 3 steps
 
-1. **Download and unzip** the **[Windows x64 release](https://github.com/bryanbans/BenchLM/releases/download/v0.8.1/BenchLM-0.8.1-windows-x64.zip)**. No Python or command line needed.
+1. **Download and unzip** the **[Windows x64 release](https://github.com/bryanbans/BenchLM/releases/download/v0.8.2/BenchLM-0.8.2-windows-x64.zip)**. No Python or command line needed.
 2. **Open `BenchLM.exe`.** Guided setup installs the engine and downloads a model that fits your hardware.
 3. **Start working.** Chat, code, or drop in images and files, online or fully offline.
 
@@ -198,7 +198,7 @@ Fits come from BenchLM's own planner. Check any machine with `benchlm-cli finder
 | **Qwen 2.5 Coder 32B** | Code · Chat | 18.49 GB | Serious software engineering across GPU and RAM |
 | **Llama 3.3 70B** | Chat · Code | 39.60 GB | Maximum capability using GPU, RAM, and SSD |
 
-Platform support and verification status are listed in the [compatibility guide](docs/GUIDE.md#hardware).
+See the [compatibility guide](docs/GUIDE.md#hardware) and the [macOS Apple Silicon and Ubuntu package previews](docs/PLATFORM-VALIDATION.md).
 
 ---
 

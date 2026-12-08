@@ -1,3 +1,3 @@
 """BenchLM: Fresh open-source local AI workbench for chat, coding, and image analysis."""
 
-__version__ = "0.8.1"
+__version__ = "0.8.2"
