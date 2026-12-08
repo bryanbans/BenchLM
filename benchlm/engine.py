@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from benchlm.downloader import DownloadManager
-from benchlm.gguf import inspect_gguf, scan_local_ggufs
+from benchlm.gguf import scan_local_ggufs
+from benchlm.gguf_check import check_gguf, describe_failure, explain_engine_failure, spec_for_file
 from benchlm.hardware import HardwareProfile, detect_hardware, native_subprocess_env, sample_nvidia_vram_gib
 from benchlm.models import ModelSpec, get_model, load_catalog, model_from_gguf
 from benchlm.planner import ExecutionPlan, plan_automatic, plan_execution, plan_with_profile
@@ -56,6 +57,7 @@ class EngineState:
     upstream_url: str | None = None
     process: subprocess.Popen | None = None
     started_at: float | None = None
+    diagnosis: dict[str, Any] | None = None
 
 
 class BenchEngine:
@@ -144,15 +146,39 @@ class BenchEngine:
             if g.is_vision_projector or g.path in seen_paths:
                 continue
             spec = model_from_gguf(g)
+            seen_paths.add(g.path)
+            if not capability or capability == "all" or capability in spec.capabilities:
+                result.append(spec)
+
+        for spec in self.imported_models():
+            if spec.local_path in seen_paths:
+                continue
+            seen_paths.add(spec.local_path)
             if not capability or capability == "all" or capability in spec.capabilities:
                 result.append(spec)
 
         return result
 
+    def imported_models(self) -> list[ModelSpec]:
+        """Models the user opened from disk. Files that moved or broke are skipped, not deleted."""
+        specs: list[ModelSpec] = []
+        for entry in self.config.imported_models:
+            try:
+                path = Path(entry["path"]).expanduser().resolve()
+                if path.is_file():
+                    specs.append(spec_for_file(path, entry.get("mmproj_path")))
+            except (OSError, ValueError, KeyError):
+                continue
+        return specs
+
     def resolve_model(self, model_id_or_path: str) -> ModelSpec:
         p = Path(model_id_or_path).expanduser()
         if p.is_file() and p.suffix.lower() == ".gguf":
-            return model_from_gguf(inspect_gguf(p))
+            resolved = str(p.resolve())
+            for spec in self.imported_models():
+                if spec.local_path == resolved:
+                    return spec
+            return spec_for_file(p, source="local")
 
         for m in self.all_models():
             if m.id == model_id_or_path:
@@ -181,6 +207,7 @@ class BenchEngine:
             "gguf_path": self.state.gguf_path,
             "mmproj_path": self.state.mmproj_path,
             "upstream_url": self.state.upstream_url,
+            "diagnosis": self.state.diagnosis,
             "uptime_seconds": round(time.time() - self.state.started_at, 1)
             if self.state.started_at
             else 0.0,
@@ -243,6 +270,8 @@ class BenchEngine:
             cand_mm = Path(self.config.models_dir) / model.mmproj_filename
             if cand_mm.is_file():
                 resolved_mmproj = cand_mm
+        elif model.local_mmproj_path and Path(model.local_mmproj_path).is_file():
+            resolved_mmproj = Path(model.local_mmproj_path)
 
         if resolved_mmproj:
             model = replace(model, mmproj_size_gb=resolved_mmproj.stat().st_size / 1024**3)
@@ -274,6 +303,23 @@ class BenchEngine:
             else:
                 plan = plan_with_profile(model, effective_hw, profile, **settings)
 
+
+        if llama_bin and resolved_gguf and resolved_gguf.is_file() and model.hf_repo == "local":
+            # Files the user brings are checked before launch so failures come with a reason, not a crash log.
+            report = check_gguf(
+                resolved_gguf, effective_hw, mmproj_path=resolved_mmproj,
+                runtime_profile=profile, context_length=context_length,
+            )
+            if not report["can_launch"]:
+                reason = describe_failure(report)
+                self._log(f"Pre-launch check stopped {resolved_gguf.name}: {reason}")
+                self.state = EngineState(
+                    active_model=model, active_plan=plan, runtime_profile=profile,
+                    backend_mode="llama-server", lifecycle="error", last_error=reason,
+                    gguf_path=str(resolved_gguf), mmproj_path=str(resolved_mmproj) if resolved_mmproj else None,
+                    diagnosis=report,
+                )
+                return self.status()
 
         if llama_bin and resolved_gguf and resolved_gguf.is_file():
             if not self.upstream_port:
@@ -443,7 +489,9 @@ class BenchEngine:
                     return
 
                 self.state.lifecycle = "error"
-                self.state.last_error = f"The local engine exited during startup (code {proc.returncode})."
+                self.state.last_error = explain_engine_failure(self.logs()) or (
+                    f"The local engine exited during startup (code {proc.returncode})."
+                )
                 self._log(f"ERROR: {self.state.last_error}")
                 return
             try:

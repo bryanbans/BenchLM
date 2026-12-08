@@ -138,6 +138,7 @@ Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview b
 </p>
 
 ### 🧠 Smart: tuned to your hardware
+- **Bring your own GGUF.** Open any `.gguf` from disk. Before it launches, BenchLM checks the file for a complete download, a supported architecture and format, its tokenizer, the vision projector it needs, and whether it fits your memory. If it can't run, you get the exact reason and the next step. [How it works](docs/GUIDE.md#open-your-own-gguf)
 - **Automatic setup.** Detects **NVIDIA CUDA, AMD and Intel Vulkan, Apple Metal, or CPU-only** systems and picks the model, quantization, cache precision, and context length that fit.
 - **GPU, RAM, and SSD working together.** Models that fit in VRAM run fully on the GPU. Larger ones spill over to system RAM and SSD, with mixture-of-experts layers placed deliberately and headroom left for your other apps.
 - **Your choice of quality or speed.** **Quality** is the default. **Balanced** and **Max Speed** trade some precision for lower memory use. [Compare them on your machine](docs/GUIDE.md#performance-profiles).

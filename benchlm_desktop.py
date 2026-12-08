@@ -33,6 +33,27 @@ def _pick_port(preferred: int = 4141) -> int:
     return preferred
 
 
+class DesktopApi:
+    """Native helpers exposed to the page as window.pywebview.api."""
+
+    def __init__(self) -> None:
+        self._window = None
+
+    def pick_gguf(self, purpose: str = "model") -> str | None:
+        import webview  # type: ignore
+
+        if self._window is None:
+            return None
+        dialog = getattr(getattr(webview, "FileDialog", None), "OPEN", None) or webview.OPEN_DIALOG
+        label = "Vision projector" if purpose == "projector" else "GGUF model"
+        chosen = self._window.create_file_dialog(
+            dialog, allow_multiple=False, file_types=(f"{label} (*.gguf)", "All files (*.*)"),
+        )
+        if not chosen:
+            return None
+        return str(chosen[0] if isinstance(chosen, (list, tuple)) else chosen)
+
+
 def main() -> int:
     port = _pick_port(4141)
     server, engine = create_server(host="127.0.0.1", port=port)
@@ -60,13 +81,15 @@ def main() -> int:
             import webview  # type: ignore
 
             webview.settings["ALLOW_DOWNLOADS"] = True
-            webview.create_window(
+            desktop_api = DesktopApi()
+            desktop_api._window = webview.create_window(
                 "BenchLM",
                 url=url,
                 width=1280,
                 height=840,
                 min_size=(960, 640),
                 background_color="#08090c",
+                js_api=desktop_api,
             )
             # On Windows, prefer Edge WebView2; on macOS, WKWebView is automatic
             gui_hint = {"win32": "edgechromium", "linux": "gtk"}.get(sys.platform)

@@ -2,7 +2,7 @@
 
 [Back to the project overview](../README.md)
 
-[Install](#install) · [Models](#models) · [Hardware](#hardware) · [Coding tools](#connect-coding-tools) · [Build from source](#quick-start-from-source)
+[Install](#install) · [Models](#models) · [Your own GGUF](#open-your-own-gguf) · [Hardware](#hardware) · [Coding tools](#connect-coding-tools) · [Build from source](#quick-start-from-source)
 
 ## Install
 
@@ -49,6 +49,36 @@ Weight size excludes scratch space and runtime memory. [See the full model and c
 | CPU | A CPU backend is available for compatible models. Check the model’s RAM needs and expect speed to depend on the host. |
 
 BenchLM shows estimates before you download. For actual results on your machine, switch to **Advanced**, open **Hardware & benchmarks**, and run a calibration or a repeatable task. [See the benchmark and sandbox details](#multi-task-coding-benchmark-eval-coding-v2).
+
+## Open your own GGUF
+
+Use any `.gguf` you already have, from any folder. In the desktop app, open **Models → Open GGUF from disk**, or choose **Already have a .gguf model?** on the home screen. Pick the file, or paste its path.
+
+Before anything launches, BenchLM reads the file header (not the weights) and checks:
+
+| Check | What a failure means | Next step BenchLM shows |
+| --- | --- | --- |
+| Integrity | The download stopped early, or a split part is missing | Download again, or fetch the missing `-0000N-of-0000M.gguf` parts |
+| Split files | You opened part 2 or later | One click opens part 1 |
+| Architecture | Vision projector, embedding model, or an architecture the engine doesn't list | Open the language model, a chat model, or update the engine |
+| Tensor format | Retired ARM repacks (`Q4_0_4_4`, `Q4_0_4_8`, `Q4_0_8_8`) or an unknown type | Download Q4_0 or Q4_K_M |
+| Tokenizer | No vocabulary, or no chat template | Download a complete or Instruct build |
+| Vision projector | No `mmproj` file beside a vision model, or one made for another model | Put the matching `mmproj-*.gguf` in the same folder |
+| Memory | The model doesn't fit in GPU, RAM, and disk together | Choose a smaller quantization |
+| Engine | The local engine isn't installed | Set up the engine |
+
+Warnings, such as very low precision or running partly from SSD, don't block a launch. Imported models appear in **Models** with a **Your file** badge. **Remove from list** forgets the model without touching the file. BenchLM never deletes files you opened from your own folders.
+
+If the engine still refuses a file, the recovery panel translates the engine log into a reason and a next step, such as an unsupported architecture or pre-tokenizer.
+
+From the terminal:
+
+~~~powershell
+.\benchlm-cli.exe inspect "D:\Models\my-model-Q4_K_M.gguf"
+.\benchlm-cli.exe inspect "D:\Models\my-model-Q4_K_M.gguf" --json
+~~~
+
+`inspect` exits with code 2 when the file can't run, so scripts can check models before use.
 
 ## Connect coding tools
 

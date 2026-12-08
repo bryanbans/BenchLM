@@ -51,6 +51,7 @@ class ModelSpec:
     attention_value_length: int | None = None
     mmproj_size_gb: float | None = None
     local_mmproj_path: str | None = None
+    source: str = "catalog"  # "catalog", "local" (found in the models folder), or "imported" (opened from disk)
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -126,6 +127,7 @@ def model_from_gguf(info: GGUFInfo) -> ModelSpec:
         hf_repo="local",
         default_filename=info.filename,
         local_path=info.path,
+        source="local",
         is_moe=info.expert_count > 1,
         head_count=info.head_count,
         head_count_kv=info.head_count_kv,

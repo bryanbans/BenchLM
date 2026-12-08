@@ -1423,6 +1423,25 @@
     }
     .setup-dialog {background:var(--bg-card);color:var(--text);border:1px solid var(--border-strong);border-radius:16px;padding:24px;width:min(510px,calc(100vw - 28px));max-height:90dvh;overflow:auto}
     .setup-dialog::backdrop {background:#10151c99}
+    #ggufDialog {width:min(640px,calc(100vw - 28px))}
+    .gguf-path-row {display:flex; gap:8px; margin-top:6px}
+    .gguf-path-row input {flex:1; min-width:0}
+    .gguf-meta {display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 4px}
+    .gguf-summary {font-weight:600; margin:10px 0 6px; color:var(--text)}
+    .gguf-checks {list-style:none; padding:0; margin:8px 0; display:grid; gap:8px}
+    .gguf-checks li {display:grid; grid-template-columns:22px 1fr; gap:8px; padding:10px 12px; border:1px solid var(--border); border-radius:10px}
+    .gguf-checks li.fail {border-color:#e5484d88; background:#e5484d12}
+    .gguf-checks li.warn {border-color:#f5a62388; background:#f5a62312}
+    .gguf-checks .mark {font-weight:700; line-height:1.4}
+    .gguf-checks li.pass .mark {color:#46a758}
+    .gguf-checks li.warn .mark {color:#f5a623}
+    .gguf-checks li.fail .mark {color:#e5484d}
+    .gguf-checks strong {display:block; font-size:13.5px}
+    .gguf-checks p {margin:3px 0 0; font-size:12.5px; overflow-wrap:anywhere}
+    .gguf-checks .next {color:var(--text); font-weight:500}
+    .gguf-checks .btn {margin-top:6px}
+    .gguf-actions {display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:12px}
+    .setup-alt-link {background:none; border:0; padding:0; margin-top:8px; color:var(--accent-text); cursor:pointer; font:inherit; font-size:12.5px; text-decoration:underline}
     .setup-dialog h2 {margin:8px 0;font-size:24px}
     .setup-dialog p {line-height:1.5;color:var(--text-secondary)}
     .setup-dialog small {color:var(--accent-text);font-weight:650}
@@ -1810,6 +1829,7 @@
                 </p>
               </div>
               <button class="btn primary hidden" id="setupNext" type="button"></button>
+              <button class="setup-alt-link" type="button" onclick="openGgufDialog()">Already have a .gguf model? Open it from disk</button>
             </section>
 
             <div class="guided-spaces-wrap">
@@ -1856,6 +1876,7 @@
               <button class="btn primary" id="retryEngineBtn" type="button" onclick="retryEngine()">Retry model</button>
               <button class="btn" id="retryCpuBtn" type="button" onclick="retryEngine(true)">Try CPU with a shorter context</button>
               <button class="btn" id="repairEngineBtn" type="button" onclick="setupEngine('cpu')">Repair engine</button>
+              <button class="btn hidden" id="recoveryCheckBtn" type="button" onclick="openGgufDialog(latestStatus?.diagnosis)">See file check</button>
               <button class="btn" id="recoveryModelsBtn" type="button" onclick="openRecoveryModels()">Choose another model</button>
             </div>
             <details>
@@ -1924,6 +1945,7 @@
                 <p class="page-desc" id="modelsStorageDesc">Download verified models once and run them offline anytime. All files are SHA-256 verified.</p>
               </div>
               <div style="display:flex;gap:8px;" id="engineInstallHeaderBox">
+                <button class="btn primary" id="openGgufBtn" type="button" onclick="openGgufDialog()">Open GGUF from disk</button>
                 <button class="btn" id="installEngineBtn" onclick="setupEngine()">Set up local engine</button>
               </div>
             </div>
@@ -2307,6 +2329,29 @@
     <p>This stops the active model, discards the current unsent draft, and resets model preferences, theme, and memory settings. Your chats, downloaded models, cases, reports, model folder, and API key are kept.</p>
     <p>The setup guide opens again after reset.</p><p id="resetError" role="alert"></p>
     <div class="wizard-actions"><button autofocus class="btn" onclick="byId('resetDialog').close()">Cancel</button><button class="btn" onclick="resetPreferences(this)">Restore defaults</button></div>
+  </dialog>
+  <dialog class="setup-dialog" id="ggufDialog" aria-labelledby="ggufHeading">
+    <small>Bring your own model</small>
+    <h2 id="ggufHeading">Open a GGUF from disk</h2>
+    <p>BenchLM checks the file before it runs: integrity, architecture, quantization, companion files, and whether it fits this PC.</p>
+    <label class="tune-label" for="ggufPath">Model file</label>
+    <div class="gguf-path-row">
+      <input id="ggufPath" type="text" placeholder="C:\Models\my-model-Q4_K_M.gguf" autocomplete="off" />
+      <button class="btn" id="ggufBrowse" type="button" onclick="browseGguf('model')">Browse…</button>
+    </div>
+    <label class="tune-label" for="ggufProjector" style="margin-top:10px">Vision projector (optional, found automatically)</label>
+    <div class="gguf-path-row">
+      <input id="ggufProjector" type="text" placeholder="mmproj-….gguf" autocomplete="off" />
+      <button class="btn" id="ggufBrowseProjector" type="button" onclick="browseGguf('projector')">Browse…</button>
+    </div>
+    <div id="ggufReport" aria-live="polite"></div>
+    <p id="ggufError" role="alert"></p>
+    <div class="gguf-actions">
+      <button class="btn" type="button" onclick="byId('ggufDialog').close()">Close</button>
+      <button class="btn" id="ggufCheckBtn" type="button" onclick="checkGguf()">Check file</button>
+      <button class="btn hidden" id="ggufAddBtn" type="button" onclick="addGguf(false)">Add to models</button>
+      <button class="btn primary hidden" id="ggufLaunchBtn" type="button" onclick="addGguf(true)">Add and start</button>
+    </div>
   </dialog>
   <dialog class="setup-dialog" id="setupWizard" aria-labelledby="wizardTitle">
     <small id="wizardStep"></small><h2 id="wizardTitle"></h2><p id="wizardIntro"></p>
@@ -2741,7 +2786,13 @@
           : `<span class="badge">${escapeHtml(p.estimated_speed)}</span>`;
 
         let actionBtns = '';
-        if (m.local_path) {
+        if (m.source === 'imported') {
+          actionBtns = `
+            <button class="btn ${isActive ? '' : 'primary'}" data-action="start">${isActive ? 'Active on PC' : 'Load &amp; Use'}</button>
+            <button class="btn" data-action="check">Check file</button>
+            <button class="btn" title="Removes it from BenchLM. Your file stays where it is." data-action="forget">Remove from list</button>
+          `;
+        } else if (m.local_path) {
           actionBtns = `
             <button class="btn ${isActive ? '' : 'primary'}" data-action="start">${isActive ? 'Active on PC' : 'Load &amp; Use'}</button>
             <button class="btn danger-outline" title="Delete downloaded GGUF weights" data-action="delete">Delete</button>
@@ -2762,7 +2813,7 @@
           <div style="display:flex;flex-direction:column;gap:8px;">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
               <div>
-                <div style="font-size:14px;font-weight:700;">${escapeHtml(m.name)}</div>
+                <div style="font-size:14px;font-weight:700;">${escapeHtml(m.name)}${m.source === 'imported' ? ' <span class="badge">Your file</span>' : ''}</div>
                 <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${escapeHtml(m.parameters)} · ${escapeHtml(m.quantization)} · ${escapeHtml(m.capabilities.join(' · '))}</div>
               </div>
               ${m.id === recommendedId ? '<span class="badge accent">Recommended</span>' : ''}
@@ -2789,6 +2840,8 @@
           delete: () => deleteModelById(m.id),
           resume: () => resumeDownload(m.id),
           download: () => pullModelById(m.id),
+          check: () => openGgufDialog(null, m.local_path, m.local_mmproj_path),
+          forget: () => forgetImportedModel(m),
         };
         for (const button of card.querySelectorAll('[data-action]')) button.onclick = actions[button.dataset.action];
         grid.appendChild(card);
@@ -2941,6 +2994,159 @@
       const logs = st.logs?.join('\n') || 'No startup logs were recorded.';
       if (byId('engineRecoveryLogs').textContent !== logs) byId('engineRecoveryLogs').textContent = logs;
       for (const id of ['retryEngineBtn', 'retryCpuBtn', 'repairEngineBtn', 'recoveryModelsBtn']) byId(id).disabled = launchInProgress || setupInProgress;
+      // A pre-launch check stopped this file: retrying won't help, so lead with the check result.
+      const checked = Boolean(st.diagnosis);
+      byId('recoveryCheckBtn').classList.toggle('hidden', !checked);
+      byId('retryEngineBtn').classList.toggle('hidden', checked);
+      byId('retryCpuBtn').classList.toggle('hidden', checked);
+    }
+
+    // ---- Bring-your-own GGUF: open, check, add, and start ----
+    let ggufReport = null;
+    let ggufBusy = false;
+
+    function openGgufDialog(report = null, path = '', projector = '') {
+      closeAllMenus();
+      if (byId('setupWizard').open) byId('setupWizard').close();
+      const native = Boolean(window.pywebview?.api?.pick_gguf);
+      byId('ggufBrowse').classList.toggle('hidden', !native);
+      byId('ggufBrowseProjector').classList.toggle('hidden', !native);
+      byId('ggufError').textContent = '';
+      byId('ggufPath').value = report?.path || path || byId('ggufPath').value;
+      byId('ggufProjector').value = projector || '';
+      renderGgufReport(report);
+      byId('ggufDialog').showModal();
+      if (report) return;
+      if (byId('ggufPath').value) checkGguf();
+      else if (native) browseGguf('model');
+      else byId('ggufPath').focus();
+    }
+
+    async function browseGguf(purpose) {
+      try {
+        const chosen = await window.pywebview.api.pick_gguf(purpose);
+        if (!chosen) return;
+        byId(purpose === 'projector' ? 'ggufProjector' : 'ggufPath').value = chosen;
+        await checkGguf();
+      } catch (error) {
+        byId('ggufError').textContent = 'Could not open the file picker. Paste the file path instead.';
+      }
+    }
+
+    async function checkGguf() {
+      const path = byId('ggufPath').value.trim().replace(/^"|"$/g, '');
+      if (!path || ggufBusy) return;
+      ggufBusy = true;
+      byId('ggufError').textContent = '';
+      byId('ggufCheckBtn').disabled = true;
+      byId('ggufReport').innerHTML = '<p class="gguf-summary">Checking the file…</p>';
+      try {
+        const report = await localRequest('/api/models/check', {
+          path, mmproj_path: byId('ggufProjector').value.trim().replace(/^"|"$/g, '') || null,
+        });
+        if (report.projector && !byId('ggufProjector').value) byId('ggufProjector').value = report.projector;
+        renderGgufReport(report);
+      } catch (error) {
+        renderGgufReport(null);
+        byId('ggufError').textContent = error.message;
+      } finally {
+        ggufBusy = false;
+        byId('ggufCheckBtn').disabled = false;
+      }
+    }
+
+    function renderGgufReport(report) {
+      ggufReport = report;
+      const box = byId('ggufReport');
+      byId('ggufAddBtn').classList.toggle('hidden', !report?.file_ok);
+      byId('ggufLaunchBtn').classList.toggle('hidden', !report?.can_launch);
+      if (!report) { box.innerHTML = ''; return; }
+      const m = report.model;
+      const chips = m ? [
+        m.name, m.architecture, m.quantization, `${Number(m.size_gb).toFixed(2)} GB`,
+        m.parts > 1 ? `${m.parts} parts` : null, `${Number(m.context_length).toLocaleString()} ctx`,
+        m.is_moe ? 'MoE' : null, report.projector ? 'Vision' : null,
+      ].filter(Boolean).map(t => `<span class="badge">${escapeHtml(String(t))}</span>`).join('') : '';
+      const marks = {pass: '✓', warn: '!', fail: '✕'};
+      const items = report.checks.map((c, i) => `
+        <li class="${c.status}">
+          <span class="mark" aria-label="${c.status}">${marks[c.status]}</span>
+          <div>
+            <strong>${escapeHtml(c.title)}</strong>
+            <p>${escapeHtml(c.detail)}</p>
+            ${c.next_step && c.status !== 'pass' ? `<p class="next">Next step: ${escapeHtml(c.next_step)}</p>` : ''}
+            ${c.action && c.status !== 'pass' ? `<button class="btn" type="button" data-check="${i}">${escapeHtml(ggufActionLabel(c.action))}</button>` : ''}
+          </div>
+        </li>`).join('');
+      const plan = report.plan;
+      const total = plan ? Math.max(0.1, plan.total_required_gb) : 0;
+      const bar = plan ? `
+        <div class="tier-bar" title="GPU ${plan.vram_allocated_gb} GB · RAM ${plan.ram_allocated_gb} GB · SSD ${plan.ssd_mmap_gb} GB">
+          <div class="tier-gpu" style="width:${(plan.vram_allocated_gb / total) * 100}%"></div>
+          <div class="tier-ram" style="width:${(plan.ram_allocated_gb / total) * 100}%"></div>
+          <div class="tier-ssd" style="width:${(plan.ssd_mmap_gb / total) * 100}%"></div>
+        </div>
+        <p style="font-size:12px;margin:4px 0 0">${escapeHtml(plan.fit_label)} · GPU ${plan.vram_allocated_gb.toFixed(1)} GB · RAM ${plan.ram_allocated_gb.toFixed(1)} GB · SSD ${plan.ssd_mmap_gb.toFixed(1)} GB · ${Number(plan.recommended_context).toLocaleString()}-token context</p>` : '';
+      box.innerHTML = `<div class="gguf-meta">${chips}</div><p class="gguf-summary">${escapeHtml(ggufHeadline(report))}</p>${bar}<ul class="gguf-checks">${items}</ul>`;
+      for (const button of box.querySelectorAll('[data-check]')) {
+        button.onclick = () => runGgufAction(report.checks[Number(button.dataset.check)].action);
+      }
+    }
+
+    function ggufHeadline(report) {
+      const fails = report.checks.filter(c => c.status === 'fail');
+      if (!fails.length) return report.summary;
+      if (report.file_ok) return 'The file looks good. One step left before it can run on this PC.';
+      return fails.length === 1 ? "This file can't run yet. Here's why and what to do:" : `${fails.length} problems to fix before this file can run:`;
+    }
+
+    function ggufActionLabel(action) {
+      return {
+        setup_engine: 'Set up local engine', pick_file: 'Choose another file',
+        open_path: 'Open the first part', choose_model: 'Browse models that fit',
+      }[action.kind] || 'Fix this';
+    }
+
+    async function runGgufAction(action) {
+      if (action.kind === 'setup_engine') { byId('ggufDialog').close(); await setupEngine(); return; }
+      if (action.kind === 'open_path') { byId('ggufPath').value = action.path; await checkGguf(); return; }
+      if (action.kind === 'choose_model') { byId('ggufDialog').close(); switchView('models'); return; }
+      if (window.pywebview?.api?.pick_gguf) { await browseGguf('model'); return; }
+      byId('ggufPath').value = '';
+      byId('ggufPath').focus();
+    }
+
+    async function addGguf(start) {
+      if (!ggufReport || ggufBusy) return;
+      ggufBusy = true;
+      byId('ggufError').textContent = '';
+      try {
+        const result = await localRequest('/api/models/import', {
+          path: ggufReport.path, mmproj_path: ggufReport.projector || null,
+        });
+        await loadModels();
+        renderModelSelectors();
+        if (currentView === 'models') renderModelsCatalog();
+        byId('ggufDialog').close();
+        if (start) await selectAndLaunchModel(result.model.id, false, true);
+        else showActionBanner(`${result.model.name} was added to your models.`, 'Start it now', () => selectAndLaunchModel(result.model.id, false, true), true);
+      } catch (error) {
+        byId('ggufError').textContent = error.message;
+      } finally {
+        ggufBusy = false;
+      }
+    }
+
+    async function forgetImportedModel(m) {
+      if (!confirm(`Remove ${m.name} from BenchLM? The file stays in its folder.`)) return;
+      try {
+        await localRequest('/api/models/forget', {model_id: m.id});
+        await loadModels();
+        renderModelSelectors();
+        renderModelsCatalog();
+      } catch (error) {
+        showActionBanner('Could not remove the model. ' + error.message, 'Dismiss', () => byId('statusBanner').classList.add('hidden'));
+      }
     }
 
     async function stopEngineUI() {

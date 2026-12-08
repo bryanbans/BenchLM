@@ -6,7 +6,7 @@ import json
 import os
 import re
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +25,8 @@ class BenchConfig:
     workspace_mode: str = "basic"
     airlock_locked: bool = False
     runtime_profile: str = DEFAULT_RUNTIME_PROFILE
+    # GGUF files opened from disk: [{"path": str, "mmproj_path": str | None}]
+    imported_models: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -96,9 +98,21 @@ def load_config() -> BenchConfig:
             port=int(raw.get("port") or default_cfg.port),
             api_key=str(raw.get("api_key") or ""),
             airlock_locked=raw.get("airlock_locked") is True,
+            imported_models=_clean_imports(raw.get("imported_models")),
         )
     except (OSError, ValueError, TypeError):
         return default_cfg
+
+
+def _clean_imports(raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    cleaned: list[dict[str, Any]] = []
+    for item in raw:
+        if isinstance(item, dict) and isinstance(item.get("path"), str) and item["path"]:
+            mmproj = item.get("mmproj_path")
+            cleaned.append({"path": item["path"], "mmproj_path": mmproj if isinstance(mmproj, str) and mmproj else None})
+    return cleaned
 
 
 def save_config(cfg: BenchConfig) -> Path:

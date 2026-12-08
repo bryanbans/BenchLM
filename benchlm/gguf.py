@@ -38,6 +38,7 @@ _SCALAR_FMTS: dict[int, str] = {
     _TYPE_FLOAT64: "<d",
 }
 
+# llama.cpp `llama_ftype` values stored in general.file_type.
 _FILE_TYPES: dict[int, str] = {
     0: "F32",
     1: "F16",
@@ -57,14 +58,24 @@ _FILE_TYPES: dict[int, str] = {
     18: "Q6_K",
     19: "IQ2_XXS",
     20: "IQ2_XS",
-    21: "IQ3_XXS",
-    22: "IQ1_S",
-    23: "IQ4_NL",
-    24: "IQ3_S",
-    25: "IQ2_S",
-    26: "IQ4_XS",
-    27: "IQ1_M",
-    28: "BF16",
+    21: "Q2_K_S",
+    22: "IQ3_XS",
+    23: "IQ3_XXS",
+    24: "IQ1_S",
+    25: "IQ4_NL",
+    26: "IQ3_S",
+    27: "IQ3_M",
+    28: "IQ2_S",
+    29: "IQ2_M",
+    30: "IQ4_XS",
+    31: "IQ1_M",
+    32: "BF16",
+    33: "Q4_0_4_4",
+    34: "Q4_0_4_8",
+    35: "Q4_0_8_8",
+    36: "TQ1_0",
+    37: "TQ2_0",
+    38: "MXFP4_MOE",
 }
 
 

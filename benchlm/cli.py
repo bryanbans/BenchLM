@@ -106,26 +106,38 @@ def _cmd_list(args: argparse.Namespace) -> int:
 
 
 def _cmd_inspect(args: argparse.Namespace) -> int:
-    try:
-        info = inspect_gguf(args.gguf_path)
-    except (FileNotFoundError, ValueError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
-    hw = detect_hardware()
-    spec = model_from_gguf(info)
-    plan = plan_execution(spec, hw, context_length=args.context, kv_quant=args.kv_quant)
+    from benchlm.gguf_check import check_gguf
 
-    print(f"GGUF Inspection: {info.filename}")
-    print("=" * 56)
-    print(f"Name:         {info.name}")
-    print(f"Architecture: {info.architecture} (GGUF v{info.version}, {info.tensor_count} tensors)")
-    print(f"Quantization: {info.quantization} | Size: {info.size_gb:.2f} GB")
-    print(f"Layers:       {info.layers} | Heads: {info.head_count} (KV: {info.head_count_kv}) | Native Ctx: {info.context_length}")
-    print(f"Tiered Plan:  {plan.fit_label} ({plan.estimated_speed})")
-    print(f"  -> GPU:     {plan.vram_allocated_gb:.2f} GB ({plan.gpu_layers}/{plan.total_layers} layers)")
-    print(f"  -> RAM:     {plan.ram_allocated_gb:.2f} GB")
-    print(f"  -> SSD:     {plan.ssd_mmap_gb:.2f} GB")
-    return 0
+    report = check_gguf(
+        args.gguf_path, detect_hardware(), mmproj_path=args.mmproj,
+        runtime_profile=load_config().runtime_profile, context_length=args.context,
+    )
+    if args.json:
+        print(json.dumps(report, indent=2))
+        return 0 if report["can_launch"] else 2
+    model = report.get("model") or {}
+    print(f"GGUF check: {report['filename']}")
+    print("=" * 64)
+    if model:
+        print(f"Model:        {model['name']}")
+        print(f"Architecture: {model['architecture']} | Quantization: {model['quantization']} | "
+              f"Size: {model['size_gb']:.2f} GB" + (f" in {model['parts']} parts" if model.get("parts", 1) > 1 else ""))
+        print(f"Context:      {model['context_length']:,} tokens trained")
+    marks = {"pass": "OK  ", "warn": "WARN", "fail": "FAIL"}
+    for check in report["checks"]:
+        print(f"[{marks[check['status']]}] {check['title']}")
+        if check["status"] != "pass" or args.verbose:
+            print(f"       {check['detail']}")
+        if check.get("next_step") and check["status"] != "pass":
+            print(f"       Next step: {check['next_step']}")
+    plan = report.get("plan")
+    if plan:
+        print(f"Plan:         {plan['fit_label']} | GPU {plan['vram_allocated_gb']:.1f} GB · RAM "
+              f"{plan['ram_allocated_gb']:.1f} GB · SSD {plan['ssd_mmap_gb']:.1f} GB · "
+              f"{plan['recommended_context']:,}-token context")
+    print("-" * 64)
+    print(report["summary"])
+    return 0 if report["can_launch"] else 2
 
 
 def _cmd_plan(args: argparse.Namespace) -> int:
@@ -765,8 +777,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_list.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="f16")
     p_list.set_defaults(func=_cmd_list)
 
-    p_ins = sub.add_parser("inspect", help="Parse a local .gguf header and show its tiered memory plan")
+    p_ins = sub.add_parser("inspect", help="Check a local .gguf before launch: integrity, architecture, memory, companions")
     p_ins.add_argument("gguf_path", help="Path to a local .gguf file")
+    p_ins.add_argument("--mmproj", default=None, help="Vision projector to check with the model")
+    p_ins.add_argument("--json", action="store_true", help="Print the full report as JSON")
+    p_ins.add_argument("--verbose", action="store_true", help="Show details for passing checks too")
     p_ins.add_argument("--context", type=int, default=8192)
     p_ins.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="f16")
     p_ins.set_defaults(func=_cmd_inspect)

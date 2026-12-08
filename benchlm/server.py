@@ -73,6 +73,7 @@ from benchlm.eval_coding import (
     summarize_coding_comparison,
 )
 from benchlm.finder import query_hardware_finder
+from benchlm.gguf_check import check_gguf
 from benchlm.manifest import load_manifest, recommend_for_hardware
 from benchlm.models import load_catalog
 from benchlm.planner import plan_execution
@@ -277,6 +278,13 @@ def _create_handler(
                 mid = unquote(path.split("/api/models/", 1)[1])
                 try:
                     model = engine.resolve_model(mid)
+                    if model.source == "imported":
+                        self._send_json(
+                            {"error": "BenchLM doesn't delete files you opened from your own folders. "
+                                      "Use Remove from list instead."},
+                            HTTPStatus.CONFLICT,
+                        )
+                        return
                     if engine.state.active_model and engine.state.active_model.id == model.id:
                         engine.stop()
                     res = engine.downloads.delete_model_files(model)
@@ -683,7 +691,10 @@ def _create_handler(
                 self._serve_inference(path)
                 return
 
-            if path in ("/api/activity/clear", "/api/cases/dry-run", "/api/airlock", "/api/sandbox/execute"):
+            if path in (
+                "/api/activity/clear", "/api/cases/dry-run", "/api/airlock", "/api/sandbox/execute",
+                "/api/models/check", "/api/models/import", "/api/models/forget",
+            ):
                 origin = self.headers.get("Origin")
                 if origin and origin != f"http://{self.headers.get('Host', '')}":
                     self._send_json({"error": "Use BenchLM's own page to perform this action."}, 403)
@@ -833,6 +844,67 @@ def _create_handler(
                     self._send_json(status)
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/models/check":
+                raw = str(payload.get("path") or "").strip().strip('"')
+                if not raw:
+                    self._send_json({"error": "Choose a .gguf file to check."}, HTTPStatus.BAD_REQUEST)
+                    return
+                engine.refresh_hardware()
+                self._send_json(check_gguf(
+                    raw, engine.hardware, mmproj_path=payload.get("mmproj_path") or None,
+                    runtime_profile=engine.config.runtime_profile,
+                ))
+                return
+
+            if path == "/api/models/import":
+                raw = str(payload.get("path") or "").strip().strip('"')
+                if not raw:
+                    self._send_json({"error": "Choose a .gguf file to add."}, HTTPStatus.BAD_REQUEST)
+                    return
+                engine.refresh_hardware()
+                report = check_gguf(
+                    raw, engine.hardware, mmproj_path=payload.get("mmproj_path") or None,
+                    runtime_profile=engine.config.runtime_profile,
+                )
+                if not report["file_ok"]:
+                    self._send_json({"error": report["summary"], "report": report}, HTTPStatus.UNPROCESSABLE_ENTITY)
+                    return
+                resolved = str(Path(report["path"]).resolve())
+                entry = {"path": resolved, "mmproj_path": report.get("projector")}
+                from dataclasses import replace as _replace
+                kept = [e for e in engine.config.imported_models if str(Path(e["path"]).resolve()) != resolved]
+                updated = _replace(engine.config, imported_models=[*kept, entry])
+                try:
+                    save_config(updated)
+                except OSError:
+                    self._send_json({"error": "Could not save the model list. Check the BenchLM data folder."}, 500)
+                    return
+                engine.config = updated
+                model = engine.resolve_model(resolved)
+                self._send_json({"model": model.to_dict(), "report": report})
+                return
+
+            if path == "/api/models/forget":
+                mid = str(payload.get("model_id") or "")
+                try:
+                    model = engine.resolve_model(mid)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+                    return
+                if model.source != "imported" or not model.local_path:
+                    self._send_json({"error": "Only models you opened from disk can be removed from the list."}, 400)
+                    return
+                from dataclasses import replace as _replace
+                target = str(Path(model.local_path).resolve())
+                kept = [e for e in engine.config.imported_models if str(Path(e["path"]).resolve()) != target]
+                updated = _replace(engine.config, imported_models=kept)
+                save_config(updated)
+                engine.config = updated
+                if engine.state.active_model and engine.state.active_model.id == model.id:
+                    engine.stop()
+                self._send_json({"removed": True, "file_kept": model.local_path})
                 return
 
             if path == "/api/stop":
@@ -1298,6 +1370,13 @@ def _create_handler(
                 mid = str(payload.get("model_id") or "")
                 try:
                     model = engine.resolve_model(mid)
+                    if model.source == "imported":
+                        self._send_json(
+                            {"error": "BenchLM doesn't delete files you opened from your own folders. "
+                                      "Use Remove from list instead."},
+                            HTTPStatus.CONFLICT,
+                        )
+                        return
                     if engine.state.active_model and engine.state.active_model.id == model.id:
                         engine.stop()
                     res = engine.downloads.delete_model_files(model)
@@ -1320,7 +1399,10 @@ def _create_handler(
                 from dataclasses import replace
                 config = engine.config
                 if path.endswith("/reset"):
-                    updated = type(config)(models_dir=config.models_dir, api_key=config.api_key, port=config.port)
+                    updated = type(config)(
+                        models_dir=config.models_dir, api_key=config.api_key, port=config.port,
+                        imported_models=config.imported_models,
+                    )
                 elif path.endswith("/runtime-profile"):
                     profile = payload.get("profile")
                     if not isinstance(profile, str) or profile not in RUNTIME_PROFILES:
