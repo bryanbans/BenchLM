@@ -138,6 +138,8 @@ Model recommendations, memory planning, and benchmarks help people decide what t
 
 Prioritize the first useful offline session. A milestone should make it easier to install BenchLM, choose and run a suitable model, complete an everyday task, or connect and verify a local coding tool. Expand hardware and client coverage using reproducible checks, and label measured results and estimates clearly.
 
+Releases, current priorities, and the path to v1.0 are tracked in the [roadmap](ROADMAP.md).
+
 ## External coding-client activity
 
 Connect a tool using the settings in **Advanced → Coding tools & API**. Its connection summary shows recent external responses and requests in flight. In **Monitor & Logs**, expand a row under **Recent API & Coding-Client Activity** for its protocol, model, message and tool counts, response timings, and sampled NVIDIA VRAM headroom. Known client families are inferred from the User-Agent. Generic clients appear as **External client**.
