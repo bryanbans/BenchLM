@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.5.0/BenchLM-0.5.0-windows-x64.zip"><strong>⬇ Download BenchLM v0.5.0 (Windows x64)</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.5.1/BenchLM-0.5.1-windows-x64.zip"><strong>⬇ Download BenchLM v0.5.1 (Windows x64)</strong></a> &nbsp;·&nbsp;
   <a href="#what-you-can-do">What You Can Do</a> &nbsp;·&nbsp;
   <a href="#smart-secure-safe">Smart, Secure, Safe</a> &nbsp;·&nbsp;
   <a href="#models--hardware">Models &amp; Hardware</a> &nbsp;·&nbsp;
@@ -122,7 +122,7 @@ Cloud AI puts rate limits, subscriptions, changing models, and someone else's se
 <a id="models--hardware"></a>
 ## Up and running in 3 steps
 
-1. **Download &amp; extract** the **[Windows x64 standalone release](https://github.com/bryanbans/BenchLM/releases/download/v0.5.0/BenchLM-0.5.0-windows-x64.zip)** *(no Python or command line needed)*.
+1. **Download &amp; extract** the **[Windows x64 standalone release](https://github.com/bryanbans/BenchLM/releases/download/v0.5.1/BenchLM-0.5.1-windows-x64.zip)** *(no Python or command line needed)*.
 2. **Open `BenchLM.exe`.** A guided setup installs the local `llama.cpp` engine for your GPU/CPU and recommends the best model for your PC.
 3. **Start chatting, coding, or dropping in images &amp; files**—online or completely offline.
 
