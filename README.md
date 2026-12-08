@@ -14,15 +14,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.8.0/BenchLM-0.8.0-windows-x64.zip"><strong>⬇ Download BenchLM v0.8.0 (Windows x64)</strong></a> &nbsp;·&nbsp;
-  <a href="#what-you-can-do">What You Can Do</a> &nbsp;·&nbsp;
-  <a href="#smart-secure-safe">Smart, Secure, Safe</a> &nbsp;·&nbsp;
-  <a href="#models--hardware">Models &amp; Hardware</a> &nbsp;·&nbsp;
-  <a href="docs/GUIDE.md">Technical Guide</a>
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.8.0/BenchLM-0.8.0-windows-x64.zip"><strong>⬇ Download for Windows x64</strong></a>
 </p>
 
 <p align="center">
-  <sub>Free &amp; Open Source (MIT) &nbsp;·&nbsp; No Account or Subscription &nbsp;·&nbsp; Works 100% Offline &nbsp;·&nbsp; NVIDIA · AMD · Intel · Apple Silicon · CPU</sub>
+  <a href="#what-you-can-do">What You Can Do</a> &nbsp;·&nbsp;
+  <a href="#smart-secure-safe">Smart, Secure, Safe</a> &nbsp;·&nbsp;
+  <a href="#models--hardware">Models</a> &nbsp;·&nbsp;
+  <a href="docs/GUIDE.md#hardware">Platform Compatibility</a> &nbsp;·&nbsp;
+  <a href="docs/benchmarks/8-12-gib.md">View Benchmarks</a>
+</p>
+
+<p align="center">
+  <sub>Free &amp; Open Source (MIT) &nbsp;·&nbsp; No Account or Subscription &nbsp;·&nbsp; Works offline after setup</sub>
 </p>
 
 <br>
@@ -53,18 +57,18 @@ Cloud AI puts rate limits, subscriptions, changing models, and someone else's se
 ## Chat. Code. Work with media &amp; files.
 
 ### 💬 Chat, reason, and learn without limits
-- **Top open models on your own PC:** Run **Qwen 3**, **DeepSeek-R1**, **Gemma 3**, **Llama 3.3**, or any custom `.gguf` model with zero message caps, zero accounts, and zero cloud lag.
+- **Top open models on your own PC:** Run **Qwen 3**, **DeepSeek-R1**, **Gemma 3**, **Llama 3.3**, or a compatible custom `.gguf` model with zero message caps, zero accounts, and zero cloud lag.
 - **Modes &amp; reusable assistants:** Switch in one click between **Everyday Assistant**, **Personal Tutor** *(quizzes you one scenario at a time and cites your notes)*, **Prepare Questions &amp; Figures**, and **Spot Gaps &amp; Checklists**—or give any Space standing instructions and copy them to another Space.
-- **1-Click Second Opinion:** Never rely blindly on a single model. Click **Second opinion** on any answer to verify numbers, logic, or clauses side by side with a second local model.
+- **1-Click Second Opinion:** Click **Second opinion** to compare an answer with a second local model and spot differences in numbers, logic, or clauses.
 
 ### 💻 Write code, preview live apps, and power your dev tools
 - **Live interactive split preview:** Generate HTML, CSS, Canvas, and SVG dashboards, games, or diagrams and interact with them immediately in BenchLM's side-by-side preview pane.
-- **1-Click isolated Python execution:** Run math, data analysis, and scripts directly inside chat inside a kernel-isolated local sandbox—with exact verified output in milliseconds.
+- **1-Click isolated Python execution:** Run calculations, data analysis, and Python scripts in a kernel-isolated sandbox and see their output in chat.
 - **Local OpenAI &amp; Anthropic APIs built in:** Point **Claude Code**, **Continue**, **Cline**, or **Aider** to `http://127.0.0.1:4141` for local streaming, vision, and tool calls—with live token/s and VRAM telemetry.
 
 ### 🖼️ Work with images, visual media, and real Office documents
 - **Local vision for images &amp; media:** Drop in UI mockups, screenshots, photos, charts, and diagrams with local multimodal models (**Qwen 2.5 VL**, **Gemma 3 Vision**) to inspect layouts, extract text, or debug visually.
-- **Native PDF, Word, Excel, &amp; email support:** Attach **`.pdf`**, **`.docx`**, **`.xlsx`**, **`.csv`**, **`.eml`**, Markdown, and code files directly—every claim links back to clickable `[Source: file, p. X]` citations and original PDF page previews.
+- **Native PDF, Word, Excel, &amp; email support:** Attach **`.pdf`**, **`.docx`**, **`.xlsx`**, **`.csv`**, **`.eml`**, Markdown, and code files directly. Answers can cite retrieved sources with clickable `[Source: file, p. X]` references and previews of original PDF pages.
 - **Private Spaces, guided samples &amp; Working Briefs:** Organize entire project folders into persistent local **Spaces** with instant on-device search, try built-in sample Spaces *(construction, law school, retirement)*, and pin findings or checklists into a clean, printable **Working Brief**.
 - **Local MCP connectors:** Pull in text from a selected local folder or trusted local MCP server—preview the result before attaching it to your chat. [Set up a connector](docs/GUIDE.md#use-an-mcp-connector)
 
@@ -127,7 +131,7 @@ Cloud AI puts rate limits, subscriptions, changing models, and someone else's se
 2. **Open `BenchLM.exe`.** Guided setup installs the local `llama.cpp` engine and applies the recommended model settings when you start the model.
 3. **Start chatting, coding, or dropping in images &amp; files**—online or completely offline.
 
-### Ready-to-run local model catalog *(plus bring any `.gguf`)*
+### Ready-to-run local model catalog *(plus compatible custom GGUFs)*
 
 | Model | Capabilities | Download | Ideal For |
 | :--- | :--- | ---: | :--- |
