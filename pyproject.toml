@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "benchlm"
-version = "0.5.1"
+version = "0.6.0"
 description = "Your own personal, powerful AI on your PC. Chat, code, and work with images, media, and files locally. Smart, secure, safe."
 readme = "README.md"
 license = "MIT"
