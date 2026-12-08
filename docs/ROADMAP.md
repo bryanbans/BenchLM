@@ -4,7 +4,7 @@
 **Repository:** https://github.com/bryanbans/BenchLM · [main](https://github.com/bryanbans/BenchLM/tree/main) is the only branch. The merged `platform-setup`, `release-v0.8.2`, and `placement-check` branches were deleted on December 8, 2026.  
 **This document:** `docs/ROADMAP.md` in the repository. Update it in the same commit as the change it describes.  
 **Canonical local clone:** `C:\Users\User\software-development\BenchLM` (tool-neutral location, moved December 8, 2026). The previous clone at `C:\Users\User\.gemini\antigravity\scratch\BenchLM` is retained untouched as a backup and is no longer used.  
-**Latest public release:** **[v0.8.7](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.7)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
+**Latest public release:** **[v0.8.8](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.8)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
 **Platform previews:** The Apple Silicon DMG and Ubuntu 24.04 amd64 Debian package are built and smoke-tested by the **Cross-platform packages** CI workflow on main. They remain previews. [Build results](https://github.com/bryanbans/BenchLM/actions/runs/48077497572)  
 **Automated tests:** 95 tests in 9 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Known status: 2 skipped, and 3 source-mode sandbox tests fail on Linux without `bwrap` and on Windows when Python is installed under the user profile, because AppContainer cannot launch it from there. The packaged sandbox passes.
 **Brand positioning:** *"Your own personal, powerful AI on your PC. Chat, code, and work with images, media, and files locally. Smart, secure, safe."*
@@ -65,13 +65,13 @@ Several AI tools contribute to this project. To avoid divergent copies:
 - **Tests (9 suites, 95 tests):** `tests/test_benchlm.py`, `tests/test_benchmark_lookup.py`, `tests/test_cases.py`, `tests/test_eval_coding_v2.py`, `tests/test_gguf_import.py`, `tests/test_mcp_connector.py`, `tests/test_milestone4.py` (occasionally flaky), `tests/test_placement.py`, `tests/test_spaces_airlock_docs.py`. `tests/__init__.py` sets a throwaway `BENCHLM_HOME`.
 - **Docs & Visuals:** `README.md`, `docs/GUIDE.md`, `docs/LAUNCH-KIT.md`, `docs/PLATFORM-VALIDATION.md`, `docs/benchmarks/`, `docs/images/` (`workbench-showcase.png`, `social-preview.png`, `pillars-{dark,light}.svg`, `smart-secure-safe-{dark,light}.svg`, `logo-wordmark-{dark,light}.svg`, `offline-pdf-demo.gif`, `live-preview-demo.gif`), `examples/`. The README includes paired quick starts for Claude Code and Codex CLI.
 
-### CLI commands (v0.8.7)
+### CLI commands (v0.8.8)
 
 `hardware`, `setup`, `list`, `inspect`, `lookup`, `placement`, `sandbox-check`, `plan`, `pull`, `rm`, `run`, `connect`, `chat`, `recommend`, `bench`, `bench-hardware`, `diagnostics`, `finder`, `calibrate`, `eval-coding`, `eval-vision`, `case` (`list`, `create-coding`, `import`, `export`, `run`), and `mcp-folder`.
 
 ---
 
-## Release Progress Through v0.8.7
+## Release Progress Through v0.8.8
 
 | Release | What shipped | Verification and evidence |
 | --- | --- | --- |
@@ -86,6 +86,7 @@ Several AI tools contribute to this project. To avoid divergent copies:
 | **[v0.8.5](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.5)** | **Faster prompt processing on hybrid placements** (`benchlm/hardware.py`, `benchlm/planner.py`, `benchlm/hardware_bench.py`, `benchlm/benchmark_lookup.py`, CLI, UI): detects physical CPU cores on Windows, macOS, and Linux for `-t` thread sizing; adds `-b 2048 -ub 2048` (capped at context, reserving 0.50 GiB compute VRAM) for RAM-spilling hybrid placements only; records `prefill_tok_per_sec` per row in `bench-hardware` reports and displays prefill speed in `benchlm lookup` and the desktop Hardware Lookup table and compare view. `--n-cpu-moe` and `-tb 16` were measured and not adopted because they did not beat `-ot` and physical-core `-t`. | Measured on RTX 5070 Ti + Ryzen 7 7800X3D (8C/16T) with ~8K-token prompts (`cache_prompt: false`, 2 runs): Qwen 3 30B-A3B MoE hybrid prefill rose from 1,577.3 to 3,241.4 tok/s (+105%) with decode unchanged (67.9 vs 68.3 tok/s, +215 MiB VRAM); Qwen 2.5 Coder 7B dense spill (`-ngl 18`) prefill rose from 2,845.3 to 4,845.6 tok/s (+70%, decode 19.4 vs 19.3 tok/s, +489 MiB VRAM). Live `BenchEngine` launch verified. 90 tests in 9 suites. |
 | **[v0.8.6](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.6)** | **Codex CLI integration.** The loopback API serves OpenAI Responses, including streaming function calls and token counting. The coding tools panel and `benchlm connect` provide a Codex configuration, and the activity ledger identifies Codex CLI traffic. | Codex CLI 0.174.0 with Qwen3 30B-A3B (16K context) on Windows x64 and RTX 5070 Ti read and edited a Python file via shell tools, ran its unit test, then correctly reported the passing result. Regression tests cover the native stream, usage and tool-call telemetry, token counts, and recovery when the engine is unavailable. [Setup guide](https://github.com/bryanbans/BenchLM/blob/main/docs/GUIDE.md#codex-cli). |
 | **[v0.8.7](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.7)** | **Local scanned-PDF support.** Chat and Private Spaces use the running vision model for pages without selectable text. OCR text retains its source page number and original preview. Up to eight pages without selectable text per import. | On Windows 11 with an RTX 5070 Ti and Qwen2.5-VL 7B, BenchLM read a rasterized catalog page in a mixed PDF with Offline Lock enabled, answered a question with the scanned page citation, and displayed the original. A scan-only PDF also passed Private Space import and preview. Regression tests cover page order, import limits, and unavailable or incomplete OCR. [Setup guide](https://github.com/bryanbans/BenchLM/blob/main/docs/GUIDE.md#read-a-scanned-pdf-locally). |
+| **[v0.8.8](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.8)** | **Desktop guides.** Connect Codex CLI or Claude Code, prepare files and recover OCR, or evaluate one or two installed models on a benchmark case. Detailed controls remain reachable. | [Guided workflows](https://github.com/bryanbans/BenchLM/blob/main/docs/GUIDE.md#guided-workflows). |
 
 ### What the Published Hardware Benchmarks Show
 
@@ -113,9 +114,10 @@ These were single paired runs on a 16 GiB-class RTX 5070 Ti with a Ryzen 7 7800X
 
 ---
 
-## Complete Feature Inventory (v0.8.7)
+## Complete Feature Inventory (v0.8.8)
 
 ### 1. Desktop Studio, Onboarding & GitHub Presence
+- **Task guides:** Connect a coding tool, ask about files, or run a benchmark from the chat start screen or persistent Guides menu.
 - **Native Desktop App (`BenchLM.exe`) & CLI (`benchlm-cli.exe`):** Zero-terminal desktop window via `pywebview`, clean `llama-server` shutdown on close.
 - **Basic & Advanced Workspace Modes:** Clean **Basic mode** for everyday use; **Advanced mode** for hardware planner, benchmarks, live telemetry, engine logs, and coding-tool API controls.
 - **Guided 3-Step Setup Wizard:** Checks engine/models, runs 1-click `llama-server` install, recommends a model, weight quantization, cache precision, and realistic context from available memory and storage, and applies the chosen launch settings automatically. Installed models can be reused, and relevant CUDA configurations link to the published 8 to 12 GiB results.
@@ -225,7 +227,7 @@ Record a candidate's suggested phase, validation criteria, and decision. Use **P
 
 ---
 
-## Current Development Priorities (v0.8.7 → v1.0)
+## Current Development Priorities (v0.8.8 → v1.0)
 
 In priority order, as of December 8, 2026:
 

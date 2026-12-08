@@ -26,6 +26,16 @@ The same ZIP includes a standalone terminal executable:
 
 [Build from source](#quick-start-from-source) · [Desktop and CLI packaging](#standalone-executables-no-python-required)
 
+## Guided workflows
+
+Open **Guides** in either workspace, or choose a task from the start of a new chat.
+
+- **Connect a coding tool.** Choose Codex CLI or Claude Code. Start the recommended local model or use a compatible model that's already running. Copy the setup, send the test prompt from the client, and check for a response. The guide checks completed inference from the selected client and model. If you configured a BenchLM API key, enter it before sending the test prompt. The guide clears this entry when it closes.
+- **Ask about files.** Choose documents, scans, or images and review which files are ready. If a scan needs a vision model, start it and retry from the guide. If weights or a projector are missing, use **Open Models**, then return to the guide in the same chat. Your draft stays in the composer.
+- **Run a benchmark.** Choose a case and one or two compatible installed models. The guide shows what the case checks and gives a time estimate when previous passing runs are available. Results show checks passed, elapsed time, and peak GPU memory when measured. Use **Advanced benchmarks** for run details and export.
+
+Use the **Advanced** workspace for the full navigation, tuning, and diagnostics.
+
 ## Models
 
 Open **Models** to see download sizes, available local weights, and estimated memory fit. Start with a model suited to your task.

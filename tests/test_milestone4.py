@@ -25,7 +25,7 @@ class MilestoneFourTests(unittest.TestCase):
         self.root = f"http://127.0.0.1:{self.server.server_port}"
 
     def request(self, path, body=None):
-        req = Request(self.root + path, headers={"User-Agent": "Claude-Code private-agent"})
+        req = Request(self.root + path, headers={"User-Agent": "claude-cli/2.1.337 private-agent"})
         if body is not None:
             req.data = json.dumps(body).encode()
         with urlopen(req, timeout=15) as response:

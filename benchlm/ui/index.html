@@ -1454,6 +1454,19 @@
     .setup-dialog h2 {margin:8px 0;font-size:24px}
     .setup-dialog p {line-height:1.5;color:var(--text-secondary)}
     .setup-dialog small {color:var(--accent-text);font-weight:650}
+    #taskGuide {width:min(570px,calc(100vw - 28px))}
+    .task-guide-heading {display:flex;align-items:start;justify-content:space-between;gap:12px}
+    .task-guide-heading h2 {margin-top:2px}
+    #taskGuide :is(select,input[type=password]) {width:100%;padding:9px;margin-top:5px;color:var(--text);background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px}
+    #taskGuide pre {overflow:auto;max-height:210px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);color:var(--text)}
+    #taskGuide :is(label,summary) {font-size:13px;font-weight:650}
+    #taskGuide :is(ol,ul) {padding-left:20px;line-height:1.55;overflow-wrap:anywhere}
+    #taskGuide .guide-actions {display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+    #guideBenchmark .case-form {grid-template-columns:repeat(2,minmax(0,1fr))}
+    #guideBenchmark .case-form label:first-child {grid-column:1/-1}
+    @media(max-width:460px) {#guideBenchmark .case-form {grid-template-columns:minmax(0,1fr)}}
+    #guideStatus {font-size:13px;overflow-wrap:anywhere}
+    #guideStatus:empty {display:none}
     .wizard-actions {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:14px}
     #caseDialog::backdrop {background:#10151c88}
     .case-form,.case-actions {display:flex;flex-wrap:wrap;gap:12px;margin:12px 0;align-items:end}
@@ -1619,6 +1632,12 @@
           </span>
         </button>
 
+        <details id="guideNav" class="advanced-nav">
+          <summary>Guides</summary>
+          <button class="nav-link" type="button" onclick="openTaskGuide('files')">Ask about files</button>
+          <button class="nav-link" type="button" onclick="openTaskGuide('coding')">Connect a coding tool</button>
+          <button class="nav-link" type="button" onclick="openTaskGuide('benchmark')">Run a benchmark</button>
+        </details>
         <details id="advancedNav" class="advanced-nav">
         <summary>Advanced</summary>
         <button class="nav-link" id="nav-monitor" onclick="switchView('monitor')">
@@ -1861,9 +1880,17 @@
             </div>
 
             <div class="starter-grid">
-              <button type="button" class="starter-card" onclick="byId('contextFilePicker').click()">
-                <span class="starter-card-title">Work with your own files</span>
-                <span class="starter-card-desc">Attach PDFs, Word (.docx), Excel (.xlsx), emails (.eml), notes, or images.</span>
+              <button type="button" class="starter-card" onclick="openTaskGuide('files')">
+                <span class="starter-card-title">Ask about files</span>
+                <span class="starter-card-desc">Attach documents or scans and check the sources behind an answer.</span>
+              </button>
+              <button type="button" class="starter-card" onclick="openTaskGuide('coding')">
+                <span class="starter-card-title">Connect a coding tool</span>
+                <span class="starter-card-desc">Set up Codex CLI or Claude Code with a local model.</span>
+              </button>
+              <button type="button" class="starter-card" onclick="openTaskGuide('benchmark')">
+                <span class="starter-card-title">Run a benchmark</span>
+                <span class="starter-card-desc">Check a model on a real task or compare two on this PC.</span>
               </button>
               <button type="button" class="starter-card" onclick="byId('presetSelect').value='questions'; applyPreset(); useStarterPrompt('Help me turn the attached paperwork into clear questions, key figures, and clauses to clarify: ')">
                 <span class="starter-card-title">Prepare questions for an appointment</span>
@@ -2214,7 +2241,7 @@
             <div class="page-header">
               <div>
                 <h2 class="page-title">Connect External Coding Tools</h2>
-                <p class="page-desc">Point Continue, Claude Code, Aider, or Cline to BenchLM’s local OpenAI &amp; Anthropic APIs at <code id="apiEndpoint" style="font-weight:600;">http://127.0.0.1:4141/v1</code></p>
+                <p class="page-desc">Connect Codex CLI, Claude Code, and other clients to BenchLM’s local APIs at <code id="apiEndpoint" style="font-weight:600;">http://127.0.0.1:4141/v1</code></p>
               </div>
               <div style="display:flex;gap:8px;">
                 <button class="btn" onclick="probeApis()">Test connection</button>
@@ -2403,6 +2430,55 @@
       <button class="btn hidden" id="ggufAddBtn" type="button" onclick="addGguf(false)">Add to models</button>
       <button class="btn primary hidden" id="ggufLaunchBtn" type="button" onclick="addGguf(true)">Add and start</button>
     </div>
+  </dialog>
+  <dialog class="setup-dialog" id="taskGuide" aria-labelledby="taskGuideTitle">
+    <div class="task-guide-heading">
+      <h2 id="taskGuideTitle" tabindex="-1"></h2>
+      <button class="btn" type="button" onclick="this.closest('dialog').close()">Close</button>
+    </div>
+    <section id="guideCoding" hidden>
+      <label>Coding client<select id="guideClient" onchange="prepareCodingGuide()"><option>Codex CLI</option><option>Claude Code</option></select></label>
+      <p id="guideModelInfo"></p>
+      <button class="btn primary" id="guideModelAction" type="button" hidden></button>
+      <div id="guideConfigSection" hidden>
+        <p id="guideConfigHelp"></p>
+        <pre id="guideConfig" tabindex="0"></pre>
+        <button class="btn" type="button" onclick="copyGuideConfig()">Copy setup</button>
+        <p>Send <strong>Reply with LOCAL OK</strong> from the coding client, then check for its response here.</p>
+        <label id="guideKeyLabel" hidden>BenchLM API key<input id="guideKey" type="password" autocomplete="off"></label>
+        <button class="btn primary" type="button" onclick="checkGuidedClient(this)">Check client response</button>
+      </div>
+      <div class="guide-actions"><button class="btn" type="button" onclick="openGuideAdvanced('connect')">Advanced coding tools</button></div>
+    </section>
+    <section id="guideFiles" hidden>
+      <p>Choose files or drop them here. BenchLM reads them locally and uses a running vision model for scanned pages.</p>
+      <input type="file" id="guideFilePicker" class="hidden" multiple onchange="addGuidedFiles(this)">
+      <div class="guide-actions">
+        <button class="btn primary" id="guidePickFiles" type="button" onclick="byId('guideFilePicker').click()">Choose files</button>
+        <button class="btn" id="guideScanRetry" type="button" hidden onclick="retryGuidedScans()">Start vision model and retry</button>
+        <button class="btn" id="guideVisionModels" type="button" hidden onclick="openGuideAdvanced('models')">Open Models</button>
+      </div>
+      <ul id="guideFileResults" hidden></ul>
+      <div class="guide-actions">
+        <button class="btn primary" id="guideAsk" type="button" hidden onclick="askAboutGuidedFiles()">Ask about these files</button>
+        <button class="btn" type="button" onclick="byId('taskGuide').close(); openCreateSpaceDialog()">Create a Private Space</button>
+      </div>
+    </section>
+    <section id="guideBenchmark" hidden>
+      <div class="case-form">
+        <label>Case<select id="guideCase" onchange="renderGuideBenchmark()"></select></label>
+        <label>Local model<select id="guideBenchModel" onchange="renderGuideBenchmark()"></select></label>
+        <label>Compare with<select id="guideBenchCompare" onchange="renderGuideBenchmark()"></select></label>
+      </div>
+      <p id="guideBenchPlan"></p>
+      <div class="guide-actions">
+        <button class="btn primary" id="guideBenchRun" type="button" onclick="runGuideBenchmark()" disabled>Run benchmark</button>
+        <button class="btn" id="guideBenchModels" type="button" hidden onclick="openGuideAdvanced('models')">Open Models</button>
+        <button class="btn" type="button" onclick="openGuideAdvanced('finder')">Advanced benchmarks</button>
+      </div>
+      <ul id="guideBenchResults" hidden></ul>
+    </section>
+    <p role="status" id="guideStatus"></p>
   </dialog>
   <dialog class="setup-dialog" id="setupWizard" aria-labelledby="wizardTitle">
     <small id="wizardStep"></small><h2 id="wizardTitle"></h2><p id="wizardIntro"></p>
@@ -2986,6 +3062,11 @@
     let repairedEngine = false;
 
     async function launchSelected(automatic = document.documentElement.dataset.workspace !== 'advanced', contextLimit = null, retry = null) {
+      if (guideBenchmarkBusy) {
+        showActionBanner('A benchmark is running. Wait for it to finish before switching models.',
+          'Dismiss', () => byId('statusBanner').classList.add('hidden'), true);
+        return;
+      }
       if (launchInProgress || setupInProgress || activeAbort || preparingSources) return;
       launchInProgress = true;
       autoTuningModel = automatic ? selectedModelId : null;
@@ -4761,6 +4842,10 @@
 
     let preparingSources = false;
     async function sendMessage() {
+      if (guideBenchmarkBusy) {
+        sourceNotice('A benchmark is running. Wait for it to finish before sending your draft.');
+        return;
+      }
       const input = document.getElementById('promptInput');
       const text = input.value.trim();
       if (activeAbort || pendingSources || preparingSources || launchInProgress || (!text && !attachedContextFiles.length)) return;

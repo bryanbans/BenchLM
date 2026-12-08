@@ -24,7 +24,7 @@ from benchlm.mcp_connector import connector_action, connector_endpoint
 from benchlm.bench import build_redacted_diagnostics
 from benchlm.calibrate import calibrate_model
 from benchlm.engine import BenchEngine, ResponsesUnavailable, build_integration_snippets
-from benchlm.documents import extract_document, page_preview, MAX_FILE_BYTES
+from benchlm.documents import extract_document, page_preview, MAX_FILE_BYTES, ScanNeedsVision
 from benchlm.redactor import redact_sensitive_text
 from benchlm.sample_packs import get_sample_packs_metadata, instantiate_sample_space
 from benchlm.sandbox import run_isolated_script
@@ -586,6 +586,7 @@ def _create_handler(
                         "base_url": f"http://127.0.0.1:{bp}/v1",
                         "anthropic_url": f"http://127.0.0.1:{bp}",
                         "model_id": model_id,
+                        "requires_api_key": bool(engine.config.api_key),
                         "snippets": build_integration_snippets(port=bp, model_id=model_id, api_key='YOUR_BENCHLM_API_KEY' if engine.config.api_key else ''),
                     }
                 )
@@ -864,6 +865,8 @@ def _create_handler(
                             eval_lock.release()
                         result = {"report": report, "saved_path": str(saved)}
                     self._send_json(result)
+                except ScanNeedsVision as exc:
+                    self._send_json({"error": str(exc), "code": "scan_needs_vision"}, HTTPStatus.BAD_REQUEST)
                 except (KeyError, TypeError, ValueError) as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return

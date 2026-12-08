@@ -20,6 +20,11 @@ from pypdf import PdfReader
 MAX_FILE_BYTES = 20 * 1024 * 1024
 MAX_TEXT = 400_000
 MAX_SCAN_PAGES = 8
+
+
+class ScanNeedsVision(ValueError):
+    """OCR requires a ready local vision model."""
+
 MAX_UNZIPPED_BYTES = 48 * 1024 * 1024
 _DOCX_PAGE_CHARS = 3200
 _XLSX_ROWS_PER_PAGE = 90
@@ -327,6 +332,7 @@ def extract_document(
     pages: list[str] = []
     ocr_pages = []
     scan_notice = ""
+    needs_vision = False
 
     if low.endswith(".pdf"):
         try:
@@ -350,12 +356,14 @@ def extract_document(
         if len(missing) > MAX_SCAN_PAGES:
             scan_notice = f"Split the PDF into sections with at most {MAX_SCAN_PAGES} pages without selectable text."
         elif missing and transcribe_page is None:
+            needs_vision = True
             scan_notice = "Start a local vision model, then attach the PDF again."
         elif missing:
             for index in missing:
                 try:
                     transcription = transcribe_page(_render_pdf_page(data, index + 1, 1900, 3)).strip()
                 except ValueError as exc:
+                    needs_vision = isinstance(exc, ScanNeedsVision)
                     scan_notice = str(exc)
                     break
                 if transcription:
@@ -363,6 +371,8 @@ def extract_document(
                     ocr_pages.append(index + 1)
         unread = sum(not page for page in pages)
         if not any(pages):
+            if needs_vision:
+                raise ScanNeedsVision(scan_notice)
             raise ValueError(scan_notice or "No readable text was found. Try a clearer scan.")
         if unread:
             scan_notice = (
@@ -409,6 +419,7 @@ def extract_document(
         "estimated_tokens": math.ceil(total_chars / 4),
         **({"ocr_pages": ocr_pages} if ocr_pages else {}),
         **({"scan_notice": scan_notice} if scan_notice else {}),
+        **({"needs_vision": True} if needs_vision else {}),
     }
 
 

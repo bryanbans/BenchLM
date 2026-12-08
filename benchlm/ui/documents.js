@@ -23,7 +23,11 @@ async function localRequest(path, body) {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
   });
   const data = await response.json();
-  if (!response.ok || data.error) throw new Error(data.error || response.statusText);
+  if (!response.ok || data.error) {
+    const error = new Error(data.error || response.statusText);
+    error.code = data.code;
+    throw error;
+  }
   return data;
 }
 
@@ -46,9 +50,10 @@ function allSources() {
   return Array.from(byName.values());
 }
 
-async function handleFiles(fileList, targetSpaceId = null) {
+async function handleFiles(fileList, targetSpaceId = null, replacements = new Map()) {
   const session = chatId;
   const files = Array.from(fileList);
+  const results = [];
   switchView('chat');
   pendingSources++;
   sourceNotice(targetSpaceId ? 'Adding files to your Private Space…' : 'Reading local files…');
@@ -75,13 +80,20 @@ async function handleFiles(fileList, targetSpaceId = null) {
           ? {name: file.name, kind: 'image', content: url}
           : await localRequest('/api/extract-document', {name: file.name, data: url.split(',')[1]});
         if (isPdf) source.pdf = url.split(',')[1];
-        if (session !== chatId) return;
-        if ([...allSources(), ...attachedContextFiles].some(s => s.name === source.name)) {
+        if (session !== chatId) return [];
+        const replaced = replacements.get(file.name);
+        const index = attachedContextFiles.indexOf(replaced);
+        if (index === -1 && [...allSources(), ...attachedContextFiles].some(s => s.name === source.name)) {
           throw new Error('This filename is already in this chat or active Space. Rename the new copy to distinguish its citations.');
         }
-        attachedContextFiles.push(source);
+        if (index === -1) attachedContextFiles.push(source);
+        else attachedContextFiles[index] = source;
+        results.push({file, source, needsVision: Boolean(source.needs_vision)});
         if (source.scan_notice) errors.push(file.name + ' — ' + source.scan_notice);
-      } catch (error) { errors.push(file.name + ' — ' + error.message); }
+      } catch (error) {
+        results.push({file, error: error.message, needsVision: error.code === 'scan_needs_vision'});
+        errors.push(file.name + ' — ' + error.message);
+      }
     }
   } finally {
     pendingSources--;
@@ -93,7 +105,410 @@ async function handleFiles(fileList, targetSpaceId = null) {
       renderContextChips();
     }
   }
+  return results;
 }
+
+let taskGuideKind;
+let taskGuideRevision = 0;
+let guidedFiles = [];
+let guidedFileSession;
+let guideFileBusy = false;
+let guideCases = [];
+let guideConnection;
+let guideBenchmarkBusy = false;
+
+function guideStatus(message = '') { byId('guideStatus').textContent = message; }
+
+function openTaskGuide(kind) {
+  taskGuideKind = kind;
+  taskGuideRevision++;
+  const titles = {coding:'Connect a coding tool', files:'Ask about files', benchmark:'Run a benchmark'};
+  for (const [name, id] of Object.entries({coding:'guideCoding', files:'guideFiles', benchmark:'guideBenchmark'})) {
+    byId(id).hidden = kind !== name;
+  }
+  byId('taskGuideTitle').textContent = titles[kind];
+  guideStatus();
+  byId('taskGuide').showModal();
+  byId('taskGuideTitle').focus();
+  if (kind === 'coding') prepareCodingGuide();
+  if (kind === 'files') {
+    switchView('chat');
+    if (guidedFileSession !== chatId) {
+      guidedFiles = [];
+      guidedFileSession = chatId;
+    }
+    byId('guideFilePicker').accept = byId('contextFilePicker').accept;
+    renderGuidedFiles();
+  }
+  if (kind === 'benchmark') {
+    if (guideBenchmarkBusy) guideStatus('Benchmark running…');
+    else loadGuideBenchmark();
+  }
+}
+
+async function openGuideAdvanced(view) {
+  byId('taskGuide').close();
+  switchView(view);
+  if (view === 'finder') {
+    await loadLibrary(byId('guideCase').value);
+    for (const [target, guided] of [['caseModel','guideBenchModel'], ['caseCompare','guideBenchCompare']]) {
+      const picker = byId(target);
+      const id = byId(guided).value;
+      if (Array.from(picker.options).some(option => option.value === id)) picker.value = id;
+    }
+    if (currentView === 'finder') byId('libraryCase').scrollIntoView({block:'center'});
+  }
+}
+
+function guideModelReady(status, workload) {
+  return status.backend_mode === 'llama-server' && status.lifecycle === 'ready' &&
+    status.active_model?.capabilities.includes(workload) && (workload !== 'vision' || status.mmproj_path);
+}
+
+async function guideRecommendation(workload) {
+  return localRequest('/api/recommend?workload=' + workload + '&reserve_gb=' + reserveValue());
+}
+
+async function startGuideModel(model, workload) {
+  if (activeAbort || preparingSources || launchInProgress || replaying || guideBenchmarkBusy) {
+    throw new Error('Wait for the current task to finish before starting another model.');
+  }
+  await selectAndLaunchModel(model.id, false, true);
+  for (let time = 0; time < 120; time++) {
+    const status = await localRequest('/api/status');
+    if (status.active_model?.id === model.id && guideModelReady(status, workload)) return status;
+    if (status.lifecycle !== 'loading') throw new Error(status.last_error || 'Model did not start. Use the recovery controls in chat.');
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  throw new Error('The model is still starting. Check the model in chat, then return here.');
+}
+
+async function prepareCodingGuide() {
+  const revision = ++taskGuideRevision;
+  const action = byId('guideModelAction');
+  const info = byId('guideModelInfo');
+  const client = byId('guideClient').value;
+  guideConnection = null;
+  byId('guideKey').value = '';
+  byId('guideConfigSection').hidden = true;
+  action.hidden = true;
+  guideStatus();
+  info.textContent = 'Checking your local model…';
+  try {
+    const status = await localRequest('/api/status');
+    if (revision !== taskGuideRevision) return;
+    if (!guideModelReady(status, 'coding')) {
+      const rec = await guideRecommendation('coding');
+      if (revision !== taskGuideRevision) return;
+      info.textContent = rec.can_start
+        ? rec.model.name + (rec.installed ? ' · Installed' : ' · ' + rec.download_gb + ' GiB download') + ' · ' + rec.plan.fit_label
+        : 'BenchLM could not find a coding model that fits this computer. Open Models to review available options.';
+      action.hidden = false;
+      action.disabled = false;
+      const hasEngine = Boolean(hwInfo?.llama_server_path);
+      action.textContent = !hasEngine ? 'Open engine setup' : !rec.can_start ? 'Browse models' : rec.installed ? 'Start recommended model' : 'Download recommended model';
+      action.onclick = async () => {
+        if (!hasEngine || !rec.can_start) {
+          byId('taskGuide').close();
+          if (!hasEngine) openSetupWizard();
+          else switchView('models');
+          return;
+        }
+        action.disabled = true;
+        try {
+          if (rec.installed) {
+            guideStatus('Starting ' + rec.model.name + '…');
+            await startGuideModel(rec.model, 'coding');
+            if (revision === taskGuideRevision) await prepareCodingGuide();
+          } else {
+            await pullModelById(rec.model.id);
+            if (revision !== taskGuideRevision) return;
+            action.textContent = 'Check download again';
+            action.onclick = prepareCodingGuide;
+            guideStatus('Check again when the download is ready. You can review progress in Models.');
+          }
+        } catch (error) {
+          if (revision === taskGuideRevision) guideStatus(error.message);
+        } finally {
+          action.disabled = false;
+        }
+      };
+      return;
+    }
+    const model = status.active_model;
+    const data = await localRequest('/api/integrations?model_id=' + encodeURIComponent(model.id));
+    if (revision !== taskGuideRevision) return;
+    const codex = client === 'Codex CLI';
+    const snippet = data.snippets[codex ? 'Codex CLI (OpenAI Responses)' : 'Claude Code (Anthropic API)'];
+    const modelArgument = "'" + model.id.replaceAll("'", "''") + "'";
+    const clientKey = data.requires_api_key ? 'YOUR_BENCHLM_API_KEY' : 'benchlm-local';
+    const powershell = [
+      "$env:ANTHROPIC_BASE_URL = '" + data.anthropic_url + "'",
+      "$env:ANTHROPIC_AUTH_TOKEN = '" + clientKey + "'",
+      'claude --model ' + modelArgument,
+    ].join('\n');
+    byId('guideConfig').textContent = codex ? snippet : powershell;
+    info.textContent = model.name + ' is running locally.';
+    byId('guideConfigHelp').textContent = codex
+      ? 'Merge these settings into ~/.codex/config.toml, then run codex from your project.'
+      : 'Run these commands from your project in PowerShell. Replace the placeholder if you set an API key.';
+    if (data.requires_api_key) {
+      byId('guideConfigHelp').textContent += codex ? ' Set BENCHLM_API_KEY in that terminal.' : '';
+    }
+    byId('guideKeyLabel').hidden = !data.requires_api_key;
+    guideConnection = {client, model:model.id, endpoint:codex ? '/v1/responses' : '/v1/messages', baseline:null};
+    if (!data.requires_api_key) {
+      const activity = await guideActivity();
+      if (revision !== taskGuideRevision) return;
+      guideConnection.baseline = activity.recent[0]?.id || 0;
+    }
+    byId('guideConfigSection').hidden = false;
+    guideStatus(data.requires_api_key ? 'Enter your BenchLM key and check once before sending the test prompt.' : '');
+  } catch (error) {
+    if (revision === taskGuideRevision) {
+      info.textContent = 'Could not prepare the connection.';
+      guideStatus(error.message);
+    }
+  }
+}
+
+async function guideActivity() {
+  const key = byId('guideKey').value;
+  const response = await fetch('/api/activity', key ? {headers:{Authorization:'Bearer ' + key}} : {});
+  if (response.status === 401) throw new Error('Enter the BenchLM API key to check for a client response.');
+  if (!response.ok) throw new Error('Could not read local API activity.');
+  return response.json();
+}
+
+async function checkGuidedClient(button) {
+  const check = guideConnection;
+  if (!check) return;
+  button.disabled = true;
+  try {
+    if (check.baseline == null) {
+      const data = await guideActivity();
+      if (check !== guideConnection) return;
+      check.baseline = data.recent[0]?.id || 0;
+      guideStatus('Ready to check. Send the test prompt in ' + check.client + ', then check again.');
+      return;
+    }
+    guideStatus('Checking for a completed local response…');
+    let request;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const data = await guideActivity();
+      if (check !== guideConnection) return;
+      request = data.recent.find(row => row.id > check.baseline && row.endpoint === check.endpoint &&
+        row.client === check.client && row.model === check.model && !row.demo);
+      if (request || attempt === 3) break;
+      await new Promise(resolve => setTimeout(resolve, 600));
+    }
+    guideStatus(request?.outcome === 'ok'
+      ? check.client + ' connected. BenchLM served a local response.'
+      : request?.outcome === 'error' ? 'The client reached BenchLM, but the request failed. Open Advanced coding tools to inspect activity.'
+      : 'No completed local response from ' + check.client + ' yet. Check the client configuration, send the test prompt, then try again.');
+  } catch (error) {
+    if (check === guideConnection) guideStatus(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function copyGuideConfig() {
+  try {
+    await navigator.clipboard.writeText(byId('guideConfig').textContent);
+    guideStatus('Setup copied.');
+  } catch {
+    byId('guideConfig').focus();
+    guideStatus('Clipboard unavailable. Select and copy the setup text.');
+  }
+}
+
+function renderGuidedFiles() {
+  const result = byId('guideFileResults');
+  result.replaceChildren(...guidedFiles.map(({file,source,error}) => {
+    const row = document.createElement('li');
+    const ocr = source?.ocr_pages?.length || 0;
+    row.textContent = file.name + ' — ' + (error || source.scan_notice ||
+      (ocr ? ocr + ' scanned page(s) read. Original pages available from citations.' : 'Ready to use in chat.'));
+    return row;
+  }));
+  result.hidden = !result.childElementCount;
+  byId('guideAsk').hidden = !attachedContextFiles.length;
+  byId('guideAsk').disabled = guideFileBusy;
+  byId('guideScanRetry').hidden = !guidedFiles.some(file => file.needsVision);
+  byId('guideVisionModels').hidden = byId('guideScanRetry').hidden;
+  byId('guideScanRetry').disabled = guideFileBusy;
+  byId('guidePickFiles').disabled = guideFileBusy;
+}
+
+async function addGuidedFiles(input) {
+  const files = Array.from(input.files);
+  input.value = '';
+  if (!files.length || guideFileBusy) return;
+  await importGuidedFiles(files);
+}
+
+async function importGuidedFiles(files, replacements) {
+  const session = chatId;
+  guideFileBusy = true;
+  guideStatus('Reading files on this computer…');
+  renderGuidedFiles();
+  try {
+    const results = await handleFiles(files, null, replacements);
+    if (session !== chatId) return;
+    for (const item of results) {
+      const index = guidedFiles.findIndex(previous => previous.file === item.file);
+      if (index === -1) guidedFiles.push(item);
+      else if (item.error && guidedFiles[index].source) guidedFiles[index] = {...item, source:guidedFiles[index].source};
+      else guidedFiles[index] = item;
+    }
+    if (taskGuideKind === 'files') guideStatus();
+  } finally {
+    guideFileBusy = false;
+    renderGuidedFiles();
+  }
+}
+
+async function retryGuidedScans() {
+  if (guideFileBusy) return;
+  const session = chatId;
+  guideFileBusy = true;
+  renderGuidedFiles();
+  try {
+    const status = await localRequest('/api/status');
+    if (!guideModelReady(status, 'vision')) {
+      const rec = await guideRecommendation('vision');
+      if (!rec.can_start || !rec.installed) {
+        guideStatus(rec.can_start
+          ? 'Download ' + rec.model.name + ' and its projector in Models. Return here to retry with the same files.'
+          : 'No compatible vision model was recommended for this computer. Check the available options in Models.');
+        return;
+      }
+      guideStatus('Starting ' + rec.model.name + '…');
+      await startGuideModel(rec.model, 'vision');
+    }
+    if (session !== chatId) return;
+    const scans = guidedFiles.filter(item => item.needsVision);
+    await importGuidedFiles(scans.map(item => item.file), new Map(scans.filter(item => item.source).map(item => [item.file.name,item.source])));
+  } catch (error) {
+    guideStatus(error.message);
+  } finally {
+    guideFileBusy = false;
+    renderGuidedFiles();
+  }
+}
+
+function askAboutGuidedFiles() {
+  const input = byId('promptInput');
+  if (!input.value.trim()) {
+    input.value = 'Summarize the attached files. Cite the pages that support each key point.';
+    input.dispatchEvent(new Event('input'));
+  }
+  byId('taskGuide').close();
+  input.focus();
+}
+
+async function loadGuideBenchmark() {
+  const revision = taskGuideRevision;
+  byId('guideBenchRun').disabled = true;
+  guideStatus('Loading benchmark cases and installed models…');
+  try {
+    const data = await localRequest('/api/cases');
+    if (revision !== taskGuideRevision) return;
+    guideCases = data.cases;
+    const cases = byId('guideCase');
+    const previous = cases.value;
+    cases.replaceChildren(...guideCases.map(item => new Option(item.name,item.id)));
+    if (guideCases.some(item => item.id === previous)) cases.value = previous;
+    renderGuideBenchmark();
+    guideStatus();
+  } catch (error) {
+    if (revision === taskGuideRevision) guideStatus(error.message);
+  }
+}
+
+function renderGuideBenchmark() {
+  const test = guideCases.find(item => item.id === byId('guideCase').value);
+  if (!test) return;
+  const models = allModels.map(row => row.model).filter(model => model.local_path &&
+    (!test.vision || model.capabilities.includes('vision') && model.local_mmproj_path));
+  for (const id of ['guideBenchModel','guideBenchCompare']) {
+    const picker = byId(id);
+    const previous = picker.value || (id === 'guideBenchModel' ? latestStatus?.active_model?.id : '');
+    const available = models.filter(model => id === 'guideBenchModel' || model.id !== byId('guideBenchModel').value);
+    picker.replaceChildren(...available.map(model => new Option(model.name, model.id)));
+    if (id === 'guideBenchCompare') picker.prepend(new Option('One model only', ''));
+    if (available.some(model => model.id === previous)) picker.value = previous;
+  }
+  const model = byId('guideBenchModel').value;
+  const compare = byId('guideBenchCompare').value;
+  const count = compare ? 2 : 1;
+  const estimates = [model,compare].filter(Boolean).map(id => test.runs.find(row => row.model_id === id &&
+    row.passed && row.total_elapsed_ms != null)?.total_elapsed_ms);
+  const duration = estimates.length && estimates.every(Number.isFinite)
+    ? ' Previous passing runs took about ' + Math.ceil(estimates.reduce((a,b)=>a+b,0)/1000) + ' seconds total.'
+    : ' Duration depends on model load and hardware.';
+  byId('guideBenchPlan').textContent = !model
+    ? 'Install ' + (test.vision ? 'a vision model with its projector' : 'a local model') + ' in Models to run this case.'
+    : (test.kind === 'coding' ? 'Checks a code edit in the isolated sandbox.' : 'Checks an answer against known source facts.') +
+      ' BenchLM will load and test ' + count + (count === 1 ? ' model.' : ' models in sequence.') + duration;
+  byId('guideBenchRun').disabled = !model || guideBenchmarkBusy;
+  byId('guideBenchModels').hidden = Boolean(model);
+}
+
+async function runGuideBenchmark() {
+  if (guideBenchmarkBusy || replaying || launchInProgress || activeAbort || preparingSources) {
+    guideStatus('Wait for the current task to finish before starting a benchmark.');
+    return;
+  }
+  guideBenchmarkBusy = true;
+  replaying = true;
+  const revision = taskGuideRevision;
+  const result = byId('guideBenchResults');
+  const fields = ['guideCase','guideBenchModel','guideBenchCompare'].map(byId);
+  const [caseId,model,compare] = fields.map(field => field.value);
+  const settings = {reserve_gb:reserveValue(),context_length:Number(byId('ctxSelect').value),kv_quant:byId('kvSelect').value};
+  for (const field of fields) field.disabled = true;
+  byId('guideBenchRun').disabled = true;
+  result.replaceChildren();
+  result.hidden = true;
+  try {
+    for (const id of [model,compare].filter(Boolean)) {
+      const title = allModels.find(row => row.model.id === id)?.model.name || id;
+      if (revision === taskGuideRevision) guideStatus('Running ' + title + '…');
+      const {report} = await localRequest('/api/cases/run',{case_id:caseId,model_id:id,...settings});
+      const row = document.createElement('li');
+      const checks = Object.values(report.checks || {});
+      const memory = Number.isFinite(report.peak_vram_gb) ? report.peak_vram_gb.toFixed(2) + ' GiB peak GPU memory' : 'GPU memory unavailable';
+      const time = Number.isFinite(report.total_elapsed_ms) ? (report.total_elapsed_ms/1000).toFixed(1) + ' s' : 'time unavailable';
+      row.textContent = title + ' — ' + (report.passed ? 'Passed' : 'Did not pass') +
+        (checks.length ? ' (' + checks.filter(Boolean).length + '/' + checks.length + ' checks)' : '') +
+        ' · ' + time + ' · ' + memory + (report.error ? ' · ' + report.error : '');
+      result.append(row);
+      result.hidden = false;
+    }
+    if (revision === taskGuideRevision) guideStatus('Finished. Open Advanced benchmarks for detailed results and export.');
+  } catch (error) {
+    if (revision === taskGuideRevision) guideStatus(error.message);
+  } finally {
+    guideBenchmarkBusy = false;
+    replaying = false;
+    for (const field of fields) field.disabled = false;
+    renderGuideBenchmark();
+    await pollStatus();
+  }
+}
+
+byId('taskGuide').addEventListener('close', () => {
+  taskGuideRevision++;
+  byId('guideKey').value = '';
+  guideConnection = null;
+});
+byId('guideFiles').addEventListener('dragover', event => event.preventDefault());
+byId('guideFiles').addEventListener('drop', event => {
+  event.preventDefault();
+  if (!guideFileBusy && event.dataTransfer.files.length) importGuidedFiles(Array.from(event.dataTransfer.files));
+});
 
 function sourceLabel(source) {
   if (!source.pages) return source.name + ' · image';

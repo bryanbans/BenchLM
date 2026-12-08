@@ -75,6 +75,8 @@ Getting real work out of a local model usually means guessing which model fits y
 
 Start a local coding model in BenchLM and connect either client over loopback. **Monitor & Logs** shows API activity, tool-call counts, and GPU headroom.
 
+Open **Guides → Connect a coding tool** to choose a model, copy the setup, and verify a response from your client. [Desktop guides](docs/GUIDE.md#guided-workflows)
+
 ### Claude Code
 
 Use BenchLM's Anthropic-compatible Messages API. With Qwen2.5 Coder 7B running, launch Claude Code from PowerShell.

@@ -16,6 +16,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Iterator
 
+from benchlm.documents import ScanNeedsVision
 from benchlm.downloader import DownloadManager
 from benchlm.gguf import scan_local_ggufs
 from benchlm.gguf_check import check_gguf, describe_failure, explain_engine_failure, spec_for_file
@@ -829,7 +830,7 @@ class BenchEngine:
         if not (model and "vision" in model.capabilities and state.mmproj_path
                 and state.backend_mode == "llama-server" and state.lifecycle == "ready"
                 and state.upstream_url):
-            raise ValueError(
+            raise ScanNeedsVision(
                 "Start a local vision model with its projector, such as Qwen2.5-VL 7B, "
                 "then attach the PDF again."
             )
