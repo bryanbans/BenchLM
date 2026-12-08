@@ -48,6 +48,8 @@ Weight size excludes scratch space and runtime memory. [See the full model and c
 | Apple Silicon | The repository includes a macOS build script and a Metal engine path. The current release’s desktop download is for Windows x64. |
 | CPU | A CPU backend is available for compatible models. Check the model’s RAM needs and expect speed to depend on the host. |
 
+BenchLM detects physical CPU cores on Windows, macOS, and Linux to size `llama-server` threads (`-t`) instead of halving logical threads. When a model spills from GPU VRAM into system RAM, BenchLM raises the prompt batch size (`-b 2048 -ub 2048`, capped at the context length) and reserves compute-buffer VRAM so long prompts process faster without hurting decode speed. Full-GPU and CPU-only launches keep the default batch size.
+
 BenchLM shows estimates before you download. For actual results on your machine, switch to **Advanced**, open **Hardware & benchmarks**, and run a calibration or a repeatable task. [See the benchmark and sandbox details](#multi-task-coding-benchmark-eval-coding-v2).
 
 ### Faster placement check
@@ -191,7 +193,7 @@ The command defaults to a 16,384-token context and FP16 cache. Use `--json` for 
 
 ### Look up tested configurations
 
-Every published run and every `bench-hardware` run on your PC feeds a hardware lookup. Open **Can My PC Run It? → Tested configurations** and filter by GPU, VRAM, operating system, model, and minimum context length. Pick a workload (model started, full coding suite, multi-file refactor, tool calls, 12K-token prompt, or stayed within the VRAM budget), then turn on **Only configurations that completed the workload**. Each result lists the settings it was tested with: quantization, context, KV cache, placement policy, headroom, llama.cpp build, and BenchLM version. Select two or three rows and choose **Compare selected** to see them side by side, with differing settings highlighted. By default only the newest run of each configuration is shown. Turn on **Include older runs** to see superseded ones.
+Every published run and every `bench-hardware` run on your PC feeds a hardware lookup. Open **Can My PC Run It? → Tested configurations** and filter by GPU, VRAM, operating system, model, and minimum context length. Pick a workload (model started, full coding suite, multi-file refactor, tool calls, 12K-token prompt, or stayed within the VRAM budget), then turn on **Only configurations that completed the workload**. Each result lists decode and prefill speed alongside the settings it was tested with: quantization, context, KV cache, placement policy, headroom, llama.cpp build, and BenchLM version. Select two or three rows and choose **Compare selected** to see them side by side, with differing settings highlighted. By default only the newest run of each configuration is shown. Turn on **Include older runs** to see superseded ones.
 
 The same lookup works from the terminal:
 

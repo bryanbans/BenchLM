@@ -220,6 +220,10 @@ def compare_hardware(
                     rate for task in coding["tasks"] for turn in task["turns"]
                     if (rate := turn.get("tok_per_sec")) is not None
                 ]
+                prefill_rates = [
+                    rate for probe in probes
+                    if (rate := probe.get("prefill_tok_per_sec")) is not None
+                ]
                 rows.append({
                     "policy": policy,
                     "target_gpu_gib": budget,
@@ -231,6 +235,7 @@ def compare_hardware(
                     "benchlm_expert_override": (coding.get("plan") or {}).get("moe_offload_pattern") if policy == "benchlm" else None,
                     "requested_cache": kv_quant,
                     "coding_decode_tok_per_sec": round(median(rates), 1) if rates else None,
+                    "prefill_tok_per_sec": round(median(prefill_rates), 1) if prefill_rates else None,
                     "coding_ms": coding["work_ms"] if ready else None,
                     "tasks": [
                         {"id": task["task_id"], "status": task["status"], "passed": task["passed"]}
@@ -267,6 +272,7 @@ def compare_hardware(
         "hardware": {
             "gpu": hardware.gpu_name, "gpu_vram_gib": hardware.gpu_vram_gb,
             "cpu": hardware.cpu_name, "cpu_cores": hardware.cpu_cores,
+            "cpu_physical_cores": hardware.cpu_physical_cores,
             "ram_gib": hardware.ram_total_gb, "os": hardware.os_name,
         },
         "context_length": context_length,

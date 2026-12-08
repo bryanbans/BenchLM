@@ -22,6 +22,11 @@ _KV_FACTORS: dict[str, float] = {
     "q4_0": 0.32,
 }
 
+# Raised batch/ubatch for RAM-spilling hybrid placements doubles prompt processing
+# speed on MoE and +70% on dense partial offload, costing ~0.21-0.48 GiB compute VRAM.
+HYBRID_BATCH_SIZE = 2048
+HYBRID_BATCH_VRAM_GB = 0.50
+
 
 @dataclass
 class ExecutionPlan:
@@ -45,6 +50,8 @@ class ExecutionPlan:
     notes: str
     llama_server_args: list[str]
     reserve_gb: float = 0.0
+    batch_size: int | None = None
+    ubatch_size: int | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -114,6 +121,16 @@ def plan_execution(
     base_gpu_gb = shared_attn_gb + runtime_gb
 
     # 1. Allocate hot tensors/layers to GPU VRAM first
+    batch_size: int | None = None
+    ubatch_size: int | None = None
+    batch_vram_gb = 0.0
+    target_batch = min(HYBRID_BATCH_SIZE, ctx)
+    extra_batch_vram = (
+        round(HYBRID_BATCH_VRAM_GB * (target_batch / HYBRID_BATCH_SIZE), 2)
+        if target_batch > 512
+        else 0.0
+    )
+
     if usable_vram <= 0.0 or (gpu_layers_override is not None and gpu_layers_override <= 0):
         gpu_layers = 0
         vram_alloc = 0.0
@@ -123,8 +140,12 @@ def plan_execution(
     elif model.is_moe and usable_vram >= max(3.0, base_gpu_gb) and gpu_layers_override is None:
         # Keep attention, shared weights and the KV cache on GPU; fill the remaining
         # VRAM with whole layers of routed experts.
+        if extra_batch_vram > 0.0 and usable_vram >= max(3.0, base_gpu_gb + extra_batch_vram):
+            batch_size = target_batch
+            ubatch_size = target_batch
+            batch_vram_gb = extra_batch_vram
         keep_exp_layers = 0
-        gpu_used_gb = base_gpu_gb
+        gpu_used_gb = base_gpu_gb + batch_vram_gb
         if not force_full_moe_cpu:
             for layer_size in expert_sizes:
                 if gpu_used_gb + layer_size > usable_vram:
@@ -138,14 +159,24 @@ def plan_execution(
         gb_per_layer = model.size_gb / max(1, model.layers)
         if gpu_layers_override is not None:
             gpu_layers = max(0, min(model.layers, gpu_layers_override))
+            if 0 < gpu_layers < model.layers and extra_batch_vram > 0.0 and usable_vram >= runtime_gb + extra_batch_vram:
+                batch_size = target_batch
+                ubatch_size = target_batch
+                batch_vram_gb = extra_batch_vram
         else:
-            layer_budget = max(0.0, usable_vram - runtime_gb)
+            if extra_batch_vram > 0.0 and usable_vram - runtime_gb - extra_batch_vram >= gb_per_layer:
+                batch_size = target_batch
+                ubatch_size = target_batch
+                batch_vram_gb = extra_batch_vram
+            layer_budget = max(0.0, usable_vram - runtime_gb - batch_vram_gb)
             gpu_layers = min(model.layers, int(layer_budget / gb_per_layer))
         vram_alloc = round(
-            min(usable_vram, gpu_layers * gb_per_layer + (runtime_gb if gpu_layers > 0 else 0.0)),
+            min(usable_vram, gpu_layers * gb_per_layer + (runtime_gb + batch_vram_gb if gpu_layers > 0 else 0.0)),
             2,
         )
 
+    if batch_vram_gb > 0.0:
+        total_required = round(total_required + batch_vram_gb, 2)
     remaining_gb = round(max(0.0, total_required - vram_alloc), 2)
 
     # 2. Spill remaining tensors into system RAM
@@ -204,6 +235,11 @@ def plan_execution(
 
     model_arg = model.local_path or f"<models_dir>/{model.default_filename}"
     ngl_arg = "999" if gpu_layers >= model.layers else str(gpu_layers)
+    threads = (
+        hw.cpu_physical_cores
+        if hw.cpu_physical_cores is not None and hw.cpu_physical_cores > 0
+        else max(1, hw.cpu_cores // 2)
+    )
     llama_args = [
         "llama-server",
         "-m",
@@ -223,7 +259,7 @@ def plan_execution(
         "-ngl",
         ngl_arg,
         "-t",
-        str(max(1, hw.cpu_cores // 2)),
+        str(threads),
         "--cache-type-k",
         kv_q,
         "--cache-type-v",
@@ -235,6 +271,8 @@ def plan_execution(
         llama_args.append("--no-mmproj-offload")
     if flash_attn:
         llama_args.extend(["-fa", "on"])
+    if batch_size and ubatch_size:
+        llama_args.extend(["-b", str(batch_size), "-ub", str(ubatch_size)])
     if moe_pattern:
         llama_args.extend(["-ot", moe_pattern])
 
@@ -259,6 +297,8 @@ def plan_execution(
         estimated_speed=estimated_speed,
         notes=notes,
         llama_server_args=llama_args,
+        batch_size=batch_size,
+        ubatch_size=ubatch_size,
     )
 
 

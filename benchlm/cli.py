@@ -53,7 +53,11 @@ def _cmd_hardware(_args: argparse.Namespace) -> int:
     print("BenchLM Hardware Profile")
     print("=" * 48)
     print(f"OS:           {hw.os_name}")
-    print(f"CPU:          {hw.cpu_name} ({hw.cpu_cores} cores)")
+    if hw.cpu_physical_cores and hw.cpu_physical_cores != hw.cpu_cores:
+        cpu_detail = f"{hw.cpu_physical_cores} physical / {hw.cpu_cores} logical cores"
+    else:
+        cpu_detail = f"{hw.cpu_cores} cores"
+    print(f"CPU:          {hw.cpu_name} ({cpu_detail})")
     print(f"System RAM:   {hw.ram_available_gb:.1f} GB available / {hw.ram_total_gb:.1f} GB total")
     if hw.gpus:
         for g in hw.gpus:
@@ -161,15 +165,16 @@ def _cmd_lookup(args: argparse.Namespace) -> int:
     if not rows:
         print("No tested configuration matches. Loosen a filter, or run `benchlm bench-hardware` on this PC.")
         return 0
-    print(f"{'GPU / budget':<34} {'Model':<26} {'Settings':<34} {'Decode':>9} {'Coding':>6} {'Tools':>5} {'Peak VRAM':>9}")
+    print(f"{'GPU / budget':<34} {'Model':<26} {'Settings':<34} {'Decode':>9} {'Prefill':>10} {'Coding':>6} {'Tools':>5} {'Peak VRAM':>9}")
     for row in rows:
         s, r = row["settings"], row["results"]
         gpu = f"{(row['gpu'] or '?').replace('NVIDIA GeForce ', '')} @ {row['vram_budget_gib']} GiB"
         settings = f"{s['quantization']} {s['context_length'] // 1024}K {s['kv_cache']} {s['placement_label']}"
         speed = f"{r['decode_tok_per_sec']} t/s" if r["decode_tok_per_sec"] else ("failed" if not r["ready"] else "n/a")
+        prefill = f"{r['prefill_tok_per_sec']} t/s" if r.get("prefill_tok_per_sec") else "n/a"
         vram = f"{r['peak_vram_gib']:.2f}" if r["peak_vram_gib"] is not None else "n/a"
         tag = " (this PC)" if row["source"] == "this_pc" else ""
-        print(f"{gpu + tag:<34.34} {row['model_name'] or row['model_id']:<26.26} {settings:<34.34} {speed:>9} "
+        print(f"{gpu + tag:<34.34} {row['model_name'] or row['model_id']:<26.26} {settings:<34.34} {speed:>9} {prefill:>10} "
               f"{r['coding_passed']}/{r['coding_total']:<4} {r['tools_passed']}/{r['tools_total']:<3} {vram:>9}")
     engines = sorted({r["settings"]["engine_build"] or "unknown" for r in rows})
     systems = sorted({r["os"] or "unknown" for r in rows})
@@ -467,6 +472,7 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             print(
                 f"{row['target_gpu_gib']} GiB {row['policy']} | "
                 f"{row['coding_decode_tok_per_sec'] or 'unavailable'} tok/s decode | "
+                f"{row.get('prefill_tok_per_sec') or 'unavailable'} tok/s prefill | "
                 f"{verified_label} prompt tokens verified | "
                 f"{vram} peak VRAM / {ram} peak system RAM | "
                 f"Coding {coding}/{len(row['tasks'])} | Tool checks {tools}/2"

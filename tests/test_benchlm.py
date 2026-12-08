@@ -666,3 +666,85 @@ class SandboxCheckCommandTests(unittest.TestCase):
                     contextlib.redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(_cmd_sandbox_check(argparse.Namespace(json=True)), code)
             self.assertEqual(json.loads(out.getvalue())["ok"], code == 0)
+
+
+class PhysicalCoreAndHybridBatchTests(unittest.TestCase):
+    def test_physical_core_parsers(self) -> None:
+        from benchlm.hardware import _parse_linux_physical_cores, _parse_windows_cpu_info
+
+        name, cores = _parse_windows_cpu_info("AMD Ryzen 7 7800X3D 8-Core Processor|8\n")
+        self.assertEqual(name, "AMD Ryzen 7 7800X3D 8-Core Processor")
+        self.assertEqual(cores, 8)
+        name2, cores2 = _parse_windows_cpu_info("Xeon A|12\nXeon B|12\n")
+        self.assertEqual(name2, "Xeon A")
+        self.assertEqual(cores2, 24)
+        self.assertEqual(_parse_windows_cpu_info(""), (None, None))
+
+        linux_smt = (
+            "processor\t: 0\nphysical id\t: 0\ncore id\t: 0\n\n"
+            "processor\t: 1\nphysical id\t: 0\ncore id\t: 1\n\n"
+            "processor\t: 2\nphysical id\t: 0\ncore id\t: 0\n\n"
+            "processor\t: 3\nphysical id\t: 0\ncore id\t: 1\n"
+        )
+        self.assertEqual(_parse_linux_physical_cores(linux_smt), 2)
+        linux_fallback = "processor\t: 0\nphysical id\t: 0\ncpu cores\t: 6\n"
+        self.assertEqual(_parse_linux_physical_cores(linux_fallback), 6)
+        self.assertIsNone(_parse_linux_physical_cores("processor\t: 0\nmodel name\t: ARM\n"))
+
+    def test_planner_uses_physical_cores_for_threads(self) -> None:
+        model = get_model("qwen2.5-coder-7b")
+        assert model is not None
+        non_smt = replace(_mock_hw(vram=16.0, ram_avail=32.0), cpu_cores=10, cpu_physical_cores=10)
+        plan_non_smt = plan_execution(model, non_smt, context_length=8192)
+        self.assertEqual(plan_non_smt.llama_server_args[plan_non_smt.llama_server_args.index("-t") + 1], "10")
+
+        smt = replace(_mock_hw(vram=16.0, ram_avail=32.0), cpu_cores=16, cpu_physical_cores=8)
+        plan_smt = plan_execution(model, smt, context_length=8192)
+        self.assertEqual(plan_smt.llama_server_args[plan_smt.llama_server_args.index("-t") + 1], "8")
+
+        unknown = replace(_mock_hw(vram=16.0, ram_avail=32.0), cpu_cores=16, cpu_physical_cores=None)
+        plan_unknown = plan_execution(model, unknown, context_length=8192)
+        self.assertEqual(plan_unknown.llama_server_args[plan_unknown.llama_server_args.index("-t") + 1], "8")
+
+    def test_planner_raises_batch_only_for_ram_spilling_hybrid_placements(self) -> None:
+        hw16 = replace(_mock_hw(vram=16.0, ram_avail=48.0), cpu_cores=16, cpu_physical_cores=8)
+        hw_cpu = replace(_mock_hw(vram=0.0, ram_avail=48.0), cpu_cores=16, cpu_physical_cores=8)
+        coder7 = get_model("qwen2.5-coder-7b")
+        moe30 = get_model("qwen3-30b-a3b")
+        assert coder7 is not None and moe30 is not None
+
+        # Full GPU: no raised batch flags
+        full_gpu = plan_execution(coder7, hw16, context_length=16384, kv_quant="f16")
+        self.assertEqual(full_gpu.tier_mode, "gpu_only")
+        self.assertIsNone(full_gpu.batch_size)
+        self.assertNotIn("-b", full_gpu.llama_server_args)
+        self.assertNotIn("-ub", full_gpu.llama_server_args)
+
+        # CPU-only: no raised batch flags
+        cpu_only = plan_execution(coder7, hw_cpu, context_length=16384, kv_quant="f16")
+        self.assertEqual(cpu_only.tier_mode, "cpu_ram")
+        self.assertIsNone(cpu_only.batch_size)
+        self.assertNotIn("-b", cpu_only.llama_server_args)
+
+        # MoE hybrid: -b 2048 -ub 2048 with VRAM accounted for
+        moe_hybrid = plan_execution(moe30, hw16, context_length=16384, kv_quant="f16")
+        self.assertEqual(moe_hybrid.tier_mode, "hybrid_gpu_ram")
+        self.assertEqual(moe_hybrid.batch_size, 2048)
+        self.assertEqual(moe_hybrid.ubatch_size, 2048)
+        self.assertEqual(moe_hybrid.llama_server_args[moe_hybrid.llama_server_args.index("-b") + 1], "2048")
+        self.assertEqual(moe_hybrid.llama_server_args[moe_hybrid.llama_server_args.index("-ub") + 1], "2048")
+        self.assertLessEqual(moe_hybrid.vram_allocated_gb, 14.8)
+
+        # Dense partial offload: -b 2048 -ub 2048
+        dense_hybrid = plan_execution(coder7, hw16, context_length=16384, kv_quant="f16", gpu_layers_override=18)
+        self.assertEqual(dense_hybrid.tier_mode, "hybrid_gpu_ram")
+        self.assertEqual(dense_hybrid.batch_size, 2048)
+        self.assertIn("-b", dense_hybrid.llama_server_args)
+        self.assertIn("-ub", dense_hybrid.llama_server_args)
+
+        # Short context caps batch at context and skips when <= 512
+        short_ctx = plan_execution(moe30, hw16, context_length=1024, kv_quant="f16")
+        self.assertEqual(short_ctx.batch_size, 1024)
+        tiny_ctx = plan_execution(moe30, hw16, context_length=512, kv_quant="f16")
+        self.assertIsNone(tiny_ctx.batch_size)
+        self.assertNotIn("-b", tiny_ctx.llama_server_args)

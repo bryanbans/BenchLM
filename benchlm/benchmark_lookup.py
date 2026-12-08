@@ -11,6 +11,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 REPORT_KIND = "matched_hardware_benchmark"
@@ -81,6 +82,15 @@ def _completion(row: dict[str, Any]) -> dict[str, bool | None]:
     }
 
 
+def _row_prefill(row: dict[str, Any]) -> float | None:
+    direct = row.get("prefill_tok_per_sec")
+    if direct is not None:
+        return round(float(direct), 1)
+    probes = row.get("context_probes") or []
+    rates = [float(p["prefill_tok_per_sec"]) for p in probes if p.get("prefill_tok_per_sec") is not None]
+    return round(median(rates), 1) if rates else None
+
+
 def flatten(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """One row per tested configuration, carrying its full settings and outcome."""
     rows: list[dict[str, Any]] = []
@@ -122,6 +132,7 @@ def flatten(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "ready": bool(row.get("ready")),
                     "startup_error": row.get("startup_error"),
                     "decode_tok_per_sec": row.get("coding_decode_tok_per_sec"),
+                    "prefill_tok_per_sec": _row_prefill(row),
                     "coding_passed": sum(1 for t in tasks if t.get("passed")),
                     "coding_total": len(tasks),
                     "tools_passed": sum(1 for t in tools if t.get("passed")),

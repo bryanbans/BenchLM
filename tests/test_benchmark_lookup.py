@@ -23,6 +23,7 @@ def _report(gpu: str = "Radeon RX 7800 XT", os_name: str = "Ubuntu 24.04", ready
         "rows": [{
             "policy": "benchlm", "target_gpu_gib": 16, "ready": ready, "startup_error": None if ready else "OOM",
             "requested_cache": "q8_0", "coding_decode_tok_per_sec": 88.0 if ready else None,
+            "prefill_tok_per_sec": 1450.5 if ready else None,
             "tasks": [{"id": "single_file_bugfix", "passed": True}, {"id": "multifile_refactor", "passed": True},
                       {"id": "edge_case_algorithm", "passed": True}] if ready else [],
             "tool_checks": [{"name": "openai", "passed": True}, {"name": "anthropic", "passed": True}] if ready else [],
@@ -88,6 +89,16 @@ class BenchmarkLookupTests(unittest.TestCase):
             failed = next(r for r in result["rows"] if r["gpu"] == "Arc A770")
             self.assertFalse(failed["completed"]["started"])
             self.assertFalse(failed["completed"]["coding_suite"])
+            self.assertEqual(done["rows"][0]["results"]["prefill_tok_per_sec"], 1450.5)
+            self.assertIsNone(failed["results"]["prefill_tok_per_sec"])
+
+    def test_prefill_tok_per_sec_falls_back_to_context_probes_for_published_reports(self) -> None:
+        rows = flatten(load_reports())
+        ready_rows = [r for r in rows if r["results"]["ready"]]
+        self.assertTrue(ready_rows)
+        for row in ready_rows:
+            self.assertIsNotNone(row["results"]["prefill_tok_per_sec"], row["id"])
+            self.assertGreater(row["results"]["prefill_tok_per_sec"], 0.0)
 
 
 if __name__ == "__main__":

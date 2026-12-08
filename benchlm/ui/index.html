@@ -2013,7 +2013,7 @@
               </div>
               <div style="overflow-x:auto;">
                 <table class="data-table">
-                  <thead><tr><th></th><th>Configuration</th><th>Model and tested settings</th><th>Decode</th><th>Workload results</th><th>Peak memory</th></tr></thead>
+                  <thead><tr><th></th><th>Configuration</th><th>Model and tested settings</th><th>Speed</th><th>Workload results</th><th>Peak memory</th></tr></thead>
                   <tbody id="lookupBody"></tbody>
                 </table>
               </div>
@@ -3660,6 +3660,7 @@
         const done = Object.entries(row.completed).filter(([, v]) => v !== null).map(([k, v]) =>
           `<span class="badge ${v ? 'ok' : 'no'}" title="${escapeHtml(labels[k])}">${v ? '✓' : '✕'} ${escapeHtml(labels[k])}</span>`).join('');
         const speed = r.decode_tok_per_sec ? `${r.decode_tok_per_sec} tok/s` : (r.ready ? 'n/a' : 'Did not start');
+        const prefill = r.prefill_tok_per_sec ? `<div class="lookup-settings">${escapeHtml(String(r.prefill_tok_per_sec))} tok/s prefill</div>` : '';
         tr.innerHTML = `
           <td><input type="checkbox" aria-label="Select for comparison" ${lookupPicked.has(row.id) ? 'checked' : ''}></td>
           <td><strong>${escapeHtml((row.gpu || 'Unknown GPU').replace(/^NVIDIA GeForce /, ''))}</strong> @ ${escapeHtml(String(row.vram_budget_gib))} GiB
@@ -3667,7 +3668,7 @@
           <td><strong>${escapeHtml(row.model_name || row.model_id)}</strong>
             <div class="lookup-settings">${escapeHtml(s.quantization || '')} · ${Number(s.context_length).toLocaleString()} ctx · ${escapeHtml((s.kv_cache || '').toUpperCase())} cache · ${escapeHtml(s.placement_label || '')}${s.moe_experts_on_cpu ? ' · MoE experts split to RAM' : ''}<br>
             llama.cpp ${escapeHtml(s.engine_build || '?')} · BenchLM ${escapeHtml(s.benchlm_version || '?')}${s.headroom_gib != null ? ` · ${escapeHtml(String(s.headroom_gib))} GiB headroom` : ''} · ${escapeHtml((row.recorded_at || '').slice(0, 10))}</div></td>
-          <td>${escapeHtml(speed)}</td>
+          <td>${escapeHtml(speed)}${prefill}</td>
           <td><div class="lookup-done">${done}</div>
             <div class="lookup-settings">Coding ${r.coding_passed}/${r.coding_total} · Tools ${r.tools_passed}/${r.tools_total}${r.longest_verified_prompt ? ` · ${Number(r.longest_verified_prompt).toLocaleString()}-token prompt verified` : ''}</div></td>
           <td>${r.peak_vram_gib != null ? r.peak_vram_gib.toFixed(2) + ' GiB VRAM' : 'n/a'}<div class="lookup-settings">${r.peak_ram_gib != null ? r.peak_ram_gib.toFixed(1) + ' GiB RAM' : ''}${r.exceeds_budget ? ' · over budget' : ''}</div></td>`;
@@ -3702,6 +3703,7 @@
         ['Engine', r => `llama.cpp ${r.settings.engine_build || '?'}`],
         ['BenchLM', r => r.settings.benchlm_version],
         ['Decode speed', r => r.results.decode_tok_per_sec ? `${r.results.decode_tok_per_sec} tok/s` : 'n/a'],
+        ['Prefill speed', r => r.results.prefill_tok_per_sec ? `${r.results.prefill_tok_per_sec} tok/s` : 'n/a'],
         ['Coding tasks', r => `${r.results.coding_passed}/${r.results.coding_total}`],
         ['Tool calls', r => `${r.results.tools_passed}/${r.results.tools_total}`],
         ['Verified prompt', r => r.results.longest_verified_prompt ? Number(r.results.longest_verified_prompt).toLocaleString() + ' tokens' : 'n/a'],

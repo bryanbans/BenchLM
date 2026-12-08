@@ -40,6 +40,7 @@ class HardwareProfile:
     disk_path: str
     llama_server_path: str | None
     gpus: list[GPUDevice] = field(default_factory=list)
+    cpu_physical_cores: int | None = None
 
     def to_dict(self) -> dict:
         data = asdict(self)
@@ -230,21 +231,114 @@ def _find_llama_server() -> str | None:
     return shutil.which("llama-server") or shutil.which("llama-server.exe")
 
 
+def _parse_windows_cpu_info(output: str) -> tuple[str | None, int | None]:
+    """Parse `Name|NumberOfCores` lines from Win32_Processor."""
+    cpu_name: str | None = None
+    total_cores = 0
+    for line in output.splitlines():
+        parts = line.strip().split("|")
+        if not parts:
+            continue
+        name = parts[0].strip()
+        if name and cpu_name is None:
+            cpu_name = name
+        if len(parts) >= 2:
+            try:
+                cores = int(parts[1].strip())
+                if cores > 0:
+                    total_cores += cores
+            except ValueError:
+                pass
+    return cpu_name, (total_cores if total_cores > 0 else None)
+
+
+def _parse_linux_physical_cores(cpuinfo_text: str) -> int | None:
+    """Count unique physical cores from Linux /proc/cpuinfo."""
+    pairs: set[tuple[str, str]] = set()
+    cores_per_socket: dict[str, int] = {}
+    phys_id: str | None = None
+    core_id: str | None = None
+    cpu_cores: int | None = None
+
+    def flush() -> None:
+        nonlocal phys_id, core_id, cpu_cores
+        if phys_id is not None and core_id is not None:
+            pairs.add((phys_id, core_id))
+        if phys_id is not None and cpu_cores is not None and cpu_cores > 0:
+            cores_per_socket[phys_id] = max(cores_per_socket.get(phys_id, 0), cpu_cores)
+        phys_id = None
+        core_id = None
+        cpu_cores = None
+
+    for raw in cpuinfo_text.splitlines():
+        line = raw.strip()
+        if not line:
+            flush()
+            continue
+        if ":" not in line:
+            continue
+        key, value = (part.strip() for part in line.split(":", 1))
+        low = key.lower()
+        if low == "physical id":
+            phys_id = value
+        elif low == "core id":
+            core_id = value
+        elif low == "cpu cores":
+            try:
+                cpu_cores = int(value)
+            except ValueError:
+                pass
+    flush()
+    if pairs:
+        return len(pairs)
+    if cores_per_socket:
+        return sum(cores_per_socket.values())
+    return None
+
+
+@functools.lru_cache(maxsize=1)
+def _detect_windows_cpu_info() -> tuple[str | None, int | None]:
+    out = _run_quiet(
+        [
+            "powershell",
+            "-NoProfile",
+            "-Command",
+            'Get-CimInstance Win32_Processor | ForEach-Object { "$($_.Name)|$($_.NumberOfCores)" }',
+        ],
+        timeout=4.0,
+    )
+    return _parse_windows_cpu_info(out or "")
+
+
 @functools.lru_cache(maxsize=1)
 def _detect_cpu_name() -> str:
     if platform.system() == "Windows":
-        out = _run_quiet(
-            [
-                "powershell",
-                "-NoProfile",
-                "-Command",
-                "(Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name)",
-            ],
-            timeout=4.0,
-        )
-        if out:
-            return out.strip()
+        name, _ = _detect_windows_cpu_info()
+        if name:
+            return name
     return platform.processor() or platform.machine() or "Unknown CPU"
+
+
+@functools.lru_cache(maxsize=1)
+def _detect_physical_cores(logical_cores: int) -> int:
+    system = platform.system()
+    detected: int | None = None
+    if system == "Windows":
+        _, detected = _detect_windows_cpu_info()
+    elif system == "Darwin":
+        out = _run_quiet(["sysctl", "-n", "hw.physicalcpu"], timeout=3.0)
+        if out and out.isdigit():
+            detected = int(out)
+    elif system == "Linux":
+        cpuinfo = Path("/proc/cpuinfo")
+        if cpuinfo.is_file():
+            try:
+                detected = _parse_linux_physical_cores(cpuinfo.read_text(encoding="utf-8", errors="ignore"))
+            except OSError:
+                detected = None
+    if detected and detected > 0:
+        return min(detected, logical_cores) if logical_cores > 0 else detected
+    return max(1, logical_cores // 2) if logical_cores >= 4 else max(1, logical_cores)
 
 
 def detect_hardware(storage_path: str | Path | None = None) -> HardwareProfile:
@@ -267,10 +361,12 @@ def detect_hardware(storage_path: str | Path | None = None) -> HardwareProfile:
         gpu_name = "No dedicated GPU detected (CPU mode)"
         gpu_backend = "cpu"
 
+    logical_cores = os.cpu_count() or 4
     return HardwareProfile(
         os_name=f"{platform.system()} {platform.release()}",
         cpu_name=_detect_cpu_name(),
-        cpu_cores=os.cpu_count() or 4,
+        cpu_cores=logical_cores,
+        cpu_physical_cores=_detect_physical_cores(logical_cores),
         ram_total_gb=ram_total,
         ram_available_gb=ram_avail,
         gpu_name=gpu_name,
