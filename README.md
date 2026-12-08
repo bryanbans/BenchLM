@@ -8,28 +8,27 @@
 
 <h1 align="center">Your own personal, powerful AI.<br>Right on your computer.</h1>
 
-<p align="center"><a href="#up-and-running-in-3-steps"><strong>Up and running in 3 steps</strong></a></p>
-
 <p align="center">
-  <strong>Chat, write and run code, and work with images and documents. Everything stays on your PC.</strong><br>
-  Smart with your hardware &nbsp;·&nbsp; Secure on your machine &nbsp;·&nbsp; Safe by design
+  <strong>A complete local AI workbench. BenchLM picks the right model for your hardware, runs it entirely on your PC, and puts it to work on your documents, your code, and your dev tools.</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.8.1/BenchLM-0.8.1-windows-x64.zip"><strong>⬇ Download for Windows x64</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#up-and-running-in-3-steps"><strong>Up and running in 3 steps</strong></a>
 </p>
 
 <p align="center">
-  <a href="#see-benchlm-in-action">Demos</a> &nbsp;·&nbsp;
-  <a href="#what-you-can-do">What You Can Do</a> &nbsp;·&nbsp;
+  <a href="#why-benchlm">Why BenchLM</a> &nbsp;·&nbsp;
+  <a href="#see-it-in-action">Demos</a> &nbsp;·&nbsp;
+  <a href="#what-you-can-do">Features</a> &nbsp;·&nbsp;
   <a href="#smart-secure-safe">Smart, Secure, Safe</a> &nbsp;·&nbsp;
   <a href="#models">Models</a> &nbsp;·&nbsp;
-  <a href="docs/GUIDE.md#hardware">Platform Compatibility</a> &nbsp;·&nbsp;
   <a href="docs/benchmarks/8-12-gib.md">Benchmarks</a>
 </p>
 
 <p align="center">
-  <sub>Free and open source (MIT) &nbsp;·&nbsp; No account or subscription &nbsp;·&nbsp; Works offline after setup</sub>
+  <sub>Free and open source (MIT) &nbsp;·&nbsp; No account, no subscription, no message limits &nbsp;·&nbsp; Works fully offline after setup</sub>
 </p>
 
 <br>
@@ -42,38 +41,49 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/pillars-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/images/pillars-light.svg">
-    <img src="docs/images/pillars-light.svg" width="1080" alt="Chat and Reason, Code and Build, Media, Images and Files">
+    <img src="docs/images/pillars-light.svg" width="1080" alt="Chat and Reason, Code and Build, Images and Files">
   </picture>
 </p>
 
+<a id="why-benchlm"></a>
+## Most local AI apps give you a chat box. BenchLM gives you a workbench.
+
+Getting real work out of a local model usually means guessing which model fits your GPU, tuning runtime flags, and stitching together separate tools for documents, code, and your editor. BenchLM handles all of it in one app.
+
+- **No guesswork about hardware.** BenchLM reads your GPU, RAM, and disk, recommends a model that will actually run, and shows the download size and memory fit before you commit.
+- **Run models bigger than your GPU.** It spreads large models across GPU, system RAM, and SSD. A 30B mixture-of-experts model ran at about 43 tokens per second within a 12 GiB VRAM budget in [published benchmarks](docs/benchmarks/8-12-gib.md).
+- **Answers grounded in your files.** Ask questions across PDFs, Word documents, spreadsheets, and email. Every answer links back to the exact page it came from.
+- **Code that runs, not just code that prints.** Generated apps open in a live preview, and Python runs in a locked-down sandbox with the output right in the chat.
+- **One local model for all your tools.** Claude Code, Continue, Cline, and Aider connect through built-in OpenAI- and Anthropic-compatible APIs.
+- **Private by design.** Nothing leaves your machine. One switch blocks BenchLM from the internet entirely.
+
 ---
 
-## See BenchLM in action
+<a id="see-it-in-action"></a>
+## See it in action
 
-### Ask a PDF a question with Offline Lock on
+### Chat with your documents, completely offline
 
-How much does it cost when a crew stands around waiting for materials? BenchLM finds the answer in a sample construction procedure: **$310 per hour**, billed to cost code **99-STANDBY**. Click the citation to jump to page 2 of the original PDF.
+Turn on Offline Lock, drop in a PDF, and ask a question. BenchLM answers with a citation to the exact page, and one click opens the original document to prove it.
 
 <details>
-<summary><strong>Watch the offline PDF demo</strong></summary>
+<summary><strong>Watch the offline document demo</strong></summary>
 
 <p align="center">
-  <img src="docs/images/offline-pdf-demo.gif" alt="With Offline Lock on, BenchLM answers $310 per hour under code 99-STANDBY, then opens page 2 of the sample PDF." width="1120">
+  <img src="docs/images/offline-pdf-demo.gif" alt="With Offline Lock on, BenchLM answers a question from a PDF and opens the cited page." width="1120">
 </p>
-
-[Open the sample PDF](examples/construction-ops/Job-Start-Procedure.pdf)
 
 </details>
 
-### Build an interactive tool, then use it right away
+### Build an app in chat and use it immediately
 
-Ask a local coding model for a color mixer. BenchLM opens the result in Live Preview, where you can drag the slider and watch the color change.
+Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview beside the chat, so you can click, drag, and test it without leaving the conversation.
 
 <details>
-<summary><strong>Watch the interactive preview demo</strong></summary>
+<summary><strong>Watch the live preview demo</strong></summary>
 
 <p align="center">
-  <img src="docs/images/live-preview-demo.gif" alt="BenchLM generates a color mixer, then the slider changes the swatch and color value from amber to violet in Live Preview." width="1260">
+  <img src="docs/images/live-preview-demo.gif" alt="BenchLM generates a color mixer app and the user tests it in Live Preview." width="1260">
 </p>
 
 </details>
@@ -81,23 +91,23 @@ Ask a local coding model for a color mixer. BenchLM opens the result in Live Pre
 ---
 
 <a id="what-you-can-do"></a>
-## Chat. Code. Work with images and files.
+## What you can do
 
 ### 💬 Chat, reason, and learn
-- **Leading open models on your own PC.** Run **Qwen 3**, **DeepSeek-R1**, **Gemma 3**, **Llama 3.3**, or your own compatible `.gguf` model. No message caps, no account, no waiting on a server.
-- **Assistants built for the job.** Switch between **Everyday Assistant**, **Personal Tutor** (quizzes you one question at a time and cites your notes), **Prepare Questions & Figures**, and **Spot Gaps & Checklists**. Give any Space its own standing instructions and reuse them in another.
-- **Get a second opinion.** Run the same question through a second local model and see where the numbers, logic, or wording differ.
+- **Leading open models, unlimited.** Run **Qwen 3**, **DeepSeek-R1**, **Gemma 3**, **Llama 3.3**, or any compatible `.gguf` model. No caps, no rate limits, no account.
+- **Assistants tuned for the task.** Switch between an everyday assistant, a personal tutor that quizzes you from your own notes, and modes that draft questions or find gaps in a plan.
+- **Second opinions on demand.** Send the same question to a second local model and see exactly where the answers differ.
 
-### 💻 Write code, preview apps, and power your dev tools
-- **Live preview, side by side.** Ask for an HTML, CSS, Canvas, or SVG dashboard, game, or diagram, and use it right next to the chat.
-- **Run Python safely.** Run calculations, data analysis, and scripts in an isolated sandbox and see the output in chat.
-- **Local APIs for your coding tools.** Point **Claude Code**, **Continue**, **Cline**, or **Aider** at `http://127.0.0.1:4141` for streaming, vision, and tool calls. Watch tokens per second and VRAM use live.
+### 💻 Code and build
+- **Live preview.** Generated HTML, CSS, Canvas, and SVG apps run side by side with the chat.
+- **Sandboxed Python.** Run analysis and scripts safely and see the results inline.
+- **Drop-in local API.** Point **Claude Code**, **Continue**, **Cline**, or **Aider** at `http://127.0.0.1:4141` for streaming, vision, and tool calls, with live tokens per second and VRAM monitoring.
 
-### 🖼️ Work with images and real Office documents
-- **See what you see.** Drop in screenshots, UI mockups, photos, charts, and diagrams. Local vision models (**Qwen 2.5 VL**, **Gemma 3 Vision**) can read the text, explain the layout, or help you debug what's on screen.
-- **PDF, Word, Excel, and email.** Attach **`.pdf`**, **`.docx`**, **`.xlsx`**, **`.csv`**, **`.eml`**, Markdown, and code files. Answers cite their sources as `[Source: file, p. X]`, and you can click through to the original PDF page.
-- **Private Spaces and Working Briefs.** Keep each project's files in a local **Space** with fast on-device search. Try the built-in samples (construction, law school, retirement), then pin key findings and checklists to a printable **Working Brief**.
-- **Local MCP connectors.** Pull text from a local folder or a trusted local MCP server, and preview it before it goes into your chat. [Set up a connector](docs/GUIDE.md#use-an-mcp-connector)
+### 🖼️ Images and documents
+- **Local vision.** Screenshots, mockups, photos, charts, and diagrams. Read the text, explain the layout, or debug what's on screen with **Qwen 2.5 VL** or **Gemma 3 Vision**.
+- **Real file support.** **`.pdf`**, **`.docx`**, **`.xlsx`**, **`.csv`**, **`.eml`**, Markdown, and source code, with clickable page-level citations.
+- **Private Spaces.** Keep each project's files in its own searchable workspace, then pin key findings to a printable brief. Sample Spaces are built in so you can try it in one click.
+- **MCP connectors.** Pull context from a local folder or a trusted local MCP server, and preview it before it reaches the model. [Set up a connector](docs/GUIDE.md#use-an-mcp-connector)
 
 ---
 
@@ -112,60 +122,61 @@ Ask a local coding model for a color mixer. BenchLM opens the result in Live Pre
   </picture>
 </p>
 
-### 🧠 Smart: tuned to your hardware automatically
-- **Know before you download.** BenchLM detects **NVIDIA CUDA, AMD and Intel Vulkan, Apple Metal, or CPU-only** hardware. It then recommends a model, quantization, cache precision, and context length that fit your memory and storage.
-- **Bigger models than your GPU alone can hold.** When a model fits in VRAM, it runs entirely on the GPU. When it doesn't, BenchLM spreads it across **GPU VRAM, system RAM, and SSD**. For mixture-of-experts models it places expert layers deliberately and leaves GPU headroom for your other apps.
-- **Quality first, speed when you want it.** The default **Quality** profile uses a full-precision FP16 cache. Switch to **Balanced** or **Max Speed** to save memory, and see the active cache, context, and placement in Model settings. [Compare profiles on your machine](docs/GUIDE.md#performance-profiles).
-- **Real measurements, published in full.** Measure prompt speed, generation speed, time to first token, and peak VRAM on your own machine. Our [8–12 GiB benchmarks](docs/benchmarks/8-12-gib.md) put BenchLM side by side with llama.cpp `b13041` and report coding, tool-call, and long-context results along with speed and memory, including the runs where BenchLM came in behind.
+### 🧠 Smart: tuned to your hardware
+- **Automatic setup.** Detects **NVIDIA CUDA, AMD and Intel Vulkan, Apple Metal, or CPU-only** systems and picks the model, quantization, cache precision, and context length that fit.
+- **GPU, RAM, and SSD working together.** Models that fit in VRAM run fully on the GPU. Larger ones spill over to system RAM and SSD, with mixture-of-experts layers placed deliberately and headroom left for your other apps.
+- **Your choice of quality or speed.** **Quality** is the default. **Balanced** and **Max Speed** trade some precision for lower memory use. [Compare them on your machine](docs/GUIDE.md#performance-profiles).
+- **Honest benchmarks.** Measure speed, latency, and VRAM yourself, or read the [published results](docs/benchmarks/8-12-gib.md). They compare BenchLM with llama.cpp on coding, tool calls, and long prompts, and they include the runs BenchLM lost.
 
 <details>
-<summary><strong>See two local models compared side by side</strong></summary>
+<summary><strong>Compare two models side by side</strong></summary>
 
 <br>
 
 [![Comparing two local models side by side in BenchLM](docs/images/model-comparison.png)](docs/images/model-comparison.png)
 
-*Compare speed, memory use, and pass rates for two local models on the tasks you care about. [Learn more in the Technical Guide](docs/GUIDE.md#multi-task-coding-benchmark-eval-coding-v2).*
+*Test two local models on the same tasks and compare speed, memory, and pass rates. [Learn more](docs/GUIDE.md#multi-task-coding-benchmark-eval-coding-v2).*
 
 </details>
 
-### 🔒 Secure: runs on your computer, even with Wi-Fi off
-- **Everything stays local.** BenchLM serves models only on your own machine (`127.0.0.1`). Your prompts, code, images, and documents never leave it. No account, no usage tracking, no cloud sync.
-- **Offline Lock and Private Sessions.** Once your model is downloaded, you can disconnect from the internet entirely. Or keep your PC online and turn on **Offline Lock** in the top bar, which blocks BenchLM itself from making any internet connection. Turn on **Private Session** when you don't want the chat saved at all.
+### 🔒 Secure: your data stays on your machine
+- **100% local.** Models run on `127.0.0.1`. No account, no usage tracking, no cloud sync.
+- **Offline Lock.** One toggle blocks BenchLM from making any internet connection, even while the rest of your PC stays online.
+- **Private Sessions.** Chat without saving any history to disk.
 
-[Watch the PDF demo with Offline Lock on](#ask-a-pdf-a-question-with-offline-lock-on).
-
-### 🛡️ Safe: sandboxed code and verified downloads
-- **AI-written code can't touch your files.** Generated Python runs in an operating-system sandbox (Windows AppContainer with a Job Object, Linux `bwrap`, or macOS `sandbox-exec`). It has no network access, no access to your personal files, and a 512 MiB memory limit.
-- **Verified model downloads.** Every catalog model and vision add-on is checked against a pinned **SHA-256** checksum. Interrupted downloads resume, and corrupted partial files are detected and recovered automatically.
-- **Hide personal details before you share.** Mask Social Security numbers, account numbers, email addresses, and phone numbers before you print or export a Working Brief.
+### 🛡️ Safe: guardrails you don't have to think about
+- **Locked-down code execution.** AI-generated Python runs in an OS-level sandbox (Windows AppContainer, Linux `bwrap`, or macOS `sandbox-exec`) with no network, no access to your files, and a 512 MiB memory cap.
+- **Verified downloads.** Every catalog model is checked against a pinned SHA-256 checksum. Interrupted downloads resume automatically.
+- **Built-in redaction.** Mask Social Security numbers, account numbers, emails, and phone numbers before you share a brief.
 
 ---
 
 ## Up and running in 3 steps
 
 1. **Download and unzip** the **[Windows x64 release](https://github.com/bryanbans/BenchLM/releases/download/v0.8.1/BenchLM-0.8.1-windows-x64.zip)**. No Python or command line needed.
-2. **Open `BenchLM.exe`.** Guided setup installs the local engine and downloads a model that fits your hardware.
-3. **Start chatting, coding, or dropping in images and files**, online or fully offline.
+2. **Open `BenchLM.exe`.** Guided setup installs the engine and downloads a model that fits your hardware.
+3. **Start working.** Chat, code, or drop in images and files, online or fully offline.
 
 <a id="models"></a>
 ### Ready-to-run models *(or bring your own GGUF)*
 
-| Model | Good at | Download | Best for |
+| Model | Strengths | Download | Best for |
 | :--- | :--- | ---: | :--- |
-| **Qwen 2.5 Coder 7B** | Code · Chat | 3.55–5.08 GB | Fast everyday coding and chat. Choose Q3_K_M, Q4_K_M, or Q5_K_M |
-| **Qwen 2.5 VL 7B** | Vision · Chat | 5.15 GB + vision add-on | Screenshots, UI sketches, photos, diagrams, and reading text in images |
-| **Gemma 3 12B Vision** | Vision · Chat · Code | 7.60 GB + vision add-on | Detailed image understanding, writing, and mixed image and text tasks |
-| **DeepSeek-R1 Distill 14B** | Reasoning · Code · Chat | 8.37 GB | Step-by-step problem solving, math, and debugging hard problems |
-| **Qwen 3 30B-A3B (MoE)** | Code · Chat | 17.28 GB | 30B-class answers at small-model speed (3B active), using GPU plus system RAM |
-| **Qwen 2.5 Coder 32B** | Code · Chat | 18.49 GB | Serious local software engineering across GPU and RAM |
-| **Llama 3.3 70B** | Chat · Code | 39.60 GB | The largest model in the catalog, using GPU, RAM, and SSD together |
+| **Qwen 2.5 Coder 7B** | Code · Chat | 3.55–5.08 GB | Fast everyday coding on most GPUs |
+| **Qwen 2.5 VL 7B** | Vision · Chat | 5.15 GB + vision add-on | Screenshots, photos, diagrams, and text in images |
+| **Gemma 3 12B Vision** | Vision · Chat · Code | 7.60 GB + vision add-on | Detailed image understanding and writing |
+| **DeepSeek-R1 Distill 14B** | Reasoning · Code · Chat | 8.37 GB | Step-by-step reasoning, math, and hard debugging |
+| **Qwen 3 30B-A3B (MoE)** | Code · Chat | 17.28 GB | 30B-class answers at small-model speed |
+| **Qwen 2.5 Coder 32B** | Code · Chat | 18.49 GB | Serious software engineering across GPU and RAM |
+| **Llama 3.3 70B** | Chat · Code | 39.60 GB | Maximum capability using GPU, RAM, and SSD |
+
+Platform support and verification status are listed in the [compatibility guide](docs/GUIDE.md#hardware).
 
 ---
 
-## For developers and power users
+## For developers
 
-Run from source, or use `benchlm-cli.exe`, the standalone terminal tool included in every release:
+Every release includes `benchlm-cli.exe`, or run from source:
 
 ```powershell
 # Clone and launch the desktop app from source (Python 3.10+)
@@ -176,15 +187,15 @@ python -m venv .venv
 .\.venv\Scripts\benchlm.exe run --app
 ```
 
-- **[Real-world workflows and sample files](examples/README.md):** multi-file Spaces (`.pdf`, `.docx`, `.xlsx`), tutoring, and checklists
-- **[Connect Claude Code, Continue, Cline, and Aider](docs/GUIDE.md#connect-coding-tools):** guide to the local OpenAI `/v1` and Anthropic `/v1/messages` APIs
-- **[Hardware, memory planning, and benchmarks](docs/GUIDE.md):** full technical documentation and CLI reference
+- **[Connect Claude Code, Continue, Cline, and Aider](docs/GUIDE.md#connect-coding-tools)** using the local OpenAI `/v1` and Anthropic `/v1/messages` APIs
+- **[Technical guide](docs/GUIDE.md)** covering hardware, memory planning, benchmarks, and the CLI
+- **[Sample workflows and files](examples/README.md)** for multi-file Spaces, tutoring, and checklists
 - **[Release notes and SHA-256 checksums](https://github.com/bryanbans/BenchLM/releases/latest)**
 
 ---
 
 <p align="center">
-  <strong>Try it on your own PC.</strong><br>
+  <strong>Private, capable AI on hardware you already own.</strong><br>
   ⭐ Star the repo if BenchLM is useful to you &nbsp;·&nbsp;
   <a href="https://github.com/bryanbans/BenchLM/issues/new">Suggest a feature or report an issue</a> &nbsp;·&nbsp;
   <a href="LICENSE">MIT License</a>
