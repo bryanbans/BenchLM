@@ -1699,6 +1699,17 @@
               </div>
             </div>
 
+            <div class="tune-row">
+              <div class="tune-label">
+                <span title="The first time a model starts with part of it in system RAM, BenchLM times its own placement and llama.cpp's fit, then always starts with the faster one.">Start with the faster placement</span>
+                <label class="switch">
+                  <input id="placementToggle" aria-label="Start with the faster placement" type="checkbox" checked onchange="savePlacementCheck(this)" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <p id="placementNote" style="font-size:11px;color:var(--muted);margin:4px 0 0"></p>
+            </div>
+
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div class="tune-row">
                 <label class="tune-label" for="ctxSelect">Context Window</label>
@@ -2512,6 +2523,20 @@
       if (!advanced && ['finder','monitor','connect'].includes(currentView)) switchView('chat');
     }
 
+    async function savePlacementCheck(input) {
+      input.disabled = true;
+      try {
+        await localRequest('/api/settings/placement-check', {enabled: input.checked});
+      } catch (error) {
+        input.checked = !input.checked;
+        showActionBanner('Could not save the placement setting. ' + error.message, 'Dismiss', () => byId('statusBanner').classList.add('hidden'));
+      } finally {input.disabled = false;}
+    }
+
+    function placementComparing(st) {
+      return st?.lifecycle === 'loading' && st?.placement?.phase === 'comparing';
+    }
+
     async function saveWorkspaceMode(select) {
       select.disabled = true;
       try {
@@ -2582,6 +2607,7 @@
         fetch('/api/profiles').then(r => r.json()),
       ]);
       applyWorkspaceMode(cfg.workspace_mode);
+      byId('placementToggle').checked = cfg.placement_check !== false;
       runtimeProfile = performanceProfiles[cfg.runtime_profile] ? cfg.runtime_profile : 'quality';
       byId('runtimeProfileSelect').value = runtimeProfile;
       byId('kvSelect').value = performanceProfiles[runtimeProfile].kv;
@@ -3248,12 +3274,13 @@
       } else if (launchInProgress || st.lifecycle === 'loading') {
         dot.className = 'live-dot loading';
         hdrDot.style.background = 'var(--ram)';
-        sSub.textContent = 'Starting the model…';
-        hint.textContent = 'Loading model…';
+        sSub.textContent = placementComparing(st) ? 'Finding the faster placement…' : 'Starting the model…';
+        hint.textContent = placementComparing(st) ? 'Timing placements…' : 'Loading model…';
       } else if (st.backend_mode === 'llama-server' && st.lifecycle === 'ready') {
         dot.className = 'live-dot ready';
         hdrDot.style.background = 'var(--gpu)';
-        sSub.textContent = `${st.active_plan?.fit_label || 'Live'}${speedSnippet}`;
+        const nativeFit = st.placement?.policy === 'llama_cpp_fit' ? ' · llama.cpp fit' : '';
+        sSub.textContent = `${st.active_plan?.fit_label || 'Live'}${nativeFit}${speedSnippet}`;
         hint.textContent = `Live · ${hwInfo?.gpu_name?.replace('NVIDIA GeForce ', '') || 'Local'}`;
       } else {
         dot.className = 'live-dot demo';
@@ -3263,6 +3290,8 @@
       }
       renderLocalSetup();
 
+      byId('placementNote').textContent = st.placement?.summary || '';
+      sSub.title = st.placement?.summary || '';
       if (st.logs) {
         document.getElementById('logOutput').textContent = st.logs.join('\n') || '(no logs yet)';
       }
@@ -3294,11 +3323,14 @@
         title = 'Setting up the local engine…';
         detail = 'BenchLM is downloading the software that runs models on this computer.';
       } else if (launchInProgress || st.lifecycle === 'loading') {
-        title = 'Starting the model…';
-        detail = 'You can write a message while it starts.';
+        title = placementComparing(st) ? 'Finding the faster placement…' : 'Starting the model…';
+        detail = placementComparing(st)
+          ? 'First start only: BenchLM times its own placement and llama.cpp fit, then keeps the faster one. This takes about a minute.'
+          : 'You can write a message while it starts.';
       } else if (ready) {
         title = 'Ready for local chat';
-        detail = st.active_model?.name + ' is running on this computer.';
+        detail = st.active_model?.name + ' is running on this computer.'
+          + (st.placement?.phase === 'done' && st.placement.summary ? ' ' + st.placement.summary : '');
         label = inWizard ? 'Continue' : null;
         action = inWizard ? () => showWizardPage(3) : null;
       } else if (!hwInfo?.llama_server_path) {

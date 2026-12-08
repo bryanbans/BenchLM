@@ -21,6 +21,10 @@ from benchlm.gguf import scan_local_ggufs
 from benchlm.gguf_check import check_gguf, describe_failure, explain_engine_failure, spec_for_file
 from benchlm.hardware import HardwareProfile, detect_hardware, native_subprocess_env, sample_nvidia_vram_gib
 from benchlm.models import ModelSpec, get_model, load_catalog, model_from_gguf
+from benchlm.placement import (
+    BENCHLM, NATIVE_FIT, choose_winner, forget_result, load_results, measure_upstream,
+    native_fit_command, new_result, placement_eligible, placement_key, save_result, summarize,
+)
 from benchlm.planner import ExecutionPlan, plan_automatic, plan_execution, plan_with_profile
 from benchlm.runtime_profiles import RUNTIME_PROFILES, profile_for_cache
 from benchlm.storage import BenchConfig, load_config
@@ -35,6 +39,9 @@ _OOM_SIGNATURES = (
     "cuda error",
     "insufficient memory",
 )
+
+
+_OFFLOAD_LOG = re.compile(r"offloaded (\d+)/(\d+) layers to GPU")
 
 
 def is_oom_log(log_lines: list[str]) -> bool:
@@ -58,6 +65,7 @@ class EngineState:
     process: subprocess.Popen | None = None
     started_at: float | None = None
     diagnosis: dict[str, Any] | None = None
+    placement: dict[str, Any] | None = None
 
 
 class BenchEngine:
@@ -82,6 +90,11 @@ class BenchEngine:
         self._api_vram_lock = threading.Lock()
         self._api_vram_sample_at = float("-inf")
         self._api_vram_free = None
+        self._offloaded_layers: list[int] | None = None
+
+    def placement_mode(self) -> str:
+        """User-facing launches start with the faster measured placement unless the check is turned off."""
+        return "fastest" if self.config.placement_check else "plan"
 
     def api_vram_free(self) -> float | None:
         if not any(g.backend == "cuda" for g in self.hardware.gpus):
@@ -208,6 +221,7 @@ class BenchEngine:
             "mmproj_path": self.state.mmproj_path,
             "upstream_url": self.state.upstream_url,
             "diagnosis": self.state.diagnosis,
+            "placement": self.state.placement,
             "uptime_seconds": round(time.time() - self.state.started_at, 1)
             if self.state.started_at
             else 0.0,
@@ -239,8 +253,16 @@ class BenchEngine:
         _gpu_layers_override: int | None = None,
         _force_full_moe_cpu: bool = False,
         _oom_retries: int = 0,
+        placement: str = "plan",
     ) -> dict[str, Any]:
-        """Launch a model with llama-server (with readiness polling & automatic OOM step-down) or Demo Runtime."""
+        """Launch a model with llama-server (with readiness polling & automatic OOM step-down) or Demo Runtime.
+
+        placement="fastest" starts with whichever of BenchLM's plan and llama.cpp's native fit was
+        measured faster for this model and these settings, and measures both the first time.
+        placement="plan" always uses BenchLM's plan, which benchmarks rely on.
+        """
+        if placement not in ("plan", "fastest"):
+            raise ValueError("Placement must be 'plan' or 'fastest'.")
         profile = runtime_profile or (profile_for_cache(kv_quant) if kv_quant else self.config.runtime_profile)
         if profile not in RUNTIME_PROFILES:
             raise ValueError("Choose Quality, Balanced, or Max Speed.")
@@ -327,6 +349,32 @@ class BenchEngine:
                     listener.bind(("127.0.0.1", 0))
                     self.upstream_port = listener.getsockname()[1]
             cmd = self._launch_command(llama_bin, plan, resolved_gguf, resolved_mmproj)
+            benchlm_cmd = list(cmd)
+            policy, key, race, placement_info = BENCHLM, None, False, None
+            if placement == "fastest":
+                eligible, why = placement_eligible(plan, effective_hw.gpu_backend)
+                if _gpu_layers_override is not None or _force_full_moe_cpu or _oom_retries:
+                    eligible, why = False, "Placement was adjusted after a memory error."
+                if not eligible:
+                    placement_info = {"policy": BENCHLM, "phase": "skipped", "summary": why}
+                else:
+                    key = placement_key(
+                        gguf=str(resolved_gguf), mmproj=str(resolved_mmproj) if resolved_mmproj else None,
+                        binary=llama_bin, command=cmd,
+                        gpus=[{"name": g.name, "vram_gb": round(g.vram_total_gb, 1)} for g in self.hardware.gpus],
+                    )
+                    saved = load_results().get(key)
+                    if saved:
+                        policy = saved["winner"]
+                        placement_info = {**saved, "policy": policy, "phase": "saved", "summary": summarize(saved)}
+                    else:
+                        race = True
+                        placement_info = {
+                            "policy": BENCHLM, "phase": "comparing",
+                            "summary": "Timing BenchLM placement and llama.cpp fit to start with the faster one.",
+                        }
+            if policy == NATIVE_FIT:
+                cmd = native_fit_command(cmd, reserve_gb)
 
             self._log(f"Launching live engine: {' '.join(cmd)}")
             try:
@@ -368,6 +416,7 @@ class BenchEngine:
                 upstream_url=upstream,
                 process=proc,
                 started_at=time.time(),
+                placement=placement_info,
             )
             oom = threading.Event()
             launch_ctx = {
@@ -383,6 +432,10 @@ class BenchEngine:
                 "oom_retries": _oom_retries,
                 "oom": oom,
                 "reserve_gb": reserve_gb,
+                "placement_key": key,
+                "placement_policy": policy,
+                "placement_race": race,
+                "benchlm_cmd": benchlm_cmd,
             }
             threading.Thread(target=self._drain_proc_logs, args=(proc, oom), daemon=True).start()
             threading.Thread(target=self._poll_readiness, args=(proc, upstream, launch_ctx), daemon=True).start()
@@ -424,6 +477,8 @@ class BenchEngine:
             if clean:
                 if is_oom_log([clean]):
                     oom.set()
+                if match := _OFFLOAD_LOG.search(clean):
+                    self._offloaded_layers = [int(value) for value in match.groups()]
                 self._log(f"[llama-server] {clean}")
 
     def _poll_readiness(self, proc: subprocess.Popen, upstream: str, launch_ctx: dict[str, Any]) -> None:
@@ -433,6 +488,17 @@ class BenchEngine:
             if proc.poll() is not None:
                 time.sleep(0.15)  # allow final stderr lines to drain
                 if self.state.process is not proc or self._stop_health.is_set():
+                    return
+                if launch_ctx.get("placement_policy") == NATIVE_FIT and launch_ctx.get("placement_key"):
+                    # A saved native fit no longer starts (for example, less VRAM is free). Use the plan.
+                    forget_result(launch_ctx["placement_key"])
+                    self._log("The saved llama.cpp fit placement did not start; starting with BenchLM placement.")
+                    self.launch(
+                        model_id=launch_ctx["model_id"], gguf_path=launch_ctx["gguf_path"],
+                        mmproj_path=launch_ctx["mmproj_path"], context_length=launch_ctx["context_length"],
+                        kv_quant=launch_ctx["kv_quant"], reserve_gb=launch_ctx["reserve_gb"],
+                        runtime_profile=launch_ctx["runtime_profile"], placement="plan",
+                    )
                     return
                 retries = int(launch_ctx.get("oom_retries", 0))
                 plan = self.state.active_plan
@@ -497,6 +563,9 @@ class BenchEngine:
             try:
                 with urllib.request.urlopen(f"{upstream}/health", timeout=2.0) as resp:
                     if resp.status == 200 and self.state.process is proc:
+                        if launch_ctx.get("placement_race"):
+                            self._run_placement_race(proc, upstream, launch_ctx)
+                            return
                         self.state.lifecycle = "ready"
                         self._log("llama-server is ready to serve requests.")
                         return
@@ -511,12 +580,176 @@ class BenchEngine:
             if proc.poll() is None:
                 proc.terminate()
 
+    # ----- placement check -------------------------------------------------------------------
+
+    def _start_engine_process(self, cmd: list[str]) -> subprocess.Popen:
+        self._offloaded_layers = None
+        self._log(f"Launching live engine: {' '.join(cmd)}")
+        proc = subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+            env=native_subprocess_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        threading.Thread(target=self._drain_proc_logs, args=(proc, threading.Event()), daemon=True).start()
+        return proc
+
+    @staticmethod
+    def _stop_process(proc: subprocess.Popen) -> None:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+
+    def _owns(self, proc: subprocess.Popen) -> bool:
+        return self.state.process is proc and not self._stop_health.is_set()
+
+    def _wait_for_health(self, proc: subprocess.Popen, upstream: str, timeout_s: float = 180.0) -> bool:
+        deadline = time.monotonic() + timeout_s
+        while self._owns(proc) and time.monotonic() < deadline:
+            if proc.poll() is not None:
+                return False
+            try:
+                with urllib.request.urlopen(f"{upstream}/health", timeout=2.0) as resp:
+                    if resp.status == 200:
+                        return True
+            except Exception:
+                pass
+            time.sleep(0.5)
+        return False
+
+    @staticmethod
+    def _free_port() -> int:
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            return int(listener.getsockname()[1])
+
+    @staticmethod
+    def _with_port(cmd: list[str], port: int) -> list[str]:
+        out = list(cmd)
+        out[out.index("--port") + 1] = str(port)
+        return out
+
+    def _swap_process(self, old: subprocess.Popen, cmd: list[str]) -> tuple[subprocess.Popen, str, int] | None:
+        """Replace the running engine with another command. None if the user moved on meanwhile."""
+        if not self._owns(old):
+            return None
+        self._stop_process(old)
+        port = self._free_port()
+        cmd = self._with_port(cmd, port)
+        try:
+            proc = self._start_engine_process(cmd)
+        except OSError as exc:
+            self._log(f"Failed to start llama-server: {exc}")
+            raise
+        if self.state.process is not old:
+            self._stop_process(proc)
+            return None
+        upstream = f"http://127.0.0.1:{port}"
+        self.state.process, self.state.upstream_url = proc, upstream
+        return proc, upstream, port
+
+    def _measure_arm(self, upstream: str) -> dict[str, Any]:
+        result = measure_upstream(upstream)
+        if self._offloaded_layers:
+            result["gpu_layers"], result["total_layers"] = self._offloaded_layers
+        free = self.api_vram_free_now()
+        if free is not None:
+            result["vram_free_gib"] = free
+        return result
+
+    def api_vram_free_now(self) -> float | None:
+        if not any(g.backend == "cuda" for g in self.hardware.gpus):
+            return None
+        return sample_nvidia_vram_gib("free")
+
+    def _finish_ready(self, proc: subprocess.Popen, placement_info: dict[str, Any]) -> None:
+        if not self._owns(proc):
+            return
+        self.state.placement = placement_info
+        self.state.lifecycle = "ready"
+        self._log(placement_info.get("summary") or "llama-server is ready.")
+        self._log("llama-server is ready to serve requests.")
+
+    def _run_placement_race(self, proc_a: subprocess.Popen, upstream_a: str, ctx: dict[str, Any]) -> None:
+        """Time BenchLM's plan, then llama.cpp's fit, keep the faster, and save the result."""
+        key, benchlm_cmd = ctx["placement_key"], ctx["benchlm_cmd"]
+        arms: dict[str, Any] = {}
+        self._log("Timing BenchLM placement.")
+        try:
+            arms[BENCHLM] = self._measure_arm(upstream_a)
+        except Exception as exc:  # timing failure leaves the working plan in place
+            self._log(f"Placement timing failed: {exc}")
+            self._finish_ready(proc_a, {
+                "policy": BENCHLM, "phase": "done",
+                "summary": "BenchLM placement kept. Timing did not complete, so nothing was saved.",
+            })
+            return
+        self._log(f"BenchLM placement: {arms[BENCHLM]['decode_tok_per_sec']} tok/s. Trying llama.cpp fit.")
+
+        note = None
+        try:
+            swapped = self._swap_process(proc_a, native_fit_command(benchlm_cmd, ctx["reserve_gb"]))
+        except OSError:
+            swapped, note = False, "llama.cpp fit could not start."
+        if swapped is None:
+            return
+        proc_b = upstream_b = None
+        if swapped:
+            proc_b, upstream_b, _ = swapped
+            if self._wait_for_health(proc_b, upstream_b):
+                try:
+                    arms[NATIVE_FIT] = self._measure_arm(upstream_b)
+                except Exception as exc:
+                    note = f"llama.cpp fit timing failed: {exc}"
+            elif not self._owns(proc_b):
+                self._stop_process(proc_b)
+                return
+            else:
+                note = "llama.cpp fit did not start with these settings."
+        if note:
+            self._log(note)
+
+        winner = choose_winner(arms.get(BENCHLM), arms.get(NATIVE_FIT))
+        result = new_result(winner, arms, note)
+        result.update({
+            "model_id": ctx["model_id"], "model_file": Path(ctx["gguf_path"]).name,
+            "context_length": ctx["context_length"], "kv_quant": ctx["kv_quant"],
+            "gpu": ", ".join(g.name for g in self.hardware.gpus),
+        })
+        save_result(key, result)
+        info = {**result, "policy": winner, "phase": "done", "summary": summarize(result)}
+
+        if winner == NATIVE_FIT and proc_b is not None:
+            self._finish_ready(proc_b, info)
+            return
+
+        current = proc_b if proc_b is not None else self.state.process
+        try:
+            swapped = self._swap_process(current, benchlm_cmd)
+        except OSError as exc:
+            self.state.lifecycle, self.state.last_error = "error", str(exc)
+            return
+        if not swapped:
+            return
+        proc_c, upstream_c, _ = swapped
+        if self._wait_for_health(proc_c, upstream_c):
+            self._finish_ready(proc_c, info)
+        elif self._owns(proc_c):
+            self.state.placement = info
+            self.state.lifecycle = "error"
+            self.state.last_error = explain_engine_failure(self.logs()) or (
+                "The local engine exited while restarting with BenchLM placement."
+            )
+            self._log(f"ERROR: {self.state.last_error}")
+
     def _ensure_loaded(self, requested_model: str | None) -> None:
         if self.state.active_model:
             return
         catalog = load_catalog()
         target = requested_model if (requested_model and get_model(requested_model)) else catalog[0].id
-        self.launch(target, automatic=True)
+        self.launch(target, automatic=True, placement=self.placement_mode())
 
     def _extract_tool_calls_from_text(
         self, content: str, tools: list[dict[str, Any]] | None

@@ -75,6 +75,7 @@ from benchlm.eval_coding import (
 from benchlm.benchmark_lookup import query as benchmark_query
 from benchlm.finder import query_hardware_finder
 from benchlm.gguf_check import check_gguf
+from benchlm.placement import clear_results as clear_placement_results
 from benchlm.manifest import load_manifest, recommend_for_hardware
 from benchlm.models import load_catalog
 from benchlm.planner import plan_execution
@@ -850,6 +851,7 @@ def _create_handler(
                         gpu_offload=bool(payload.get("gpu_offload", True)),
                         automatic=payload.get("automatic") is True,
                         runtime_profile=payload.get("runtime_profile"),
+                        placement=engine.placement_mode(),
                     )
                     self._send_json(status)
                 except ValueError as exc:
@@ -1401,6 +1403,7 @@ def _create_handler(
             if path in (
                 "/api/settings/reset", "/api/settings/finish-setup",
                 "/api/settings/workspace-mode", "/api/settings/runtime-profile",
+                "/api/settings/placement-check",
             ):
                 origin = self.headers.get("Origin")
                 if origin and origin != f"http://{self.headers.get('Host', '')}":
@@ -1425,6 +1428,14 @@ def _create_handler(
                         self._send_json({"error": "Choose Basic or Advanced."}, 400)
                         return
                     updated = replace(config, workspace_mode=mode)
+                elif path.endswith("/placement-check"):
+                    enabled = payload.get("enabled")
+                    if not isinstance(enabled, bool):
+                        self._send_json({"error": "Choose on or off for the placement check."}, 400)
+                        return
+                    if payload.get("clear_results") is True:
+                        clear_placement_results()
+                    updated = replace(config, placement_check=enabled)
                 else:
                     active = engine.state.active_model
                     chosen = payload.get("model_id")
@@ -1514,6 +1525,7 @@ def serve_benchlm(
         context_length=context_length,
         kv_quant=kv_quant, reserve_gb=reserve_gb,
         automatic=context_length is None and kv_quant is None,
+        placement=engine.placement_mode(),
     )
 
     ui_url = f"http://{host}:{port}"

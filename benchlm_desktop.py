@@ -67,7 +67,7 @@ def main() -> int:
     initial_model = engine.config.default_model or catalog[0].id
     def start_default_model() -> None:
         try:
-            engine.launch(initial_model, automatic=True)
+            engine.launch(initial_model, automatic=True, placement=engine.placement_mode())
         except (OSError, ValueError) as exc:
             engine.state.lifecycle = "error"
             engine.state.last_error = str(exc)

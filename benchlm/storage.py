@@ -25,6 +25,8 @@ class BenchConfig:
     workspace_mode: str = "basic"
     airlock_locked: bool = False
     runtime_profile: str = DEFAULT_RUNTIME_PROFILE
+    # Time BenchLM placement against llama.cpp fit on first launch and keep the faster.
+    placement_check: bool = True
     # GGUF files opened from disk: [{"path": str, "mmproj_path": str | None}]
     imported_models: list[dict[str, Any]] = field(default_factory=list)
 
@@ -98,6 +100,7 @@ def load_config() -> BenchConfig:
             port=int(raw.get("port") or default_cfg.port),
             api_key=str(raw.get("api_key") or ""),
             airlock_locked=raw.get("airlock_locked") is True,
+            placement_check=raw.get("placement_check") is not False,
             imported_models=_clean_imports(raw.get("imported_models")),
         )
     except (OSError, ValueError, TypeError):

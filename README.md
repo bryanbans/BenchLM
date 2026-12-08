@@ -61,7 +61,7 @@
 Getting real work out of a local model usually means guessing which model fits your GPU, tuning runtime flags, and stitching together separate tools for documents, code, and your editor. BenchLM handles all of it in one app.
 
 - **No guesswork about hardware.** BenchLM reads your GPU, RAM, and disk, recommends a model that will actually run, and shows the download size and memory fit before you commit.
-- **Run models bigger than your GPU.** It spreads large models across GPU, system RAM, and SSD. A 30B mixture-of-experts model ran at about 41 tokens per second within a 12 GiB VRAM budget in the [v0.8.1 benchmarks](docs/benchmarks/8-12-gib.md).
+- **Run models bigger than your GPU.** It spreads large models across GPU, system RAM, and SSD, and the first time a model spills into RAM it times its own placement against llama.cpp's built-in fit and keeps the faster one. A 30B mixture-of-experts model ran at about 41 tokens per second within a 12 GiB VRAM budget in the [v0.8.1 benchmarks](docs/benchmarks/8-12-gib.md).
 - **Answers grounded in your files.** Ask questions across PDFs, Word documents, spreadsheets, and email. Answers cite the file and page they drew from, so you can check them.
 - **Code that runs, not just code that prints.** Generated apps open in a live preview, and Python runs in a locked-down sandbox with the output right in the chat.
 - **One local model for all your tools.** Claude Code, Continue, Cline, and Aider connect through built-in OpenAI- and Anthropic-compatible APIs.

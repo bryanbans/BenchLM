@@ -50,6 +50,21 @@ Weight size excludes scratch space and runtime memory. [See the full model and c
 
 BenchLM shows estimates before you download. For actual results on your machine, switch to **Advanced**, open **Hardware & benchmarks**, and run a calibration or a repeatable task. [See the benchmark and sandbox details](#multi-task-coding-benchmark-eval-coding-v2).
 
+### Faster placement check
+
+When part of a model has to sit in system RAM, the split between GPU and RAM sets the speed. The first time such a model starts, BenchLM times its own placement and llama.cpp's built-in fit (`--fit on`) with the same engine, weights, context, and cache. It keeps llama.cpp's fit only when that decodes at least 2% faster, and it saves the result for that model file, those settings, that GPU, and that engine build. Later starts use the saved winner right away. If a saved llama.cpp fit stops starting, for example because less VRAM is free, BenchLM forgets it and starts with its own placement.
+
+The check adds one or two extra model loads to that first start. Models that fit entirely in VRAM, or that run on the CPU, skip it. The result appears in the sidebar and under **Model settings**, where **Start with the faster placement** turns the check off. From the terminal:
+
+```powershell
+.\benchlm-cli.exe placement                                   # setting and saved results
+.\benchlm-cli.exe placement --check qwen3-30b-a3b --context 16384  # start with the faster placement now
+.\benchlm-cli.exe placement --reset                           # measure again on the next start
+.\benchlm-cli.exe placement --off                             # always use BenchLM placement
+```
+
+Benchmarks and evaluations always use BenchLM placement, so their results stay comparable.
+
 ## Open your own GGUF
 
 Use any `.gguf` you already have, from any folder. In the desktop app, open **Models → Open GGUF from disk**, or choose **Already have a .gguf model?** on the home screen. Pick the file, or paste its path.

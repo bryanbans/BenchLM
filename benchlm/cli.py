@@ -179,6 +179,54 @@ def _cmd_lookup(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_placement(args: argparse.Namespace) -> int:
+    import time as _time
+
+    from benchlm.placement import POLICY_LABELS, clear_results, load_results, summarize
+    from benchlm.storage import save_config
+
+    cfg = load_config()
+    if args.on or args.off:
+        cfg.placement_check = bool(args.on)
+        save_config(cfg)
+    if args.reset:
+        print(f"Cleared {clear_results()} saved placement result(s).")
+    if args.check:
+        engine = BenchEngine(config=cfg)
+        engine.launch(
+            args.check, context_length=args.context, kv_quant=args.kv_quant,
+            automatic=args.context is None and args.kv_quant is None, placement="fastest",
+        )
+        deadline = _time.monotonic() + 900
+        try:
+            while engine.state.lifecycle == "loading" and _time.monotonic() < deadline:
+                _time.sleep(1)
+            status = engine.status()
+        finally:
+            engine.stop()
+        placement = status.get("placement") or {}
+        if args.json:
+            print(json.dumps({"lifecycle": status["lifecycle"], "error": status["last_error"],
+                              "placement": placement}, indent=2))
+        else:
+            print(f"Engine:    {status['lifecycle']}{' (' + status['last_error'] + ')' if status['last_error'] else ''}")
+            print(f"Placement: {placement.get('summary') or 'BenchLM placement (no check ran).'}")
+        return 0 if status["lifecycle"] == "ready" else 1
+    results = load_results()
+    if args.json:
+        print(json.dumps({"placement_check": cfg.placement_check, "results": results}, indent=2))
+        return 0
+    print(f"Placement check: {'on' if cfg.placement_check else 'off'}")
+    if not results:
+        print("No saved results. A check runs the first time a model starts with part of it in system RAM.")
+    for result in results.values():
+        print(f"- {result.get('model_file') or result.get('model_id', 'model')} · "
+              f"{result.get('context_length', '?')} ctx · {str(result.get('kv_quant', '')).upper()} cache · "
+              f"{result.get('measured_at', '')}")
+        print(f"  {summarize(result)} Starts with: {POLICY_LABELS[result['winner']]}.")
+    return 0
+
+
 def _cmd_sandbox_check(args: argparse.Namespace) -> int:
     from benchlm.sandbox import verify_isolation_boundary
 
@@ -308,7 +356,7 @@ def _cmd_connect(args: argparse.Namespace) -> int:
 
 def _cmd_chat(args: argparse.Namespace) -> int:
     engine = BenchEngine()
-    status = engine.launch(args.model_id, gguf_path=args.gguf)
+    status = engine.launch(args.model_id, gguf_path=args.gguf, placement=engine.placement_mode())
     print(f"BenchLM Chat — {status['active_model']['name']} [{status['backend_mode']}]")
     print("Type 'exit' or Ctrl+C to quit.\n")
     history: list[dict[str, str]] = []
@@ -858,6 +906,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_sbx = sub.add_parser("sandbox-check", help="Verify that generated code runs isolated from the network and your files")
     p_sbx.add_argument("--json", action="store_true")
     p_sbx.set_defaults(func=_cmd_sandbox_check)
+
+    p_place = sub.add_parser(
+        "placement", help="Show or run the check that keeps BenchLM at least as fast as llama.cpp's own fit",
+    )
+    p_place.add_argument("--check", metavar="MODEL", help="Start MODEL with the faster placement, timing both if needed")
+    p_place.add_argument("--context", type=int, default=None)
+    p_place.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default=None)
+    p_place.add_argument("--reset", action="store_true", help="Forget saved results so the next start measures again")
+    toggle = p_place.add_mutually_exclusive_group()
+    toggle.add_argument("--on", action="store_true", help="Run the check on first launch (default)")
+    toggle.add_argument("--off", action="store_true", help="Always use BenchLM placement")
+    p_place.add_argument("--json", action="store_true")
+    p_place.set_defaults(func=_cmd_placement)
 
     p_plan = sub.add_parser("plan", help="Show tiered GPU/RAM/SSD execution plan for a model or .gguf")
     p_plan.add_argument("model_id", help="Model ID from `benchlm list` or path to a .gguf file")
