@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.8.2/BenchLM-0.8.2-windows-x64.zip"><strong>⬇ Download for Windows x64</strong></a>
+  <a href="https://github.com/bryanbans/BenchLM/releases/latest"><strong>⬇ Download for Windows x64</strong></a>
   &nbsp;·&nbsp;
   <a href="#up-and-running-in-3-steps"><strong>Up and running in 3 steps</strong></a>
 </p>
@@ -168,7 +168,7 @@ Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview b
 
 ## Up and running in 3 steps
 
-1. **Download and unzip** the **[Windows x64 release](https://github.com/bryanbans/BenchLM/releases/download/v0.8.2/BenchLM-0.8.2-windows-x64.zip)**. No Python or command line needed.
+1. **Download and unzip** the **[latest Windows x64 release](https://github.com/bryanbans/BenchLM/releases/latest)** (`BenchLM-<version>-windows-x64.zip`). No Python or command line needed.
 2. **Open `BenchLM.exe`.** Guided setup installs the engine and downloads a model that fits your hardware.
 3. **Start working.** Chat, code, or drop in images and files, online or fully offline.
 
