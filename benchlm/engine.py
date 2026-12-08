@@ -6,6 +6,7 @@ import collections
 import contextlib
 import json
 import re
+import socket
 import subprocess
 import threading
 import time
@@ -17,7 +18,7 @@ from typing import Any, Iterator
 
 from benchlm.downloader import DownloadManager
 from benchlm.gguf import inspect_gguf, scan_local_ggufs
-from benchlm.hardware import HardwareProfile, detect_hardware, sample_nvidia_vram_gib
+from benchlm.hardware import HardwareProfile, detect_hardware, native_subprocess_env, sample_nvidia_vram_gib
 from benchlm.models import ModelSpec, get_model, load_catalog, model_from_gguf
 from benchlm.planner import ExecutionPlan, plan_automatic, plan_execution, plan_with_profile
 from benchlm.runtime_profiles import RUNTIME_PROFILES, profile_for_cache
@@ -64,7 +65,7 @@ class BenchEngine:
         self,
         hardware: HardwareProfile | None = None,
         config: BenchConfig | None = None,
-        upstream_port: int = 4142,
+        upstream_port: int = 0,
     ):
         self.config = config or load_config()
         self._custom_hw = hardware is not None
@@ -246,6 +247,15 @@ class BenchEngine:
         if resolved_mmproj:
             model = replace(model, mmproj_size_gb=resolved_mmproj.stat().st_size / 1024**3)
 
+        llama_bin = self.hardware.llama_server_path
+        if llama_bin:
+            receipt = Path(llama_bin).parent / "benchlm-engine.json"
+            try:
+                installed = json.loads(receipt.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                installed = {}
+            if isinstance(installed, dict) and installed.get("backend") == "cpu":
+                gpu_offload = False
         effective_hw = self.hardware if gpu_offload else replace(self.hardware, gpu_vram_gb=0.0, gpu_backend="cpu")
         if automatic:
             plan = plan_automatic(
@@ -264,9 +274,12 @@ class BenchEngine:
             else:
                 plan = plan_with_profile(model, effective_hw, profile, **settings)
 
-        llama_bin = self.hardware.llama_server_path
 
         if llama_bin and resolved_gguf and resolved_gguf.is_file():
+            if not self.upstream_port:
+                with socket.socket() as listener:
+                    listener.bind(("127.0.0.1", 0))
+                    self.upstream_port = listener.getsockname()[1]
             cmd = self._launch_command(llama_bin, plan, resolved_gguf, resolved_mmproj)
 
             self._log(f"Launching live engine: {' '.join(cmd)}")
@@ -277,6 +290,7 @@ class BenchEngine:
                     stderr=subprocess.STDOUT,
                     text=True,
                     errors="replace",
+                    env=native_subprocess_env(),
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
             except OSError as exc:
@@ -290,6 +304,7 @@ class BenchEngine:
                     last_error=str(exc),
                     oom_retries=_oom_retries,
                     gguf_path=str(resolved_gguf),
+                    mmproj_path=str(resolved_mmproj) if resolved_mmproj else None,
                 )
                 return self.status()
 
@@ -428,7 +443,7 @@ class BenchEngine:
                     return
 
                 self.state.lifecycle = "error"
-                self.state.last_error = f"llama-server exited early (code {proc.returncode}). Check Logs."
+                self.state.last_error = f"The local engine exited during startup (code {proc.returncode})."
                 self._log(f"ERROR: {self.state.last_error}")
                 return
             try:
@@ -443,8 +458,10 @@ class BenchEngine:
 
         if self.state.process is proc and not self._stop_health.is_set() and self.state.lifecycle == "loading":
             self.state.lifecycle = "error"
-            self.state.last_error = "Timed out waiting for llama-server /health."
+            self.state.last_error = "The local engine did not become ready within three minutes."
             self._log(f"ERROR: {self.state.last_error}")
+            if proc.poll() is None:
+                proc.terminate()
 
     def _ensure_loaded(self, requested_model: str | None) -> None:
         if self.state.active_model:

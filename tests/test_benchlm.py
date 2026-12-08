@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import struct
+import tarfile
 import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.request
+import zipfile
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 from benchlm.bench import build_redacted_diagnostics, run_benchmark
 from benchlm.calibrate import calibrate_model
@@ -28,7 +32,7 @@ from benchlm.models import get_model, load_catalog, model_from_gguf
 from benchlm.planner import plan_automatic, plan_execution
 from benchlm.profiles import LaunchProfile, save_profile
 from benchlm.server import create_server
-from benchlm.setup_engine import select_release_asset
+from benchlm.setup_engine import _extract_archive, bootstrap_llama_server, select_release_asset
 from benchlm.storage import BenchConfig
 
 
@@ -370,6 +374,9 @@ class TestDownloaderAndSetupEngine(unittest.TestCase):
                 {"name": "llama-b9999-bin-win-cuda-12.4-x64.zip", "browser_download_url": "https://example/cuda.zip", "size": 50_000_000},
                 {"name": "llama-b9999-bin-win-vulkan-x64.zip", "browser_download_url": "https://example/vk.zip", "size": 30_000_000},
                 {"name": "llama-b9999-bin-macos-arm64.tar.gz", "browser_download_url": "https://example/mac.tar.gz", "size": 25_000_000},
+                {"name": "llama-b9999-bin-ubuntu-cuda-12.8-x64.tar.gz", "browser_download_url": "https://example/linux-cuda.tar.gz"},
+                {"name": "llama-b9999-bin-ubuntu-vulkan-x64.tar.gz", "browser_download_url": "https://example/linux-vulkan.tar.gz"},
+                {"name": "llama-b9999-bin-ubuntu-arm64.tar.gz", "browser_download_url": "https://example/linux-arm.tar.gz"},
                 {"name": "llama-b9999-bin-ubuntu-x64.tar.gz", "browser_download_url": "https://example/lin.tar.gz", "size": 28_000_000},
             ],
         }
@@ -381,6 +388,55 @@ class TestDownloaderAndSetupEngine(unittest.TestCase):
         self.assertIn("macos-arm64", mac.asset_name)
         lin = select_release_asset(fake_release, "Linux", "x86_64", "cpu")
         self.assertIn("ubuntu-x64", lin.asset_name)
+
+        self.assertEqual(lin.backend, "cpu")
+        self.assertEqual(select_release_asset(fake_release, "Linux", "aarch64", "cpu").backend, "cpu")
+        self.assertEqual(select_release_asset(fake_release, "Linux", "x86_64", "cuda").backend, "cuda")
+        self.assertEqual(select_release_asset(fake_release, "Linux", "x86_64", "vulkan").backend, "vulkan")
+
+    def test_engine_archive_preserves_relative_library_alias(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            archive = root / "engine.tar.gz"
+            with tarfile.open(archive, "w:gz") as bundle:
+                for name in ("llama-server", "libllama.so.1.1.1"):
+                    file = tarfile.TarInfo("bundle/" + name)
+                    file.size = 4
+                    bundle.addfile(file, io.BytesIO(b"test"))
+                link = tarfile.TarInfo("bundle/libllama.so.1")
+                link.type = tarfile.SYMTYPE
+                link.linkname = "libllama.so.1.1.1"
+                bundle.addfile(link)
+            with patch.object(Path, "symlink_to", autospec=True) as symlink:
+                executable = _extract_archive(archive, root / "bin")
+            self.assertEqual(executable.read_bytes(), b"test")
+            symlink.assert_called_once_with(root / "bin/libllama.so.1", "libllama.so.1.1.1")
+
+    def test_failed_engine_startup_check_keeps_previous_installation(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            install = Path(td) / "bin"
+            install.mkdir()
+            old = install / "llama-server.exe"
+            old.write_bytes(b"known previous version")
+            release = {"assets": [{
+                "name": "llama-b9999-bin-win-cpu-x64.zip", "browser_download_url": "https://example/engine.zip",
+            }]}
+
+            def download(_asset, path, require_digest):
+                self.assertFalse(require_digest)
+                with zipfile.ZipFile(path, "w") as archive:
+                    archive.writestr("llama-server.exe", b"replacement")
+
+            with (
+                patch("benchlm.setup_engine.platform.system", return_value="Windows"),
+                patch("benchlm.setup_engine.platform.machine", return_value="AMD64"),
+                patch("benchlm.setup_engine.fetch_latest_release", return_value=release),
+                patch("benchlm.setup_engine._download_asset", side_effect=download),
+                patch("benchlm.setup_engine._verify_engine", side_effect=RuntimeError("load failed")),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "load failed"):
+                    bootstrap_llama_server(_mock_hw(0, 16), target_bin_dir=install)
+            self.assertEqual(old.read_bytes(), b"known previous version")
 
 
 class TestServerDualApiAuthAndChats(unittest.TestCase):

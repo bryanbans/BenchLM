@@ -7,7 +7,6 @@ with zero terminal window. Closing the window cleanly shuts down `llama-server`.
 
 from __future__ import annotations
 
-import os
 import socket
 import sys
 import threading
@@ -45,10 +44,14 @@ def main() -> int:
     # Launch the default model asynchronously on a background thread
     catalog = load_catalog()
     initial_model = engine.config.default_model or catalog[0].id
-    threading.Thread(
-        target=lambda: engine.launch(initial_model, automatic=True),
-        daemon=True,
-    ).start()
+    def start_default_model() -> None:
+        try:
+            engine.launch(initial_model, automatic=True)
+        except (OSError, ValueError) as exc:
+            engine.state.lifecycle = "error"
+            engine.state.last_error = str(exc)
+
+    threading.Thread(target=start_default_model, daemon=True).start()
 
     url = f"http://127.0.0.1:{port}"
 
@@ -66,7 +69,7 @@ def main() -> int:
                 background_color="#08090c",
             )
             # On Windows, prefer Edge WebView2; on macOS, WKWebView is automatic
-            gui_hint = "edgechromium" if os.name == "nt" else None
+            gui_hint = {"win32": "edgechromium", "linux": "gtk"}.get(sys.platform)
             webview.start(gui=gui_hint)
         except Exception:
             # Graceful fallback if WebView runtime is missing

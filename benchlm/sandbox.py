@@ -903,6 +903,13 @@ def verify_isolation_boundary(force_recheck: bool = False) -> IsolationStatus:
         )
         return _CACHED_ISOLATION
 
+    if os.name != "nt" and getattr(sys, "frozen", False):
+        _CACHED_ISOLATION = IsolationStatus(
+            available=False, mechanism=mech_name, verified=False, network_blocked=False,
+            user_files_blocked=False, detail="Isolated Python execution is unavailable in this desktop package.",
+        )
+        return _CACHED_ISOLATION
+
     try:
         probe_secret_dir = benchlm_home()
         probe_repo_dir = Path(__file__).resolve().parent
