@@ -13,7 +13,7 @@ import socket
 import subprocess
 from tempfile import TemporaryDirectory
 import time
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
@@ -28,8 +28,12 @@ MODEL_URL = (
 def request(root: str, route: str, body: dict | None = None, timeout: int = 10) -> dict:
     data = json.dumps(body).encode() if body is not None else None
     req = Request(root + route, data=data, headers={"Content-Type": "application/json", "Origin": root})
-    with urlopen(req, timeout=timeout) as response:
-        return json.load(response)
+    try:
+        with urlopen(req, timeout=timeout) as response:
+            return json.load(response)
+    except HTTPError as exc:
+        detail = exc.read(2000).decode("utf-8", errors="replace")
+        raise RuntimeError(f"{route} returned HTTP {exc.code}: {detail}") from exc
 
 
 def model_path(source: Path | None, home: Path) -> tuple[Path, str]:

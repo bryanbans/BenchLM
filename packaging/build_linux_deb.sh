@@ -49,7 +49,7 @@ Package: benchlm
 Version: $VERSION
 Architecture: amd64
 Maintainer: BenchLM <252185257+bryanbans@users.noreply.github.com>
-Depends: libc6 (>= 2.39), libstdc++6, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libvulkan1
+Depends: libc6 (>= 2.39), libstdc++6, libgomp1, libssl3t64, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libvulkan1
 Section: utils
 Priority: optional
 Description: Local AI workbench for chat, coding, and documents

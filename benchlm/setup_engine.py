@@ -23,6 +23,19 @@ from benchlm.storage import bin_dir
 
 LLAMA_CPP_RELEASES_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10"
 POSIX_ENGINE_TAG = "b13041"
+# Official b13041 archive digests. Keep the engine, CUDA companion, and SHA-256 pinned together.
+_POSIX_FILES = {
+    "llama-b13041-bin-macos-arm64.tar.gz": (17195556, "83ffec2854024e57601771881029bc06d730ae6f2b3de6b990ada24823472c64"),
+    "llama-b13041-bin-macos-x64.tar.gz": (12803107, "f9af8801395ae03c74682f5046142d4e82c08f5586c0478ac40d7a8e2276bbc4"),
+    "llama-b13041-bin-ubuntu-x64.tar.gz": (23819012, "dd5996d2b31493e9de650e9751aaaed3d4fc019b7c92073f9c3024b7cf61ed9a"),
+    "llama-b13041-bin-ubuntu-arm64.tar.gz": (19359041, "3ffe6acc7078816c6297aeb56a7469f3df6389a552d1572e634bfd4a28915a17"),
+    "llama-b13041-bin-ubuntu-vulkan-x64.tar.gz": (36597448, "bc65518324c4d59b3fc00fd3ca398839f3ba4a3315d63de1a166820164cb6099"),
+    "llama-b13041-bin-ubuntu-vulkan-arm64.tar.gz": (29386760, "3bbf393ef7c6dc5f549a049f66e5e2a96c471e6d962f44a876d999e94cac31c1"),
+    "llama-b13041-bin-ubuntu-cuda-12.8-x64.tar.gz": (230300989, "59833dd1371f6c125420658287d23116eac05ea3ef35ae78e86f4b2b5f5a5b34"),
+    "cudart-llama-b13041-bin-ubuntu-cuda-12.8-x64.tar.gz": (594379645, "afbcd285b362cb4bf58c2c8d7afb1b07c0191535f88304251cda4c5a7d59061b"),
+    "llama-b13041-bin-ubuntu-cuda-13.5-arm64.tar.gz": (229079772, "84256d6e3cff8643854fd2837e4a212a4b8e8d14722da27994a084a7717a43e8"),
+    "cudart-llama-b13041-bin-ubuntu-cuda-13.5-arm64.tar.gz": (559873942, "ca4d32cb558f53188ec86ef158aeb00dd5c40f27c5a447d788f52a354ade78b3"),
+}
 _ENGINE_INSTALL_LOCK = threading.Lock()
 
 
@@ -210,10 +223,14 @@ def _extract_archive(archive: Path, dest_dir: Path) -> Path:
 
 
 def _posix_release() -> dict[str, Any]:
-    url = LLAMA_CPP_RELEASES_API.split("?")[0] + "/tags/" + POSIX_ENGINE_TAG
-    request = urllib.request.Request(url, headers={"User-Agent": "BenchLM"})
-    with urllib.request.urlopen(request, timeout=20) as response:
-        return json.load(response)
+    root = f"https://github.com/ggml-org/llama.cpp/releases/download/{POSIX_ENGINE_TAG}/"
+    return {
+        "tag_name": POSIX_ENGINE_TAG,
+        "assets": [
+            {"name": name, "size": size, "digest": f"sha256:{digest}", "browser_download_url": root + name}
+            for name, (size, digest) in _POSIX_FILES.items()
+        ],
+    }
 
 
 def _download_asset(asset: dict[str, Any], dest: Path, require_digest: bool) -> None:
