@@ -8,6 +8,7 @@ from unittest.mock import patch
 from benchlm.engine import BenchEngine
 from benchlm.sandbox import verify_isolation_boundary
 from benchlm.server import create_server
+from benchlm.verify_tools import _headers, _read_anthropic_sse, verify_external_coding_workflows
 from tests.test_benchlm import _mock_hw
 
 
@@ -28,6 +29,100 @@ class MilestoneFourTests(unittest.TestCase):
             req.data = json.dumps(body).encode()
         with urlopen(req, timeout=15) as response:
             return response.read()
+
+    def test_anthropic_standalone_tool_call_and_result(self):
+        url = self.root + "/v1/messages"
+        payload = {
+            "messages": [{"role": "user", "content": "Run the tests."}],
+            "tools": [{"name": "run_pytest"}],
+            "tool_choice": {"type": "auto"},
+            "thinking": {"type": "disabled"},
+        }
+        tool_json = json.dumps({"name": "run_pytest", "arguments": {"target": "test_discount.py"}})
+
+        def chunks(*deltas, finish_reason="stop"):
+            for delta in deltas:
+                yield f"data: {json.dumps({'choices': [{'delta': delta}]})}\n\n".encode()
+            yield f"data: {json.dumps({'choices': [{'finish_reason': finish_reason}]})}\n\n".encode()
+
+        with patch.object(self.engine, "stream_chat_completions", return_value=chunks(
+            {"content": "`"}, {"content": "``json\n"}, {"content": tool_json}, {"content": "\n```"},
+        )) as upstream:
+            first = _read_anthropic_sse(url, payload, _headers(anthropic=True))
+        self.assertEqual(first["text"], "")
+        self.assertEqual(first["stop_reason"], "tool_use")
+        self.assertIn("message_stop", first["events"])
+        self.assertEqual(len(first["tool_uses"]), 1)
+        tool = first["tool_uses"][0]
+        self.assertEqual(tool["input"], {"target": "test_discount.py"})
+        forwarded = upstream.call_args.args[0]
+        self.assertEqual(forwarded["chat_template_kwargs"], {"enable_thinking": False})
+        self.assertEqual(forwarded["tool_choice"], "auto")
+
+        follow_up = {"messages": [
+            *payload["messages"],
+            {"role": "assistant", "content": [{"type": "tool_use", **tool}]},
+            {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": tool["id"], "content": [{"type": "text", "text": "3 passed"}]},
+                {"type": "text", "text": "Report the exact count."},
+            ]},
+        ]}
+        with patch.object(self.engine, "stream_chat_completions", return_value=chunks(
+            {"content": "3 passed."},
+        )) as upstream:
+            second = _read_anthropic_sse(url, follow_up, _headers(anthropic=True))
+        self.assertEqual(second["stop_reason"], "end_turn")
+        self.assertEqual(second["text"], "3 passed.")
+        messages = upstream.call_args.args[0]["messages"]
+        self.assertEqual(messages[-3]["tool_calls"][0]["id"], tool["id"])
+        self.assertEqual(messages[-2], {"role": "tool", "tool_call_id": tool["id"], "content": "3 passed"})
+        self.assertEqual(messages[-1]["content"], "Report the exact count.")
+
+    def test_anthropic_reports_truncated_tool_call(self):
+        payload = {"messages": [], "tools": [{"name": "run_pytest"}]}
+        chunks = [
+            {"delta": {"tool_calls": [
+                {"index": 0, "id": "call_1", "function": {"name": "run_pytest", "arguments": '{"target"'}},
+            ]}},
+            {"finish_reason": "length"},
+        ]
+        stream = (f"data: {json.dumps({'choices': [chunk]})}\n\n".encode() for chunk in chunks)
+        with patch.object(self.engine, "stream_chat_completions", return_value=stream):
+            result = _read_anthropic_sse(self.root + "/v1/messages", payload, _headers(anthropic=True))
+        self.assertEqual(result["stop_reason"], "max_tokens")
+        self.assertIsNone(result["tool_uses"][0]["input"])
+
+        text = '<tool_call>{"name":"run_pytest","arguments":{}}</tool_call>'
+        chunks[0] = {"delta": {"content": text}}
+        stream = (f"data: {json.dumps({'choices': [chunk]})}\n\n".encode() for chunk in chunks)
+        with patch.object(self.engine, "stream_chat_completions", return_value=stream):
+            result = _read_anthropic_sse(self.root + "/v1/messages", payload, _headers(anthropic=True))
+        self.assertEqual(result["stop_reason"], "max_tokens")
+        self.assertEqual(result["text"], text)
+        self.assertEqual(result["tool_uses"], [])
+
+        response = {"choices": [{"finish_reason": "length", "message": {"content": ""}}]}
+        with patch.object(self.engine, "chat_completions", return_value=response):
+            result = json.loads(self.request("/v1/messages", payload))
+        self.assertEqual(result["stop_reason"], "max_tokens")
+
+    def test_tool_check_stops_after_invalid_anthropic_call(self):
+        openai = {"choices": [{"message": {"content": "No tool used"}}]}
+        first = {
+            "events": ["message_start", "message_stop"], "stop_reason": "max_tokens",
+            "tool_uses": [{"id": "call_1", "name": "run_pytest", "input": None}], "ttft_ms": 10,
+        }
+        with (
+            patch("benchlm.verify_tools._post_json", side_effect=[openai, {"input_tokens": 10}]),
+            patch("benchlm.verify_tools._read_anthropic_sse", return_value=first) as read,
+            patch("benchlm.verify_tools.verify_isolation_boundary") as isolation,
+        ):
+            isolation.return_value.available = False
+            report = verify_external_coding_workflows(self.root, roundtrips_only=True)
+        read.assert_called_once()
+        self.assertFalse(report["checks"][1]["passed"])
+        self.assertEqual(report["checks"][1]["turn1_stop_reason"], "max_tokens")
+        self.assertIsNone(report["checks"][1]["turn2_stop_reason"])
 
     def test_api_metadata_dual_protocol_and_cancellation(self):
         private = "PRIVATE_SOURCE"

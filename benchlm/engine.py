@@ -499,7 +499,7 @@ class BenchEngine:
         if not tools:
             return oai_resp
         choices = oai_resp.get("choices") or []
-        if not choices:
+        if not choices or choices[0].get("finish_reason") == "length":
             return oai_resp
         msg = choices[0].get("message") or {}
         if msg.get("tool_calls"):
@@ -736,6 +736,8 @@ class BenchEngine:
             oai["temperature"] = float(payload["temperature"])
         if payload.get("top_p") is not None:
             oai["top_p"] = float(payload["top_p"])
+        if (payload.get("thinking") or {}).get("type") == "disabled":
+            oai["chat_template_kwargs"] = {"enable_thinking": False}
         if payload.get("stop_sequences"):
             oai["stop"] = payload["stop_sequences"]
         if payload.get("tools"):
@@ -772,16 +774,15 @@ class BenchEngine:
         """Handle a non-streaming Anthropic /v1/messages request with tool_use support."""
         oai_req = self._anthropic_to_openai_payload(payload)
         oai_resp = self.chat_completions(oai_req)
-        msg = oai_resp["choices"][0]["message"]
+        choice = oai_resp["choices"][0]
+        msg = choice["message"]
         usage = oai_resp.get("usage", {})
 
         blocks: list[dict[str, Any]] = []
         if msg.get("content"):
             blocks.append({"type": "text", "text": msg["content"]})
 
-        stop_reason = "end_turn"
         if msg.get("tool_calls"):
-            stop_reason = "tool_use"
             for tc in msg["tool_calls"]:
                 fn = tc.get("function", {})
                 try:
@@ -806,12 +807,18 @@ class BenchEngine:
             "role": "assistant",
             "model": oai_resp.get("model", "benchlm"),
             "content": blocks,
-            "stop_reason": stop_reason,
+            "stop_reason": self._anthropic_stop_reason(choice.get("finish_reason"), bool(msg.get("tool_calls"))),
             "usage": {
                 "input_tokens": usage.get("prompt_tokens", 0),
                 "output_tokens": usage.get("completion_tokens", 0),
             },
         }
+
+    @staticmethod
+    def _anthropic_stop_reason(finish_reason: str | None, has_tool_use: bool) -> str:
+        if finish_reason == "length":
+            return "max_tokens"
+        return "tool_use" if has_tool_use else "end_turn"
 
     def stream_anthropic_messages(self, payload: dict[str, Any]) -> Iterator[bytes]:
         """Stream Anthropic-compatible SSE events live from the underlying OpenAI SSE stream (supporting cancellation & tool_use)."""
@@ -844,11 +851,32 @@ class BenchEngine:
         text_block_open = False
         text_block_idx = 0
         output_chunks = 0
-        raw_text_buffer: list[str] = []
-        buffering_xml_tool = False
+        # Buffer only a possible standalone text-form tool call. Ordinary replies
+        # stream once their prefix rules out a tool wrapper.
+        pending_text: list[str] = []
+        possible_text_tool = bool(tools)
+        checking_tool_prefix = possible_text_tool
+        tool_prefixes = ("```json\n", "```\n", "<tool_call>", "{")
         tool_accum: dict[int, dict[str, Any]] = {}
         emitted_any_block = False
         has_tool_use = False
+        finish_reason = None
+
+        def emit_text(piece: str) -> Iterator[bytes]:
+            nonlocal block_idx, text_block_idx, text_block_open, emitted_any_block
+            if not text_block_open:
+                text_block_idx = block_idx
+                block_idx += 1
+                text_block_open = True
+                emitted_any_block = True
+                yield _ev(
+                    "content_block_start",
+                    {"type": "content_block_start", "index": text_block_idx, "content_block": {"type": "text", "text": ""}},
+                )
+            yield _ev(
+                "content_block_delta",
+                {"type": "content_block_delta", "index": text_block_idx, "delta": {"type": "text_delta", "text": piece}},
+            )
 
         with contextlib.closing(self.stream_chat_completions({**oai_req, "stream": True})) as stream:
             for raw_line in stream:
@@ -863,33 +891,29 @@ class BenchEngine:
                 if not choices:
                     continue
                 delta = choices[0].get("delta") or {}
+                finish_reason = choices[0].get("finish_reason") or finish_reason
 
-                # 1. Streamed text delta (with <tool_call> fallback buffering when tools are active)
                 piece = delta.get("content")
                 if piece:
                     output_chunks += 1
-                    raw_text_buffer.append(piece)
-                    joined_so_far = "".join(raw_text_buffer)
-                    if tools and ("<tool_call>" in joined_so_far or joined_so_far.lstrip().startswith("<tool_call")):
-                        buffering_xml_tool = True
-                    if not buffering_xml_tool:
-                        if not text_block_open:
-                            text_block_idx = block_idx
-                            block_idx += 1
-                            text_block_open = True
-                            emitted_any_block = True
-                            yield _ev(
-                                "content_block_start",
-                                {"type": "content_block_start", "index": text_block_idx, "content_block": {"type": "text", "text": ""}},
-                            )
-                        yield _ev(
-                            "content_block_delta",
-                            {"type": "content_block_delta", "index": text_block_idx, "delta": {"type": "text_delta", "text": piece}},
-                        )
+                    if possible_text_tool:
+                        pending_text.append(piece)
+                        if checking_tool_prefix:
+                            prefix = "".join(pending_text).lstrip()
+                            checking_tool_prefix = any(p.startswith(prefix) and p != prefix for p in tool_prefixes)
+                            possible_text_tool = checking_tool_prefix or prefix.startswith(tool_prefixes)
+                            if not possible_text_tool:
+                                yield from emit_text("".join(pending_text))
+                                pending_text.clear()
+                    else:
+                        yield from emit_text(piece)
 
-                # 2. Native streamed OpenAI tool_calls delta
                 tcs = delta.get("tool_calls")
                 if tcs:
+                    possible_text_tool = False
+                    if pending_text:
+                        yield from emit_text("".join(pending_text))
+                        pending_text.clear()
                     if text_block_open:
                         yield _ev("content_block_stop", {"type": "content_block_stop", "index": text_block_idx})
                         text_block_open = False
@@ -944,6 +968,32 @@ class BenchEngine:
                                 },
                             )
 
+        fallback_calls = []
+        if pending_text:
+            full_text = "".join(pending_text)
+            if finish_reason == "stop":
+                # Accept a complete standalone wrapper, including fenced JSON from
+                # older chat templates that cannot emit native tool deltas.
+                candidate = full_text.strip()
+                if candidate.startswith("<tool_call>") and candidate.endswith("</tool_call>"):
+                    candidate = candidate.removeprefix("<tool_call>").removesuffix("</tool_call>").strip()
+                elif candidate.startswith("```") and candidate.endswith("```"):
+                    fence, _, body = candidate.partition("\n")
+                    if fence in ("```", "```json"):
+                        candidate = body.removesuffix("```").strip()
+                try:
+                    parsed = json.loads(candidate)
+                except ValueError:
+                    parsed = None
+                if (
+                    isinstance(parsed, dict)
+                    and isinstance(parsed.get("name"), str)
+                    and isinstance(parsed.get("arguments", parsed.get("input", {})), dict)
+                ):
+                    fallback_calls = self._extract_tool_calls_from_text(candidate, tools)
+            if not fallback_calls:
+                yield from emit_text(full_text)
+
         if text_block_open:
             yield _ev("content_block_stop", {"type": "content_block_stop", "index": text_block_idx})
             text_block_open = False
@@ -962,39 +1012,35 @@ class BenchEngine:
                     )
                 yield _ev("content_block_stop", {"type": "content_block_stop", "index": entry["anthropic_idx"]})
 
-        # Fallback if model emitted <tool_call>{...}</tool_call> text instead of native delta.tool_calls
-        if not has_tool_use and tools and raw_text_buffer:
-            full_text = "".join(raw_text_buffer)
-            fallback_calls = self._extract_tool_calls_from_text(full_text, tools)
-            for fc in fallback_calls:
-                a_idx = block_idx
-                block_idx += 1
-                emitted_any_block = True
-                has_tool_use = True
-                fn = fc["function"]
-                yield _ev(
-                    "content_block_start",
-                    {
-                        "type": "content_block_start",
-                        "index": a_idx,
-                        "content_block": {"type": "tool_use", "id": fc["id"], "name": fn["name"], "input": {}},
-                    },
-                )
-                yield _ev(
-                    "content_block_delta",
-                    {
-                        "type": "content_block_delta",
-                        "index": a_idx,
-                        "delta": {"type": "input_json_delta", "partial_json": fn["arguments"]},
-                    },
-                )
-                yield _ev("content_block_stop", {"type": "content_block_stop", "index": a_idx})
+        for fc in fallback_calls:
+            a_idx = block_idx
+            block_idx += 1
+            emitted_any_block = True
+            has_tool_use = True
+            fn = fc["function"]
+            yield _ev(
+                "content_block_start",
+                {
+                    "type": "content_block_start",
+                    "index": a_idx,
+                    "content_block": {"type": "tool_use", "id": fc["id"], "name": fn["name"], "input": {}},
+                },
+            )
+            yield _ev(
+                "content_block_delta",
+                {
+                    "type": "content_block_delta",
+                    "index": a_idx,
+                    "delta": {"type": "input_json_delta", "partial_json": fn["arguments"]},
+                },
+            )
+            yield _ev("content_block_stop", {"type": "content_block_stop", "index": a_idx})
 
         if not emitted_any_block:
             yield _ev("content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}})
             yield _ev("content_block_stop", {"type": "content_block_stop", "index": 0})
 
-        stop_reason = "tool_use" if has_tool_use else "end_turn"
+        stop_reason = self._anthropic_stop_reason(finish_reason, has_tool_use)
         yield _ev(
             "message_delta",
             {

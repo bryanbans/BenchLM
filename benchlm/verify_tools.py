@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import json
+import re
 import tempfile
 import time
 import urllib.error
@@ -92,8 +93,8 @@ def _read_anthropic_sse(url: str, payload: dict[str, Any], headers: dict[str, st
         try:
             inp = json.loads(raw_j) if raw_j else {}
         except ValueError:
-            inp = {}
-        parsed_tools.append({"id": tu["id"], "name": tu["name"], "input": inp})
+            inp = None
+        parsed_tools.append({"id": tu["id"], "name": tu["name"], "input": inp if isinstance(inp, dict) else None})
 
     return {
         "events": events,
@@ -269,70 +270,88 @@ def verify_external_coding_workflows(
             },
         }
     ]
+    user_request = "Run the tests on tests/test_discount.py and report."
+    thinking = {"type": "disabled"}  # Match the short, non-reasoning OpenAI tool check.
     turn1_sse = _read_anthropic_sse(
         ant_url,
         {
             "model": model_id,
             "system": "Always call run_pytest on 'tests/test_discount.py' first before summarizing.",
-            "messages": [{"role": "user", "content": "Run the tests on tests/test_discount.py and report."}],
+            "messages": [{"role": "user", "content": user_request}],
             "tools": ant_tools,
-            "tool_choice": {"type": "any"},
+            "tool_choice": {"type": "auto"},
+            "thinking": thinking,
             "max_tokens": 160,
             "temperature": 0,
         },
         ant_hdr,
     )
-    tu_list = turn1_sse["tool_uses"]
-    tu_id = tu_list[0]["id"] if tu_list else "toolu_fallback_1"
-    tu_name = tu_list[0]["name"] if tu_list else "run_pytest"
-    tu_input = tu_list[0]["input"] if tu_list else {"target": "tests/test_discount.py"}
-
-    turn2_sse = _read_anthropic_sse(
-        ant_url,
-        {
-            "model": model_id,
-            "messages": [
-                {"role": "user", "content": "Run the tests on tests/test_discount.py and report."},
-                {
-                    "role": "assistant",
-                    "content": [{"type": "tool_use", "id": tu_id, "name": tu_name, "input": tu_input}],
-                },
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": tu_id,
-                            "content": [{"type": "text", "text": "3 passed in 0.04s"}],
-                        },
-                        {"type": "text", "text": "Summarize the test result in one concise sentence."},
-                    ],
-                },
-            ],
-            "max_tokens": 80,
-            "temperature": 0,
-        },
-        ant_hdr,
+    tools_received = turn1_sse["tool_uses"]
+    tool = tools_received[0] if len(tools_received) == 1 else {}
+    tool_ok = (
+        "message_stop" in turn1_sse["events"]
+        and turn1_sse["stop_reason"] == "tool_use"
+        and bool(tool.get("id"))
+        and tool.get("name") == "run_pytest"
+        and isinstance(tool.get("input"), dict)
+        and (is_demo or tool["input"].get("target") == "tests/test_discount.py")
     )
+    turn2_sse = None
+    summary_ok = False
+    if tool_ok:
+        assistant_blocks = []
+        if turn1_sse["text"]:
+            assistant_blocks.append({"type": "text", "text": turn1_sse["text"]})
+        assistant_blocks.append({"type": "tool_use", **tool})
+        turn2_sse = _read_anthropic_sse(
+            ant_url,
+            {
+                "model": model_id,
+                "messages": [
+                    {"role": "user", "content": user_request},
+                    {"role": "assistant", "content": assistant_blocks},
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "tool_result",
+                                "tool_use_id": tool["id"],
+                                "content": [{"type": "text", "text": "3 passed in 0.04s"}],
+                            },
+                            {
+                                "type": "text",
+                                "text": "Summarize the test result in one sentence. Include the exact number of tests that passed.",
+                            },
+                        ],
+                    },
+                ],
+                "thinking": thinking,
+                "max_tokens": 80,
+                "temperature": 0,
+            },
+            ant_hdr,
+        )
+        summary = turn2_sse["text"].strip()
+        summary_ok = (
+            "message_stop" in turn2_sse["events"]
+            and turn2_sse["stop_reason"] == "end_turn"
+            and (bool(summary) if is_demo else bool(re.search(
+                r"\b3\s+(?:tests?(?:\s+(?:in|from)\s+\S+)?\s+)?passed\b", summary, re.IGNORECASE,
+            )))
+        )
+
     checks.append(
         {
             "name": "anthropic_sse_tool_roundtrip",
-            "passed": (
-                tok_resp.get("input_tokens", 0) > 0
-                and len(tu_list) >= 1
-                and turn1_sse["stop_reason"] == "tool_use"
-                and (
-                    bool(turn2_sse["text"].strip()) if is_demo else (
-                        tu_name == "run_pytest"
-                        and tu_input.get("target") == "tests/test_discount.py"
-                        and "3" in turn2_sse["text"] and "pass" in turn2_sse["text"].lower()
-                    )
-                )
-            ),
+            "passed": tok_resp.get("input_tokens", 0) > 0 and tool_ok and summary_ok,
             "count_tokens": tok_resp.get("input_tokens", 0),
             "turn1_ttft_ms": turn1_sse["ttft_ms"],
-            "turn2_ttft_ms": turn2_sse["ttft_ms"],
-            "tool_called": tu_name,
+            "turn1_stop_reason": turn1_sse["stop_reason"],
+            "tool_called": tool.get("name"),
+            "tool_input_valid": tool_ok,
+            "turn2_ttft_ms": turn2_sse["ttft_ms"] if turn2_sse else None,
+            "turn2_stop_reason": turn2_sse["stop_reason"] if turn2_sse else None,
+            "summary_passed": summary_ok,
             "elapsed_ms": round((time.perf_counter() - t1) * 1000.0, 1),
         }
     )
