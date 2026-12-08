@@ -82,9 +82,10 @@ Cloud AI puts rate limits, subscriptions, changing models, and someone else's se
 </p>
 
 ### 🧠 Smart — Tuned automatically for your hardware
-- **Know before you download:** BenchLM detects your **NVIDIA CUDA, AMD/Intel Vulkan, Apple Metal, or CPU** hardware and recommends a model, quantization, and context window based on available memory and storage.
-- **GPU + RAM + SSD tiered execution:** Splits model layers, MoE experts (`-ot`), and KV cache across **GPU VRAM → System RAM → SSD `--mmap`**, while reserving GPU headroom for your other apps. For large MoE models, BenchLM reads expert sizes from the installed GGUF to make better use of limited GPU memory.
-- **Measured benchmarks, not guesswork:** Measure how fast your model reads a prompt and generates a reply, along with first-token latency and peak VRAM. Compare task success alongside speed in the [8–12 GiB hardware benchmarks](docs/benchmarks/8-12-gib.md), or [compare performance profiles](docs/GUIDE.md#performance-profiles) on your own machine.
+- **Know before you download:** BenchLM detects your **NVIDIA CUDA, AMD/Intel Vulkan, Apple Metal, or CPU** hardware and recommends a model, weight quantization, cache precision, and context window based on available memory and storage.
+- **GPU + RAM + SSD tiered execution:** Keeps inference fully on the GPU when the model and runtime memory fit. For larger models, BenchLM uses **GPU VRAM → System RAM → SSD `--mmap`** as needed. It reads expert sizes from installed MoE GGUFs and reserves GPU headroom for your other apps.
+- **Quality by default:** Use FP16 cache with **Quality**, or opt into **Balanced** or **Max Speed** to reduce memory use. See the active cache, context, and placement in Model settings. [Compare profiles on your machine](docs/GUIDE.md#performance-profiles).
+- **Measured benchmarks, not guesswork:** Measure prompt processing, generation speed, first-token latency, and peak VRAM. The [8–12 GiB hardware benchmarks](docs/benchmarks/8-12-gib.md) compare BenchLM with llama.cpp `b13041` and report verified context, coding completion, and tool-call results alongside speed and memory.
 
 <details>
 <summary><strong>See side-by-side local model verification</strong></summary>
@@ -123,14 +124,14 @@ Cloud AI puts rate limits, subscriptions, changing models, and someone else's se
 ## Up and running in 3 steps
 
 1. **Download &amp; extract** the **[Windows x64 standalone release](https://github.com/bryanbans/BenchLM/releases/download/v0.8.0/BenchLM-0.8.0-windows-x64.zip)** *(no Python or command line needed)*.
-2. **Open `BenchLM.exe`.** A guided setup installs the local `llama.cpp` engine for your GPU/CPU and recommends the best model for your PC.
+2. **Open `BenchLM.exe`.** Guided setup installs the local `llama.cpp` engine and applies the recommended model settings when you start the model.
 3. **Start chatting, coding, or dropping in images &amp; files**—online or completely offline.
 
 ### Ready-to-run local model catalog *(plus bring any `.gguf`)*
 
 | Model | Capabilities | Download | Ideal For |
 | :--- | :--- | ---: | :--- |
-| **Qwen 2.5 Coder 7B** | Code · Chat | 4.36 GB | Fast everyday coding, scripts, &amp; responsive chat on 6–8 GB+ GPUs |
+| **Qwen 2.5 Coder 7B** | Code · Chat | 3.55–5.08 GB | Fast everyday coding and chat, with Q3_K_M, Q4_K_M, and Q5_K_M options |
 | **Qwen 2.5 VL 7B** | Vision · Media · Chat | 5.15 GB + projector | Screenshots, UI sketches, photos, diagrams, &amp; visual OCR |
 | **Gemma 3 12B Vision** | Vision · Chat · Code | 7.60 GB + projector | High-detail image understanding, writing, &amp; multimodal tasks |
 | **DeepSeek-R1 Distill 14B** | Reasoning · Code · Chat | 8.37 GB | Step-by-step problem solving, math, &amp; architecture debugging |
