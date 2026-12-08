@@ -19,6 +19,7 @@ DMG="BenchLM-$VERSION-macos-arm64.dmg"
 COMMON=(--noconfirm --clean --target-arch arm64
   --add-data 'benchlm/manifest.json:benchlm'
   --add-data 'benchlm/fixtures:benchlm/fixtures'
+  --add-data 'benchlm/benchmarks:benchlm/benchmarks'
   --add-data 'benchlm/ui:benchlm/ui')
 "$PY" -m PyInstaller "${COMMON[@]}" --windowed --name BenchLM \
   --osx-bundle-identifier ai.benchlm.desktop --collect-all webview benchlm_desktop.py

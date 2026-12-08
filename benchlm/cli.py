@@ -140,6 +140,45 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
     return 0 if report["can_launch"] else 2
 
 
+def _cmd_lookup(args: argparse.Namespace) -> int:
+    from benchlm.benchmark_lookup import WORKLOADS, query
+    from benchlm.storage import evals_dir
+
+    try:
+        result = query({
+            "gpu": args.gpu, "vram": args.vram, "os": args.os, "model": args.model, "context": args.context,
+            "workload": args.workload, "completed": args.completed, "latest": not args.all_runs,
+        }, local_dir=evals_dir())
+    except ValueError as exc:
+        print(f"Lookup: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(result, indent=2))
+        return 0
+    rows = result["rows"]
+    print(f"{result['count']} of {result['total']} tested configurations"
+          + (f" that completed: {WORKLOADS[args.workload]}" if args.completed and args.workload else ""))
+    if not rows:
+        print("No tested configuration matches. Loosen a filter, or run `benchlm bench-hardware` on this PC.")
+        return 0
+    print(f"{'GPU / budget':<34} {'Model':<26} {'Settings':<34} {'Decode':>9} {'Coding':>6} {'Tools':>5} {'Peak VRAM':>9}")
+    for row in rows:
+        s, r = row["settings"], row["results"]
+        gpu = f"{(row['gpu'] or '?').replace('NVIDIA GeForce ', '')} @ {row['vram_budget_gib']} GiB"
+        settings = f"{s['quantization']} {s['context_length'] // 1024}K {s['kv_cache']} {s['placement_label']}"
+        speed = f"{r['decode_tok_per_sec']} t/s" if r["decode_tok_per_sec"] else ("failed" if not r["ready"] else "n/a")
+        vram = f"{r['peak_vram_gib']:.2f}" if r["peak_vram_gib"] is not None else "n/a"
+        tag = " (this PC)" if row["source"] == "this_pc" else ""
+        print(f"{gpu + tag:<34.34} {row['model_name'] or row['model_id']:<26.26} {settings:<34.34} {speed:>9} "
+              f"{r['coding_passed']}/{r['coding_total']:<4} {r['tools_passed']}/{r['tools_total']:<3} {vram:>9}")
+    engines = sorted({r["settings"]["engine_build"] or "unknown" for r in rows})
+    systems = sorted({r["os"] or "unknown" for r in rows})
+    versions = sorted({r["benchlm_version"] or "unknown" for r in rows})
+    print(f"Engine {', '.join(engines)} · {', '.join(systems)} · BenchLM {', '.join(versions)}. "
+          "Use --json for every tested setting.")
+    return 0
+
+
 def _cmd_plan(args: argparse.Namespace) -> int:
     eng = BenchEngine()
     try:
@@ -785,6 +824,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_ins.add_argument("--context", type=int, default=8192)
     p_ins.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="f16")
     p_ins.set_defaults(func=_cmd_inspect)
+
+    p_look = sub.add_parser("lookup", help="Look up tested hardware configurations by GPU, VRAM, OS, model, and context")
+    p_look.add_argument("--gpu", help="Exact GPU name, e.g. 'NVIDIA GeForce RTX 5070 Ti'")
+    p_look.add_argument("--vram", type=float, help="Show configurations that fit in this much GPU memory (GiB)")
+    p_look.add_argument("--os", help="Operating system, e.g. 'Windows 11'")
+    p_look.add_argument("--model", help="Model id or name fragment, e.g. qwen3")
+    p_look.add_argument("--context", type=int, help="Minimum tested context length")
+    p_look.add_argument("--workload", choices=["started", "coding_suite", "multi_file", "tool_calls", "long_prompt", "within_budget"])
+    p_look.add_argument("--completed", action="store_true", help="Only configurations that completed the workload")
+    p_look.add_argument("--all-runs", action="store_true", help="Include superseded runs of the same configuration")
+    p_look.add_argument("--json", action="store_true")
+    p_look.set_defaults(func=_cmd_lookup)
 
     p_plan = sub.add_parser("plan", help="Show tiered GPU/RAM/SSD execution plan for a model or .gguf")
     p_plan.add_argument("model_id", help="Model ID from `benchlm list` or path to a .gguf file")

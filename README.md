@@ -142,7 +142,7 @@ Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview b
 - **Automatic setup.** Detects **NVIDIA CUDA, AMD and Intel Vulkan, Apple Metal, or CPU-only** systems and picks the model, quantization, cache precision, and context length that fit.
 - **GPU, RAM, and SSD working together.** Models that fit in VRAM run fully on the GPU. Larger ones spill over to system RAM and SSD, with mixture-of-experts layers placed deliberately and headroom left for your other apps.
 - **Your choice of quality or speed.** **Quality** is the default. **Balanced** and **Max Speed** trade some precision for lower memory use. [Compare them on your machine](docs/GUIDE.md#performance-profiles).
-- **Honest benchmarks.** Measure speed, latency, and VRAM yourself, or read the [published results](docs/benchmarks/8-12-gib.md). They compare BenchLM with llama.cpp on coding, tool calls, and long prompts, and they include the runs BenchLM lost.
+- **Honest benchmarks.** Measure speed, latency, and VRAM yourself, or read the [published results](docs/benchmarks/8-12-gib.md). They compare BenchLM with llama.cpp on coding, tool calls, and long prompts, and they include the runs BenchLM lost. Filter every tested configuration by GPU, VRAM, OS, model, and context in the [hardware lookup](docs/GUIDE.md#look-up-tested-configurations).
 
 <details>
 <summary><strong>Compare two models side by side</strong></summary>

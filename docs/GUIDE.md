@@ -172,6 +172,17 @@ benchlm bench-hardware qwen2.5-coder-7b --budget 8 --llama-server C:/runtime/lla
 
 The command defaults to a 16,384-token context and FP16 cache. Use `--json` for structured output and `--output-dir` to select the report location. GPU budgets on a larger card are software targets. The report records the physical GPU and sampled peak VRAM and flags runs that exceed the nominal target. Increase `--headroom-gib` when a run crosses that target.
 
+### Look up tested configurations
+
+Every published run and every `bench-hardware` run on your PC feeds a hardware lookup. Open **Can My PC Run It? → Tested configurations** and filter by GPU, VRAM, operating system, model, and minimum context length. Pick a workload (model started, full coding suite, multi-file refactor, tool calls, 12K-token prompt, or stayed within the VRAM budget), then turn on **Only configurations that completed the workload**. Each result lists the settings it was tested with: quantization, context, KV cache, placement policy, headroom, llama.cpp build, and BenchLM version. Select two or three rows and choose **Compare selected** to see them side by side, with differing settings highlighted. By default only the newest run of each configuration is shown. Turn on **Include older runs** to see superseded ones.
+
+The same lookup works from the terminal:
+
+```powershell
+benchlm lookup --vram 12 --workload tool_calls --completed
+benchlm lookup --model qwen3 --all-runs --json
+```
+
 ## Performance profiles
 
 Open **Model settings** in the desktop toolbar, choose a profile, then select **Apply profile**. BenchLM shows the running profile, actual KV cache precision, context window, and memory placement. The choice is saved for future launches.

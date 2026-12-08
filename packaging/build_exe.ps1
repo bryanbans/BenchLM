@@ -44,6 +44,7 @@ Write-Output "Building standalone windowed Desktop App (dist\BenchLM.exe)..."
     --icon "benchlm\ui\benchlm.ico" `
     --add-data "build\sandbox_py;benchlm\sandbox_py" `
     --add-data "benchlm\fixtures;benchlm\fixtures" `
+    --add-data "benchlm\benchmarks;benchlm\benchmarks" `
     --add-data "benchlm\manifest.json;benchlm" `
     --add-data "benchlm\ui\documents.js;benchlm\ui" `
     --add-data "benchlm\ui\index.html;benchlm\ui" `
@@ -65,6 +66,7 @@ Write-Output "Building standalone Terminal CLI (dist\benchlm-cli.exe)..."
     --icon "benchlm\ui\benchlm.ico" `
     --add-data "build\sandbox_py;benchlm\sandbox_py" `
     --add-data "benchlm\fixtures;benchlm\fixtures" `
+    --add-data "benchlm\benchmarks;benchlm\benchmarks" `
     --add-data "benchlm\manifest.json;benchlm" `
     --add-data "benchlm\ui\documents.js;benchlm\ui" `
     --add-data "benchlm\ui\index.html;benchlm\ui" `

@@ -1441,6 +1441,15 @@
     .gguf-checks .next {color:var(--text); font-weight:500}
     .gguf-checks .btn {margin-top:6px}
     .gguf-actions {display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:12px}
+    .lookup-filters {display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:10px 0}
+    .lookup-filters label {display:grid; gap:4px; font-size:11px; font-weight:600; color:var(--muted)}
+    .lookup-toggles {display:flex; flex-wrap:wrap; gap:14px; align-items:center; font-size:12.5px; margin-bottom:8px}
+    .lookup-settings {font-size:11.5px; color:var(--text-secondary); line-height:1.45}
+    .lookup-done {display:flex; flex-wrap:wrap; gap:4px}
+    .lookup-done .badge.ok {color:#46a758; border-color:#46a75866}
+    .lookup-done .badge.no {color:#e5484d; border-color:#e5484d66}
+    .lookup-compare {margin-top:12px; overflow-x:auto}
+    .lookup-compare table th:first-child {text-align:left}
     .setup-alt-link {background:none; border:0; padding:0; margin-top:8px; color:var(--accent-text); cursor:pointer; font:inherit; font-size:12.5px; text-decoration:underline}
     .setup-dialog h2 {margin:8px 0;font-size:24px}
     .setup-dialog p {line-height:1.5;color:var(--text-secondary)}
@@ -1968,6 +1977,37 @@
                 <button id="calBtn" class="btn primary" onclick="runCalibration()">Measure Selected Model Speed</button>
                 <button id="evalBtn" class="btn" onclick="runCodingEvalUI()">Run Coding Benchmark</button>
               </div>
+            </div>
+
+            <div class="stat-card" id="lookupCard">
+              <div class="vision-tools">
+                <div>
+                  <strong style="font-size:13.5px;">Tested configurations</strong>
+                  <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Real benchmark runs, with the exact settings each one used. Your own <code>bench-hardware</code> runs appear as "This PC".</div>
+                </div>
+                <span class="badge" id="lookupCount"></span>
+              </div>
+              <div class="lookup-filters">
+                <label>GPU<select id="lookupGpu" onchange="loadLookup()"><option value="">Any GPU</option></select></label>
+                <label>VRAM<select id="lookupVram" onchange="loadLookup()"><option value="">Any amount</option></select></label>
+                <label>Operating system<select id="lookupOs" onchange="loadLookup()"><option value="">Any OS</option></select></label>
+                <label>Model<select id="lookupModel" onchange="loadLookup()"><option value="">Any model</option></select></label>
+                <label>Context (at least)<select id="lookupContext" onchange="loadLookup()"><option value="">Any length</option></select></label>
+                <label>Workload<select id="lookupWorkload" onchange="loadLookup()"></select></label>
+              </div>
+              <div class="lookup-toggles">
+                <label><input type="checkbox" id="lookupCompleted" onchange="loadLookup()"> Only configurations that completed the workload</label>
+                <label><input type="checkbox" id="lookupAllRuns" onchange="loadLookup()"> Include older runs</label>
+                <button class="btn" id="lookupCompareBtn" type="button" onclick="renderLookupCompare()" disabled>Compare selected</button>
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="data-table">
+                  <thead><tr><th></th><th>Configuration</th><th>Model and tested settings</th><th>Decode</th><th>Workload results</th><th>Peak memory</th></tr></thead>
+                  <tbody id="lookupBody"></tbody>
+                </table>
+              </div>
+              <p id="lookupNote" role="status" style="font-size:12px;color:var(--text-secondary);margin:6px 0 0"></p>
+              <div id="lookupCompare" class="lookup-compare"></div>
             </div>
 
             <div class="filter-strip">
@@ -2508,7 +2548,7 @@
       document.getElementById('headerTitle').textContent = titles[view] || 'BenchLM';
 
       if (view === 'models') renderModelsCatalog();
-      if (view === 'finder') { loadFinder(); loadEvalHistory(); loadLibrary(); }
+      if (view === 'finder') { loadLookup(); loadFinder(); loadEvalHistory(); loadLibrary(); }
       if (view === 'monitor') { pollLiveHardware(); pollStatus(); }
       if (view === 'monitor' || view === 'connect') byId('advancedNav').open = true;
       if (view === 'connect') loadIntegrations();
@@ -3528,6 +3568,121 @@
       document.getElementById('finderVram').value = '';
       document.getElementById('finderRam').value = '';
       await loadFinder();
+    }
+
+    // ---- Hardware lookup over tested configurations ----
+    let lookupRows = [];
+    let lookupFacetsReady = false;
+    const lookupPicked = new Set();
+
+    function fillSelect(id, options) {
+      const select = byId(id);
+      const keep = select.value;
+      const first = select.options[0];
+      select.replaceChildren(...(first && first.value === '' ? [first] : []));
+      for (const [value, label] of options) select.add(new Option(label, value));
+      if ([...select.options].some(o => o.value === keep)) select.value = keep;
+    }
+
+    async function loadLookup() {
+      const params = new URLSearchParams();
+      for (const [key, id] of [['gpu','lookupGpu'],['vram','lookupVram'],['os','lookupOs'],['model','lookupModel'],['context','lookupContext'],['workload','lookupWorkload']]) {
+        if (byId(id).value) params.set(key, byId(id).value);
+      }
+      if (byId('lookupCompleted').checked) params.set('completed', '1');
+      if (byId('lookupAllRuns').checked) params.set('latest', '0');
+      let data;
+      try {
+        data = await localRequest('/api/benchmarks?' + params.toString());
+      } catch (error) {
+        byId('lookupNote').textContent = 'Could not load benchmark results. ' + error.message;
+        return;
+      }
+      if (!lookupFacetsReady) {
+        const f = data.facets;
+        fillSelect('lookupGpu', f.gpu.map(g => [g, g.replace(/^NVIDIA GeForce /, '')]));
+        const vramOptions = f.vram.map(v => [String(v), `Fits in ${v} GiB`]);
+        if (hwInfo?.gpu_vram_gb) vramOptions.unshift([String(Math.floor(hwInfo.gpu_vram_gb)), `This PC (${Math.floor(hwInfo.gpu_vram_gb)} GiB)`]);
+        fillSelect('lookupVram', vramOptions);
+        fillSelect('lookupOs', f.os.map(o => [o, o]));
+        fillSelect('lookupModel', f.model.map(m => [m.id, m.name]));
+        fillSelect('lookupContext', f.context.map(c => [String(c), `${(c / 1024).toFixed(0)}K tokens`]));
+        fillSelect('lookupWorkload', Object.entries(f.workloads));
+        byId('lookupWorkload').value = 'started';
+        lookupFacetsReady = true;
+      }
+      lookupRows = data.rows;
+      for (const id of [...lookupPicked]) if (!lookupRows.some(r => r.id === id)) lookupPicked.delete(id);
+      byId('lookupCount').textContent = `${data.count} of ${data.total}`;
+      renderLookupRows(data);
+    }
+
+    function renderLookupRows(data) {
+      const body = byId('lookupBody');
+      const workload = byId('lookupWorkload').value || 'started';
+      const labels = data.facets.workloads;
+      body.innerHTML = '';
+      for (const row of lookupRows) {
+        const s = row.settings, r = row.results;
+        const tr = document.createElement('tr');
+        const done = Object.entries(row.completed).filter(([, v]) => v !== null).map(([k, v]) =>
+          `<span class="badge ${v ? 'ok' : 'no'}" title="${escapeHtml(labels[k])}">${v ? '✓' : '✕'} ${escapeHtml(labels[k])}</span>`).join('');
+        const speed = r.decode_tok_per_sec ? `${r.decode_tok_per_sec} tok/s` : (r.ready ? 'n/a' : 'Did not start');
+        tr.innerHTML = `
+          <td><input type="checkbox" aria-label="Select for comparison" ${lookupPicked.has(row.id) ? 'checked' : ''}></td>
+          <td><strong>${escapeHtml((row.gpu || 'Unknown GPU').replace(/^NVIDIA GeForce /, ''))}</strong> @ ${escapeHtml(String(row.vram_budget_gib))} GiB
+            <div class="lookup-settings">${escapeHtml(row.os || '')}${row.ram_gib ? ` · ${Math.round(row.ram_gib)} GB RAM` : ''}${row.source === 'this_pc' ? ' · <span class="badge accent">This PC</span>' : ''}</div></td>
+          <td><strong>${escapeHtml(row.model_name || row.model_id)}</strong>
+            <div class="lookup-settings">${escapeHtml(s.quantization || '')} · ${Number(s.context_length).toLocaleString()} ctx · ${escapeHtml((s.kv_cache || '').toUpperCase())} cache · ${escapeHtml(s.placement_label || '')}${s.moe_experts_on_cpu ? ' · MoE experts split to RAM' : ''}<br>
+            llama.cpp ${escapeHtml(s.engine_build || '?')} · BenchLM ${escapeHtml(s.benchlm_version || '?')}${s.headroom_gib != null ? ` · ${escapeHtml(String(s.headroom_gib))} GiB headroom` : ''} · ${escapeHtml((row.recorded_at || '').slice(0, 10))}</div></td>
+          <td>${escapeHtml(speed)}</td>
+          <td><div class="lookup-done">${done}</div>
+            <div class="lookup-settings">Coding ${r.coding_passed}/${r.coding_total} · Tools ${r.tools_passed}/${r.tools_total}${r.longest_verified_prompt ? ` · ${Number(r.longest_verified_prompt).toLocaleString()}-token prompt verified` : ''}</div></td>
+          <td>${r.peak_vram_gib != null ? r.peak_vram_gib.toFixed(2) + ' GiB VRAM' : 'n/a'}<div class="lookup-settings">${r.peak_ram_gib != null ? r.peak_ram_gib.toFixed(1) + ' GiB RAM' : ''}${r.exceeds_budget ? ' · over budget' : ''}</div></td>`;
+        tr.querySelector('input').onchange = (event) => {
+          if (event.target.checked) {
+            if (lookupPicked.size >= 3) { event.target.checked = false; byId('lookupNote').textContent = 'Compare up to three configurations at a time.'; return; }
+            lookupPicked.add(row.id);
+          } else lookupPicked.delete(row.id);
+          byId('lookupCompareBtn').disabled = lookupPicked.size < 2;
+        };
+        body.appendChild(tr);
+      }
+      byId('lookupCompareBtn').disabled = lookupPicked.size < 2;
+      byId('lookupNote').textContent = lookupRows.length
+        ? `Sorted by ${labels[workload] || 'completion'}, then speed. VRAM budgets were software limits on the listed GPU. Select two or three rows to compare.`
+        : 'No tested configuration matches these filters. Loosen a filter, or run `benchlm bench-hardware` on this PC to add your own results.';
+      if (byId('lookupCompare').innerHTML) renderLookupCompare();
+    }
+
+    function renderLookupCompare() {
+      const picked = lookupRows.filter(r => lookupPicked.has(r.id));
+      const box = byId('lookupCompare');
+      if (picked.length < 2) { box.innerHTML = ''; return; }
+      const fields = [
+        ['GPU', r => `${(r.gpu || '').replace(/^NVIDIA GeForce /, '')} @ ${r.vram_budget_gib} GiB`],
+        ['OS', r => r.os || ''],
+        ['Model', r => r.model_name || r.model_id],
+        ['Quantization', r => r.settings.quantization],
+        ['Context', r => Number(r.settings.context_length).toLocaleString()],
+        ['KV cache', r => (r.settings.kv_cache || '').toUpperCase()],
+        ['Placement', r => r.settings.placement_label],
+        ['Engine', r => `llama.cpp ${r.settings.engine_build || '?'}`],
+        ['BenchLM', r => r.settings.benchlm_version],
+        ['Decode speed', r => r.results.decode_tok_per_sec ? `${r.results.decode_tok_per_sec} tok/s` : 'n/a'],
+        ['Coding tasks', r => `${r.results.coding_passed}/${r.results.coding_total}`],
+        ['Tool calls', r => `${r.results.tools_passed}/${r.results.tools_total}`],
+        ['Verified prompt', r => r.results.longest_verified_prompt ? Number(r.results.longest_verified_prompt).toLocaleString() + ' tokens' : 'n/a'],
+        ['Peak VRAM', r => r.results.peak_vram_gib != null ? r.results.peak_vram_gib.toFixed(2) + ' GiB' : 'n/a'],
+        ['Peak RAM', r => r.results.peak_ram_gib != null ? r.results.peak_ram_gib.toFixed(1) + ' GiB' : 'n/a'],
+        ['Within budget', r => r.results.exceeds_budget == null ? 'n/a' : (r.results.exceeds_budget ? 'No' : 'Yes')],
+      ];
+      box.innerHTML = `<table class="data-table"><thead><tr><th>Setting or result</th>${picked.map((_, i) => `<th>Config ${i + 1}</th>`).join('')}</tr></thead><tbody>${
+        fields.map(([label, get]) => {
+          const values = picked.map(r => String(get(r) ?? ''));
+          const differs = new Set(values).size > 1;
+          return `<tr><th scope="row"${differs ? ' style="color:var(--accent-text)"' : ''}>${escapeHtml(label)}</th>${values.map(v => `<td>${escapeHtml(v)}</td>`).join('')}</tr>`;
+        }).join('')}</tbody></table><p class="lookup-settings">Rows in color differ between the selected configurations.</p>`;
     }
 
     async function loadFinder() {

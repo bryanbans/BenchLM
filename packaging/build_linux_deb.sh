@@ -18,6 +18,7 @@ VERSION="$("$PY" -c 'from benchlm import __version__; print(__version__)')"
 COMMON=(--noconfirm --clean --onedir
   --add-data 'benchlm/manifest.json:benchlm'
   --add-data 'benchlm/fixtures:benchlm/fixtures'
+  --add-data 'benchlm/benchmarks:benchlm/benchmarks'
   --add-data 'benchlm/ui:benchlm/ui')
 "$PY" -m PyInstaller "${COMMON[@]}" --name BenchLM --collect-all webview \
   --hidden-import gi.repository.Gtk --hidden-import gi.repository.WebKit2 benchlm_desktop.py

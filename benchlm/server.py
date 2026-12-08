@@ -72,6 +72,7 @@ from benchlm.eval_coding import (
     run_personal_coding_case,
     summarize_coding_comparison,
 )
+from benchlm.benchmark_lookup import query as benchmark_query
 from benchlm.finder import query_hardware_finder
 from benchlm.gguf_check import check_gguf
 from benchlm.manifest import load_manifest, recommend_for_hardware
@@ -501,6 +502,15 @@ def _create_handler(
                     for r in list_eval_reports()
                 ]
                 self._send_json({"evals": enriched})
+                return
+
+            if path == "/api/benchmarks":
+                from benchlm.storage import evals_dir
+                params = {k: v[0] for k, v in query.items() if v}
+                try:
+                    self._send_json(benchmark_query(params, local_dir=evals_dir()))
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 
             if path == "/api/finder":
