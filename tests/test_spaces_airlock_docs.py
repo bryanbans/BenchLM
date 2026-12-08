@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import email.message
 import json
+import os
 import socket
 import tempfile
 import threading
@@ -11,6 +12,7 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 from benchlm.airlock import AIRLOCK, AirlockBlockedError, is_loopback_target
 from benchlm.documents import extract_document
@@ -172,7 +174,7 @@ class TestSpacesAirlockDocsAndSandbox(unittest.TestCase):
         self.assertFalse(escape["ok"])
 
     def test_server_spaces_sample_packs_airlock_ephemeral_and_brief_apis(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {"BENCHLM_HOME": str(Path(td) / "home")}):
             models_d = Path(td) / "models"
             chats_d = Path(td) / "chats"
             spaces_d = Path(td) / "spaces"
