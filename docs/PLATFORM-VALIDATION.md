@@ -16,6 +16,15 @@ Packaged macOS and Linux builds support chat, document and image inference, and 
 - **Run first inference.** Use `python3 packaging/smoke_first_inference.py /path/to/benchlm --backend cpu` to exercise the installed CLI, or use the installed desktop executable with `--desktop`. The script uses a temporary data directory, installs and verifies the engine, checks the live runtime, generates text, and prints the engine, hardware, model digest, and result.
 - **Validate acceleration.** Use `--backend auto` or the applicable backend, and use an existing text model with `--gguf /path/to/model.gguf` if needed. Check the engine logs for the actual backend and offloaded layers. The planned layer count in the report is an estimate.
 
+## Verified development checkpoints
+
+| Environment | Observed result |
+| --- | --- |
+| Ubuntu 24.04 x86-64 in Docker on WSL2 | The installed Debian package opened a native GTK desktop window and generated an `OK` response from the pinned Qwen 2.5 0.5B test model in CPU mode. The CLI also passed first inference. |
+| Ubuntu 24.04 container with RTX 5070 Ti passthrough | The installed package selected the pinned CUDA 12.8 asset and generated `OK.` with the same test model. |
+| GitHub-hosted Ubuntu 24.04 x86-64 | The package installed on a clean runner, verified the pinned llama.cpp engine, and generated `OK`. [Build artifact and first-inference report](https://github.com/bryanbans/BenchLM/actions/runs/48075847826) |
+| Physical Windows 11, RTX 5070 Ti | A source run with an existing llama.cpp installation surfaced a deliberately invalid GGUF startup error. A retry with Qwen 2.5 Coder 7B at 4,096 context reached live inference and generated `OK`. |
+
 ## Physical hardware matrix
 
 Record the OS build, GPU and driver, package checksum, engine asset, model SHA-256, first response, actual backend, and whether the desktop recovery options work. Hosted and container checkpoints establish package and API behavior. Fill the physical matrix with results from the target devices.
