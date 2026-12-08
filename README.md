@@ -20,6 +20,7 @@
 </p>
 
 <p align="center">
+  <a href="#see-benchlm-in-action">Demos</a> &nbsp;·&nbsp;
   <a href="#what-you-can-do">What You Can Do</a> &nbsp;·&nbsp;
   <a href="#smart-secure-safe">Smart, Secure, Safe</a> &nbsp;·&nbsp;
   <a href="#models--hardware">Models</a> &nbsp;·&nbsp;
@@ -47,11 +48,35 @@
 
 ---
 
-## Own your AI studio—don't rent a chat window
+## See BenchLM in action
 
-Cloud AI puts rate limits, subscriptions, changing models, and someone else's servers between you and your work. Most local AI tools swing to the opposite extreme: raw terminal flags and developer control panels.
+### Ask a PDF a question with Offline Lock on
 
-**BenchLM gives you a fast, complete personal AI studio that actually lives on your computer.** Open the app, pick a top open model matched to your PC, and start thinking, building software, and working across your images and files at full hardware speed.
+How much does a crew stuck waiting for materials cost per hour? BenchLM finds **$310 per hour** and cost code **99-STANDBY** in a sample construction procedure. Follow the citation to page 2, then open the original PDF page in BenchLM.
+
+<details>
+<summary><strong>Watch the offline PDF demo</strong></summary>
+
+<p align="center">
+  <img src="docs/images/offline-pdf-demo.gif" alt="With Offline Lock on, BenchLM answers $310 per hour under code 99-STANDBY, then opens page 2 of the sample PDF." width="1120">
+</p>
+
+[Open the sample PDF](examples/construction-ops/Job-Start-Procedure.pdf)
+
+</details>
+
+### Build and try an interactive tool in chat
+
+Ask a local coding model for a color mixer. BenchLM opens the generated HTML in Live Preview, where you can move the slider and watch the swatch and color value change.
+
+<details>
+<summary><strong>Watch the interactive preview demo</strong></summary>
+
+<p align="center">
+  <img src="docs/images/live-preview-demo.gif" alt="BenchLM generates a color mixer, then the slider changes the swatch and color value from amber to violet in Live Preview." width="1260">
+</p>
+
+</details>
 
 ---
 
@@ -108,16 +133,7 @@ Cloud AI puts rate limits, subscriptions, changing models, and someone else's se
 - **100% on-device (`127.0.0.1`):** Your prompts, code, images, and documents stay on your computer. No accounts, no telemetry, no cloud sync.
 - **In-app Offline Lock &amp; Private Sessions:** Once your model is downloaded, unplug Ethernet or turn off Wi-Fi anytime—or flip **Offline Lock** in BenchLM's top bar to block all external network sockets in software while keeping your PC online. Toggle **Private Session** whenever you want zero chat history saved to disk.
 
-<details>
-<summary><strong>Watch BenchLM pass the Airplane Mode Test (Wi-Fi OFF demo)</strong></summary>
-
-<br>
-
-<p align="center">
-  <img src="docs/images/airplane-mode-demo.gif" alt="BenchLM running completely offline in Airplane Mode with local PDF analysis" width="980">
-</p>
-
-</details>
+[Watch a PDF round trip with Offline Lock on](#ask-a-pdf-a-question-with-offline-lock-on).
 
 ### 🛡️ Safe — Isolated code sandbox &amp; verified downloads
 - **Zero-capability OS kernel sandbox:** AI-generated Python runs inside a Windows AppContainer + Job Object (or Linux `bwrap` / macOS `sandbox-exec`) with **zero network access**, **zero access to your personal files**, and a strict 512 MiB memory cap.
@@ -130,7 +146,7 @@ Cloud AI puts rate limits, subscriptions, changing models, and someone else's se
 ## Up and running in 3 steps
 
 1. **Download &amp; extract** the **[Windows x64 standalone release](https://github.com/bryanbans/BenchLM/releases/download/v0.8.1/BenchLM-0.8.1-windows-x64.zip)** *(no Python or command line needed)*.
-2. **Open `BenchLM.exe`.** Guided setup installs the local `llama.cpp` engine and applies the recommended model settings when you start the model.
+2. **Open `BenchLM.exe`.** Follow guided setup to install the local engine and download a model suited to your hardware.
 3. **Start chatting, coding, or dropping in images &amp; files**—online or completely offline.
 
 ### Ready-to-run local model catalog *(plus compatible custom GGUFs)*
