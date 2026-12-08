@@ -162,6 +162,32 @@ These were single paired runs on a 16 GiB-class RTX 5070 Ti with a Ryzen 7 7800X
 
 Both platform build jobs passed and the preview package SHA-256 checks matched. Remaining physical coverage includes Apple Silicon with Metal and native Ubuntu with CPU, NVIDIA CUDA, AMD Radeon Vulkan, and Intel Arc Vulkan. The physical 8 to 12 GiB benchmark work remains separate from the software-budget runs. [Build results](https://github.com/bryanbans/BenchLM/actions/runs/48077497572) · [Physical validation protocol](https://github.com/bryanbans/BenchLM/blob/main/docs/PLATFORM-VALIDATION.md)
 
+## Mac and Linux Product Test Plan
+
+Use release-candidate packages from the same Git commit. Check SHA-256 before opening each package. Start with a fresh OS user or disposable test profile, with no BenchLM configuration, engine, or model downloaded. Keep a separate profile for testing upgrades. Use synthetic files and record the model digests and settings so another tester can repeat the run. [Build commands and prior results](https://github.com/bryanbans/BenchLM/blob/main/docs/PLATFORM-VALIDATION.md)
+
+### Test machines
+
+| Environment | What it establishes |
+| --- | --- |
+| Physical Apple Silicon Mac, starting with the 16 GB M4 Mac mini on macOS 15 | Install the arm64 DMG, launch from Applications, and verify live Metal inference. A rented bare-metal Mac with remote desktop is suitable. Add an older or lower-memory Apple Silicon Mac before claiming support for that configuration. |
+| Native Ubuntu 24.04 x86-64 on physical hardware | Test CPU-only operation and run separate GPU cases for NVIDIA CUDA, AMD Radeon Vulkan, and Intel Arc Vulkan. The RTX 5070 Ti workstation can cover native CUDA if booted into Ubuntu. Record the specific GPU and driver for each case. |
+| GitHub-hosted macOS and Ubuntu, plus Docker or WSL2 | Repeat package, checksum, and first-inference smoke tests. Label these results by environment. They supplement the physical runs and any GPU-passthrough results should be reported as such. |
+
+### Run the product checks on each target
+
+1. **Install and open the desktop app.** On macOS, download the DMG in a browser, mount it, copy BenchLM to Applications, and launch it from Finder. Record any Gatekeeper message. For public release, repeat with the Developer ID–signed, notarized package on a clean Mac. On Ubuntu, install the `.deb` with `sudo apt install ./BenchLM-<version>-linux-amd64.deb`, confirm APT resolves dependencies, and launch BenchLM from the desktop menu. Record the desktop session type and smoke-test the bundled CLI on both platforms.
+2. **Complete guided setup and verify first inference.** Let the wizard detect hardware, install the engine, and download a catalog text model. Use a model that fits the smallest target for the common smoke test, then a representative 7B model on suitable machines. Send a prompt and check for a live streamed response. Save engine logs showing the actual backend and offloaded layers. For the CPU case, confirm CPU is the expected backend. Check that desktop status agrees with the logs.
+3. **Exercise everyday workflows.** Hold a multi-turn chat, stop a response and send another prompt, attach a sample PDF and open its cited page, analyze a sample image with a supported vision model, and interact with an HTML preview. Where supported, run an OpenAI or Anthropic tool-call round trip against the local API. Quit the desktop app, confirm the engine stops, and relaunch to check that saved chats, settings, and model downloads are still usable.
+4. **Check offline behavior and recovery.** After setup, enable Offline Lock, run another prompt, and confirm an engine download is blocked. On a locally accessible machine, also disconnect the network and repeat inference. On a rented Mac, keep the network connection up for remote access and record the Offline Lock result separately. In a disposable profile, trigger a startup failure with an invalid test model. Verify the reason and logs are visible, the chat draft is retained, and a recovery option restores live inference with existing valid weights.
+5. **Check upgrades and platform limits.** Install the candidate over the prior available package in the upgrade profile. Check that chats, Spaces, settings, and downloaded models survive the update. Verify that the isolated Python capability is clearly marked unavailable in the current POSIX previews. Before enabling it for a package, run its isolation self-check and verify file and network isolation. Confirm that keyboard navigation works through setup and recovery.
+
+### Record results and decide release readiness
+
+Record the Git commit, package SHA-256, OS build, CPU, RAM, GPU, driver, engine build, model SHA-256, context, and actual backend. Mark each check **Pass**, **Fail**, **Blocked**, or **Not applicable**, and attach sanitized logs and reproduction steps for failures. Keep one result per machine and package.
+
+Publish support claims only for configurations whose required checks passed. A silent CPU fallback on a GPU target, failed clean launch, first-inference failure, lost data on upgrade, or failed isolation for a claimed sandbox capability blocks sign-off for that configuration. Keep targets with unrun checks marked as previews. Run throughput and long-context recall benchmarks after the product smoke tests, and report them with the exact tested settings.
+
 ## Roadmap Progress & Path to v1.0
 
 | Phase | Scope | Status | Remaining for v1.0 |
