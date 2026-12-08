@@ -20,6 +20,7 @@ Packaged macOS and Linux builds support chat, document and image inference, and 
 
 | Environment | Observed result |
 | --- | --- |
+| Minimal Ubuntu 24.04 image, x86-64 | The revised Debian package installed its own CA certificate dependency without apt recommendations, downloaded and verified the CPU engine, and generated `OK`. |
 | Ubuntu 24.04 x86-64 in Docker on WSL2 | The installed Debian package opened a native GTK desktop window and generated an `OK` response from the pinned Qwen 2.5 0.5B test model in CPU mode. The CLI also passed first inference. |
 | Ubuntu 24.04 container with RTX 5070 Ti passthrough | The installed package selected the pinned CUDA 12.8 asset and generated `OK.` with the same test model. |
 | GitHub-hosted macOS 15.8.2, arm64 | The DMG mounted, the copied app passed its ad hoc signature check, and the copied CLI installed the pinned engine and generated `OK` in CPU mode. [Build artifact and first-inference report](https://github.com/bryanbans/BenchLM/actions/runs/48075847826) |
