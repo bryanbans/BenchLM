@@ -29,6 +29,7 @@
 
 <p align="center">
   <a href="#why-benchlm">Why BenchLM</a> &nbsp;·&nbsp;
+  <a href="#guided-workflows">Guided workflows</a> &nbsp;·&nbsp;
   <a href="#claude-code">Claude Code</a> &nbsp;·&nbsp;
   <a href="#codex-cli">Codex CLI</a> &nbsp;·&nbsp;
   <a href="#see-it-in-action">Demos</a> &nbsp;·&nbsp;
@@ -66,7 +67,20 @@ Getting real work out of a local model usually means guessing which model fits y
 - **Answers grounded in your files.** Ask questions across PDFs, Word documents, spreadsheets, and email. Start a local vision model to read scanned PDF pages too. Click a citation to verify the answer against the original page.
 - **Code that runs, not just code that prints.** Generated apps open in a live preview, and Python runs in a locked-down sandbox with the output right in the chat.
 - **One local model for all your tools.** Claude Code, Codex CLI, Continue, Cline, and Aider connect through built-in OpenAI- and Anthropic-compatible APIs.
-- **Private by design.** Nothing leaves your machine. One switch blocks BenchLM from the internet entirely.
+- **Private by design.** BenchLM runs inference on your machine. Turn on Offline Lock to block BenchLM’s internet access after setup.
+
+---
+
+<a id="guided-workflows"></a>
+## Start with a guide
+
+Open **Guides** in the desktop app. Pick a task in **Basic**, or use **Advanced** for full tuning, diagnostics, and benchmark details.
+
+- **Connect a coding tool.** Copy the local setup for Codex CLI or Claude Code and check that BenchLM served a real response.
+- **Ask about files.** Use PDFs, scans, or Office documents. Start a vision model and retry a scan with your draft intact. Click a citation to check the original page.
+- **Run a benchmark.** Test one model or compare two on the same case. See which checks passed, how long each run took, and how much GPU memory it used when measured.
+
+[Use the desktop guides](docs/GUIDE.md#guided-workflows)
 
 ---
 
@@ -74,8 +88,6 @@ Getting real work out of a local model usually means guessing which model fits y
 ## Run Claude Code or Codex CLI on your own GPU
 
 Start a local coding model in BenchLM and connect either client over loopback. **Monitor & Logs** shows API activity, tool-call counts, and GPU headroom.
-
-Open **Guides → Connect a coding tool** to choose a model, copy the setup, and verify a response from your client. [Desktop guides](docs/GUIDE.md#guided-workflows)
 
 ### Claude Code
 
@@ -116,7 +128,7 @@ Continue, Cline, Aider, and the OpenAI SDKs can also connect to BenchLM. [Coding
 
 ### Chat with your documents, completely offline
 
-Turn on Offline Lock, drop in a PDF, and ask a question. BenchLM answers with a citation to the exact page, and one click opens the original document to prove it.
+Turn on Offline Lock, drop in a PDF, and ask a question. Click a page citation to check the answer against the original. For scanned pages, start a local vision model first. [Read scanned PDFs](docs/GUIDE.md#read-a-scanned-pdf-locally)
 
 <p align="center">
   <img src="docs/images/offline-pdf-demo.gif" alt="With Offline Lock on, BenchLM answers a question from a PDF and opens the cited page." width="1120">
@@ -143,11 +155,12 @@ Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview b
 ### 💻 Code and build
 - **Live preview.** Generated HTML, CSS, Canvas, and SVG apps run side by side with the chat.
 - **Sandboxed Python.** Run analysis and scripts safely and see the results inline.
-- **Drop-in local API.** Point **Claude Code**, **Continue**, **Cline**, or **Aider** at `http://127.0.0.1:4141` for streaming, vision, and tool calls, with live tokens per second and VRAM monitoring.
+- **Local coding APIs.** Connect **Codex CLI** over OpenAI Responses or **Claude Code** over Anthropic Messages. Continue, Cline, and Aider can connect through Chat Completions. **Monitor & Logs** shows client activity and available performance metrics.
 
 ### 🖼️ Images and documents
 - **Local vision.** Screenshots, mockups, photos, charts, and diagrams. Read the text, explain the layout, or debug what's on screen with **Qwen 2.5 VL** or **Gemma 3 Vision**.
 - **Real file support.** **`.pdf`**, **`.docx`**, **`.xlsx`**, **`.csv`**, **`.eml`**, Markdown, and source code, with clickable page-level citations.
+- **Scanned PDFs.** A running local vision model can read up to eight pages without selectable text per import. OCR text keeps its original page number and preview in chat and Private Spaces.
 - **Private Spaces.** Keep each project's files in its own searchable workspace, then pin key findings to a printable brief. Sample Spaces are built in so you can try it in one click.
 - **MCP connectors.** Pull context from a local folder or a trusted local MCP server, and preview it before it reaches the model. [Set up a connector](docs/GUIDE.md#use-an-mcp-connector)
 
@@ -167,7 +180,7 @@ Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview b
 ### 🧠 Smart: tuned to your hardware
 - **Bring your own GGUF.** Open any `.gguf` from disk. Before it launches, BenchLM checks the file for a complete download, a supported architecture and format, its tokenizer, the vision projector it needs, and whether it fits your memory. If it can't run, you get the exact reason and the next step. [How it works](docs/GUIDE.md#open-your-own-gguf)
 - **Automatic setup.** Detects **NVIDIA GPUs, Apple Silicon, AMD and Intel GPUs on Windows, or CPU-only** systems and picks the model, quantization, cache precision, and context length that fit.
-- **GPU, RAM, and SSD working together.** Models that fit in VRAM run fully on the GPU. Larger ones spill over to system RAM and SSD, with mixture-of-experts layers placed deliberately, physical-core thread sizing, larger prompt batches (`-b 2048 -ub 2048`) for faster prompt processing on hybrid placements, and headroom left for your other apps.
+- **GPU and RAM working together.** BenchLM can offload part of a larger model to system RAM and reserve GPU memory for other apps. In one matched test on an RTX 5070 Ti, Qwen3 30B-A3B processed an 8K-token prompt at **3,241 tokens/sec**, up from **1,577**, with generation speed about the same. [v0.8.5 measurements](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.5)
 - **Your choice of quality or speed.** **Quality** is the default. **Balanced** and **Max Speed** trade some precision for lower memory use. [Compare them on your machine](docs/GUIDE.md#performance-profiles).
 - **Honest benchmarks.** Measure decode and prefill speed, latency, and VRAM yourself, or read the [published results](docs/benchmarks/8-12-gib.md). They compare BenchLM with llama.cpp on coding, tool calls, and long prompts, and they include the runs BenchLM lost. Filter every tested configuration by GPU, VRAM, OS, model, and context in the [hardware lookup](docs/GUIDE.md#look-up-tested-configurations).
 
@@ -198,7 +211,9 @@ Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview b
 
 1. **Download and unzip** the **[latest Windows x64 release](https://github.com/bryanbans/BenchLM/releases/latest)** (`BenchLM-<version>-windows-x64.zip`). No Python or command line needed.
 2. **Open `BenchLM.exe`.** Guided setup installs the engine and downloads a model that fits your hardware.
-3. **Start working.** Chat, code, or drop in images and files, online or fully offline.
+3. **Start working.** Open **Guides** to connect a coding tool, ask about files, or run a benchmark. BenchLM’s built-in inference and document workflows run offline after setup.
+
+Windows x64 is the published desktop download. macOS Apple Silicon and Ubuntu 24.04 packages are available as CI previews, with physical-hardware validation still pending. [Platform preview and validation status](docs/PLATFORM-VALIDATION.md)
 
 <a id="what-can-my-pc-run"></a>
 ### What can my PC run?
