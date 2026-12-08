@@ -66,27 +66,17 @@ Getting real work out of a local model usually means guessing which model fits y
 
 Turn on Offline Lock, drop in a PDF, and ask a question. BenchLM answers with a citation to the exact page, and one click opens the original document to prove it.
 
-<details>
-<summary><strong>Watch the offline document demo</strong></summary>
-
 <p align="center">
   <img src="docs/images/offline-pdf-demo.gif" alt="With Offline Lock on, BenchLM answers a question from a PDF and opens the cited page." width="1120">
 </p>
-
-</details>
 
 ### Build an app in chat and use it immediately
 
 Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview beside the chat, so you can click, drag, and test it without leaving the conversation.
 
-<details>
-<summary><strong>Watch the live preview demo</strong></summary>
-
 <p align="center">
   <img src="docs/images/live-preview-demo.gif" alt="BenchLM generates a color mixer app and the user tests it in Live Preview." width="1260">
 </p>
-
-</details>
 
 ---
 
