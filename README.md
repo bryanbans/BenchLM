@@ -13,6 +13,15 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/bryanbans/BenchLM/releases/latest"><img src="https://img.shields.io/github/v/release/bryanbans/BenchLM?label=release&color=2f81f7" alt="Latest release"></a>
+  <a href="https://github.com/bryanbans/BenchLM/releases"><img src="https://img.shields.io/github/downloads/bryanbans/BenchLM/total?color=2f81f7" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-0078D6" alt="Platform: Windows x64">
+  <img src="https://img.shields.io/badge/runs-100%25%20local-2ea043" alt="Runs 100% local">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/bryanbans/BenchLM?color=8957e5" alt="MIT License"></a>
+  <a href="https://github.com/bryanbans/BenchLM/stargazers"><img src="https://img.shields.io/github/stars/bryanbans/BenchLM?style=social" alt="GitHub stars"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.8.1/BenchLM-0.8.1-windows-x64.zip"><strong>⬇ Download for Windows x64</strong></a>
   &nbsp;·&nbsp;
   <a href="#up-and-running-in-3-steps"><strong>Up and running in 3 steps</strong></a>
@@ -20,10 +29,11 @@
 
 <p align="center">
   <a href="#why-benchlm">Why BenchLM</a> &nbsp;·&nbsp;
+  <a href="#claude-code-on-your-own-gpu">Claude Code</a> &nbsp;·&nbsp;
   <a href="#see-it-in-action">Demos</a> &nbsp;·&nbsp;
   <a href="#what-you-can-do">Features</a> &nbsp;·&nbsp;
   <a href="#smart-secure-safe">Smart, Secure, Safe</a> &nbsp;·&nbsp;
-  <a href="#models">Models</a> &nbsp;·&nbsp;
+  <a href="#what-can-my-pc-run">What can my PC run?</a> &nbsp;·&nbsp;
   <a href="docs/benchmarks/8-12-gib.md">Benchmarks</a>
 </p>
 
@@ -56,6 +66,21 @@ Getting real work out of a local model usually means guessing which model fits y
 - **Code that runs, not just code that prints.** Generated apps open in a live preview, and Python runs in a locked-down sandbox with the output right in the chat.
 - **One local model for all your tools.** Claude Code, Continue, Cline, and Aider connect through built-in OpenAI- and Anthropic-compatible APIs.
 - **Private by design.** Nothing leaves your machine. One switch blocks BenchLM from the internet entirely.
+
+---
+
+<a id="claude-code-on-your-own-gpu"></a>
+## Run Claude Code on your own GPU
+
+BenchLM serves an Anthropic-compatible API, so Claude Code works against a local model with no API bill and no code leaving your machine. BenchLM also picks a model that fits your GPU, and its monitor shows every request, tool call, token rate, and VRAM reading as it happens.
+
+```powershell
+$env:ANTHROPIC_BASE_URL = "http://127.0.0.1:4141"
+$env:ANTHROPIC_AUTH_TOKEN = "benchlm-local"
+claude --model qwen2.5-coder-7b
+```
+
+The same server speaks the OpenAI API too, so **Continue**, **Cline**, **Aider**, and the OpenAI SDKs connect the same way. Streamed tool-call round trips pass for both APIs in the [v0.8.1 benchmark checks](docs/benchmarks/8-12-gib.md#tool-call-follow-up-in-v081). [Setup for every client](docs/GUIDE.md#connect-coding-tools)
 
 ---
 
@@ -146,6 +171,19 @@ Ask for a tool, game, or dashboard. BenchLM renders the code in a live preview b
 1. **Download and unzip** the **[Windows x64 release](https://github.com/bryanbans/BenchLM/releases/download/v0.8.1/BenchLM-0.8.1-windows-x64.zip)**. No Python or command line needed.
 2. **Open `BenchLM.exe`.** Guided setup installs the engine and downloads a model that fits your hardware.
 3. **Start working.** Chat, code, or drop in images and files, online or fully offline.
+
+<a id="what-can-my-pc-run"></a>
+### What can my PC run?
+
+| Your PC | Runs fully on the GPU | Also runs across GPU + system RAM |
+| :--- | :--- | :--- |
+| **8 GB GPU · 16 GB RAM** | Qwen 2.5 Coder 7B | DeepSeek-R1 14B, Gemma 3 12B Vision |
+| **8 GB GPU · 32 GB RAM** | Qwen 2.5 Coder 7B | DeepSeek-R1 14B, Gemma 3 12B Vision, Qwen 3 30B MoE, Qwen 2.5 Coder 32B |
+| **12–16 GB GPU · 32 GB RAM** | Qwen 2.5 Coder 7B, DeepSeek-R1 14B, Gemma 3 12B Vision | Qwen 3 30B MoE, Qwen 2.5 Coder 32B |
+| **16 GB GPU · 64 GB RAM** | Qwen 2.5 Coder 7B, DeepSeek-R1 14B, Gemma 3 12B Vision | Qwen 3 30B MoE, Qwen 2.5 Coder 32B, Llama 3.3 70B |
+| **24 GB GPU · 64 GB RAM** | Everything up to Qwen 3 30B MoE and Qwen 2.5 Coder 32B | Llama 3.3 70B |
+
+Fits come from BenchLM's own planner. Check any machine with `benchlm-cli finder --vram 12 --ram 32`. Measured speeds: Qwen 2.5 Coder 7B generated about **141 tokens per second** within an 8 GiB VRAM budget, and Qwen 3 30B MoE about **43 tokens per second** within 12 GiB. Those runs used an RTX 5070 Ti capped to those budgets with 64 GB of system RAM, so a card with that much memory will usually run somewhat slower. [Full results](docs/benchmarks/8-12-gib.md)
 
 <a id="models"></a>
 ### Ready-to-run models *(or bring your own GGUF)*
