@@ -179,6 +179,24 @@ def _cmd_lookup(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_sandbox_check(args: argparse.Namespace) -> int:
+    from benchlm.sandbox import verify_isolation_boundary
+
+    status = verify_isolation_boundary()
+    ok = status.available and status.verified and status.network_blocked and status.user_files_blocked
+    if args.json:
+        print(json.dumps({**status.to_dict(), "ok": ok}, indent=2))
+    else:
+        print(f"Sandbox:          {status.mechanism}")
+        print(f"Starts:           {'yes' if status.available else 'no'}")
+        print(f"Verified:         {'yes' if status.verified else 'no'}")
+        print(f"Network blocked:  {'yes' if status.network_blocked else 'no'}")
+        print(f"User files blocked: {'yes' if status.user_files_blocked else 'no'}")
+        if not ok:
+            print(f"Detail: {status.detail}")
+    return 0 if ok else 1
+
+
 def _cmd_plan(args: argparse.Namespace) -> int:
     eng = BenchEngine()
     try:
@@ -836,6 +854,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_look.add_argument("--all-runs", action="store_true", help="Include superseded runs of the same configuration")
     p_look.add_argument("--json", action="store_true")
     p_look.set_defaults(func=_cmd_lookup)
+
+    p_sbx = sub.add_parser("sandbox-check", help="Verify that generated code runs isolated from the network and your files")
+    p_sbx.add_argument("--json", action="store_true")
+    p_sbx.set_defaults(func=_cmd_sandbox_check)
 
     p_plan = sub.add_parser("plan", help="Show tiered GPU/RAM/SSD execution plan for a model or .gguf")
     p_plan.add_argument("model_id", help="Model ID from `benchlm list` or path to a .gguf file")

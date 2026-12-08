@@ -648,3 +648,21 @@ class WindowsGpuMemoryTests(unittest.TestCase):
         gpus = _parse_windows_gpus("CIM|Intel(R) Arc(TM) A380 Graphics|4293918720\n")
         self.assertEqual(gpus[0].vram_total_gb, 4.0)
         self.assertEqual(_parse_windows_gpus(""), ())
+
+
+class SandboxCheckCommandTests(unittest.TestCase):
+    def test_sandbox_check_exit_code_follows_the_isolation_boundary(self) -> None:
+        import argparse
+        import contextlib
+        import io
+
+        from benchlm.cli import _cmd_sandbox_check
+        from benchlm.sandbox import IsolationStatus
+
+        good = IsolationStatus(True, "windows-appcontainer", True, True, True, "ok")
+        bad = IsolationStatus(False, "windows-appcontainer", False, False, False, "Unable to create process")
+        for status, code in ((good, 0), (bad, 1)):
+            with patch("benchlm.sandbox.verify_isolation_boundary", return_value=status), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(_cmd_sandbox_check(argparse.Namespace(json=True)), code)
+            self.assertEqual(json.loads(out.getvalue())["ok"], code == 0)

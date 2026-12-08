@@ -288,6 +288,10 @@ BenchLM ships both a **windowed desktop executable** (native WebView2/WKWebView 
   ```
   Outputs `dist/BenchLM-macos.dmg` (`BenchLM.app`) and `dist/benchlm` (CLI).
 
+## Check the code sandbox
+
+`benchlm sandbox-check` runs the same isolation self-check the coding tools use and exits with code 1 unless generated code starts in the OS sandbox with the network and your files blocked. Run it with the packaged `benchlm-cli.exe` to check what users get.
+
 ## Running Tests
 
 ```powershell
