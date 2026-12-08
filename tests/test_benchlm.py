@@ -621,3 +621,30 @@ class TestFinderCalibrationAndCodingEval(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WindowsGpuMemoryTests(unittest.TestCase):
+    def test_registry_size_replaces_the_4_gib_adapter_ram_cap(self) -> None:
+        from benchlm.hardware import _parse_windows_gpus
+
+        output = "\n".join([
+            "CIM|AMD Radeon RX 7800 XT|4293918720",
+            "CIM|Intel(R) UHD Graphics 770|1073741824",
+            "CIM|Microsoft Basic Display Adapter|0",
+            "REG|AMD Radeon RX 7800 XT|17163091968",
+            "REG|Intel(R) UHD Graphics 770|134217728",
+            "REG|Intel(R) Arc(TM) A770 Graphics|",
+            "garbage line",
+        ])
+        gpus = _parse_windows_gpus(output)
+        self.assertEqual([g.name for g in gpus], ["AMD Radeon RX 7800 XT", "Intel(R) UHD Graphics 770"])
+        self.assertEqual(gpus[0].vram_total_gb, 16.0)
+        self.assertEqual(gpus[0].backend, "vulkan")
+        self.assertEqual(gpus[1].vram_total_gb, 1.0)
+
+    def test_adapter_ram_is_used_when_the_registry_is_unavailable(self) -> None:
+        from benchlm.hardware import _parse_windows_gpus
+
+        gpus = _parse_windows_gpus("CIM|Intel(R) Arc(TM) A380 Graphics|4293918720\n")
+        self.assertEqual(gpus[0].vram_total_gb, 4.0)
+        self.assertEqual(_parse_windows_gpus(""), ())

@@ -176,31 +176,49 @@ def _detect_gpus() -> list[GPUDevice]:
     return []
 
 
+# Win32_VideoController.AdapterRAM is a 32-bit field, so Windows reports any card with
+# 4 GiB or more as just under 4 GiB. The display driver's registry key stores the real
+# 64-bit size in HardwareInformation.qwMemorySize. Integrated GPUs report a small dedicated
+# size there and their shared memory in AdapterRAM, so the larger value is used.
+_WINDOWS_GPU_QUERY = (
+    "Get-CimInstance Win32_VideoController | ForEach-Object { \"CIM|$($_.Name)|$($_.AdapterRAM)\" }; "
+    "Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' "
+    "-ErrorAction SilentlyContinue | ForEach-Object { \"REG|$($_.DriverDesc)|$($_.'HardwareInformation.qwMemorySize')\" }"
+)
+
+
+def _parse_windows_gpus(output: str) -> tuple[GPUDevice, ...]:
+    """Combine CIM adapter names with registry memory sizes, keeping the larger size per adapter."""
+    registry: dict[str, int] = {}
+    adapters: list[tuple[str, int]] = []
+    for line in output.splitlines():
+        parts = line.strip().split("|")
+        if len(parts) != 3:
+            continue
+        kind, name, raw = parts[0], parts[1].strip(), parts[2].strip()
+        try:
+            size = int(raw)
+        except ValueError:
+            size = 0
+        if kind == "REG" and name and size > 0:
+            registry[name.lower()] = max(size, registry.get(name.lower(), 0))
+        elif kind == "CIM" and name:
+            adapters.append((name, size))
+    found: list[GPUDevice] = []
+    for name, adapter_ram in adapters:
+        size = max(registry.get(name.lower(), 0), adapter_ram)
+        if size <= 0:
+            continue
+        ram_gb = round(size / (1024**3), 1)
+        backend = "cuda" if "nvidia" in name.lower() else "vulkan"
+        found.append(GPUDevice(len(found), name, ram_gb, round(ram_gb * 0.85, 1), backend))
+    return tuple(found)
+
+
 @functools.lru_cache(maxsize=1)
 def _detect_windows_cim_gpus() -> tuple[GPUDevice, ...]:
-    ps_cmd = (
-        "Get-CimInstance Win32_VideoController | "
-        "Select-Object Name, AdapterRAM | "
-        "ForEach-Object { \"$($_.Name)|$($_.AdapterRAM)\" }"
-    )
-    out = _run_quiet(["powershell", "-NoProfile", "-Command", ps_cmd], timeout=5.0)
-    found: list[GPUDevice] = []
-    if out:
-        idx = 0
-        for line in out.splitlines():
-            if "|" not in line:
-                continue
-            name, raw_ram = line.split("|", 1)
-            name = name.strip()
-            try:
-                ram_gb = round(int(raw_ram.strip()) / (1024**3), 1)
-            except ValueError:
-                ram_gb = 0.0
-            if ram_gb > 0:
-                backend = "cuda" if "nvidia" in name.lower() else "vulkan"
-                found.append(GPUDevice(idx, name, ram_gb, round(ram_gb * 0.85, 1), backend))
-                idx += 1
-    return tuple(found)
+    out = _run_quiet(["powershell", "-NoProfile", "-Command", _WINDOWS_GPU_QUERY], timeout=8.0)
+    return _parse_windows_gpus(out or "")
 
 
 def _find_llama_server() -> str | None:
