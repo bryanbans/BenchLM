@@ -182,9 +182,17 @@ benchlm case create-coding --name "Signal scale" --prompt "Correct the scale wit
 
 Repeat `--file` and `--readonly-file` to add modules. Use `--editable` to select editable targets explicitly. `--dry-run` prints check results to stderr and saves the case after a completed run, even when checks fail. The case ID is printed to stdout. If the sandbox cannot produce a verified result, the command exits without saving.
 
+## Read a scanned PDF locally
+
+1. Start a local vision model with its matching projector. Qwen2.5-VL 7B is the verified option.
+2. Attach a PDF in chat or add it to a Private Space. BenchLM extracts selectable text directly and uses the running model on pages with no selectable text. Give scan pages time to finish before sending your question.
+3. Ask a question and open a page citation. Pages marked **OCR text** contain a model transcription. Choose **View original PDF page** to check names, numbers, tables, or faint text against the scan.
+
+Each import can read up to eight pages without selectable text. Split longer scanned PDFs into sections. If a mixed PDF has unread pages, BenchLM keeps the readable pages and reports the gap. If a scan can't be read, start the vision model or try a clearer copy and attach it again. The PDF limits also apply to mixed files (20 MiB, 300 pages, and 400,000 extracted characters).
+
 ## Local cases and source inspection
 
-Choose **Solve the festival schedule** to read a two-page programme, a schedule-change memo and a lobby-board image with an installed vision model. Click a citation to inspect the cited page or image. Text PDFs support original-page previews. Scans need an image attachment. Chat history retains sources for follow-up questions and Markdown exports retain the references.
+Choose **Solve the festival schedule** to read a two-page programme, a schedule-change memo and a lobby-board image with an installed vision model. Click a citation to inspect the cited page or image. PDF sources support original-page previews. Chat history retains sources for follow-up questions and Markdown exports retain the references.
 
 **Make a benchmark** saves either exact field-value checks (`field = expected answer`) for document/image Q&A or AST-validated **Python coding assertions** (`expr == expected`, `assert ...`, or `raises ValueError: ...`) from a chat or directly via **Hardware & benchmarks → Case library → New coding case**. Expected values and Python assertions are withheld from the model during inference, and coding cases execute exclusively inside the isolated sandbox. Choose one or two installed models to compare side by side; BenchLM records checks, submitted answers/patches, elapsed time, and sampled whole-GPU peak usage, generating an assertion-based comparison takeaway. The recommended setup has the lowest median peak among observed configurations that passed every recorded run of the selected case and met any measured headroom target. The tuning menu lets you reserve GPU memory for other apps. The reserve is a planning target and live headroom varies with other processes.
 

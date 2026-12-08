@@ -11,6 +11,7 @@ import re
 import threading
 import xml.etree.ElementTree as ET
 import zipfile
+from collections.abc import Callable
 from io import BytesIO
 
 import pypdfium2 as pdfium
@@ -18,6 +19,7 @@ from pypdf import PdfReader
 
 MAX_FILE_BYTES = 20 * 1024 * 1024
 MAX_TEXT = 400_000
+MAX_SCAN_PAGES = 8
 MAX_UNZIPPED_BYTES = 48 * 1024 * 1024
 _DOCX_PAGE_CHARS = 3200
 _XLSX_ROWS_PER_PAGE = 90
@@ -316,11 +318,15 @@ def _extract_eml_pages(data: bytes) -> list[str]:
     return pages or [full_text]
 
 
-def extract_document(name: str, data: bytes) -> dict:
+def extract_document(
+    name: str, data: bytes, *, transcribe_page: Callable[[str], str] | None = None,
+) -> dict:
     if len(data) > MAX_FILE_BYTES:
         raise ValueError("Choose a file smaller than 20 MiB.")
     low = name.lower()
     pages: list[str] = []
+    ocr_pages = []
+    scan_notice = ""
 
     if low.endswith(".pdf"):
         try:
@@ -340,9 +346,28 @@ def extract_document(name: str, data: bytes) -> dict:
             raise
         except Exception as exc:
             raise ValueError("This PDF could not be read. Try a fresh copy.") from exc
+        missing = [index for index, text in enumerate(pages) if not text]
+        if len(missing) > MAX_SCAN_PAGES:
+            scan_notice = f"Split the PDF into sections with at most {MAX_SCAN_PAGES} pages without selectable text."
+        elif missing and transcribe_page is None:
+            scan_notice = "Start a local vision model, then attach the PDF again."
+        elif missing:
+            for index in missing:
+                try:
+                    transcription = transcribe_page(_render_pdf_page(data, index + 1, 1900, 3)).strip()
+                except ValueError as exc:
+                    scan_notice = str(exc)
+                    break
+                if transcription:
+                    pages[index] = transcription
+                    ocr_pages.append(index + 1)
+        unread = sum(not page for page in pages)
         if not any(pages):
-            raise ValueError(
-                "This PDF has no readable text. Attach the scanned pages as images."
+            raise ValueError(scan_notice or "No readable text was found. Try a clearer scan.")
+        if unread:
+            scan_notice = (
+                f"{unread} of {len(pages)} pages have no readable text. "
+                + (scan_notice or "Check the original pages.")
             )
     elif low.endswith(".docx"):
         pages = _extract_docx_pages(data)
@@ -382,6 +407,8 @@ def extract_document(name: str, data: bytes) -> dict:
         "name": name,
         "pages": pages,
         "estimated_tokens": math.ceil(total_chars / 4),
+        **({"ocr_pages": ocr_pages} if ocr_pages else {}),
+        **({"scan_notice": scan_notice} if scan_notice else {}),
     }
 
 
@@ -390,6 +417,10 @@ _render_lock = threading.Lock()
 
 
 def page_preview(data: bytes, page_number: int) -> str:
+    return _render_pdf_page(data, page_number, 1200, 2)
+
+
+def _render_pdf_page(data: bytes, page_number: int, max_side: int, max_scale: int) -> str:
     if not 0 < len(data) <= MAX_FILE_BYTES:
         raise ValueError("Invalid PDF size.")
     with _render_lock:
@@ -399,7 +430,7 @@ def page_preview(data: bytes, page_number: int) -> str:
                     raise ValueError("Page is outside this document.")
                 page = pdf[page_number - 1]
                 try:
-                    scale = min(2, 1200 / max(page.get_size()))
+                    scale = min(max_scale, max_side / max(page.get_size()))
                     bitmap = page.render(scale=scale)
                     try:
                         buffer = BytesIO()

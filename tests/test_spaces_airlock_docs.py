@@ -11,14 +11,18 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from io import BytesIO
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+from pypdf import PdfReader, PdfWriter
 
 from benchlm.airlock import AIRLOCK, AirlockBlockedError, is_loopback_target
-from benchlm.documents import extract_document
-from benchlm.engine import BenchEngine
+from benchlm.documents import MAX_SCAN_PAGES, extract_document
+from benchlm.engine import BenchEngine, EngineState
+from benchlm.models import get_model
 from benchlm.redactor import redact_sensitive_text
-from benchlm.sample_packs import build_clean_docx, build_clean_xlsx, get_sample_packs_metadata
+from benchlm.sample_packs import build_clean_pdf, build_clean_docx, build_clean_xlsx, get_sample_packs_metadata
 from benchlm.sandbox import run_isolated_script, verify_isolation_boundary
 from benchlm.server import create_server
 from benchlm.spaces import retrieve_relevant_pages
@@ -64,6 +68,56 @@ class TestSpacesAirlockDocsAndSandbox(unittest.TestCase):
         finally:
             client.close()
             listener.close()
+
+    def test_pdf_scans_keep_page_order_and_report_missing_text(self) -> None:
+        writer = PdfWriter()
+        embedded = PdfReader(BytesIO(build_clean_pdf([[("Embedded source text", False)]])))
+        writer.add_page(embedded.pages[0])
+        writer.add_blank_page(width=612, height=792)
+        writer.add_blank_page(width=612, height=792)
+        data = BytesIO()
+        writer.write(data)
+        transcribe = Mock(side_effect=["Scanned approval code R36", ""])
+        result = extract_document("mixed.pdf", data.getvalue(), transcribe_page=transcribe)
+        self.assertEqual(result["pages"], [embedded.pages[0].extract_text().strip(), "Scanned approval code R36", ""])
+        self.assertEqual(result["ocr_pages"], [2])
+        self.assertIn("1 of 3 pages", result["scan_notice"])
+        self.assertEqual(transcribe.call_count, 2)
+        self.assertTrue(transcribe.call_args.args[0].startswith("data:image/png;base64,"))
+        result = extract_document("mixed.pdf", data.getvalue())
+        self.assertIn("Start a local vision model", result["scan_notice"])
+
+    def test_scan_limit_prevents_unbounded_inference(self) -> None:
+        writer = PdfWriter()
+        for _ in range(MAX_SCAN_PAGES + 1):
+            writer.add_blank_page(width=612, height=792)
+        data = BytesIO()
+        writer.write(data)
+        transcribe = Mock()
+        with self.assertRaisesRegex(ValueError, "Split the PDF"):
+            extract_document("scan.pdf", data.getvalue(), transcribe_page=transcribe)
+        transcribe.assert_not_called()
+
+    def test_scan_requires_ready_vision_and_rejects_incomplete_transcripts(self) -> None:
+        engine = BenchEngine(hardware=_mock_hw(vram=16, ram_avail=32))
+        image = "data:image/png;base64,example"
+        with self.assertRaisesRegex(ValueError, "Start a local vision model"):
+            engine.transcribe_pdf_page(image)
+        engine.state = EngineState(
+            active_model=get_model("qwen2.5-vl-7b"), backend_mode="llama-server", lifecycle="ready",
+            mmproj_path="projector.gguf", upstream_url="http://127.0.0.1:1234",
+        )
+        choice = {"message": {"content": "Scanned text"}, "finish_reason": "length"}
+        with patch.object(engine, "_forward_json", return_value={"choices": [choice]}) as forward:
+            with self.assertRaisesRegex(ValueError, "Could not finish"):
+                engine.transcribe_pdf_page(image)
+            choice["finish_reason"] = "stop"
+            self.assertEqual(engine.transcribe_pdf_page(image), "Scanned text")
+        messages = forward.call_args.args[1]["messages"]
+        self.assertEqual(messages[0]["content"][-1]["image_url"]["url"], image)
+        with patch.object(engine, "_forward_json", side_effect=urllib.error.URLError("offline")):
+            with self.assertRaisesRegex(ValueError, "Could not finish"):
+                engine.transcribe_pdf_page(image)
 
     def test_docx_xlsx_and_eml_extraction(self) -> None:
         docx_bytes = build_clean_docx(

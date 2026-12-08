@@ -853,7 +853,7 @@ def _create_handler(
                         result = {"image": page_preview(base64.b64decode(payload["data"], validate=True), int(payload["page"]))}
                     elif path.endswith("document"):
                         data = base64.b64decode(payload["data"], validate=True)
-                        result = extract_document(str(payload["name"]), data)
+                        result = extract_document(str(payload["name"]), data, transcribe_page=engine.transcribe_pdf_page)
                     else:
                         if not eval_lock.acquire(blocking=False):
                             self._send_json({"error": "Another benchmark is running."}, 409)
@@ -1254,7 +1254,11 @@ def _create_handler(
                             )
                         else:
                             raw_b = base64.b64decode(payload["data"], validate=True)
-                            sp = add_source_to_space(sid, name=fname, raw_bytes=raw_b, base_dir=spaces_root)
+                            extracted = (extract_document(fname, raw_b, transcribe_page=engine.transcribe_pdf_page)
+                                         if fname.lower().endswith(".pdf") else None)
+                            sp = add_source_to_space(
+                                sid, name=fname, raw_bytes=raw_b, extracted_source=extracted, base_dir=spaces_root,
+                            )
                         self._send_json(sp)
                     elif path == "/api/spaces/sources/remove":
                         sp = remove_source_from_space(

@@ -205,6 +205,7 @@ def add_source_to_space(
             "kind": "document",
             "pages": list(extracted_source["pages"]),
             "estimated_tokens": int(extracted_source["estimated_tokens"]),
+            **{key: extracted_source[key] for key in ("ocr_pages", "scan_notice") if key in extracted_source},
         }
         if raw_bytes and fname.lower().endswith(".pdf"):
             blobs = _space_blobs_dir(sid, base_dir)

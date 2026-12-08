@@ -58,6 +58,8 @@ async function handleFiles(fileList, targetSpaceId = null) {
       try {
         if (file.size > 20 * 1024 * 1024) throw new Error('Choose a file smaller than 20 MiB.');
         if (/[\r\n\[\]]/.test(file.name)) throw new Error('Rename this file without brackets or line breaks.');
+        const isPdf = file.name.toLowerCase().endsWith('.pdf');
+        if (isPdf && session === chatId) sourceNotice('Reading ' + file.name + ' locally. Scanned pages may take longer.');
         const url = await dataUrl(file);
         if (targetSpaceId) {
           const payload = file.type.startsWith('image/')
@@ -65,18 +67,20 @@ async function handleFiles(fileList, targetSpaceId = null) {
             : {space_id: targetSpaceId, name: file.name, data: url.split(',')[1]};
           const updatedSpace = await localRequest('/api/spaces/sources/add', payload);
           if (typeof setActiveSpaceObject === 'function') setActiveSpaceObject(updatedSpace);
+          const added = updatedSpace.sources?.find(source => source.name === file.name);
+          if (added?.scan_notice) errors.push(file.name + ' — ' + added.scan_notice);
           continue;
         }
         const source = file.type.startsWith('image/')
           ? {name: file.name, kind: 'image', content: url}
           : await localRequest('/api/extract-document', {name: file.name, data: url.split(',')[1]});
-        if (file.name.toLowerCase().endsWith('.pdf')) source.pdf = url.split(',')[1];
+        if (isPdf) source.pdf = url.split(',')[1];
         if (session !== chatId) return;
         if ([...allSources(), ...attachedContextFiles].some(s => s.name === source.name)) {
           throw new Error('This filename is already in this chat or active Space. Rename the new copy to distinguish its citations.');
         }
         attachedContextFiles.push(source);
-        if (source.pages?.some(p => !p)) errors.push(file.name + ' includes pages without readable text.');
+        if (source.scan_notice) errors.push(file.name + ' — ' + source.scan_notice);
       } catch (error) { errors.push(file.name + ' — ' + error.message); }
     }
   } finally {
@@ -93,7 +97,8 @@ async function handleFiles(fileList, targetSpaceId = null) {
 
 function sourceLabel(source) {
   if (!source.pages) return source.name + ' · image';
-  return source.name + ' · ' + source.pages.length + ' pg · ~' + source.estimated_tokens.toLocaleString() + ' tokens';
+  const ocr = source.ocr_pages?.length ? ' · ' + source.ocr_pages.length + ' OCR' : '';
+  return source.name + ' · ' + source.pages.length + ' pg' + ocr + ' · ~' + source.estimated_tokens.toLocaleString() + ' tokens';
 }
 
 function renderContextChips() {
@@ -119,7 +124,8 @@ let sourceRevision = 0;
 function inspectSource(source, page, claim = '') {
   const dialog = byId('sourceDialog');
   byId('sourceHeading').textContent = source.name;
-  byId('sourcePage').textContent = source.pages ? 'Extracted text · Page ' + page + ' of ' + source.pages.length : 'Original image';
+  const textLabel = source.ocr_pages?.includes(page) ? 'OCR text' : 'Extracted text';
+  byId('sourcePage').textContent = source.pages ? textLabel + ' · Page ' + page + ' of ' + source.pages.length : 'Original image';
   const body = byId('sourceBody');
   body.replaceChildren();
   const revision = ++sourceRevision;
