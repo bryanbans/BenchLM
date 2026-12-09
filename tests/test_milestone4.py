@@ -9,6 +9,7 @@ from unittest.mock import patch
 from benchlm.engine import BenchEngine
 from benchlm.sandbox import verify_isolation_boundary
 from benchlm.server import create_server
+from benchlm.terminal import LocalAPI, Workspace
 from benchlm.verify_tools import _headers, _read_anthropic_sse, verify_external_coding_workflows
 from tests.test_benchlm import _mock_hw
 
@@ -30,6 +31,36 @@ class MilestoneFourTests(unittest.TestCase):
             req.data = json.dumps(body).encode()
         with urlopen(req, timeout=15) as response:
             return response.read()
+
+    def test_terminal_chat_tracks_stream_and_filters_control_sequences(self):
+        workspace = Workspace(LocalAPI(self.server.server_port), attached=True, color=False)
+        workspace.data["status"] = {
+            "backend_mode": "llama-server", "lifecycle": "ready", "active_model": {"id": "test-model"},
+        }
+        chunks = iter([b'data: {"choices":[{"delta":{"content":"Pass"}}]}\n\n',
+                       b'data: [DONE]\n\n'])
+        with patch.object(self.engine, "stream_chat_completions", return_value=chunks):
+            self.assertTrue(workspace._chat("Test prompt"))
+            for _ in range(20):
+                workspace.drain()
+                if workspace.history:
+                    break
+                threading.Event().wait(0.1)
+        self.assertEqual(workspace.history[-1]["content"], "Pass")
+        workspace.history[-1]["content"] += "\x1b[2J"
+        self.assertNotIn("\x1b", workspace.render(64, 19))
+        self.assertEqual(json.loads(self.request("/api/activity"))["recent"][0]["client"], "BenchLM Terminal")
+
+    def test_terminal_attached_session_cannot_reconfigure_engine(self):
+        workspace = Workspace(LocalAPI(self.server.server_port), attached=True, color=False)
+        with patch.object(workspace.api, "json") as request:
+            self.assertTrue(workspace.command("/start qwen2.5-coder-7b"))
+            self.assertTrue(workspace.command("/offline off"))
+            request.assert_not_called()
+        self.assertIn("shared", workspace.notice)
+        workspace.handle("tab")
+        self.assertEqual(workspace.view, 2)
+        self.assertIn("[Activity]", workspace.render(42, 14))
 
     def test_responses_native_stream_and_input_tokens(self):
         requests = []

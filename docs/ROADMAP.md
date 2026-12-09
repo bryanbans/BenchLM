@@ -4,9 +4,9 @@
 **Repository:** https://github.com/bryanbans/BenchLM · [main](https://github.com/bryanbans/BenchLM/tree/main) is the only branch. The merged `platform-setup`, `release-v0.8.2`, and `placement-check` branches were deleted on December 8, 2026.  
 **This document:** `docs/ROADMAP.md` in the repository. Update it in the same commit as the change it describes.  
 **Canonical local clone:** `C:\Users\User\software-development\BenchLM` (tool-neutral location, moved December 8, 2026). The previous clone at `C:\Users\User\.gemini\antigravity\scratch\BenchLM` is retained untouched as a backup and is no longer used.  
-**Latest public release:** **[v0.8.8](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.8)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
+**Latest public release:** **[v0.8.9](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.9)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
 **Platform previews:** The Apple Silicon DMG and Ubuntu 24.04 amd64 Debian package are built and smoke-tested by the **Cross-platform packages** CI workflow on main. They remain previews. [Build results](https://github.com/bryanbans/BenchLM/actions/runs/48077497572)  
-**Automated tests:** 95 tests in 9 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Known status: 2 skipped, and 3 source-mode sandbox tests fail on Linux without `bwrap` and on Windows when Python is installed under the user profile, because AppContainer cannot launch it from there. The packaged sandbox passes.
+**Automated tests:** 97 tests in 9 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Known status: 2 skipped, and 3 source-mode sandbox tests fail on Linux without `bwrap` and on Windows when Python is installed under the user profile, because AppContainer cannot launch it from there. The packaged sandbox passes.
 **Brand positioning:** *"Your own personal, powerful AI on your PC. Chat, code, and work with images, media, and files locally. Smart, secure, safe."*
 
 ---
@@ -62,16 +62,16 @@ Several AI tools contribute to this project. To avoid divergent copies:
 - **Sandbox, Benchmarks & Cases:** `benchlm/sandbox.py`, `benchlm/calibrate.py`, `benchlm/eval_coding.py`, `benchlm/eval_vision.py`, `benchlm/cases.py`, `benchlm/bench.py`, `benchlm/verify_tools.py`, `benchlm/eval_profiles.py`, `benchlm/hardware_bench.py`, `benchlm/benchmark_lookup.py`, `benchlm/placement.py`, `benchlm/benchmarks/` (bundled reports for the lookup)
 - **Desktop UI:** `benchlm/ui/index.html`, `benchlm/ui/documents.js`, `benchlm/ui/logo.svg`, `benchlm/ui/benchlm.ico`
 - **Packaging & CI:** `packaging/build_exe.ps1`, `packaging/package_windows_release.py`, `packaging/install_windows.ps1`, `packaging/build_macos_dmg.sh`, `packaging/build_linux_deb.sh`, `packaging/smoke_first_inference.py`, `packaging/collect_posix_licenses.py`, `packaging/exclude_system_runtime.py`, `.github/workflows/platform-packages.yml`
-- **Tests (9 suites, 95 tests):** `tests/test_benchlm.py`, `tests/test_benchmark_lookup.py`, `tests/test_cases.py`, `tests/test_eval_coding_v2.py`, `tests/test_gguf_import.py`, `tests/test_mcp_connector.py`, `tests/test_milestone4.py` (occasionally flaky), `tests/test_placement.py`, `tests/test_spaces_airlock_docs.py`. `tests/__init__.py` sets a throwaway `BENCHLM_HOME`.
-- **Docs & Visuals:** `README.md`, `docs/GUIDE.md`, `docs/LAUNCH-KIT.md`, `docs/PLATFORM-VALIDATION.md`, `docs/benchmarks/`, `docs/images/` (`workbench-showcase.png`, `social-preview.png`, `pillars-{dark,light}.svg`, `smart-secure-safe-{dark,light}.svg`, `logo-wordmark-{dark,light}.svg`, `guided-benchmark-demo.gif`, `codex-local-demo.gif`, `gguf-projector-demo.gif`, `offline-pdf-demo.gif`, `orbit-lab-demo.gif`), `examples/`. The README highlights the desktop guides, paired coding-client quick starts, scanned-PDF OCR, and the current platform preview status. The Orbit Lab clip shows a locally generated spacecraft simulator responding to launch speed in Live Preview.
+- **Tests (9 suites, 97 tests):** `tests/test_benchlm.py`, `tests/test_benchmark_lookup.py`, `tests/test_cases.py`, `tests/test_eval_coding_v2.py`, `tests/test_gguf_import.py`, `tests/test_mcp_connector.py`, `tests/test_milestone4.py` (occasionally flaky), `tests/test_placement.py`, `tests/test_spaces_airlock_docs.py`. `tests/__init__.py` sets a throwaway `BENCHLM_HOME`.
+- **Docs & Visuals:** `README.md`, `docs/GUIDE.md`, `docs/LAUNCH-KIT.md`, `docs/PLATFORM-VALIDATION.md`, `docs/benchmarks/`, `docs/images/` (`workbench-showcase.png`, `social-preview.png`, `pillars-{dark,light}.svg`, `smart-secure-safe-{dark,light}.svg`, `logo-wordmark-{dark,light}.svg`, `guided-benchmark-demo.gif`, `codex-local-demo.gif`, `gguf-projector-demo.gif`, `offline-pdf-demo.gif`, `orbit-lab-demo.gif`, `terminal-activity.png`), `examples/`. The README highlights the desktop guides, paired coding-client quick starts, scanned-PDF OCR, and the current platform preview status. The Orbit Lab clip shows a locally generated spacecraft simulator responding to launch speed in Live Preview.
 
-### CLI commands (v0.8.8)
+### CLI commands (v0.8.9)
 
-`hardware`, `setup`, `list`, `inspect`, `lookup`, `placement`, `sandbox-check`, `plan`, `pull`, `rm`, `run`, `connect`, `chat`, `recommend`, `bench`, `bench-hardware`, `diagnostics`, `finder`, `calibrate`, `eval-coding`, `eval-vision`, `case` (`list`, `create-coding`, `import`, `export`, `run`), and `mcp-folder`.
+`hardware`, `setup`, `list`, `inspect`, `lookup`, `placement`, `sandbox-check`, `plan`, `pull`, `rm`, `run`, `terminal`, `connect`, `chat`, `recommend`, `bench`, `bench-hardware`, `diagnostics`, `finder`, `calibrate`, `eval-coding`, `eval-vision`, `case` (`list`, `create-coding`, `import`, `export`, `run`), and `mcp-folder`.
 
 ---
 
-## Release Progress Through v0.8.8
+## Release Progress Through v0.8.9
 
 | Release | What shipped | Verification and evidence |
 | --- | --- | --- |
@@ -87,6 +87,7 @@ Several AI tools contribute to this project. To avoid divergent copies:
 | **[v0.8.6](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.6)** | **Codex CLI integration.** The loopback API serves OpenAI Responses, including streaming function calls and token counting. The coding tools panel and `benchlm connect` provide a Codex configuration, and the activity ledger identifies Codex CLI traffic. | Codex CLI 0.174.0 with Qwen3 30B-A3B (16K context) on Windows x64 and RTX 5070 Ti read and edited a Python file via shell tools, ran its unit test, then correctly reported the passing result. Regression tests cover the native stream, usage and tool-call telemetry, token counts, and recovery when the engine is unavailable. [Setup guide](https://github.com/bryanbans/BenchLM/blob/main/docs/GUIDE.md#codex-cli). |
 | **[v0.8.7](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.7)** | **Local scanned-PDF support.** Chat and Private Spaces use the running vision model for pages without selectable text. OCR text retains its source page number and original preview. Up to eight pages without selectable text per import. | On Windows 11 with an RTX 5070 Ti and Qwen2.5-VL 7B, BenchLM read a rasterized catalog page in a mixed PDF with Offline Lock enabled, answered a question with the scanned page citation, and displayed the original. A scan-only PDF also passed Private Space import and preview. Regression tests cover page order, import limits, and unavailable or incomplete OCR. [Setup guide](https://github.com/bryanbans/BenchLM/blob/main/docs/GUIDE.md#read-a-scanned-pdf-locally). |
 | **[v0.8.8](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.8)** | **Desktop guides.** Connect Codex CLI or Claude Code, prepare files and recover OCR, or evaluate one or two installed models on a benchmark case. Detailed controls remain reachable. | [Guided workflows](https://github.com/bryanbans/BenchLM/blob/main/docs/GUIDE.md#guided-workflows). |
+| **[v0.8.9](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.9)** | **Terminal workspace.** Start or attach to the existing loopback engine, follow keyboard-guided model setup, stream chat, inspect activity and logs, and read local coding-client settings from the shell. | Windows console verification covered a real local reply, live activity, and detaching without stopping the shared engine. [Terminal guide](https://github.com/bryanbans/BenchLM/blob/main/docs/GUIDE.md#terminal-workspace). |
 
 ### What the Published Hardware Benchmarks Show
 
@@ -114,9 +115,10 @@ These were single paired runs on a 16 GiB-class RTX 5070 Ti with a Ryzen 7 7800X
 
 ---
 
-## Complete Feature Inventory (v0.8.8)
+## Complete Feature Inventory (v0.8.9)
 
 ### 1. Desktop Studio, Onboarding & GitHub Presence
+- **Terminal workspace:** Interactive `benchlm terminal` entry point for keyboard-first users. Views share the loopback engine and telemetry while this workspace runs entirely in the shell.
 - **Task guides:** Connect a coding tool, ask about files, or run a benchmark from the chat start screen or persistent Guides menu.
 - **Native Desktop App (`BenchLM.exe`) & CLI (`benchlm-cli.exe`):** Zero-terminal desktop window via `pywebview`, clean `llama-server` shutdown on close.
 - **Basic & Advanced Workspace Modes:** Clean **Basic mode** for everyday use; **Advanced mode** for hardware planner, benchmarks, live telemetry, engine logs, and coding-tool API controls.
@@ -227,7 +229,7 @@ Record a candidate's suggested phase, validation criteria, and decision. Use **P
 
 ---
 
-## Current Development Priorities (v0.8.8 → v1.0)
+## Current Development Priorities (v0.8.9 → v1.0)
 
 In priority order, as of December 8, 2026:
 

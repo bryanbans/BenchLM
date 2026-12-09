@@ -842,6 +842,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
     )
 
 
+def _cmd_terminal(args: argparse.Namespace) -> int:
+    from benchlm.terminal import run_terminal
+
+    return run_terminal(args.port, attach=args.attach, color=not args.no_color)
+
+
 def _cmd_mcp_folder(args: argparse.Namespace) -> int:
     from benchlm.mcp_folder import create_folder_server
 
@@ -953,6 +959,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--no-browser", action="store_true", help="Do not auto-open the UI")
     p_run.add_argument("--reserve-gb", type=float, default=0, help="Target free GPU memory in GiB")
     p_run.set_defaults(func=_cmd_run)
+
+    p_terminal = sub.add_parser("terminal", help="Open the interactive local terminal workspace")
+    p_terminal.add_argument("--port", type=int, help="Local API port (defaults to BenchLM's configured port)")
+    p_terminal.add_argument("--attach", action="store_true", help="Chat with or monitor an already-running BenchLM server")
+    p_terminal.add_argument("--no-color", action="store_true", help="Use plain text colors in the terminal workspace")
+    p_terminal.set_defaults(func=_cmd_terminal)
 
     p_connect = sub.add_parser("connect", help="Print setup snippets for coding tools (and optionally test)")
     p_connect.add_argument("--port", type=int, default=4141)

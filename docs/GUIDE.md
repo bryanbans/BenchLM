@@ -36,6 +36,16 @@ Open **Guides** in either workspace, or choose a task from the start of a new ch
 
 Use the **Advanced** workspace for the full navigation, tuning, and diagnostics.
 
+## Terminal workspace
+
+On Windows, open PowerShell or Windows Terminal in the extracted release folder and run `.\benchlm-cli.exe terminal`. For the Python package or a platform preview with the CLI installed, run `benchlm terminal`. The workspace stays in the shell.
+
+- **Chat.** Type a prompt and press **Enter**. Replies stream in the terminal. Use `/cancel` to stop at the next streamed event and `/clear` to clear this session's in-memory chat.
+- **Models.** Press **Enter** with an empty prompt to take the next suggested setup step, or use `/setup`, `/recommend`, `/pull MODEL`, and `/start MODEL`. Pause or resume a download with `/pause MODEL` and `/resume MODEL`. Use `/offline on` or `/offline off` to change Offline Lock. If launch fails, inspect **Logs**, try `/cpu` for the active model, or run `/repair` to reinstall the engine.
+- **Activity, Logs, and Connect.** Inspect local API requests, available GPU and RAM readings, engine output, and setup snippets for Codex CLI and Claude Code.
+
+Press **Tab** to cycle through views, **Up/Down** to scroll, and **Ctrl+C** or `/quit` to exit. Use `--no-color` for plain text colors and `--port PORT` for a different loopback port. The terminal stops a server it started. With `benchlm terminal --attach`, it leaves the existing server running and engine setup stays with the original session.
+
 ## Models
 
 Open **Models** to see download sizes, available local weights, and estimated memory fit. Start with a model suited to your task.

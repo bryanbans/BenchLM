@@ -32,6 +32,7 @@
   <a href="#guided-workflows">Guided workflows</a> &nbsp;·&nbsp;
   <a href="#claude-code">Claude Code</a> &nbsp;·&nbsp;
   <a href="#codex-cli">Codex CLI</a> &nbsp;·&nbsp;
+  <a href="#terminal-workspace">Terminal</a> &nbsp;·&nbsp;
   <a href="#see-it-in-action">Demos</a> &nbsp;·&nbsp;
   <a href="#what-you-can-do">Features</a> &nbsp;·&nbsp;
   <a href="#smart-secure-safe">Smart, Secure, Safe</a> &nbsp;·&nbsp;
@@ -270,6 +271,20 @@ Fits come from BenchLM's own planner. Check any machine with `benchlm-cli finder
 | **Llama 3.3 70B** | Chat · Code | 39.60 GB | Maximum capability using GPU, RAM, and SSD |
 
 See the [compatibility guide](docs/GUIDE.md#hardware) and the [macOS Apple Silicon and Ubuntu package previews](docs/PLATFORM-VALIDATION.md).
+
+---
+
+## Terminal workspace
+
+Run BenchLM entirely in your terminal. Use **Chat**, **Models**, **Activity**, **Logs**, and **Connect** to start a local model, stream replies, and watch what the engine is doing.
+
+```powershell
+.\benchlm-cli.exe terminal
+```
+
+If you installed the Python package, use `benchlm terminal`. Press **Tab** to switch views. In **Models**, press **Enter** to take the suggested setup step. Add `--attach` to chat with or monitor a server that’s already running. [Terminal guide](docs/GUIDE.md#terminal-workspace)
+
+<img src="docs/images/terminal-activity.png" alt="BenchLM Terminal Activity view showing a completed local request, GPU memory, system RAM, and response timings" width="960">
 
 ---
 
