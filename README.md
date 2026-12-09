@@ -293,6 +293,14 @@ python -m venv .venv
 
 ---
 
+## Support BenchLM
+
+Help keep BenchLM free and open source. A coffee supports development and testing on more hardware.
+
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/bryanbans)
+
+**Sponsorships, hardware partnerships, and collaborations** · [Bryan Bans on GitHub](https://github.com/bryanbans) · [Bryan Bans on LinkedIn](https://www.linkedin.com/in/bryanbans/)
+
 <p align="center">
   <strong>Private, capable AI on hardware you already own.</strong><br>
   ⭐ Star the repo if BenchLM is useful to you &nbsp;·&nbsp;
