@@ -154,7 +154,7 @@ With Offline Lock on and a local vision model running, attach a scan and ask a q
 Ask BenchLM to build **Orbit Lab**, an interactive spacecraft simulator. In **Live Preview**, raise the launch speed to turn a closed orbit into an escape trajectory, then lower it to bring the orbit back.
 
 <p align="center">
-  <img src="docs/images/live-preview-demo.gif" alt="BenchLM generates Orbit Lab in chat. Moving the launch-speed slider in Live Preview changes the spacecraft’s flight path from a closed orbit to an escape trajectory and back." width="1060">
+  <img src="docs/images/orbit-lab-demo.gif" alt="BenchLM generates Orbit Lab in chat. Moving the launch-speed slider in Live Preview changes the spacecraft’s flight path from a closed orbit to an escape trajectory and back." width="1060">
 </p>
 
 *Qwen2.5 Coder 7B built the interface around a supplied orbit calculation. Captured locally with Offline Lock on.*
