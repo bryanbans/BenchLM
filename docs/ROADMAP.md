@@ -225,52 +225,46 @@ Record a candidate's suggested phase, validation criteria, and decision. Use **P
 | **Low-end hardware evidence and community submissions** | Phases 1 and 5 | Lookup data comes from one RTX 5070 Ti with software budgets. Collect physical runs on 8 GB RTX 3060/4060, RX 6600, Apple Silicon, and CPU-only DDR4. Add a redacted `bench-hardware` export and a GitHub issue template so the lookup can ingest community results. | Proposed |
 | **Long-context guidance (32K to 128K)** | Phases 1 and 3 | The longest verified prompt is 12K. Extend recall probes to 32K, 64K, and 128K and show the longest verified context per configuration in the lookup and planner. | Proposed |
 | **Current MoE model catalog** | Phase 3 | The catalog has one MoE model. The engine recognizes `qwen3next`, `gpt-oss`, and `glm4moe` through GGUF import only. Add pinned-digest entries such as Qwen 3 Coder 30B-A3B, Qwen3-Next 80B-A3B, gpt-oss 20B and 120B, and GLM-4.5-Air after each runs on b13041. Check GGUF availability and engine support for Qwen 3.8 Flash Next and 35B-A3B. | Proposed |
-| **Parallel requests for agent workflows** | Phase 3 | The server runs one slot (`-np 1`), so parallel agent requests queue. Allow two slots when VRAM permits. | Proposed |
-| **Model flexibility & side-by-side execution** | Post-v1.0 (v1.x) | Extend local-only inference to opt-in cloud/remote providers and generalize *Second Opinion* into a parallel multi-model / multi-agent harness while keeping Offline Lock as a hard boundary. See detailed spec below. | Proposed (December 9, 2026) |
-| **Built-in Project Manager (PM) bots** | Post-v1.0 (v1.x) | Assign one project-scoped PM bot per repo/Space to track threads, check CI/PR status, dispatch isolated workers, and gate merges without manual tab-switching across dozens of chats. See detailed spec below. | Proposed (December 9, 2026) |
-| **Automatic git worktree management** | Post-v1.0 (v1.x) | Automatically provision and bind isolated `git worktree` checkouts per coding chat or worker thread via stdlib `subprocess` + system `git`, with pre-merge conflict detection and safe cleanup. See detailed spec below. | Proposed (December 9, 2026) |
-| **Dedicated mobile app & multi-device sync** | Post-v1.0 (v1.x) | QR-code pairing across multiple PCs, remote thread/PM-bot messaging, and unified local + cloud subscription usage tracking. Stage 1 via authenticated mobile PWA + LAN/Tailscale; Stage 2 via native iOS/Android app. See detailed spec below. | Proposed (December 9, 2026) |
-| **Seamless background browser capability** | Post-v1.0 (v1.x) | Headless/background Chromium control via CDP using the system browser (no bundled 300+ MB runtime) with isolated profiles, localhost verification under Offline Lock, and human-in-the-loop gates for sensitive web actions. See detailed spec below. | Proposed (December 9, 2026) |
-| **Voice mode (control & communication)** | Post-v1.0 (v1.x) | Local-first STT (`whisper.cpp` sidecar) and TTS (Piper/Kokoro/OS fallback) plus opt-in cloud voice APIs for push-to-talk, conversational barge-in, live transcripts, and voice control of BenchLM and PM bots. See detailed spec below. | Proposed (December 9, 2026) |
-| **Swarm (coordinator-driven parallel agents)** | Post-v1.0 (v1.x) | Coordinator AI decomposes tasks into parallel worker slices across isolated git worktrees with a shared local message board, heterogeneous local/cloud models, concurrency/cost caps, and automated verification. See detailed spec below. | Proposed (December 9, 2026) |
+| **Parallel requests for agent workflows** | Phase 3 (v1.0 pre-work for v1.x) | The server runs one slot (`-np 1`), so parallel agent requests queue. Allow two slots when VRAM permits; directly prepares the engine for v1.1 side-by-side execution and v1.2 Swarm. | Planned (December 9, 2026) |
+| **Model flexibility & side-by-side execution** | Post-v1.0 · Wave A (v1.1) | Extend local-only inference to opt-in cloud/remote providers and generalize *Second Opinion* into a parallel multi-model / multi-agent harness while keeping Offline Lock as a hard boundary. Unlocks heterogeneous models and unified usage telemetry for later waves. | Proposed (December 9, 2026) |
+| **Automatic git worktree management** | Post-v1.0 · Wave A (v1.1) | Automatically provision and bind isolated `git worktree` checkouts per coding chat or worker thread via stdlib `subprocess` + system `git`, with pre-merge conflict detection and safe cleanup. Foundation for conflict-free PM Bot and Swarm workers. | Proposed (December 9, 2026) |
+| **Seamless background browser capability** | Post-v1.0 · Wave A (v1.1) | Headless/background Chromium control via CDP using the system browser (no bundled 300+ MB runtime) with isolated profiles, localhost verification under Offline Lock, and human-in-the-loop gates. Tool primitive for chats, PM Bots, and Swarm verifiers. | Proposed (December 9, 2026) |
+| **Built-in Project Manager (PM) bots** | Post-v1.0 · Wave B (v1.2) | Assign one project-scoped PM bot per repo/Space to track threads, check CI/PR status, dispatch isolated workers, and gate merges. Builds on Wave A (multi-model + worktrees + background browser) and creates the single control plane for Mobile and Voice. | Proposed (December 9, 2026) |
+| **Swarm (coordinator-driven parallel agents)** | Post-v1.0 · Wave B (v1.2) | Coordinator AI decomposes tasks into parallel worker slices across isolated git worktrees with a shared local message board, heterogeneous local/cloud models, concurrency/cost caps, and automated verification. Builds on Wave A + PM Bot patterns. | Proposed (December 9, 2026) |
+| **Dedicated mobile app & multi-device sync** | Post-v1.0 · Wave C (v1.3) | QR-code pairing across multiple PCs, remote thread/PM-bot messaging, and unified local + cloud subscription usage tracking. Stage 1 via authenticated mobile PWA + LAN/Tailscale; Stage 2 via native iOS/Android app. Builds on PM Bots + usage telemetry. | Proposed (December 9, 2026) |
+| **Voice mode (control & communication)** | Post-v1.0 · Wave C (v1.3) | Local-first STT (`whisper.cpp` sidecar) and TTS (Piper/Kokoro/OS fallback) plus opt-in cloud voice APIs for push-to-talk, conversational barge-in, live transcripts, and voice control of BenchLM, PM bots, and mobile sessions. | Proposed (December 9, 2026) |
 
 ---
 
 ## Current Development Priorities (v0.8.9 → v1.0)
 
-In priority order, as of December 8, 2026:
+In build-forward priority order, as of December 9, 2026 *(priorities 1–2 from December 8—faster placement check and hybrid prefill speedup—shipped in [v0.8.4](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.4) and [v0.8.5](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.5), followed by Codex CLI, scanned-PDF OCR, desktop guides, and the terminal workspace through [v0.8.9](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.9))*:
 
-1. **Never slower than native llama.cpp.** Released in [v0.8.4](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.4) (December 8, 2026). On the first start of a model that spills to RAM, BenchLM times its own placement and llama.cpp's `--fit on`, keeps llama.cpp's fit only when it decodes at least 2% faster, and saves the winner per model file, settings, GPU, and engine build. Desktop, server, chat, and API launches use it. Benchmarks and evaluations keep BenchLM placement. Controls: **Start with the faster placement** in Model settings and `benchlm placement`. Verified on the RTX 5070 Ti with Qwen 3 30B-A3B, 16K context, FP16 cache: BenchLM 71.8 tok/s and llama.cpp fit 85.9 tok/s, so the fit was kept and the second start used the saved result. The 7B skipped the check because it fits in VRAM. Follow-up: BenchLM's own MoE plan trails native fit by about 16% on this GPU, so the planner should adopt the fit result or its approach.
-2. **Faster prompt processing on hybrid placements.** Released in [v0.8.5](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.5) (December 8, 2026). Physical-core detection on Windows, macOS, and Linux sizes `-t`. RAM-spilling hybrid placements emit `-b 2048 -ub 2048` (capped at context) and reserve 0.50 GiB compute-buffer VRAM; full-GPU and CPU-only placements keep defaults. Measured on RTX 5070 Ti + Ryzen 7 7800X3D with ~8K prompts: 30B MoE prefill 1,577.3 -> 3,241.4 tok/s (+105%, decode 67.9 -> 68.3 tok/s) and 7B dense spill (`-ngl 18`) prefill 2,845.3 -> 4,845.6 tok/s (+70%, decode 19.4 -> 19.3 tok/s). `--n-cpu-moe` and `-tb 16` did not measure faster and were not adopted. `bench-hardware` records `prefill_tok_per_sec` per row and the CLI/desktop hardware lookup displays it.
-3. **Two-machine inference prototype.** Measure whether splitting a model across two PCs with llama.cpp RPC unlocks models neither can run alone at usable speed.
+1. **Stabilize CI and source-mode sandbox tests.** Fix the **Cross-platform packages** Ubuntu job timeout (slow apt installs) and make source-mode sandbox tests pass when Python lives under the user profile (for example, by copying the minimal runtime into `%TEMP%` the way the frozen build does). Doing this first keeps every subsequent PR and release fast and trustworthy.
+2. **Hardware detection and planner accuracy.**
+   - Detect AMD and Intel GPUs on Linux (they currently fall back to CPU).
+   - Correct planner speed estimates for large dense models spilling to RAM (currently reported as 12–32 tok/s regardless of size).
+   - Follow up on MoE placement so BenchLM's native plan closes the ~16% gap against `llama-server --fit on` without relying solely on first-start timing.
+3. **Finish cross-platform packages and physical validation.** Complete macOS Developer ID signing/notarization, the POSIX packaged sandbox worker, and physical install-to-inference + recovery checks across Apple Silicon Metal, native Ubuntu (CPU/CUDA/Vulkan), and 8–12 GiB NVIDIA GPUs. See [docs/PLATFORM-VALIDATION.md](https://github.com/bryanbans/BenchLM/blob/main/docs/PLATFORM-VALIDATION.md).
+4. **Parallel local inference slots (`-np 2` when VRAM permits).** The server currently runs one slot (`-np 1`), queuing concurrent agent requests. Enabling two slots when VRAM headroom permits immediately unblocks parallel coding-client traffic and prepares the engine for v1.1 side-by-side execution and v1.2 Swarm.
+5. **Two-machine inference prototype (`llama-server --rpc`).** Measure whether splitting a model across two PCs unlocks models neither can run alone at usable speed (and inform v1.3 multi-PC fleet routing):
    - Record both machines (GPU, VRAM, RAM, OS) and the link speed and round-trip time.
    - A stdlib-only probe launches `llama-server --rpc` with a tensor split and reuses the existing timed-turn measurement for prefill, decode, first-token latency, VRAM, and load time.
    - Matrix: Qwen 2.5 Coder 32B Q4_K_M and Llama 3.3 70B Q4_K_M, with Qwen 3 30B-A3B as a control, each against the best single-machine placement.
    - Proposed pass rule: at least 8 tok/s decode and at least 1.5x the best single-machine result, with the 4K and 12K prompt recall checks passing.
    - Keep it CLI-only and opt-in, bind the RPC server to a specific LAN address, and publish raw JSON before any product decision.
-4. **Detect AMD and Intel GPUs on Linux.** They currently fall back to CPU.
-5. **Make source-mode sandbox tests pass when Python lives under the user profile,** for example by copying the runtime into `%TEMP%` the way the frozen build does.
-6. **Correct planner speed estimates for large dense models spilling to RAM.** Any dense partial offload currently reports 12 to 32 tok/s, so a 70B on a 16 GB GPU shows that range.
-7. **Finish the macOS and Ubuntu packages:** notarization, physical-hardware validation, and the POSIX packaged sandbox. See [docs/PLATFORM-VALIDATION.md](https://github.com/bryanbans/BenchLM/blob/main/docs/PLATFORM-VALIDATION.md).
-8. **Stabilize CI.** The **Cross-platform packages** Ubuntu job sometimes hits its 30-minute limit on slow apt installs.
+6. **v1.0 Release Gates & Distribution Hardening.** Ship signed Windows installer and staged in-app updater (with health check and rollback), run overnight soak tests (multi-turn chat, SSE cancellation under VRAM pressure, concurrent external coding client load), complete a full keyboard and screen-reader accessibility pass, expand Anthropic round-trip coverage, and upload `docs/images/social-preview.png` to GitHub Settings → Social preview.
 
-### Follow-ups (after the priorities above)
+### Follow-ups (opportunistic alongside v1.0 or early v1.x)
 
 Details and evidence are in **Roadmap Candidates**.
 
-- **Quality-neutral acceleration:** speculative decoding with a small draft model, shipped only with unchanged coding and tool results.
-- **Physical low-end evidence and community submissions:** 8 GB RTX 3060/4060, RX 6600, Apple Silicon, and CPU-only DDR4 runs, plus a redacted `bench-hardware` export and issue template.
-- **Long-context verification** at 32K, 64K, and 128K, surfaced in the lookup and planner.
 - **Current MoE catalog** with pinned digests, verified on b13041.
-- **Two inference slots** when VRAM permits, so parallel agent requests do not queue.
-
-### Later items carried forward
-
-- **Physical Hardware Matrix & Benchmark Expansion.** Run install-to-first-inference, offline inference, and startup recovery on the target devices. Cover Apple Silicon Metal and native Ubuntu CPU, NVIDIA CUDA, AMD Radeon Vulkan, and Intel Arc Vulkan. Repeat the pinned comparisons on actual 8 and 12 GiB NVIDIA cards.
-- **Scanned-PDF OCR coverage:** v0.8.7 ships local vision OCR. Extend verification to low-resolution scans, rotated pages, handwriting, and additional vision models.
-- **Signed installers and staged auto-update.** Add a signed Windows installer and a staged in-app updater with smoke-test verification and automatic rollback on failure.
-- **Encrypted Portable Space Backups & Watched Folders:** Add optional password-encrypted single-file Space export/import and automatic incremental refresh for linked local MCP folders.
-- **v1.0 Release Gates:** Run overnight soak tests (multi-turn chat, SSE cancellation under VRAM pressure, concurrent external coding client load), complete a full keyboard and screen-reader accessibility pass, expand Anthropic round-trip coverage, and upload `docs/images/social-preview.png` to GitHub Settings → Social preview.
+- **Long-context verification** at 32K, 64K, and 128K, surfaced in the lookup and planner.
+- **Physical low-end evidence and community submissions:** 8 GB RTX 3060/4060, RX 6600, Apple Silicon, and CPU-only DDR4 runs, plus a redacted `bench-hardware` export and issue template.
+- **Quality-neutral acceleration:** speculative decoding with a small draft model, shipped only with unchanged coding and tool results.
+- **Scanned-PDF OCR coverage:** extend v0.8.7 verification to low-resolution scans, rotated pages, handwriting, and additional vision models.
+- **Encrypted Portable Space Backups & Watched Folders:** optional password-encrypted single-file Space export/import and automatic incremental refresh for linked local MCP folders.
 - **Housekeeping:** add `text eol=lf` rules for source files in `.gitattributes`, and retire the antigravity backup clone once no tool references it.
 
 ---
@@ -279,7 +273,19 @@ Details and evidence are in **Roadmap Candidates**.
 
 These seven planned capabilities expand BenchLM from a single-machine local AI studio into a full local-first multi-model, voice-enabled, and multi-agent engineering harness while preserving its core security invariants (loopback default, Offline Lock, minimal audited dependencies, and zero mandatory vendor cloud).
 
-### 1. Model Flexibility and Side-by-Side Execution
+They are ordered into three build-forward waves so each capability delivers standalone value while laying the exact foundation needed by the next wave:
+
+| Wave | Target | Features | Why this order |
+| :--- | :--- | :--- | :--- |
+| **Wave A. Core Harness Primitives** | v1.1 | 1. Model Flexibility & Side-by-Side Execution<br>2. Automatic Git Worktree Management<br>3. Seamless Background Browser | Builds the three foundational building blocks—unified local/cloud models, isolated git checkouts, and headless UI verification—that every higher-level agent workflow depends on. |
+| **Wave B. Autonomous Orchestration** | v1.2 | 4. Built-In Project Manager (PM) Bots<br>5. Swarm (Coordinator-Driven Parallel Agents) | Composes Wave A's primitives into project-level control planes and parallel multi-agent execution without branch collisions or single-model limits. |
+| **Wave C. Anywhere Access & Voice** | v1.3 | 6. Dedicated Mobile App & Multi-Device Sync<br>7. Voice Mode (Control & Communication) | Exposes the completed harness (multi-model, PM bots, Swarms, unified usage telemetry) across phones, multi-PC fleets, and hands-free voice control. |
+
+---
+
+### Wave A — Core Harness Primitives (v1.1)
+
+#### 1. Model Flexibility and Side-by-Side Execution
 
 **Goal:** Let users run *any* model—local GGUF (`llama-server`), other local OpenAI/Anthropic-compatible runtimes (e.g., Ollama, vLLM, LM Studio), or opt-in cloud providers (OpenAI, Anthropic, Google Gemini, OpenRouter, custom endpoints)—and execute multiple models or coding agents side by side within the same BenchLM harness.
 
@@ -298,29 +304,9 @@ These seven planned capabilities expand BenchLM from a single-machine local AI s
   - **Zero-Bloat Transport:** Implement provider HTTP/SSE clients using Python stdlib (`http.client`/`urllib`) to preserve the audited Windows package dependency list.
 - **Validation Criteria:** A side-by-side run combining at least one local model and one cloud model streams accurately with per-pane telemetry; toggling Offline Lock blocks outbound cloud requests while local execution succeeds; local-only startup and packaged dependency audits remain unchanged.
 
-### 2. Built-In Project Manager (PM) Bots
+#### 2. Automatic Git Worktree Management
 
-**Goal:** Provide an optional, project-scoped **Project Manager Bot** (similar in spirit to Hermes Agents or GrokBots) per repository or Private Space so users have one conversational control plane to track active threads, check status, merge pull requests, and spin up new work without jumping between dozens of individual chats.
-
-- **Project-Scoped Control Plane:**
-  - Bind one persistent PM bot to a project root (git repository and/or Private Space), maintaining a live registry of active threads, assigned branches/worktrees, open PRs, and Working Briefs.
-- **Thread Monitoring & Status Aggregation:**
-  - Continuously track worker states (`running`, `idle`, `blocked on approval`, `tests failing`, `ready to merge`) and surface a single-pane summary in Desktop, `benchlm terminal`, or chat commands (e.g., *"status"*, *"what is blocked?"*, *"summarize today's changes"*).
-- **Task Dispatch & Worker Lifecycle:**
-  - Spin up new coding threads or sub-agents directly from the PM bot with scoped briefs, model selection (local or cloud), and automatic worktree assignment (Feature 3).
-  - Detect stalled workers, surface failing test output, and coordinate handoffs between sequential tasks.
-- **PR, CI & Merge Orchestration:**
-  - Inspect branch diffs, trigger local verification/test commands, query GitHub PR and CI check status (via `gh` CLI or GitHub API), and prepare or merge ready PRs.
-- **Model-Agnostic Execution:**
-  - Run the PM bot on a local model for private/offline repositories or an opt-in cloud model when coordinating large multi-thread workflows.
-- **Safety, Approval Gates & Auditability:**
-  - **Human-in-the-Loop Defaults:** Read-only inspection, summaries, and draft reviews run automatically; state-changing or external actions (`git push`, PR merge, branch deletion, spawning paid cloud workers) require explicit user approval unless the user enables a scoped per-project rule (e.g., auto-merge only after CI and local tests pass).
-  - **Activity Ledger:** Log every PM bot action, spawned worker, and git/PR operation in `benchlm/telemetry.py`.
-- **Validation Criteria:** A PM bot accurately tracks at least three concurrent worker threads on a test repository, dispatches a new worker into an isolated worktree, surfaces a failing test, and executes an approval-gated merge with state surviving an app restart.
-
-### 3. Automatic Worktree Management
-
-**Goal:** Automatically isolate every new coding chat, feature thread, or PM-bot worker in its own `git worktree` and branch so parallel work never collides in the main working directory and merges cleanly without conflicts.
+**Goal:** Automatically isolate every new coding chat, feature thread, or agent worker in its own `git worktree` and branch so parallel work never collides in the main working directory and merges cleanly without conflicts.
 
 - **Zero-Friction Provisioning:**
   - When starting a coding thread or spawning a worker against a git repository, BenchLM automatically runs `git worktree add` to create an isolated checkout under a managed path (e.g., `~/.benchlm/worktrees/<repo>/<thread-slug>` or a configurable repo-sibling folder) on a dedicated branch (`benchlm/<slug>`), leaving the user's primary checkout clean.
@@ -337,27 +323,7 @@ These seven planned capabilities expand BenchLM from a single-machine local AI s
   - Drive the user's installed `git` CLI directly via Python stdlib `subprocess`—no third-party git libraries required.
 - **Validation Criteria:** Two concurrent coding threads editing the same repository never interfere with each other's working trees; overlapping edits to the same file trigger a pre-merge conflict warning; pruning a clean merged worktree leaves no orphaned git metadata; dirty worktrees are protected from accidental deletion.
 
-### 4. Dedicated Mobile App and Multi-Device Sync
-
-**Goal:** Let users monitor threads, message Project Manager bots, track subscription and API usage across plans, and connect multiple computers (e.g., desktop GPU workstation, laptop, home server) via QR code or a dedicated mobile companion view.
-
-- **QR-Code Pairing & Multi-Computer Fleet:**
-  - Generate a short-lived pairing QR code in BenchLM Desktop and `benchlm terminal` to connect a phone or secondary computer.
-  - Switch between paired machines from one view, inspect each host's hardware state (GPU, VRAM, loaded model, active threads), and dispatch new tasks to a chosen machine (e.g., send a heavy local-model task to the desktop RTX workstation from a laptop or phone).
-- **Mobile Thread Monitoring & PM Bot Control:**
-  - View live streamed progress of active threads, receive notifications when tasks finish or block on approval, chat directly with Project Manager bots, and approve/reject gated actions (merges, tool calls, worker launches) remotely.
-- **Unified Usage & Subscription Tracking:**
-  - Combine BenchLM's local telemetry (tokens, throughput, active hours) with usage and plan-quota tracking across connected cloud providers and coding subscriptions (e.g., OpenAI/Codex, Anthropic/Claude, Gemini) in a single dashboard with configurable spend/quota alerts.
-- **Phased Rollout (Buy vs. Build):**
-  - **Stage 1 — Authenticated Mobile Web App (PWA) + LAN / Tailscale:** Serve a responsive, mobile-first web view directly from `benchlm/server.py` secured by BenchLM's per-device auth, paired via QR code over local LAN or an existing private overlay network (such as Tailscale's free personal tier). Avoids building and operating custom NAT-traversal or cloud relay servers early while delivering core mobile monitoring, PM bot chat, and multi-PC switching quickly.
-  - **Stage 2 — Dedicated Native Mobile App + Optional E2E Relay:** Ship a dedicated iOS/Android companion app for native push notifications, biometric unlock, background status refresh, and multi-host fleet management, with an optional end-to-end encrypted relay only for users who prefer not to use LAN/VPN/Tailscale.
-- **Security & Privacy Invariants:**
-  - Strictly opt-in; BenchLM's default server bind remains loopback (`127.0.0.1:4141`).
-  - QR pairing tokens are single-use and short-lived; paired devices receive revocable scoped credentials; all remote connections require TLS or encrypted tunnel transport (e.g., WireGuard/Tailscale).
-  - Enabling **Offline Lock** immediately disables remote listeners and outbound usage polling.
-- **Validation Criteria:** Scanning a pairing QR code on LAN or Tailscale authenticates and renders live thread status within 5 seconds; revoking a paired device immediately returns HTTP 401; Offline Lock severs remote access; usage dashboard accurately reconciles local telemetry alongside at least one configured cloud plan.
-
-### 5. Seamless Background Browser Capability
+#### 3. Seamless Background Browser Capability
 
 **Goal:** Give BenchLM chats, coding agents, and PM bots an isolated, background browser engine that can inspect local dev servers (`localhost`), read JS-rendered docs or dashboards, capture screenshots, and complete web workflows without stealing focus from the user's main browser or violating Offline Lock.
 
@@ -378,7 +344,75 @@ These seven planned capabilities expand BenchLM from a single-machine local AI s
   - Downloads are confined to a per-session staging folder; destructive or external form submissions require explicit confirmation unless pre-approved for that Space.
 - **Validation Criteria:** An agent opens a local web app in the background, reads console errors, and captures a screenshot while Offline Lock is enabled; external URLs fail closed under Offline Lock; auth/payment pages pause cleanly for user takeover; core Windows executable size and audited package list remain unchanged.
 
-### 6. Voice Mode (Control and Communication via Voice)
+---
+
+### Wave B — Autonomous Orchestration (v1.2)
+
+#### 4. Built-In Project Manager (PM) Bots
+
+**Goal:** Provide an optional, project-scoped **Project Manager Bot** (similar in spirit to Hermes Agents or GrokBots) per repository or Private Space so users have one conversational control plane to track active threads, check status, merge pull requests, and spin up new work without jumping between dozens of individual chats.
+
+- **Project-Scoped Control Plane:**
+  - Bind one persistent PM bot to a project root (git repository and/or Private Space), maintaining a live registry of active threads, assigned branches/worktrees, open PRs, and Working Briefs.
+- **Thread Monitoring & Status Aggregation:**
+  - Continuously track worker states (`running`, `idle`, `blocked on approval`, `tests failing`, `ready to merge`) and surface a single-pane summary in Desktop, `benchlm terminal`, or chat commands (e.g., *"status"*, *"what is blocked?"*, *"summarize today's changes"*).
+- **Task Dispatch & Worker Lifecycle:**
+  - Spin up new coding threads or sub-agents directly from the PM bot with scoped briefs, model selection (local or cloud via Feature 1), automatic worktree assignment (Feature 2), and optional background-browser verification (Feature 3).
+  - Detect stalled workers, surface failing test output, and coordinate handoffs between sequential tasks.
+- **PR, CI & Merge Orchestration:**
+  - Inspect branch diffs, trigger local verification/test commands, query GitHub PR and CI check status (via `gh` CLI or GitHub API), and prepare or merge ready PRs.
+- **Model-Agnostic Execution:**
+  - Run the PM bot on a local model for private/offline repositories or an opt-in cloud model when coordinating large multi-thread workflows.
+- **Safety, Approval Gates & Auditability:**
+  - **Human-in-the-Loop Defaults:** Read-only inspection, summaries, and draft reviews run automatically; state-changing or external actions (`git push`, PR merge, branch deletion, spawning paid cloud workers) require explicit user approval unless the user enables a scoped per-project rule (e.g., auto-merge only after CI and local tests pass).
+  - **Activity Ledger:** Log every PM bot action, spawned worker, and git/PR operation in `benchlm/telemetry.py`.
+- **Validation Criteria:** A PM bot accurately tracks at least three concurrent worker threads on a test repository, dispatches a new worker into an isolated worktree, surfaces a failing test, and executes an approval-gated merge with state surviving an app restart.
+
+#### 5. Swarm (Coordinator-Driven Parallel Multi-Agent Execution)
+
+**Goal:** Provide a native **Swarm** mode where a **Coordinator AI** breaks a complex task into scoped, independent pieces and assigns them to multiple **Worker AI agents** running in parallel—combining BenchLM's model flexibility, automatic git worktrees, background browser, and sandboxed verification into a unified multi-agent workflow.
+
+- **Coordinator Decomposition & Shared Task Board:**
+  - The Coordinator analyzes the user's objective, splits it into parallelizable work slices plus integration/verification steps, and posts explicit worker briefs to a shared local message board visible in Desktop UI, `benchlm terminal`, and mobile.
+- **Heterogeneous Parallel Workers:**
+  - Launch multiple workers concurrently, each with an assigned role (e.g., researcher, implementer, verifier, reviewer), model (local GGUF via multi-slot `-np` / multi-PC RPC or opt-in cloud models via Feature 1), and scoped tool permissions (read-only vs. write/sandbox/browser).
+- **Automatic Worktree Isolation for Authors:**
+  - Every worker that edits files automatically receives its own isolated `git worktree` and branch (Feature 2), eliminating merge-in-place conflicts while read-only researchers and verifiers share the base workspace.
+- **Coordination, Stall Detection & Verified Integration:**
+  - Workers report progress, blockers, and artifacts to the shared board; lightweight stall detection flags stuck or looping workers for Coordinator intervention or user input.
+  - When parallel slices complete, the Coordinator (or a dedicated Verifier worker) integrates the branches, runs automated tests, sandbox checks, and optional background-browser checks (Feature 3), and presents a consolidated diff and summary for user review.
+- **Resource, Concurrency & Cost Guardrails:**
+  - Enforce configurable caps on maximum concurrent workers, local VRAM/slot usage, per-swarm token/cost budgets, and per-worker timeouts so parallel execution never exhausts GPU memory or API spend unexpectedly.
+- **Security, Privacy & Implementation Constraints:**
+  - **Local-First & Stdlib Orchestration:** Implement the coordinator loop, message board, and worker state machine using Python stdlib + local storage (`~/.benchlm/swarms/`), avoiding heavy external orchestration frameworks.
+  - **Airlock & Sandbox Preservation:** Untrusted code runs strictly inside `benchlm/sandbox.py`; external git pushes, PR merges, and paid cloud bursts honor user approval gates; 100% local swarms continue working under **Offline Lock** while cloud workers are blocked.
+- **Validation Criteria:** A Coordinator decomposes a multi-file coding task into at least three parallel worker slices in isolated git worktrees, integrates their outputs cleanly, runs automated verification, enforces configured concurrency and token/cost limits, and cleanly stops all workers and removes temporary worktrees on completion or cancellation.
+
+---
+
+### Wave C — Anywhere Access & Natural Interface (v1.3)
+
+#### 6. Dedicated Mobile App and Multi-Device Sync
+
+**Goal:** Let users monitor threads and Swarms, message Project Manager bots, track subscription and API usage across plans, and connect multiple computers (e.g., desktop GPU workstation, laptop, home server) via QR code or a dedicated mobile companion view.
+
+- **QR-Code Pairing & Multi-Computer Fleet:**
+  - Generate a short-lived pairing QR code in BenchLM Desktop and `benchlm terminal` to connect a phone or secondary computer.
+  - Switch between paired machines from one view, inspect each host's hardware state (GPU, VRAM, loaded model, active threads), and dispatch new tasks to a chosen machine (e.g., send a heavy local-model task to the desktop RTX workstation from a laptop or phone).
+- **Mobile Thread Monitoring & PM Bot Control:**
+  - View live streamed progress of active threads and Swarms, receive notifications when tasks finish or block on approval, chat directly with Project Manager bots (Feature 4), and approve/reject gated actions (merges, tool calls, worker launches) remotely.
+- **Unified Usage & Subscription Tracking:**
+  - Combine BenchLM's local telemetry (tokens, throughput, active hours) with usage and plan-quota tracking across connected cloud providers and coding subscriptions (Feature 1—e.g., OpenAI/Codex, Anthropic/Claude, Gemini) in a single dashboard with configurable spend/quota alerts.
+- **Phased Rollout (Buy vs. Build):**
+  - **Stage 1 — Authenticated Mobile Web App (PWA) + LAN / Tailscale:** Serve a responsive, mobile-first web view directly from `benchlm/server.py` secured by BenchLM's per-device auth, paired via QR code over local LAN or an existing private overlay network (such as Tailscale's free personal tier). Avoids building and operating custom NAT-traversal or cloud relay servers early while delivering core mobile monitoring, PM bot chat, and multi-PC switching quickly.
+  - **Stage 2 — Dedicated Native Mobile App + Optional E2E Relay:** Ship a dedicated iOS/Android companion app for native push notifications, biometric unlock, background status refresh, and multi-host fleet management, with an optional end-to-end encrypted relay only for users who prefer not to use LAN/VPN/Tailscale.
+- **Security & Privacy Invariants:**
+  - Strictly opt-in; BenchLM's default server bind remains loopback (`127.0.0.1:4141`).
+  - QR pairing tokens are single-use and short-lived; paired devices receive revocable scoped credentials; all remote connections require TLS or encrypted tunnel transport (e.g., WireGuard/Tailscale).
+  - Enabling **Offline Lock** immediately disables remote listeners and outbound usage polling.
+- **Validation Criteria:** Scanning a pairing QR code on LAN or Tailscale authenticates and renders live thread status within 5 seconds; revoking a paired device immediately returns HTTP 401; Offline Lock severs remote access; usage dashboard accurately reconciles local telemetry alongside at least one configured cloud plan.
+
+#### 7. Voice Mode (Control and Communication via Voice)
 
 **Goal:** Enable hands-free, low-latency voice conversation and command control across BenchLM Desktop, `benchlm terminal`, and the mobile companion view—so users can talk to local or cloud models, dictate prompts, direct Project Manager bots, and listen to spoken summaries without touching the keyboard.
 
@@ -387,8 +421,8 @@ These seven planned capabilities expand BenchLM from a single-machine local AI s
   - Allow opt-in cloud realtime/voice endpoints (e.g., OpenAI Realtime, Gemini Live) when Offline Lock is off and explicitly enabled.
 - **Push-to-Talk, Hands-Free VAD & Barge-In:**
   - Default to push-to-talk (configurable global/window hotkey) with optional voice-activity detection (VAD) for natural back-and-forth sessions and instant barge-in (stopping spoken playback as soon as the user starts speaking).
-- **Voice Control for BenchLM & PM Bots:**
-  - Route spoken instructions to both chat and BenchLM actions/PM bots (e.g., *"check status on BenchLM"*, *"switch to Qwen 30B"*, *"summarize the last benchmark"*, *"approve PR 42"*).
+- **Voice Control for BenchLM, PM Bots & Swarms:**
+  - Route spoken instructions to both chat and BenchLM actions/PM bots (e.g., *"check status on BenchLM"*, *"switch to Qwen 30B"*, *"summarize the last benchmark"*, *"approve PR 42"*), working identically from Desktop, Terminal, and Mobile (Feature 6).
 - **Live Transcripts & Editable History:**
   - Stream live STT transcripts into the active chat or terminal view so every voice turn is visible, editable, searchable, and recorded alongside text messages.
 - **Security, Privacy & Safety Invariants:**
@@ -396,23 +430,3 @@ These seven planned capabilities expand BenchLM from a single-machine local AI s
   - **Offline Lock Compliance:** Local STT/TTS operates fully offline; cloud voice providers are hard-blocked under Offline Lock.
   - **Confirmation on High-Impact Commands:** Spoken commands that trigger merges, pushes, deletions, or paid cloud spend require explicit verbal or on-screen confirmation.
 - **Validation Criteria:** Local push-to-talk STT → local LLM → local TTS completes a full round trip with Offline Lock enabled; barge-in interrupts playback cleanly; destructive voice commands require confirmation; downloaded voice binaries verify pinned SHA-256 digests before activation.
-
-### 7. Swarm (Coordinator-Driven Parallel Multi-Agent Execution)
-
-**Goal:** Provide a native **Swarm** mode where a **Coordinator AI** breaks a complex task into scoped, independent pieces and assigns them to multiple **Worker AI agents** running in parallel—combining BenchLM's model flexibility, automatic git worktrees, background browser, and sandboxed verification into a unified multi-agent workflow.
-
-- **Coordinator Decomposition & Shared Task Board:**
-  - The Coordinator analyzes the user's objective, splits it into parallelizable work slices plus integration/verification steps, and posts explicit worker briefs to a shared local message board visible in Desktop UI, `benchlm terminal`, and mobile.
-- **Heterogeneous Parallel Workers:**
-  - Launch multiple workers concurrently, each with an assigned role (e.g., researcher, implementer, verifier, reviewer), model (local GGUF via multi-slot `-np` / multi-PC RPC or opt-in cloud models), and scoped tool permissions (read-only vs. write/sandbox/browser).
-- **Automatic Worktree Isolation for Authors:**
-  - Every worker that edits files automatically receives its own isolated `git worktree` and branch (Feature 3), eliminating merge-in-place conflicts while read-only researchers and verifiers share the base workspace.
-- **Coordination, Stall Detection & Verified Integration:**
-  - Workers report progress, blockers, and artifacts to the shared board; lightweight stall detection flags stuck or looping workers for Coordinator intervention or user input.
-  - When parallel slices complete, the Coordinator (or a dedicated Verifier worker) integrates the branches, runs automated tests, sandbox checks, and optional background-browser checks, and presents a consolidated diff and summary for user review.
-- **Resource, Concurrency & Cost Guardrails:**
-  - Enforce configurable caps on maximum concurrent workers, local VRAM/slot usage, per-swarm token/cost budgets, and per-worker timeouts so parallel execution never exhausts GPU memory or API spend unexpectedly.
-- **Security, Privacy & Implementation Constraints:**
-  - **Local-First & Stdlib Orchestration:** Implement the coordinator loop, message board, and worker state machine using Python stdlib + local storage (`~/.benchlm/swarms/`), avoiding heavy external orchestration frameworks.
-  - **Airlock & Sandbox Preservation:** Untrusted code runs strictly inside `benchlm/sandbox.py`; external git pushes, PR merges, and paid cloud bursts honor user approval gates; 100% local swarms continue working under **Offline Lock** while cloud workers are blocked.
-- **Validation Criteria:** A Coordinator decomposes a multi-file coding task into at least three parallel worker slices in isolated git worktrees, integrates their outputs cleanly, runs automated verification, enforces configured concurrency and token/cost limits, and cleanly stops all workers and removes temporary worktrees on completion or cancellation.
