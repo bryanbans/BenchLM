@@ -11,6 +11,7 @@
 <p align="center">
   <strong>One intelligent workspace for your files, your code, and your ideas.</strong><br>
   Ask questions about your documents, build and test software, and coordinate AI agents.<br>
+  <strong><a href="#automated-ai-workflows">Automated AI workflows</a></strong> turn project documents into scheduled reports with review and resource controls.<br>
   <strong><a href="#living-knowledge-base">Living knowledge base</a></strong> keeps a local folder searchable as documents change. Ask in plain language and inspect the cited passages.<br>
   <strong><a href="#private-memory">Private memory</a></strong> lets you choose exactly which notes your local model sees, one message at a time.<br>
   <strong><a href="#model-routing">Hardware-aware intelligent routing</a></strong> uses your local benchmarks and available memory to choose an installed model for each request in Studio Chat.
@@ -73,9 +74,21 @@
 
 **[Open the user guide](docs/README.md)** · [First chat](docs/guide/start.md) · [Files and citations](docs/guide/files.md) · [Model routing](docs/guide/models.md) · [Troubleshooting](docs/guide/help.md)
 
-**Release status** · [v0.13.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.13.0) adds synchronized folders, local semantic search and citations in Private Spaces. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
+**Release status** · [v0.14.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.14.0) adds automated local reports in Studio Workflows. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
 
 <a id="model-routing"></a>
+
+## Automated AI workflows
+
+**Every Friday, review project commitments, compare progress with last week and draft an executive summary.** Start with the built-in Friday review or create a daily risk briefing, decision digest or custom report.
+
+1. Open **Workflows**, choose a Private Space and optionally include its linked folder. Set the schedule and model.
+2. Select **Dry run** to check the passages and comparison baseline without starting a model. Review each run by default or explicitly allow automatic generation.
+3. Set limits on passages, output tokens, runtime and history. Open a completed report to inspect citations, check document changes and export Markdown.
+
+![Studio Workflows showing a scheduled review and local execution history](docs/images/workflows-review.png)
+
+Keep Studio running for scheduled work. Missed runs return for review. Reports use a bounded sample of the documents and remain in unencrypted local history. [Try a two-run project review and check its sources](docs/guide/workflows.md).
 
 ## Living knowledge base
 

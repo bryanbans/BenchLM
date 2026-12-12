@@ -26,6 +26,7 @@ from benchlm.bench import build_redacted_diagnostics
 from benchlm.calibrate import calibrate_model
 from benchlm.memory import memories
 from benchlm.knowledge import Knowledge
+from benchlm.workflows import Workflows
 from benchlm.projects import Projects
 from benchlm.engine import BenchEngine, ResponsesUnavailable, build_integration_snippets
 from benchlm.routing import route
@@ -131,6 +132,7 @@ def _create_handler(
     chats_root: Path | None = None,
     spaces_root: Path | None = None,
     knowledge=None,
+    workflows=None,
 ):
     local_only = host in _LOOPBACK_HOSTS
 
@@ -157,6 +159,13 @@ def _create_handler(
         "current_profile": None,
         "error": None,
     }
+
+    if workflows:
+        workflows.busy = lambda: bool(eval_lock.locked() or coding_job["running"] or
+                                      (projects and projects.data["queue"]) or
+                                      getattr(getattr(engine, "api_activity", None), "active", False))
+        if workflows.path.exists():
+            workflows.start()
 
     def _build_coding_dashboard_payload() -> dict[str, Any]:
         all_reports = list_eval_reports()
@@ -346,7 +355,7 @@ def _create_handler(
                 self.wfile.write(body)
                 return
 
-            if path in ("/documents.js", "/memory.js", "/knowledge.js"):
+            if path in ("/documents.js", "/memory.js", "/knowledge.js", "/workflows.js"):
                 body = (UI_INDEX_PATH.parent / path[1:]).read_bytes()
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "application/javascript; charset=utf-8")
@@ -774,7 +783,7 @@ def _create_handler(
             if not self._check_auth():
                 return
 
-            if path in ("/api/projects", "/api/memory", "/api/knowledge"):
+            if path in ("/api/projects", "/api/memory", "/api/knowledge", "/api/workflows"):
                 nonlocal projects
                 authority = self.headers.get("Host", "")
                 allowed = {f"{name}:{self._bound_port()}" for name in ("localhost", "127.0.0.1", "[::1]")}
@@ -787,6 +796,9 @@ def _create_handler(
                 try:
                     if not 0 < int(self.headers.get("Content-Length", "0")) <= 160000:
                         raise ValueError("Invalid request size.")
+                    if path == "/api/workflows":
+                        self._send_json(workflows.api(self._read_json()))
+                        return
                     if path == "/api/knowledge":
                         try:
                             self._send_json(knowledge.api(self._read_json()))
@@ -817,7 +829,7 @@ def _create_handler(
                             projects = Projects(engine)
                     result = projects.api(self._read_json())
                 except sqlite3.Error:
-                    self._send_json({"error": "Local memory unavailable. Retry shortly."}, 503)
+                    self._send_json({"error": "Local storage unavailable. Retry shortly."}, 503)
                     return
                 except (ValueError, OSError, TypeError, KeyError, AttributeError, TimeoutError, subprocess.SubprocessError) as exc:
                     self._send_json({"error": str(exc)}, 400)
@@ -1304,6 +1316,11 @@ def _create_handler(
                             AIRLOCK.set_ephemeral_mode(True)
                     else:
                         AIRLOCK.set_ephemeral_mode(bool(payload["ephemeral_mode"]))
+                if workflows and "ephemeral_mode" in payload:
+                    if AIRLOCK.ephemeral_mode:
+                        workflows.private()
+                    else:
+                        workflows.review_before = time.time()
                 self._send_json(AIRLOCK.snapshot(bound_host=host, storage_dir=str(benchlm_home())))
                 return
 
@@ -1676,14 +1693,18 @@ def create_server(
         eng.config.api_key = f"blm_{secrets.token_urlsafe(18)}"
     knowledge = Knowledge(spaces_root or spaces_dir()) if host in _LOOPBACK_HOSTS else None
 
+    workflows = Workflows(eng, knowledge, knowledge.spaces.parent, busy=None) if knowledge else None
+
     class StudioServer(ThreadingHTTPServer):
         def server_close(self):
+            if workflows:
+                workflows.close()
             if knowledge:
                 knowledge.close()
             super().server_close()
 
     handler_cls = _create_handler(eng, host, port, chats_root=chats_root, spaces_root=spaces_root,
-                                  knowledge=knowledge)
+                                  knowledge=knowledge, workflows=workflows)
     server = StudioServer((host, port), handler_cls)
     return server, eng
 

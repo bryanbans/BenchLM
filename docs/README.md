@@ -2,7 +2,7 @@
 
 # BenchLM user guide
 
-[Start](guide/start.md) · [Files](guide/files.md) · [Models](guide/models.md) · [Projects](guide/code.md) · [Tools](guide/tools.md) · [Privacy](guide/privacy.md) · [Help](guide/help.md)
+[Start](guide/start.md) · [Files](guide/files.md) · [Workflows](guide/workflows.md) · [Models](guide/models.md) · [Projects](guide/code.md) · [Tools](guide/tools.md) · [Privacy](guide/privacy.md) · [Help](guide/help.md)
 
 **New to BenchLM?** [Install Studio and get your first answer](guide/start.md). You’ll plan a meteor photography session, check the math and change the plan in a follow-up question.
 
@@ -10,6 +10,7 @@
 
 | I want to… | Open this walkthrough |
 | --- | --- |
+| Prepare a weekly executive summary | [Automate a Friday review and inspect the evidence](guide/workflows.md) |
 | Keep a business folder searchable | [Sync a folder and verify an answer](guide/files.md#living-knowledge-base) |
 | Remember a preference or a project decision | [Approve a note and inspect its use](guide/privacy.md#private-memory) |
 | Set up a local model | [Download, verify and launch Studio](guide/start.md#set-up-studio) |
@@ -37,4 +38,4 @@
 - [Projects reference](PROJECTS.md) covers permissions, worktrees, agent workflows and stored history.
 - [Sample files and prompts](../examples/README.md) let you try workflows without sharing your own data.
 
-Written for [BenchLM 0.13.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.13.0). Demos show earlier releases with shortened waits. Labels can differ and model answers vary.
+Written for [BenchLM 0.14.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.14.0). Demos show earlier releases with shortened waits. Labels can differ and model answers vary.

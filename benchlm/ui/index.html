@@ -1703,6 +1703,13 @@
             <span>Projects</span>
           </span>
         </button>
+        <button class="nav-link" id="nav-workflows" onclick="workflows.open()">
+          <span class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+            <span>Workflows</span>
+          </span>
+          <span id="workflowBadge" class="badge accent" hidden></span>
+        </button>
         <button class="nav-link" id="nav-models" onclick="switchView('models')">
           <span class="nav-link-left">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -2659,6 +2666,7 @@
   <script src="/documents.js"></script>
   <script src="/memory.js"></script>
   <script src="/knowledge.js"></script>
+  <script src="/workflows.js"></script>
   <script>
     const PRESETS = {
       general: "You are a clear, capable local AI assistant running privately on the user's PC. Give direct, well-structured, practical answers grounded in what the user shares.",

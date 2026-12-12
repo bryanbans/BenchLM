@@ -9,12 +9,18 @@
 **README release check** · For each major user-facing feature, explain the benefit near the top of the [README](../README.md), link to a concrete walkthrough, and show how to try it. Verify examples against the build, state relevant limitations and check the rendered links. See [hardware-aware intelligent routing](../README.md#model-routing).
 
 **Canonical local clone:** `C:\Users\User\software-development\BenchLM` (tool-neutral location, moved December 8, 2026). The previous clone at `C:\Users\User\.gemini\antigravity\scratch\BenchLM` is retained untouched as a backup and is no longer used.  
-**Current build:** **[v0.13.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.13.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
+**Current build:** **[v0.14.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.14.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
 **Platform previews:** The Apple Silicon DMG and Ubuntu 24.04 amd64 Debian package are built and smoke-tested by the **Cross-platform packages** CI workflow on main. They remain previews. [Build results](https://github.com/bryanbans/BenchLM/actions/workflows/platform-packages.yml)
-**Automated tests:** 138 tests in 15 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
+**Automated tests:** 152 tests in 16 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
 **Brand positioning:** *"Your own personal, powerful AI on your PC. Chat, code, and work with images, media, and files locally. Smart, secure, safe."*
 
 ---
+
+## v0.14.0 • Automated AI workflows
+
+- [Workflow guide](guide/workflows.md) covers local scheduled and on-demand reports, review before generation, automatic consent, change tracking, cancellation, history and Markdown exports.
+- `benchlm/workflows.py` owns the local scheduler, SQLite queue, document selection and bounded local inference. `benchlm/ui/workflows.js` provides templates, a source preview, approval controls, limits and report inspection. Private Session suspends execution.
+- Studio must be running. Missed occurrences request review. Weekly comparisons prefer last calendar week and display the actual baseline. Larger multi-stage workflows and background service integration remain open.
 
 ## v0.13.0 • Living knowledge base
 
@@ -268,7 +274,7 @@ BenchLM will use measured performance on the owner’s computer to guide model c
 | 2 | Private memory · shipped in v0.12.0 | Approve, select and audit scoped notes. | Enforce isolation, expiration and Private Session exclusion. |
 | 2a | Document query mode | Request answers strictly from cited evidence. | Test unsupported questions and verify citations. |
 | 3 | Semantic retrieval and document sync · shipped in v0.13.0 | Combine local embeddings with BM25. Watch selected folders and inspect changes. | Benchmark paraphrases and exact identifiers. Preserve page citations and clear deleted content from both indexes. |
-| 4 | Scheduled jobs and visual workflows | Build a recurring report from changed files and review the run history. | Include a dry run, explicit permissions, resource limits, missed-run handling, and cancellation. |
+| 4 | Scheduled reports and workflow editor · shipped in v0.14.0 | Build a recurring report from changed files and review the run history. | Include a dry run, explicit permissions, resource limits, missed-run handling, and cancellation. |
 | 5 | Custom skills, tool selection, and voice | Select relevant tools from an approved set and dictate or hear responses locally. | Measure context savings and routing errors. Require confirmation for side effects and keep microphone use visible. |
 
 Before v1.0, prioritize reliability, offline behavior, accessibility, and packaging over adding more features. Revisit hosted widgets, branding, and multi-user administration only if shared deployments become a product goal.

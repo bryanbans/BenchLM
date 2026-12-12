@@ -42,6 +42,10 @@ Open another Space or project to check that the list changes. Scratch threads ha
 - **Private Session** starts a fresh chat when switched on or off. Finish active work first. Memory is unavailable and new chat history is temporary. Explicit file saves, exports and Space changes are separate actions. Earlier saved chats remain on disk.
 - **Nothing selected?** Approval alone never attaches a note. Check your scope, choose **Use once** and use an installed local model. If memory is unavailable, open Studio on the computer running BenchLM and check the privacy indicator.
 
+## Scheduled reports
+
+[Workflows](workflows.md) reads only the selected Space’s attached text and optionally its linked folder index. Private Session suspends scheduled work and cancels active workflow generation. Reports, source references, comparison metadata and schedules are unencrypted in `workflows.sqlite3`. Clear workflow history separately when removing project records. Automated runs produce local drafts only.
+
 ## Linked folders
 
 **Link folder and sync** authorizes recursive reading of supported files. Choose a folder you trust. BenchLM stores the path, extracted text, search terms and optional embeddings in unencrypted SQLite under `spaces/knowledge` inside BenchLM home. The embedding model is a separate, shared download from Hugging Face. Documents and queries are processed locally. The search worker uses a separate loopback engine and releases it after idle time.
