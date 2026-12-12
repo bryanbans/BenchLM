@@ -9,19 +9,27 @@
 <h1 align="center">Your own personal, powerful AI.<br>Right on your computer.</h1>
 
 <p align="center">
-  <strong>Find a model that fits your computer. Give it real work. Check the result.</strong><br>
-  BenchLM is an open-source desktop workbench for local models. No account or API key required for local inference.
+  <strong>One intelligent workspace for your files, your code, and your ideas.</strong><br>
+  BenchLM recommends models that fit your hardware. Ask questions about your documents, build and test software, and coordinate AI agents. Compare models on the work you actually do.
+</p>
+
+<p align="center">
+  <strong>Free. Open source. Local by default.</strong><br>
+  Local AI runs without an account, API key, or subscription.
 </p>
 
 <p align="center">
   <a href="https://github.com/bryanbans/BenchLM/releases/latest"><img src="https://img.shields.io/github/v/release/bryanbans/BenchLM?label=release&color=2f81f7" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/inference-local%20by%20default-2ea043" alt="Local by default">
+  <a href="#coding-tools"><img src="https://img.shields.io/badge/APIs-OpenAI%20%2B%20Anthropic-267973" alt="OpenAI and Anthropic compatible APIs"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/bryanbans/BenchLM?color=8957e5" alt="MIT License"></a>
 </p>
 
 <p align="center">
   <strong><a href="https://github.com/bryanbans/BenchLM/releases/latest">Download for Windows x64</a></strong> ·
   <a href="#quick-start">Quick start</a> ·
+  <a href="#what-benchlm-does">Features</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
   <a href="docs/GUIDE.md">User guide</a> ·
   <a href="docs/ROADMAP.md">Roadmap</a>
 </p>
@@ -30,19 +38,25 @@
 
 ![BenchLM Studio shows local JavaScript beside an interactive meteor photography planner. Moving the exposure slider changes how many frames fit in ten minutes.](docs/images/nightshift-demo.gif)
 
-**How many photos can you take in ten minutes?** In Studio, a local Qwen 2.5 Coder 7B model finished the JavaScript for **Nightshift** from a supplied design and formula. At 60 seconds per exposure and 2 seconds to read out each frame, the live preview shows **9 shots**. Drag the slider to 10 seconds and you get **50**.
+**Nightshift · How many photos fit in ten minutes?** Given a starter design and formula, Qwen 2.5 Coder 7B finished the JavaScript locally. In the live preview, shortening the exposure from 60 seconds to 10 increases the count from **9 shots to 50**.
 
-[Build it from the same prompt](examples/nightshift/README.md) · [Inspect the working HTML](examples/nightshift/index.html) · [Check the math in Projects](#projects)
+[Try the same prompt](examples/nightshift/README.md) · [Inspect the working HTML](examples/nightshift/index.html) · [Check the math in Projects](#projects)
 
 <a id="why-benchlm"></a>
 <a id="what-you-can-do"></a>
 
-| What do you want to do? | Where to start |
+## What BenchLM does
+
+| Start with a goal | What you can do |
 | --- | --- |
-| Explain a budget overrun | [Open a sample workbook, check the citation and save a brief](#document-analysis) |
-| Review a code change | [Inspect the diff, queue tests and get a second opinion](#projects) |
-| Use your existing coding tools | [Connect Codex CLI or Claude Code to a local model](#coding-tools) |
-| Decide which model to keep | [Compare accuracy, speed and memory on the same task](#benchmarks) |
+| 🧠 **[Find a model that fits](#model-fit)** | Check GPU memory, system RAM, and disk space. See how BenchLM plans to run a model before you download it. |
+| 📄 **[Check a claim](#document-analysis)** | Ask about files in a Private Space, open a cited page, and pin verified findings to a Working Brief. |
+| 💻 **[Build and test software](#build-and-test)** | Try an interactive web app beside the chat or run Python in the Windows sandbox. |
+| 🤝 **[Coordinate agents](#projects)** | Review a Git diff, queue follow-ups, or have two agents assess a change in parallel. External agents require approval. |
+| 🔌 **[Use your coding tools](#coding-tools)** | Connect Codex CLI, Claude Code, Continue, Cline, or Aider to a model running on your computer. |
+| 📊 **[Compare local models](#benchmarks)** | Score two models on the same document question or Python task. Compare correctness, time, and available memory metrics. |
+| 🔒 **[Work offline](#smart-secure-safe)** | Use installed models without a connection. Choose Private mode when you want to skip saving chat history. |
+| ⌨️ **[Stay in the terminal](#terminal-workspace)** | Start a model, stream replies, and inspect live activity and logs from the command line. |
 
 <a id="guided-workflows"></a>
 <a id="up-and-running-in-3-steps"></a>
@@ -55,10 +69,28 @@
 
 **Release status** · [v0.10.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.10.0) adds indexed Projects search, faster repeat document queries and reuse of a loaded model. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
 
+<a id="model-fit"></a>
+
+## What can your computer run?
+
+Start with **Models** to see recommendations for your machine. A model needs room for both its weights and the conversation. If you work with long reports, compare context length and available memory before choosing a larger model.
+
+| For this task | Examples from the catalog |
+| --- | --- |
+| Writing and reviewing code | Qwen 2.5 Coder 7B or 32B |
+| Reading scans, charts, and screenshots | Qwen 2.5 VL 7B or Gemma 3 12B Vision |
+| Reasoning through a problem | DeepSeek-R1 Distill Qwen 14B or Qwen 3 30B-A3B |
+
+Already have a model? [Open a compatible GGUF](docs/GUIDE.md#open-your-own-gguf) to check its memory requirements and whether it needs a companion file for images. [Look up tested configurations](docs/GUIDE.md#look-up-tested-configurations).
+
 <a id="chat-with-your-documents-completely-offline"></a>
 <a id="document-analysis"></a>
 
-## Find a $31,720 overrun and trace it to the source
+## Ask your files a question and check the source
+
+Create a **Private Space** for PDFs, Word documents, spreadsheets, CSV, email, Markdown, or code. Use **Personal tutor** to study your notes one question at a time, or **Spot gaps & build checklist** to compare procedures against what happened on a job.
+
+### Trace a $31,720 overrun to the workbook
 
 Open **Sample files → Find where a construction business is losing time**. The fictional company’s [sample folder](examples/construction-ops) includes purchasing rules, job-start instructions and a cost workbook. Choose **Concise answers** and send this prompt.
 
@@ -69,9 +101,9 @@ Open **Sample files → Find where a construction business is losing time**. The
 **Check the row before you share it.** An earlier attempt cited the wrong sheet. Open the citation for *Standby and Rush Breakdown* and check **Crew Standby**. Actual cost was **$34,720** against a **$3,000** budget. The larger **$42,060** overrun includes rush costs too. Pin the verified answer to the **Working Brief**, then review the brief for sensitive details before exporting.
 
 <details>
-<summary><strong>Use your own files or read a scanned PDF</strong></summary>
+<summary><strong>Read a scanned PDF offline</strong></summary>
 
-Create a **Private Space** for related files. Add PDFs, Word documents, spreadsheets, CSV, email, Markdown or code. A local vision model can read up to eight scanned pages per import. Check the original page alongside the extracted text.
+A local vision model can read up to eight scanned pages per import. Check names, numbers, and tables against the original page. [Set up local scanning](docs/GUIDE.md#read-a-scanned-pdf-locally).
 
 ![An earlier Studio build answers a question from a scanned PDF offline and shows the source page.](docs/images/offline-pdf-demo.gif)
 
@@ -79,9 +111,21 @@ Create a **Private Space** for related files. Add PDFs, Word documents, spreadsh
 
 </details>
 
-## Projects
+<a id="build-and-test"></a>
 
-**Can the camera really fit ten shots?** Open a trusted Git folder in **Power**, expand **Git diff** and insert the relevant excerpt into a thread. Local sees the text you supply and recent conversation. It does not automatically read the folder.
+## Build an app and test the code
+
+**Preview it in Chat.** Ask for a self-contained HTML page with CSS and JavaScript, then choose **Preview**. Try the controls beside the generated code. For [Nightshift](examples/nightshift/README.md), move the slider to 30 seconds. With two seconds of readout per shot, the planner should show **18 complete frames**.
+
+**Run a Python check.** On Windows, ask for a Python function and its tests in one code block. Review the code, then choose **Run in Sandbox**. BenchLM runs it in a Windows AppContainer with network and user-file access restricted. [Check sandbox isolation](docs/GUIDE.md#check-the-code-sandbox).
+
+**Get a second opinion.** If you have another local model installed, choose **Second opinion** to compare replies side by side. When the answers disagree, turn the disputed claim into a [repeatable test](#benchmarks).
+
+<a id="projects"></a>
+
+## Review code with a team of agents
+
+**Can the camera really fit ten shots?** Open **Projects** in **Power** mode, choose a trusted Git folder, expand **Git diff** and insert the relevant excerpt into a thread. Local sees the text you supply and recent conversation. It does not automatically read the folder.
 
 ![Projects expands a Git diff, reviews a timing bug locally, produces a regression assertion and queues a follow-up while another thread runs.](docs/images/projects-demo.gif)
 
@@ -106,16 +150,18 @@ The demo used **Local** with Offline Lock enabled. **Codex** and **Claude Code**
 
 ## Use a local model from Codex CLI or Claude Code
 
-You can also start in your editor or terminal. The client calls BenchLM on `127.0.0.1` for inference and manages its own tools and permissions. **Monitor & Logs** shows the requests and tool calls.
+Keep your editor or terminal workflow. BenchLM serves OpenAI-compatible **Responses** and **Chat Completions** endpoints plus an Anthropic-compatible **Messages** endpoint on `127.0.0.1`. Your client manages its own tools and permissions. See requests and tool calls in **Monitor & Logs**.
+
+Open **Guides → Connect a coding tool** to test the connection, or use the settings below. [Setup for Continue, Cline, Aider, and OpenAI SDKs](docs/GUIDE.md#connect-coding-tools).
 
 ![Codex CLI fixes a Python discount function and passes its unit test while BenchLM tracks local Responses API calls.](docs/images/codex-local-demo.gif)
 
 *Selected output from a real Codex CLI run with local Qwen3 30B-A3B. This demonstrates the local API connection, separate from launching a CLI in Projects.*
 
 <details>
-<summary><strong>Configure Claude Code or Codex CLI</strong></summary>
+<summary><strong>Connect Claude Code from PowerShell</strong></summary>
 
-### Claude Code
+<a id="claude-code"></a>
 
 Use BenchLM's Anthropic-compatible Messages API. With Qwen2.5 Coder 7B running, launch Claude Code from PowerShell.
 
@@ -127,7 +173,12 @@ claude --model qwen2.5-coder-7b
 
 If you set an API key in BenchLM, use it in place of `benchlm-local`. [Anthropic tool-call benchmark](docs/benchmarks/8-12-gib.md#tool-call-follow-up-in-v081)
 
-### Codex CLI
+</details>
+
+<details>
+<summary><strong>Configure Codex CLI</strong></summary>
+
+<a id="codex-cli"></a>
 
 Use BenchLM's OpenAI Responses API. With Qwen3 30B-A3B running, add this to `~/.codex/config.toml` and run `codex` from your project folder.
 
@@ -145,8 +196,6 @@ wire_api = "responses"
 
 Verified with Codex CLI reading a Python file, editing it, and running its unit test using a local model. [Codex setup and verification](docs/GUIDE.md#codex-cli)
 
-[Connect Continue, Cline, Aider or an OpenAI SDK](docs/GUIDE.md#connect-coding-tools)
-
 </details>
 
 <a id="what-can-my-pc-run"></a>
@@ -154,8 +203,6 @@ Verified with Codex CLI reading a Python file, editing it, and running its unit 
 <a id="benchmarks"></a>
 
 ## Which model earns its place on your PC?
-
-**What changed in 0.10.0?** On one PC, opening a 500-thread sample workspace transferred **79 KB** of initial state, down from **10.4 MB**. A repeat search across 1,000 sample pages took **8.5 ms**, down from **76.8 ms**. Building the index added **15 ms** to the first query. [See the measurements and reproduce them](docs/benchmarks/workspace-0.10.md).
 
 Open **Guides → Run a benchmark**. Give two installed models the same invoice, then compare the fields they got right, elapsed time and peak GPU memory when available.
 
@@ -185,13 +232,19 @@ Start with **Quality**. Compare **Balanced** and **Max Speed** on your own case 
 
 </details>
 
+### Workspace performance in v0.10.0
+
+On one PC, opening a 500-thread sample workspace transferred **79 KB** of initial state, down from **10.4 MB**. A repeat search across 1,000 sample pages took **8.5 ms**, down from **76.8 ms**. Building the index added **15 ms** to the first query. [See the measurements and reproduce them](docs/benchmarks/workspace-0.10.md).
+
 <a id="smart-secure-safe"></a>
 
 ## What stays on your computer?
 
+After setup, you can disconnect and work with installed models. If you approve an external agent in Projects, its CLI can read files, send context to its provider, and incur charges.
+
 | Control | Scope |
 | --- | --- |
-| **Local inference** | The model runs on your computer. Setup and new downloads need connectivity. You can work offline with installed models. |
+| **Local inference** | The model runs on your computer. Setup and new downloads need connectivity. Local chat and file analysis work offline after setup. |
 | **Offline Lock** | Blocks non-loopback connections in BenchLM’s Python process and new external Projects runs. It cannot firewall other programs, including clients, connectors and child processes. |
 | **Private mode** | Avoids saving chat history. Projects is unavailable in this mode. Ordinary Projects history includes prompts, replies and folder paths in an unencrypted SQLite database under `BENCHLM_HOME`. [Read the migration and retention notes](docs/PROJECTS.md#storage-and-upgrades). |
 | **Redacted export** | Masks common sensitive patterns. Review the exported text before sharing it. |
