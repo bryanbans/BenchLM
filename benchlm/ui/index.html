@@ -826,6 +826,15 @@
     }
 
     /* Messages */
+    .mode-bar {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    #answerMode {color:var(--accent);background:var(--accent-soft);border:1px solid var(--border);border-radius:16px;padding:5px 9px;font-size:12px;font-weight:600;cursor:pointer}
+    #answerMode option {color:CanvasText;background:Canvas}
+    #modeHint {flex:1 1 180px;color:var(--muted-2);font-size:12px;line-height:1.45}
+    .answer-sources {font-size:12px;line-height:2;overflow-wrap:anywhere}
+    .answer-sources summary {color:var(--accent);cursor:pointer;font-weight:600}
+    .answer-sources span {display:block}
+    @media(max-width:600px) { #modeHint {order:3;flex-basis:100%} .mode-bar {justify-content:space-between} }
+    .answer-tag {color:var(--accent);font-size:12px;font-weight:600;margin-bottom:6px}
     .msg-row {
       display: flex;
       flex-direction: column;
@@ -2053,7 +2062,13 @@
               <summary id="routeSummary" aria-live="polite"></summary>
               <p id="routeReason"></p>
             </details>
-            <button id="memoryButton" type="button" class="btn" style="align-self:flex-start;font-size:12px;padding:5px 10px;border-radius:16px" onclick="memoryPanel.open()">Memory</button>
+            <div class="mode-bar">
+              <select id="answerMode" aria-label="Response mode" aria-describedby="modeHint" onchange="evidence.select(this.value)">
+                <option>General</option><option>Grounded</option><option>Strict</option><option>Research</option>
+              </select>
+              <span id="modeHint" aria-live="polite">Normal assistance, with optional sources.</span>
+              <button id="memoryButton" type="button" class="btn" style="align-self:flex-start;font-size:12px;padding:5px 10px;border-radius:16px" onclick="memoryPanel.open()">Memory</button>
+            </div>
             <div id="sourceNotice" role="status"></div>
             <div id="exportActions" class="hidden"><button onclick="openCaseEditor()">Make a benchmark</button><button onclick="exportMarkdown(false)">Export chat .md</button><button onclick="exportMarkdown(false, true)">Export redacted .md</button><button onclick="exportMarkdown(true)">Save latest answer .md</button></div>
             <div id="attachedChips" class="attached-chips hidden"></div>
@@ -2667,6 +2682,7 @@
   <script src="/memory.js"></script>
   <script src="/knowledge.js"></script>
   <script src="/workflows.js"></script>
+  <script src="/evidence.js"></script>
   <script>
     const PRESETS = {
       general: "You are a clear, capable local AI assistant running privately on the user's PC. Give direct, well-structured, practical answers grounded in what the user shares.",
@@ -4793,6 +4809,7 @@
       temporaryChat = !!airlockState.ephemeral_mode;
       chatId = data.id;
       chatHistory = data.messages || [];
+      evidence.select(chatHistory.at(-1)?.answerMode);
       const thread = document.getElementById('chatThread');
       thread.innerHTML = '';
       document.getElementById('welcomeHero').classList.toggle('hidden', chatHistory.length > 0);
@@ -4810,7 +4827,9 @@
         priorSources.push(...(m.sources || []));
         if (typeof m.content === 'string') {
           const refs = m.role === 'assistant' && Array.isArray(m.folderRefs) ? m.folderRefs : [];
-          const bubble = addBubble(m.role, m.content, null, [...priorSources, ...refs]);
+          const bubble = addBubble(m.role, m.answerMode === 'Strict' ? '' : m.content, null, [...priorSources, ...refs]);
+          if (m.answerMode === 'Strict') evidence.render(bubble, m.content);
+          if (m.role === 'assistant') evidence.label(bubble, m.answerMode, m.sourceCount, m.evidenceRefs);
           knowledge.references(bubble, refs);
           if (m.role === 'user' && Array.isArray(m.memory?.ids)) memoryPanel.receipt(bubble.parentElement, m.memory.scope, m.memory.ids);
           if (m.role === 'assistant' && m.model_id) {
@@ -4837,6 +4856,7 @@
       chatId = 'chat_' + Date.now();
       temporaryChat = !!airlockState.ephemeral_mode;
       chatHistory = [];
+      evidence.select();
       document.getElementById('chatThread').innerHTML = '';
       document.getElementById('chatThread').classList.add('hidden');
       document.getElementById('welcomeHero').classList.remove('hidden');
@@ -5083,9 +5103,13 @@
       const session = chatId;
       const spaceId = activeSpace?.id;
       let folderRefs = [];
+      const answerMode = byId('answerMode').value;
+      const strict = answerMode === 'Strict';
+      if (answerMode !== 'General' && !sources.length && !spaceId)
+        return sourceNotice('Attach files or open a Space with sources for ' + answerMode + '. Your draft is ready.');
       let retrievedContext = null;
       let recall = null;
-      if (memoryPanel.selection().length && demoModelId && demoModelId === selectedModelId) return sourceNotice('Launch an installed model to use memory.');
+      if (!strict && answerMode !== 'Research' && memoryPanel.selection().length && demoModelId && demoModelId === selectedModelId) return sourceNotice('Launch an installed model to use memory.');
       if (sources.length || spaceId || !demoModelId || demoModelId !== selectedModelId) {
         if (!hwInfo?.llama_server_path || (!latestStatus?.active_model?.local_path && !allModels.some(row => row.model.local_path))) {
           const next = byId('setupNext');
@@ -5099,7 +5123,7 @@
         try {
           const linked = spaceId && airlockState.loopback_only && !airlockState.ephemeral_mode && !temporaryChat && await knowledge.linked(spaceId);
           const routingSources = linked ? [...sources, {name:'Linked folder', estimated_tokens:2400}] : sources;
-          recall = await memoryPanel.recall();
+          if (!strict && answerMode !== 'Research') recall = await memoryPanel.recall();
           const hasImages = sources.some(s => s.kind === 'image');
           const st = routingMode() === 'manual'
             ? await readyForSources(hasImages)
@@ -5113,7 +5137,7 @@
             const folder = linked ? await knowledge.context(spaceId, question,
               sources.length ? Math.floor(docBudget / 2) : docBudget, !sources.length) : null;
             const chatOnlySources = [...chatHistory.flatMap(m => m.sources || []), ...attachedContextFiles];
-            const recentCtx = chatHistory.slice(-4).map(m => typeof m.content === 'string' ? m.content : '').join('\n');
+            const recentCtx = strict || answerMode === 'Research' ? "" : chatHistory.slice(-4).map(m => typeof m.content === 'string' ? m.content : '').join('\n');
             retrievedContext = sources.length ? await localRequest('/api/spaces/retrieve', {
               space_id: activeSpace?.id || null,
               sources: chatOnlySources,
@@ -5143,6 +5167,16 @@
       }
       if (session !== chatId || spaceId !== activeSpace?.id || (folderRefs.length && airlockState.ephemeral_mode)) return;
       if (recall && !memoryPanel.current(recall)) return sourceNotice('Memory selection changed. Review before sending.');
+      const pages = retrievedContext?.pages || [];
+      const images = retrievedContext?.images || [];
+      const sourceCount = new Set([...pages, ...images].map(p => p.name)).size;
+      if (answerMode !== byId('answerMode').value) return sourceNotice('Mode changed. Send again when ready.');
+      if (answerMode !== 'General' && !sourceCount) return sourceNotice('Add a readable source to continue.');
+      const rows = strict ? evidence.passages(pages) : [];
+      if (strict && (!rows.length || images.length)) return sourceNotice('Strict needs readable text. Remove images and attach text or OCR pages.');
+      const inputs = [...(activeSpace?.sources || []), ...chatHistory.flatMap(m => m.sources || []), ...attachedContextFiles];
+      if (strict && new Set(inputs.map(s => s.name)).size !== inputs.length)
+        return sourceNotice('Use unique filenames so Strict can identify the cited document.');
       const message = {role:'user', content:question};
       if (attachedContextFiles.length) message.sources = attachedContextFiles;
       const sent = addBubble('user', question, attachedContextFiles.find(s => s.kind === 'image')?.content);
@@ -5162,20 +5196,27 @@
 
       let outbound;
       if (retrievedContext && (retrievedContext.pages?.length || retrievedContext.images?.length)) {
-        const priorTurns = chatHistory.slice(0, -1).map(m => ({
+        const priorTurns = answerMode === 'Research' ? [] : chatHistory.slice(0, -1).map(m => ({
           role: m.role,
           content: typeof m.content === 'string' ? m.content : m.content.filter(p => p.type === 'text').map(p => p.text).join('\n'),
         }));
-        const activeParts = [{type: 'text', text: question}];
+        const activeParts = answerMode === 'Research' ? [] : [{type: 'text', text: question}];
         for (const pg of (retrievedContext.pages || [])) {
           activeParts.push({type: 'text', text: `\n[Source: ${pg.name}, p. ${pg.page}]\n${pg.text}`});
         }
         for (const img of (retrievedContext.images || [])) {
           activeParts.push({type: 'text', text: `\n[Source: ${img.name}]`}, {type: 'image_url', image_url: {url: img.content}});
         }
+        if (answerMode === 'Research') activeParts.push({type:'text', text:question + '\n' + evidence.instructions.Research + ' Use [Source: filename, p. X] exactly.'});
         outbound = [...priorTurns, {role: 'user', content: activeParts}];
       } else {
         outbound = chatHistory.map(modelMessage);
+      }
+      if (strict) {
+        sysText = '';
+        outbound = evidence.request(rows, question);
+      } else if (evidence.instructions[answerMode]) {
+        sysText += '\n' + evidence.instructions[answerMode];
       }
       const outboundForVerify = JSON.parse(JSON.stringify(outbound));
       if (sysText) outboundForVerify.unshift({role:"system", content:sysText});
@@ -5188,6 +5229,10 @@
       const runModelId = selectedModelId;
 
       const targetEl = addBubble('assistant', '', null, [...allSources(), ...folderRefs]);
+      const evidenceRefs = ['Research','Grounded'].includes(answerMode)
+        ? [...pages, ...images].map(({name, page}) => ({name, page})) : undefined;
+      evidence.label(targetEl, answerMode, sourceCount, evidenceRefs);
+      if (strict) targetEl.textContent = 'Checking supplied passages…';
       activeAbort = new AbortController();
       document.getElementById('stopBtn').classList.remove('hidden');
       document.getElementById('sendBtn').classList.add('hidden');
@@ -5224,16 +5269,23 @@
                 if (firstTokMs === null) firstTokMs = Math.round(performance.now() - tStart);
                 tokenChunks += 1;
                 acc += delta;
-                renderFormattedInto(targetEl, acc);
+                if (!strict) renderFormattedInto(targetEl, acc);
                 scrollChatBottom();
               }
             } catch {}
           }
         }
+        if (strict) {
+          acc = evidence.answer(acc, rows);
+          evidence.render(targetEl, acc);
+        }
         if (!acc.trim()) throw new Error('The engine returned an empty answer. Check model status and context length.');
       } catch (err) {
-        if (err.name !== 'AbortError') { acc += '\n' + err.message; renderFormattedInto(targetEl, acc); }
-        if (err.name === 'AbortError') {
+        if (strict) {
+          acc = err.name === 'AbortError' ? 'Evidence check stopped.' : 'Evidence check failed. Check the model and context window.';
+          evidence.render(targetEl, acc);
+        } else if (err.name !== 'AbortError') { acc += '\n' + err.message; renderFormattedInto(targetEl, acc); }
+        if (!strict && err.name === 'AbortError') {
           acc += '\n\n*(Generation stopped)*';
           renderFormattedInto(targetEl, acc);
         }
@@ -5245,7 +5297,7 @@
 
       // Auto-open live preview when an HTML/SVG block finishes generating
       const htmlMatch = acc.match(/```(html|htm|svg)\n([\s\S]*?)```/i);
-      if (htmlMatch && htmlMatch[2]) {
+      if (!strict && htmlMatch && htmlMatch[2]) {
         openPreview(htmlMatch[2], htmlMatch[1].toLowerCase());
       }
 
@@ -5276,7 +5328,7 @@
       secondBtn.title = 'Verify this answer side-by-side with a second local model on your PC';
       secondBtn.textContent = 'Second opinion';
       secondBtn.onclick = () => triggerSecondOpinion(targetEl.parentElement, outboundForVerify, acc, runModelId, folderRefs);
-      footer.appendChild(secondBtn);
+      if (!strict) footer.appendChild(secondBtn);
 
       if (tokenChunks > 0) {
         const totalSec = Math.max(0.05, (performance.now() - tStart) / 1000);
@@ -5287,7 +5339,7 @@
       targetEl.parentElement.appendChild(footer);
 
       knowledge.references(targetEl, folderRefs);
-      chatHistory.push({ role: 'assistant', content: acc, model_id: runModelId, ...(folderRefs.length ? {folderRefs} : {}) });
+      chatHistory.push({ role: 'assistant', content: acc, model_id: runModelId, answerMode, sourceCount, evidenceRefs, ...(folderRefs.length ? {folderRefs} : {}) });
       persistChat();
     }
 

@@ -355,7 +355,7 @@ def _create_handler(
                 self.wfile.write(body)
                 return
 
-            if path in ("/documents.js", "/memory.js", "/knowledge.js", "/workflows.js"):
+            if path in ("/documents.js", "/memory.js", "/knowledge.js", "/workflows.js", "/evidence.js"):
                 body = (UI_INDEX_PATH.parent / path[1:]).read_bytes()
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "application/javascript; charset=utf-8")

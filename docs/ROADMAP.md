@@ -9,12 +9,18 @@
 **README release check** · For each major user-facing feature, explain the benefit near the top of the [README](../README.md), link to a concrete walkthrough, and show how to try it. Verify examples against the build, state relevant limitations and check the rendered links. See [hardware-aware intelligent routing](../README.md#model-routing).
 
 **Canonical local clone:** `C:\Users\User\software-development\BenchLM` (tool-neutral location, moved December 8, 2026). The previous clone at `C:\Users\User\.gemini\antigravity\scratch\BenchLM` is retained untouched as a backup and is no longer used.  
-**Current build:** **[v0.14.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.14.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
+**Current build:** **[v0.15.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.15.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
 **Platform previews:** The Apple Silicon DMG and Ubuntu 24.04 amd64 Debian package are built and smoke-tested by the **Cross-platform packages** CI workflow on main. They remain previews. [Build results](https://github.com/bryanbans/BenchLM/actions/workflows/platform-packages.yml)
-**Automated tests:** 152 tests in 16 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
+**Automated tests:** 156 tests in 17 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
 **Brand positioning:** *"Your own personal, powerful AI on your PC. Chat, code, and work with images, media, and files locally. Smart, secure, safe."*
 
 ---
+
+## v0.15.0 • Evidence-based answers
+
+- [Chat response modes](guide/evidence.md) cover General, Grounded, Strict and Research. Studio records the mode and source count per answer.
+- The Strict selector in benchlm/ui/evidence.js accepts only valid passage IDs. Research and Grounded expose retrieved references for manual review.
+- Tested conflicting deadlines, missing budget evidence, citation navigation, chat restoration and narrow screens. Research can still infer unsupported agreement. Future work includes measuring selection relevance and claim support across models.
 
 ## v0.14.0 • Automated AI workflows
 
@@ -272,7 +278,7 @@ BenchLM will use measured performance on the owner’s computer to guide model c
 | --- | --- | --- | --- |
 | 1 | Model routing · shipped in v0.11.0 | Choose Automatic, Fastest, Highest Quality, or Manual. Route local requests by task, available memory, and this computer’s benchmarks. | Show the reason, distinguish measurements from estimates, preserve manual choices, and never download or call a provider automatically. |
 | 2 | Private memory · shipped in v0.12.0 | Approve, select and audit scoped notes. | Enforce isolation, expiration and Private Session exclusion. |
-| 2a | Document query mode | Request answers strictly from cited evidence. | Test unsupported questions and verify citations. |
+| 2a | Document query mode · shipped in v0.15.0 | Request answers strictly from cited evidence. | Test unsupported questions and verify citations. |
 | 3 | Semantic retrieval and document sync · shipped in v0.13.0 | Combine local embeddings with BM25. Watch selected folders and inspect changes. | Benchmark paraphrases and exact identifiers. Preserve page citations and clear deleted content from both indexes. |
 | 4 | Scheduled reports and workflow editor · shipped in v0.14.0 | Build a recurring report from changed files and review the run history. | Include a dry run, explicit permissions, resource limits, missed-run handling, and cancellation. |
 | 5 | Custom skills, tool selection, and voice | Select relevant tools from an approved set and dictate or hear responses locally. | Measure context savings and routing errors. Require confirmation for side effects and keep microphone use visible. |

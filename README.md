@@ -11,6 +11,7 @@
 <p align="center">
   <strong>One intelligent workspace for your files, your code, and your ideas.</strong><br>
   Ask questions about your documents, build and test software, and coordinate AI agents.<br>
+  <strong><a href="#evidence-based-answers">Evidence-based answers</a></strong> let you choose between everyday help, document-first answers, exact excerpts and source comparison.<br>
   <strong><a href="#automated-ai-workflows">Automated AI workflows</a></strong> turn project documents into scheduled reports with review and resource controls.<br>
   <strong><a href="#living-knowledge-base">Living knowledge base</a></strong> keeps a local folder searchable as documents change. Ask in plain language and inspect the cited passages.<br>
   <strong><a href="#private-memory">Private memory</a></strong> lets you choose exactly which notes your local model sees, one message at a time.<br>
@@ -74,9 +75,22 @@
 
 **[Open the user guide](docs/README.md)** · [First chat](docs/guide/start.md) · [Files and citations](docs/guide/files.md) · [Model routing](docs/guide/models.md) · [Troubleshooting](docs/guide/help.md)
 
-**Release status** · [v0.14.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.14.0) adds automated local reports in Studio Workflows. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
+**Release status** · [v0.15.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.15.0) adds four response modes in Studio Chat. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
 
 <a id="model-routing"></a>
+
+## Evidence-based answers
+
+Choose how Chat uses your files from the menu beside **Memory**.
+
+- **General** gives everyday assistance.
+- **Grounded** prioritizes documents and asks the model to label outside knowledge.
+- **Strict** returns only selected passages copied from retrieved text with page links, or declines.
+- **Research** compares accounts and flags contradictions, missing details and next checks.
+
+Try asking who owns a deadline in Strict, then switch to Research to compare conflicting dates. Open the cited pages to check the wording. Models can select irrelevant passages or draw incorrect conclusions. [Read the evidence guide](docs/guide/evidence.md).
+
+![Strict mode shows two sign-off dates with links to the original pages](docs/images/evidence-strict.png)
 
 ## Automated AI workflows
 
