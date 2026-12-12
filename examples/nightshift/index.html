@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nightshift | Exposure planner</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#081321;color:#f3faff;font:15px system-ui,sans-serif}
+main{max-width:540px;margin:auto;padding:24px}
+header,label,footer{display:flex;justify-content:space-between;align-items:center}
+header,footer{font:bold 11px monospace;letter-spacing:2px;color:#9db2ce}
+h1{font-size:32px;letter-spacing:-1px;margin:12px 0 18px}
+svg{width:100%;border-radius:14px;display:block}
+section{display:flex;align-items:center;gap:16px;margin:16px 0 12px}
+output{font-size:58px;font-weight:700;line-height:1.1;color:#72f2d0;letter-spacing:-2px}
+small{display:block;color:#a6bdd6;margin-top:4px}
+label{padding-top:14px;border-top:1px solid #27415a}
+b{color:#72f2d0}
+input{width:100%;margin:18px 0;accent-color:#72f2d0;cursor:pointer}
+footer{letter-spacing:1px}
+</style>
+</head>
+<body>
+<main>
+<header><b>✦ NIGHTSHIFT</b> FIELD KIT / 01</header>
+<h1>Meteor watch</h1>
+<svg viewBox="0 0 400 176" role="img" aria-label="Meteor over mountain peaks at dusk">
+<defs>
+<linearGradient id="sky" x2="0" y2="1">
+<stop stop-color="#122c69"/><stop offset=".58" stop-color="#466bbd"/><stop offset="1" stop-color="#ffaf95"/>
+</linearGradient>
+<linearGradient id="trail">
+<stop stop-color="white"/><stop offset="1" stop-color="#54fadd" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<rect width="400" height="176" fill="url(#sky)"/>
+<g id="stars" fill="white"></g>
+<path d="M335 3L175 82L178 85Z" fill="url(#trail)"/>
+<circle cx="177" cy="83" r="3" fill="white"/>
+<path fill="#294174" d="M0 112L56 68L91 96L107 83L172 125L232 91L263 110L330 69L400 118V176H0Z"/>
+<path fill="#92b6e7" d="M22 95L56 68L84 90L58 78L59 85L50 78ZM291 93L330 69L365 94L334 79L338 91L321 79Z"/>
+<path fill="#10223f" d="M0 88L31 111L61 106L108 136L138 124L193 149L238 132L260 142L341 104L364 119L400 82V176H0Z"/>
+<path fill="#071525" d="M0 128L82 145L113 141L209 168L308 144L337 146L400 114V176H0Z"/>
+</svg>
+<section><output id="count" for="exposure"></output>
+<div>complete frames<small>10 min session · 2 s readout</small></div></section>
+<label for="exposure">Exposure per frame <b id="value"></b></label>
+<input type="range" id="exposure" min="10" max="90" step="5" value="60">
+<footer><span>10 SEC</span><span>90 SEC</span></footer>
+</main>
+<script>
+const stars=document.getElementById("stars");
+for(let i=1;i<100;i++){
+ const x=i*137%400,y=i*i*17%103;
+ stars.innerHTML+='<circle cx="'+x+'" cy="'+y+'" r="'+(i%4+1)/4+'"/>';
+}
+const slider=document.getElementById("exposure");
+function update(){
+ const countElement = document.getElementById("count");
+ const valueElement = document.getElementById("value");
+ countElement.textContent = Math.floor(600 / (Number(slider.value) + 2));
+ valueElement.textContent = slider.value + " s";
+}
+slider.addEventListener("input",update);
+update();
+</script>
+</body>
+</html>

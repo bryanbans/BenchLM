@@ -1,6 +1,8 @@
 # Real-life workflows in BenchLM
 
-These synthetic sample folders live right on your PC—or you can open any of them in **1 click** from BenchLM's home screen under **Guided Private Spaces**. Once your local engine and model are downloaded, turn off your Wi-Fi and work through every single file offline.
+Open **Chat → Sample files** in BenchLM to explore the built-in fictional document sets. After downloading the engine and a model, you can work through the files offline.
+
+**[Nightshift camera planner](nightshift/README.md)** is a separate coding example. Finish a live HTML preview, review a Python timing bug and turn it into a repeatable model comparison.
 
 ---
 

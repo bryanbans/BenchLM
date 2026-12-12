@@ -1,6 +1,6 @@
 # BenchLM Feature Inventory, Architecture Handoff & v1 Roadmap
 
-**Project status update:** December 11, 2026
+**Project status update:** December 12, 2026
 
 **Repository:** https://github.com/bryanbans/BenchLM · [main](https://github.com/bryanbans/BenchLM/tree/main) is the only branch. The merged `platform-setup`, `release-v0.8.2`, and `placement-check` branches were deleted on December 8, 2026.  
 **This document:** `docs/ROADMAP.md` in the repository. Update it in the same commit as the change it describes.  
@@ -11,6 +11,10 @@
 **Brand positioning:** *"Your own personal, powerful AI on your PC. Chat, code, and work with images, media, and files locally. Smart, secure, safe."*
 
 ---
+
+## December 12 · Workflow demos
+
+The [README](../README.md) now shows the v0.9.1 Studio preview, cited workbook analysis and Projects queue using a local model. The [Nightshift example](../examples/nightshift/README.md) includes the recorded HTML, starter files and a repeatable coding benchmark. The external agent workflow is documented separately from the local API demo. The Windows release remains v0.9.1.
 
 ## v0.9.1 • Studio and Projects usability
 
