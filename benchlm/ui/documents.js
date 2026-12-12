@@ -616,9 +616,15 @@ function inspectSource(source, page, claim = '') {
 function appendCitations(parent, text, sources) {
   for (const token of text.split(/(\[Source:\s*[^\]\n]+\])/gi)) {
     const match = /^\[Source:\s*(.+?)(?:,\s*p\.\s*(\d+))?\]$/i.exec(token);
-    const source = match && sources.find(s => s.name === match[1]);
+    const source = match && sources.find(s => s.name === match[1] && (!s.ref || s.page === Number(match[2])));
     const page = Number(match?.[2] || 1);
-    if (source && (source.pages ? match[2] && page >= 1 && page <= source.pages.length : !match[2])) {
+    if (source?.ref && match[2] && page === source.page) {
+      const b = document.createElement('button');
+      b.className = 'source-link';
+      b.textContent = token;
+      b.onclick = () => knowledge.inspect(source, parent.textContent.replace(token, ''));
+      parent.append(b);
+    } else if (source && !source.ref && (source.pages ? match[2] && page >= 1 && page <= source.pages.length : !match[2])) {
       const button = document.createElement('button');
       button.className = 'source-link';
       button.textContent = token;
@@ -1400,6 +1406,7 @@ async function refreshAirlockUI() {
 
 function renderAirlockBadge(snap) {
   memoryPanel.privateMode(snap.ephemeral_mode);
+  knowledge.privateMode(snap.ephemeral_mode || !snap.loopback_only);
   const pill = byId('airlockPillLabel');
   const dot = byId('airlockDot');
   if (!pill || !dot) return;
@@ -1568,12 +1575,12 @@ function renderSpacesSidebar() {
     title.textContent = sp.name;
     const badge = document.createElement('span');
     badge.className = 'chat-item-time';
-    badge.textContent = `${sp.source_count} ${sp.source_count === 1 ? 'file' : 'files'}`;
+    badge.textContent = sp.source_count ? sp.source_count + ' attached' : '';
     top.append(title, badge);
 
     const sub = document.createElement('div');
     sub.className = 'chat-item-sub';
-    sub.textContent = `${sp.total_pages} pg` + (sp.pin_count ? ` · ${sp.pin_count} in Brief` : '');
+    sub.textContent = (sp.total_pages ? `${sp.total_pages} pg` : 'Private Space') + (sp.pin_count ? ` · ${sp.pin_count} in Brief` : '');
 
     const del = document.createElement('button');
     del.className = 'chat-del-btn';
@@ -1581,7 +1588,7 @@ function renderSpacesSidebar() {
     del.textContent = '×';
     del.onclick = async e => {
       e.stopPropagation();
-      if (!confirm(`Delete Private Space "${sp.name}" and its pinned brief and workspace memories from this PC?`)) return;
+      if (!confirm(`Delete Private Space "${sp.name}" and its linked index, pinned brief and workspace memories from this PC?`)) return;
       if (activeAbort || preparingSources || launchInProgress) return;
       const result = await fetch(`/api/spaces/${encodeURIComponent(sp.id)}`, {method:'DELETE'});
       if (!result.ok) return sourceNotice('Could not remove Space. Check privacy settings and retry.');
@@ -1861,7 +1868,7 @@ function renderActiveSpaceBar() {
   const sub = document.createElement('span');
   sub.style.cssText = 'font-size:11.5px;color:var(--muted);';
   const totalPages = (activeSpace.sources || []).reduce((n, s) => n + (s.pages ? s.pages.length : 1), 0);
-  sub.textContent = `${(activeSpace.sources || []).length} files · ${totalPages} pages indexed locally`;
+  sub.textContent = totalPages ? `${(activeSpace.sources || []).length} attached · ${totalPages} pages` : "";
   left.append(badge, title, sub);
 
   const actions = document.createElement('div');
@@ -1908,6 +1915,7 @@ function renderActiveSpaceBar() {
   connectorBtn.textContent = 'MCP connector';
   connectorBtn.onclick = openMcpConnector;
 
+  knowledge.attach(actions);
   actions.append(addFilesBtn, briefBtn, settingsBtn, connectorBtn, closeBtn);
   topRow.append(left, actions);
   bar.appendChild(topRow);
@@ -2191,7 +2199,7 @@ function buildSecondOpinionDiffSummary(primaryText, secondText, primaryModelName
   return line;
 }
 
-async function triggerSecondOpinion(msgRowEl, outboundSnapshot, primaryText, primaryModelId) {
+async function triggerSecondOpinion(msgRowEl, outboundSnapshot, primaryText, primaryModelId, folderRefs = []) {
   if (activeAbort || preparingSources || launchInProgress) {
     return sourceNotice('Wait for the current generation to finish before running a second opinion.');
   }
@@ -2236,7 +2244,7 @@ async function triggerSecondOpinion(msgRowEl, outboundSnapshot, primaryText, pri
   diffBar.className = 'second-opinion-diff hidden';
   const body = document.createElement('div');
   body.className = 'msg-asst-body';
-  body.sourceFiles = allSources();
+  body.sourceFiles = [...allSources(), ...folderRefs];
   box.append(header, diffBar, body);
   scrollChatBottom();
 
@@ -2257,6 +2265,10 @@ async function triggerSecondOpinion(msgRowEl, outboundSnapshot, primaryText, pri
       selectedModelId = secondId;
       renderModelSelectors();
       await readyForSources(false);
+      for (const item of folderRefs) {
+        if (activeSpace?.id !== item.space) throw Error('Open the original Space first.');
+        await localRequest('/api/knowledge', {action:'inspect', space_id:item.space, ref:item.ref});
+      }
       diffBar.textContent = `Streaming independent reading from ${secondModel.name}…`;
       const resp = await fetch('/v1/chat/completions', {
         method: 'POST',

@@ -25,6 +25,7 @@ from benchlm.mcp_connector import connector_action, connector_endpoint
 from benchlm.bench import build_redacted_diagnostics
 from benchlm.calibrate import calibrate_model
 from benchlm.memory import memories
+from benchlm.knowledge import Knowledge
 from benchlm.projects import Projects
 from benchlm.engine import BenchEngine, ResponsesUnavailable, build_integration_snippets
 from benchlm.routing import route
@@ -61,7 +62,7 @@ from benchlm.cases import (
     summarize_case_comparison,
     validate_case,
 )
-from benchlm.storage import benchlm_home
+from benchlm.storage import benchlm_home, spaces_dir
 from benchlm.eval_vision import festival_case, run_vision_eval
 from benchlm.eval_profiles import compare_runtime_profiles
 from benchlm.runtime_profiles import RUNTIME_PROFILES
@@ -129,6 +130,7 @@ def _create_handler(
     port: int,
     chats_root: Path | None = None,
     spaces_root: Path | None = None,
+    knowledge=None,
 ):
     local_only = host in _LOOPBACK_HOSTS
 
@@ -287,9 +289,14 @@ def _create_handler(
                         return
                     if (benchlm_home() / "memory.sqlite3").exists():
                         memories(benchlm_home(), "workspace:" + sid, {"action": "clear"})
-                    ok = delete_space(sid, base_dir=spaces_root)
+                    if knowledge:
+                        with knowledge.lock:
+                            knowledge.unlink(sid)
+                            ok = delete_space(sid, base_dir=spaces_root)
+                    else:
+                        ok = delete_space(sid, base_dir=spaces_root)
                     self._send_json({"deleted": ok})
-                except ValueError as exc:
+                except (ValueError, OSError) as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
             if path.startswith("/api/models/"):
@@ -339,7 +346,7 @@ def _create_handler(
                 self.wfile.write(body)
                 return
 
-            if path in ("/documents.js", "/memory.js"):
+            if path in ("/documents.js", "/memory.js", "/knowledge.js"):
                 body = (UI_INDEX_PATH.parent / path[1:]).read_bytes()
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "application/javascript; charset=utf-8")
@@ -767,7 +774,7 @@ def _create_handler(
             if not self._check_auth():
                 return
 
-            if path in ("/api/projects", "/api/memory"):
+            if path in ("/api/projects", "/api/memory", "/api/knowledge"):
                 nonlocal projects
                 authority = self.headers.get("Host", "")
                 allowed = {f"{name}:{self._bound_port()}" for name in ("localhost", "127.0.0.1", "[::1]")}
@@ -780,6 +787,12 @@ def _create_handler(
                 try:
                     if not 0 < int(self.headers.get("Content-Length", "0")) <= 160000:
                         raise ValueError("Invalid request size.")
+                    if path == "/api/knowledge":
+                        try:
+                            self._send_json(knowledge.api(self._read_json()))
+                        except (OSError, sqlite3.Error):
+                            self._send_json({"error": "Folder or index unavailable. Check permissions and disk space."}, 400)
+                        return
                     if path == "/api/memory":
                         if AIRLOCK.ephemeral_mode:
                             raise ValueError("Memory is off in Private Session.")
@@ -1403,7 +1416,8 @@ def _create_handler(
                             if isinstance(extra, dict) and extra.get("name") and extra["name"] not in seen_names:
                                 combined_sources.append(extra)
                                 seen_names.add(extra["name"])
-                        budget = max(1200, min(28000, int(payload.get("token_budget") or 4800)))
+                        budget = max(300 if payload.get("linked_folder") else 1200,
+                                     min(28000, int(payload.get("token_budget") or 4800)))
                         ret = retrieve_relevant_pages(
                             combined_sources,
                             str(payload.get("query") or ""),
@@ -1660,8 +1674,17 @@ def create_server(
     AIRLOCK.set_locked(bool(eng.config.airlock_locked))
     if host not in _LOOPBACK_HOSTS and not eng.config.api_key:
         eng.config.api_key = f"blm_{secrets.token_urlsafe(18)}"
-    handler_cls = _create_handler(eng, host, port, chats_root=chats_root, spaces_root=spaces_root)
-    server = ThreadingHTTPServer((host, port), handler_cls)
+    knowledge = Knowledge(spaces_root or spaces_dir()) if host in _LOOPBACK_HOSTS else None
+
+    class StudioServer(ThreadingHTTPServer):
+        def server_close(self):
+            if knowledge:
+                knowledge.close()
+            super().server_close()
+
+    handler_cls = _create_handler(eng, host, port, chats_root=chats_root, spaces_root=spaces_root,
+                                  knowledge=knowledge)
+    server = StudioServer((host, port), handler_cls)
     return server, eng
 
 

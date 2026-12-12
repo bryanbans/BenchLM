@@ -11,6 +11,7 @@
 <p align="center">
   <strong>One intelligent workspace for your files, your code, and your ideas.</strong><br>
   Ask questions about your documents, build and test software, and coordinate AI agents.<br>
+  <strong><a href="#living-knowledge-base">Living knowledge base</a></strong> keeps a local folder searchable as documents change. Ask in plain language and inspect the cited passages.<br>
   <strong><a href="#private-memory">Private memory</a></strong> lets you choose exactly which notes your local model sees, one message at a time.<br>
   <strong><a href="#model-routing">Hardware-aware intelligent routing</a></strong> uses your local benchmarks and available memory to choose an installed model for each request in Studio Chat.
 </p>
@@ -72,9 +73,21 @@
 
 **[Open the user guide](docs/README.md)** · [First chat](docs/guide/start.md) · [Files and citations](docs/guide/files.md) · [Model routing](docs/guide/models.md) · [Troubleshooting](docs/guide/help.md)
 
-**Release status** · [v0.12.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.12.0) adds private memory in Studio Chat and Projects. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
+**Release status** · [v0.13.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.13.0) adds synchronized folders, local semantic search and citations in Private Spaces. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
 
 <a id="model-routing"></a>
+
+## Living knowledge base
+
+Turn a business folder into a searchable Private Space. Search for an exact invoice ID or ask “How much vacation can I take?” to find a policy that says “paid annual leave.”
+
+1. Create a **Private Space**, choose **Link folder**, then **Link folder and sync**. BenchLM checks subfolders while running and incrementally updates its local index.
+2. Search immediately by keyword. For paraphrases, install the local engine, choose **Download · 84 MB**, then **Enable**. The embedding model runs locally on CPU.
+3. Ask in Chat and open a citation to check the relative path, page and passage. **Pause** stops sync and folder search. **Disconnect** removes the index and keeps your originals.
+
+[Walk through a folder sync](docs/guide/files.md#living-knowledge-base) · [See the 2,003-file retrieval check](docs/benchmarks/knowledge.md)
+
+Folder indexes contain unencrypted text. Search quality depends on the documents and model. Check sources before relying on an answer.
 
 ## Private memory
 

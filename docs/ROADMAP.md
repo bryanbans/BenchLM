@@ -9,12 +9,18 @@
 **README release check** · For each major user-facing feature, explain the benefit near the top of the [README](../README.md), link to a concrete walkthrough, and show how to try it. Verify examples against the build, state relevant limitations and check the rendered links. See [hardware-aware intelligent routing](../README.md#model-routing).
 
 **Canonical local clone:** `C:\Users\User\software-development\BenchLM` (tool-neutral location, moved December 8, 2026). The previous clone at `C:\Users\User\.gemini\antigravity\scratch\BenchLM` is retained untouched as a backup and is no longer used.  
-**Current build:** **[v0.12.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.12.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
+**Current build:** **[v0.13.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.13.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
 **Platform previews:** The Apple Silicon DMG and Ubuntu 24.04 amd64 Debian package are built and smoke-tested by the **Cross-platform packages** CI workflow on main. They remain previews. [Build results](https://github.com/bryanbans/BenchLM/actions/workflows/platform-packages.yml)
-**Automated tests:** 132 tests in 14 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
+**Automated tests:** 138 tests in 15 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
 **Brand positioning:** *"Your own personal, powerful AI on your PC. Chat, code, and work with images, media, and files locally. Smart, secure, safe."*
 
 ---
+
+## v0.13.0 • Living knowledge base
+
+- [Folder walkthrough](guide/files.md#living-knowledge-base) covers one watched folder per Private Space, incremental sync, change inspection, pause, disconnect, page citations and local search before chat.
+- `benchlm/knowledge.py` stores file versions, passages, FTS5 terms and vectors in separate SQLite files per Space. `benchlm/embeddings.py` runs the opt-in Nomic model with the existing local llama.cpp engine. `benchlm/ui/knowledge.js` manages the controls and source inspection. No new Python runtime dependencies.
+- [2,003-file retrieval check](benchmarks/knowledge.md) covers an exact invoice ID and three paraphrases. Follow up with larger multilingual and Office collections. Background OCR and encrypted storage remain open.
 
 ## v0.12.0 • Private memory
 
@@ -261,7 +267,7 @@ BenchLM will use measured performance on the owner’s computer to guide model c
 | 1 | Model routing · shipped in v0.11.0 | Choose Automatic, Fastest, Highest Quality, or Manual. Route local requests by task, available memory, and this computer’s benchmarks. | Show the reason, distinguish measurements from estimates, preserve manual choices, and never download or call a provider automatically. |
 | 2 | Private memory · shipped in v0.12.0 | Approve, select and audit scoped notes. | Enforce isolation, expiration and Private Session exclusion. |
 | 2a | Document query mode | Request answers strictly from cited evidence. | Test unsupported questions and verify citations. |
-| 3 | Semantic retrieval and document sync | Combine local embeddings with BM25. Watch selected folders and inspect changes. | Benchmark paraphrases and exact identifiers. Preserve page citations and clear deleted content from both indexes. |
+| 3 | Semantic retrieval and document sync · shipped in v0.13.0 | Combine local embeddings with BM25. Watch selected folders and inspect changes. | Benchmark paraphrases and exact identifiers. Preserve page citations and clear deleted content from both indexes. |
 | 4 | Scheduled jobs and visual workflows | Build a recurring report from changed files and review the run history. | Include a dry run, explicit permissions, resource limits, missed-run handling, and cancellation. |
 | 5 | Custom skills, tool selection, and voice | Select relevant tools from an approved set and dictate or hear responses locally. | Measure context savings and routing errors. Require confirmation for side effects and keep microphone use visible. |
 
@@ -324,7 +330,7 @@ Details and evidence are in **Roadmap Candidates**.
 - **Physical low-end evidence and community submissions:** 8 GB RTX 3060/4060, RX 6600, Apple Silicon, and CPU-only DDR4 runs, plus a redacted `bench-hardware` export and issue template.
 - **Quality-neutral acceleration:** speculative decoding with a small draft model, shipped only with unchanged coding and tool results.
 - **Scanned-PDF OCR coverage:** extend v0.8.7 verification to low-resolution scans, rotated pages, handwriting, and additional vision models.
-- **Encrypted Portable Space Backups & Watched Folders:** optional password-encrypted single-file Space export/import and automatic incremental refresh for linked local MCP folders.
+- **Encrypted Portable Space Backups & MCP refresh:** optional password-encrypted single-file Space export/import and automatic incremental refresh for linked MCP resources. Direct folder sync shipped in v0.13.0.
 - **Housekeeping:** add `text eol=lf` rules for source files in `.gitattributes`, and retire the antigravity backup clone once no tool references it.
 
 ---

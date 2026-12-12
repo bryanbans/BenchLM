@@ -19,7 +19,7 @@ Start in **Basic** on Windows x64. You need a connection for the initial engine 
 Download `windows-SHA256SUMS.txt` from the same release. In PowerShell, open the download folder and run this command using the ZIP filename you downloaded.
 
 ```powershell
-Get-FileHash .\BenchLM-0.12.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\BenchLM-0.13.0-windows-x64.zip -Algorithm SHA256
 ```
 
 Compare the entire hash with the line for that filename. If they differ, stop and download the matching files again.

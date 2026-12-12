@@ -6,6 +6,27 @@
 
 For a single question, use **+** beside the message box. For files you expect to revisit, create a **Private Space**. A Space keeps sources locally across conversations. [Private Session](privacy.md) is a separate history setting.
 
+## Living knowledge base
+
+### Basic walkthrough
+
+1. Make a local test folder called *Field operations*. Save a file called `PTO.txt` containing “Employees are entitled to twenty days of paid annual leave.” Add another document in a subfolder.
+2. In Studio, choose **+ New** beside **Private Spaces**, name your Space and select **Create Space**. Choose **Link folder**. Use **Browse…** in the desktop app or paste the full local path in a browser. Review what will be stored and choose **Link folder and sync**.
+3. Open **Knowledge** in the Space header. Search for **annual leave**. Select a result to read its passage. Search works without loading a chat model.
+4. For meaning-based matches, install the local engine in Studio. Choose **Download · 84 MB** and confirm the model download. Once available, choose **Enable**. Wait for the embedded count to catch up, then search for **How much vacation can I take?** Look for a **Semantic** match even though “vacation” never appears in the file.
+5. Close the panel, start an installed chat model and ask the same question. Open a citation such as `[Source: Folder/PTO.txt, p. 1]`. **Folder passages supplied** shows what BenchLM sent even when the model omitted a citation. A matching reference identifies a passage. Check whether it supports the answer.
+
+![Knowledge panel showing local sync, semantic search and a policy match](../images/knowledge.png)
+
+### Power walkthrough
+
+Change “twenty” to “twenty-five” and save. The app checks about every 30 seconds while running. **Sync now** requests an earlier check. Open **Recent changes** to see examples from the most recent nonempty update in this session. Start a fresh chat to avoid old answers in conversation history. Rename the file, then remove it from the folder. After sync, search should reflect both changes. A citation to the previous version will no longer open.
+
+- **Scope.** Link one folder per Space, including nested directories. Create separate Spaces for unrelated clients. Attached files use their existing index. Folder search does not consume the 48 attachment slots. Up to eight folder passages can be supplied per question, subject to the context budget.
+- **Controls.** Pause blocks folder search and updates until **Resume**. **Turn off** removes the Space’s vectors and keeps keyword search. **Disconnect** removes the folder index. Original files, previously saved chats, and the shared model stay on disk. Private Session suspends folder indexing and search. Offline Lock allows local search with an already installed model.
+- **Formats.** Use text PDFs, DOCX, XLSX, EML, UTF-8 TXT, Markdown (.md), CSV, TSV and logs. Limits include 20 MiB per file, 400,000 extracted characters and 300 pages per PDF. Text and Office files use logical sections. For image-only pages [attach a scan separately](#read-a-scanned-pdf).
+- **Missing results.** Check sync progress, file warnings and folder access. Hidden entries, links, some cloud placeholders, names with square brackets and unsupported files are skipped. Keep files available locally. If semantic search is unavailable, check the engine and try an exact term. Similarity can return unrelated passages. Verify names, dates and numbers.
+
 ## Find a budget overrun
 
 You can try this with fictional files before opening your own records.
