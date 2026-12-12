@@ -1,0 +1,38 @@
+[BenchLM](../README.md) / **User guide**
+
+# BenchLM user guide
+
+[Start](guide/start.md) · [Files](guide/files.md) · [Models](guide/models.md) · [Projects](guide/code.md) · [Tools](guide/tools.md) · [Privacy](guide/privacy.md) · [Help](guide/help.md)
+
+**New to BenchLM?** [Install Studio and get your first answer](guide/start.md). You’ll plan a meteor photography session, check the math and change the plan in a follow-up question.
+
+## Choose a task
+
+| I want to… | Open this walkthrough |
+| --- | --- |
+| Set up a local model | [Download, verify and launch Studio](guide/start.md#set-up-studio) |
+| Check a figure in a workbook | [Trace a $31,720 overrun to the right sheet](guide/files.md#find-a-budget-overrun) |
+| Work with a folder over time | [Create a Private Space and save a Working Brief](guide/files.md#reuse-sources-across-chats) |
+| Read an image-only PDF | [Check local OCR and its limits](guide/files.md#read-a-scanned-pdf) |
+| Understand why the model changed | [Follow a hardware-aware routing decision](guide/models.md#watch-a-routing-decision) |
+| Compare speed and accuracy | [Benchmark installed models](guide/models.md#compare-models-on-a-task) |
+| Turn a prompt into an interactive app | [Build the Nightshift photo calculator](guide/code.md#preview-a-small-app) |
+| Review a Git diff with an agent | [Run a review and queue a second thread](guide/code.md#review-a-change-in-projects) |
+| Use a coding client with a local model | [Connect and verify a request](guide/tools.md#verify-a-coding-client) |
+| Stay in PowerShell | [Launch the terminal workspace](guide/tools.md#run-a-terminal-session) |
+| Work offline or avoid saving a chat | [Choose privacy controls](guide/privacy.md) |
+| Fix a problem | [Troubleshoot setup, models, files and clients](guide/help.md) |
+
+## Pick your path
+
+**Basic** · [First chat](guide/start.md) → [Files and citations](guide/files.md) → [Offline work](guide/privacy.md)
+
+**Power** · [Model selection and benchmarks](guide/models.md) → [Code and Projects](guide/code.md) → [Clients and terminal](guide/tools.md)
+
+## Keep handy
+
+- [Technical reference](GUIDE.md) covers commands, model formats, API setup and performance testing.
+- [Projects reference](PROJECTS.md) covers permissions, worktrees, agent workflows and stored history.
+- [Sample files and prompts](../examples/README.md) let you try workflows without sharing your own data.
+
+Written for [BenchLM 0.11.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.11.0). Demos show earlier releases with shortened waits. Labels can differ and model answers vary.

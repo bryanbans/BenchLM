@@ -31,7 +31,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-benchlm-does">Features</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
-  <a href="docs/GUIDE.md">User guide</a> ·
+  <a href="docs/README.md">User guide</a> ·
   <a href="docs/ROADMAP.md">Roadmap</a>
 </p>
 
@@ -68,6 +68,8 @@
 1. Download the **Windows x64 ZIP** from [Releases](https://github.com/bryanbans/BenchLM/releases/latest), extract it and open `BenchLM.exe`. No Python installation required.
 2. Follow setup to download the engine and a recommended model. BenchLM checks catalog downloads against pinned SHA-256 hashes. Once the model is running, local chat and document analysis work offline.
 3. Start in **Basic**. Choose **Chat → Sample files** to try the example below, or open **Guides** for a walkthrough. Switch to **Power** for model tuning, Git and agent controls.
+
+**[Open the user guide](docs/README.md)** · [First chat](docs/guide/start.md) · [Files and citations](docs/guide/files.md) · [Model routing](docs/guide/models.md) · [Troubleshooting](docs/guide/help.md)
 
 **Release status** · [v0.11.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.11.0) adds hardware-aware model routing in Studio Chat. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
 
@@ -235,7 +237,7 @@ Open **Guides → Run a benchmark**. Give two installed models the same invoice,
 
 ![Two local models pass the same invoice checks with different runtimes and memory use.](docs/images/guided-benchmark-demo.gif)
 
-**Turn your own task into a benchmark.** Choose **Make a benchmark** in Chat. Specify the values a document answer must contain or the Python assertions a solution must pass. BenchLM withholds those answers during inference. [Try a ready-made camera timing bug and three checks](examples/nightshift/README.md#benchmark-a-fix).
+**Turn your own task into a benchmark.** In **Power**, choose **Make a benchmark** in Chat. Specify the values a document answer must contain or the Python assertions a solution must pass. BenchLM withholds those answers during inference. [Try a ready-made camera timing bug and three checks](examples/nightshift/README.md#benchmark-a-fix).
 
 **Put the results to work.** [Automatic routing](#model-routing) can use your local coding scores to choose a model for the next programming task. **Fastest** uses separate speed calibration data when available.
 

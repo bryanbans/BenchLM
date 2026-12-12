@@ -1,6 +1,6 @@
 # BenchLM technical guide
 
-[Back to the project overview](../README.md)
+[User guide](README.md) · [Project overview](../README.md)
 
 [Install](#install) · [Models](#models) · [Your own GGUF](#open-your-own-gguf) · [Hardware](#hardware) · [Coding tools](#connect-coding-tools) · [Build from source](#quick-start-from-source)
 
@@ -34,7 +34,7 @@ Open **Guides** in either workspace, or choose a task from the start of a new ch
 - **Ask about files.** Choose documents, scans, or images and review which files are ready. If a scan needs a vision model, start it and retry from the guide. If weights or a projector are missing, use **Open Models**, then return to the guide in the same chat. Your draft stays in the composer.
 - **Run a benchmark.** Choose a case and one or two compatible installed models. The guide shows what the case checks and gives a time estimate when previous passing runs are available. Results show checks passed, elapsed time, and peak GPU memory when measured. Use **Advanced benchmarks** for run details and export.
 
-Use the **Advanced** workspace for the full navigation, tuning, and diagnostics.
+Use the **Power** workspace for the full navigation, tuning, and diagnostics.
 
 ## Terminal workspace
 
@@ -92,7 +92,7 @@ The router checks the installation and GPU name before using results. It ignores
 
 BenchLM detects physical CPU cores on Windows, macOS, and Linux to size `llama-server` threads (`-t`) instead of halving logical threads. When a model spills from GPU VRAM into system RAM, BenchLM raises the prompt batch size (`-b 2048 -ub 2048`, capped at the context length) and reserves compute-buffer VRAM so long prompts process faster without hurting decode speed. Full-GPU and CPU-only launches keep the default batch size.
 
-BenchLM shows estimates before you download. For actual results on your machine, switch to **Advanced**, open **Hardware & benchmarks**, and run a calibration or a repeatable task. [See the benchmark and sandbox details](#multi-task-coding-benchmark-eval-coding-v2).
+BenchLM shows estimates before you download. For actual results on your machine, switch to **Power**, open **Hardware & benchmarks**, and run a calibration or a repeatable task. [See the benchmark and sandbox details](#multi-task-coding-benchmark-eval-coding-v2).
 
 ### Faster placement check
 
@@ -141,7 +141,7 @@ From the terminal:
 
 ## Connect coding tools
 
-Switch to **Advanced**, then open **Coding tools & API** for endpoint details and configuration examples. BenchLM serves OpenAI-compatible chat completions and Responses, plus Anthropic-compatible messages on loopback. Use a client that supports custom endpoints. Keep client networking and storage settings in mind when working with private data.
+Switch to **Power**, then open **Coding tools & API** for endpoint details and configuration examples. BenchLM serves OpenAI-compatible chat completions and Responses, plus Anthropic-compatible messages on loopback. Use a client that supports custom endpoints. Keep client networking and storage settings in mind when working with private data.
 
 ~~~powershell
 .\benchlm-cli.exe connect

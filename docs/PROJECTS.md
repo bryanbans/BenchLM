@@ -1,4 +1,6 @@
-# Projects in BenchLM 0.10.0
+# Projects in BenchLM
+
+[User guide](README.md) · [Step-by-step code review](guide/code.md#review-a-change-in-projects)
 
 Open **Projects** in the Studio sidebar. **← BenchLM Studio** returns to Chat or Models. The workspace runs inside the same local server. Projects has its own history and queue, separate from ordinary Chat and document Spaces.
 
