@@ -10,7 +10,8 @@
 
 <p align="center">
   <strong>One intelligent workspace for your files, your code, and your ideas.</strong><br>
-  BenchLM can choose a local model for each question using your hardware and test results. Ask questions about your documents, build and test software, and coordinate AI agents. Compare models on the work you actually do.
+  Ask questions about your documents, build and test software, and coordinate AI agents.<br>
+  <strong><a href="#model-routing">Hardware-aware intelligent routing</a></strong> uses your local benchmarks and available memory to choose an installed model for each request in Studio Chat.
 </p>
 
 <p align="center">
@@ -72,11 +73,19 @@
 
 <a id="model-routing"></a>
 
-## Let the task choose the model
+## Hardware-aware intelligent routing
 
-Ask a quick question, then ask for a Python function in the same chat. On our test PC, **Automatic** used a 7B model for the first answer and switched to a 30B model for code. The larger model had passed **2 of 3** local coding tasks, compared with **1 of 3** for the smaller one. Attaching an image-only PDF started a vision model to read the scan.
+**Keep working in one chat as the task changes.** Leave **Model → Automatic** selected beside the message box in Basic or Power. Here’s what happened on our test PC with three models installed.
 
-Choose **Model** beside the message box in Basic or Power.
+| What we asked | What BenchLM chose | Why |
+| --- | --- | --- |
+| “What is the capital of Japan?” | Qwen 2.5 Coder 7B | A lightweight model could handle the short question. |
+| A follow-up Python coding task | Qwen 3 30B-A3B | It passed **2 of 3** local coding tests. The faster 7B model passed **1 of 3**. [Compare the benchmark results](#benchmarks). |
+| “When do doors open?” with a scanned event flyer | Qwen 2.5 VL 7B | The PDF had no selectable text. The vision model read the scan and answered **8:15 PM** with a page citation. |
+
+**Working with limited GPU memory?** BenchLM checks free VRAM and system RAM against the space needed for the model and conversation. It can adjust cache precision or split work between GPU and CPU. Expand the model name above the prompt to inspect the memory plan and see which measurements informed the choice.
+
+### Choose how BenchLM routes a request
 
 | Mode | How it chooses |
 | --- | --- |
@@ -85,7 +94,7 @@ Choose **Model** beside the message box in Basic or Power.
 | **Highest Quality** | Favors coding evidence, context capacity, model size, and cache precision. Larger models can take longer to load. |
 | **Manual** | Keeps the model you choose in the header. Select a vision model yourself for scans. |
 
-Expand the selection above the prompt to see the reason, memory plan, and available measurements. The router only uses installed models. Projects, benchmarks, and connected clients keep their existing controls. [How routing works and how to calibrate it](docs/GUIDE.md#model-routing).
+Switching models takes time. The router only uses installed models. Projects, benchmarks, and connected clients keep their existing controls. [How routing works and how to calibrate it](docs/GUIDE.md#model-routing).
 
 <a id="model-fit"></a>
 
@@ -227,6 +236,8 @@ Open **Guides → Run a benchmark**. Give two installed models the same invoice,
 ![Two local models pass the same invoice checks with different runtimes and memory use.](docs/images/guided-benchmark-demo.gif)
 
 **Turn your own task into a benchmark.** Choose **Make a benchmark** in Chat. Specify the values a document answer must contain or the Python assertions a solution must pass. BenchLM withholds those answers during inference. [Try a ready-made camera timing bug and three checks](examples/nightshift/README.md#benchmark-a-fix).
+
+**Put the results to work.** [Automatic routing](#model-routing) can use your local coding scores to choose a model for the next programming task. **Fastest** uses separate speed calibration data when available.
 
 ### Speed and correctness can point to different models
 
