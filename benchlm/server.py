@@ -774,7 +774,11 @@ def _create_handler(
                 except (ValueError, OSError, TypeError, KeyError, AttributeError, TimeoutError, subprocess.SubprocessError) as exc:
                     self._send_json({"error": str(exc)}, 400)
                     return
-                self._send_json(result)
+                try:
+                    self._send_json(result)
+                except ConnectionError:
+                    # Closing Projects can disconnect a waiting state request.
+                    self.close_connection = True
                 return
 
             if path in API_PATHS:
