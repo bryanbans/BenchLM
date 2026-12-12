@@ -336,15 +336,251 @@
           margin-top: 0;
         }
       }
+      body.basic .powerOnly,
+      body:not(.basic) .basicOnly,
+      body:not(.basic) #localBadge {
+        display: none !important;
+      }
+      #localBadge {
+        color: var(--brand);
+        font-weight: 600;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      #compose label {
+        font-size: 12px;
+        color: var(--sub);
+      }
+      #compose select {
+        color: var(--ink);
+        font-size: 13px;
+      }
+      #compose textarea {
+        margin-block: 7px;
+        outline-offset: 0;
+        font:
+          15px/1.55 "Segoe UI",
+          system-ui,
+          sans-serif;
+      }
+      .taskHelp {
+        margin-top: 8px;
+        border-top: 1px solid var(--line);
+        padding-top: 18px;
+      }
+      .taskHelp p {
+        font-size: 13px;
+        color: var(--sub);
+        margin: 10px 0;
+      }
+      #feed {
+        padding-block: 20px;
+      }
+      #empty {
+        margin: clamp(0px, calc(10vh - 72px), 64px) auto 0;
+        max-width: 620px;
+      }
+      #empty p {
+        margin: 6px 0 15px;
+      }
+      #empty .card {
+        position: relative;
+        padding: 12px 38px 12px 15px;
+      }
+      #empty .card:after {
+        content: "→";
+        position: absolute;
+        top: 14px;
+        right: 16px;
+        color: var(--brand);
+      }
+      #empty .card:hover {
+        background: var(--soft);
+      }
+      #empty b {
+        margin-bottom: 1px;
+      }
+      #matches {
+        max-height: 52dvh;
+        overflow: auto;
+      }
+      #matches button {
+        padding: 10px;
+      }
+      #finder {
+        width: min(94vw, 610px);
+        padding: 16px;
+      }
+      #finder input {
+        margin: 0;
+      }
+      #finder .row {
+        margin-bottom: 10px;
+      }
+      #title,
+      #crumb {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      #actions .flat {
+        font-size: 13px;
+        padding: 6px;
+      }
+      #preview {
+        max-height: 38vh;
+        margin: 0;
+        white-space: pre;
+        min-height: 160px;
+      }
+      #viewer {
+        min-width: 0;
+        flex-shrink: 0;
+      }
+      #viewer .row {
+        margin-bottom: 10px;
+      }
+      #viewer .row button {
+        padding: 5px 7px;
+        font-size: 12px;
+      }
+      #viewer.expanded {
+        position: fixed;
+        inset: 5vh 5vw;
+        background: var(--paper);
+        padding: 20px;
+        border-radius: 14px;
+        z-index: 8;
+        box-shadow: 0 0 0 100vmax #0c193975;
+        display: flex;
+        flex-direction: column;
+      }
+      #viewer.expanded #preview {
+        flex: 1;
+        max-height: none;
+      }
+      .added {
+        color: var(--good);
+        background: #12997510;
+      }
+      .removed {
+        color: var(--bad);
+        background: #cd422010;
+      }
+      .hunk {
+        color: var(--brand);
+        background: var(--soft);
+      }
+      #preview span {
+        display: block;
+        width: max-content;
+        min-width: 100%;
+      }
+      #fileFilter {
+        width: 100%;
+      }
+      #left > *,
+      #right > * {
+        flex-shrink: 0;
+      }
+      #notice {
+        max-height: 22vh;
+        overflow: auto;
+      }
+      #count {
+        margin-bottom: 0;
+      }
+      #queue .card {
+        font-size: 13px;
+      }
+      #queue .card .item {
+        padding-inline: 0;
+      }
+      #queue .row {
+        gap: 3px;
+      }
+      #queue .row button {
+        font-size: 12px;
+        padding: 5px 7px;
+      }
+      kbd {
+        font-size: 11px;
+        color: var(--sub);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 1px 4px;
+      }
+      #feed article pre {
+        font-size: 15px;
+        line-height: 1.65;
+      }
+      @media (max-width: 1300px) {
+        header {
+          padding: 12px 15px;
+        }
+        #actions {
+          gap: 0;
+        }
+        kbd {
+          display: none;
+        }
+      }
+      @media (max-width: 740px) {
+        #actions:not(:empty) {
+          order: 6;
+          flex-basis: 100%;
+        }
+        #actions:empty {
+          display: none;
+        }
+        header {
+          padding: 8px 10px;
+        }
+        #feed {
+          padding: 15px;
+        }
+        #compose {
+          max-height: 46dvh;
+          overflow: auto;
+        }
+        #compose textarea {
+          min-height: 48px;
+          max-height: 14vh;
+        }
+        #empty h2 {
+          font-size: 21px;
+        }
+        #empty p {
+          font-size: 13px;
+        }
+        #viewer.expanded {
+          inset: 1vh 2vw;
+          padding: 12px;
+        }
+        #left button,
+        #right button,
+        #send {
+          min-height: 36px;
+        }
+        #quick {
+          padding-inline: 6px;
+        }
+      }
     </style>
   </head>
-  <body>
+  <body class="basic">
     <aside id="left">
       <div class="row">
         <button id="back" class="flat grow">← BenchLM Studio</button
         ><button class="mobile" onclick="toggle('left')">Close</button>
       </div>
-      <h1>Projects</h1>
+      <div class="row">
+        <h1 class="grow">Projects</h1>
+        <select id="level" aria-label="Workspace mode" title="Use Power for agents, reviews and Git">
+          <option value="basic">Basic</option>
+          <option value="advanced">Power</option>
+        </select>
+      </div>
       <div class="row">
         <select class="grow" id="project" aria-label="Project"></select
         ><button id="open" title="Open folder">＋ Folder</button>
@@ -364,10 +600,13 @@
           <h1 id="title">New task</h1>
         </div>
         <div class="row" id="actions"></div>
-        <button class="tools" onclick="toggle('right')">Files & Git</button>
+        <button id="quick" title="Find projects, threads or actions (Ctrl + K)">
+          Find <kbd>Ctrl K</kbd>
+        </button>
+        <button class="tools" id="fileTools" onclick="toggle('right')">Files</button>
       </header>
       <div id="notice" class="bad" role="alert" hidden></div>
-      <div id="feed"></div>
+      <div id="feed" tabindex="0" aria-label="Conversation"></div>
       <div id="compose">
         <div class="row">
           <small class="grow" id="status" role="status"></small><button id="stop" hidden>Stop</button>
@@ -379,13 +618,20 @@
           rows="3"
         ></textarea>
         <div class="row">
-          <select id="agent" aria-label="Lead agent"></select>
-          <select id="mode" aria-label="Workflow">
+          <span id="localBadge" class="grow"></span
+          ><label class="powerOnly"
+            >Lead
+            <select id="agent" aria-label="Lead agent"></select
+          ></label>
+          <select class="powerOnly" id="mode" aria-label="Workflow">
             <option value="single">Single</option>
             <option value="review">Auto review</option>
             <option value="swarm">Swarm</option>
           </select>
-          <select id="reviewer" hidden aria-label="Reviewer"></select>
+          <label id="reviewLabel" class="powerOnly"
+            >Reviewer
+            <select id="reviewer" hidden aria-label="Reviewer"></select
+          ></label>
           <label id="editBox" hidden><input id="edit" type="checkbox" /> Allow edits</label>
           <span class="grow"></span
           ><button id="send" class="primary" title="Ctrl or Command + Enter">Send ↑</button>
@@ -406,7 +652,8 @@
             aria-label="Claude model ID"
           />
         </div>
-        <small id="hint" style="margin-top: 7px"></small>
+        <button id="fix" hidden class="flat" style="color: var(--brand); font-size: 13px"></button
+        ><small id="hint" style="margin-top: 7px"></small>
       </div>
     </main>
     <aside id="right">
@@ -416,22 +663,53 @@
       </div>
       <small id="path"></small>
       <div class="row" id="git"></div>
+      <input
+        id="fileFilter"
+        type="search"
+        placeholder="Filter this folder"
+        aria-label="Filter this folder"
+        hidden
+      />
       <div id="files"></div>
       <div id="viewer" hidden>
         <div class="row">
           <strong id="filename" class="grow" style="overflow-wrap: anywhere"></strong
+          ><button id="expandFile" aria-pressed="false">Expand</button
           ><button id="attach">Insert excerpt</button>
         </div>
         <pre id="preview"></pre>
       </div>
-      <div class="label">Provider access</div>
-      <div id="providers"></div>
-      <small
-        >Local sees only your prompt and recent thread context. External CLIs may read the project and use
-        your signed-in accounts.</small
-      >
+      <section class="powerOnly">
+        <div class="label">Provider access</div>
+        <div id="providers"></div>
+        <small
+          >Local sees only your prompt and recent thread context. External CLIs may read the project and use
+          your signed-in accounts.</small
+        >
+      </section>
+      <section class="basicOnly taskHelp">
+        <strong>Use your own material</strong>
+        <p>
+          Open a folder and insert an excerpt from a text file. The local model sees your prompt and recent
+          conversation.
+        </p>
+        <p>For PDFs, scans and spreadsheets, use Chat in Studio.</p>
+        <button onclick="back()">Return to Studio</button>
+      </section>
     </aside>
-    <dialog id="modal">
+    <dialog id="finder" aria-label="Find work or run an action">
+      <div class="row">
+        <input
+          id="lookup"
+          type="search"
+          placeholder="Search projects, threads and actions"
+          class="grow"
+          aria-label="Search all work"
+        /><button onclick="$('finder').close()">Close</button>
+      </div>
+      <div id="matches"></div>
+    </dialog>
+    <dialog id="modal" aria-labelledby="question">
       <form method="dialog">
         <p id="question"></p>
         <textarea id="answer" class="full" aria-label="Value" rows="3"></textarea>
@@ -445,7 +723,57 @@
     <script>
       "use strict";
       const $ = (id) => document.getElementById(id);
-      const toggle = (id) => $(id).classList.toggle("open");
+      function toggle(id) {
+        const panel = $(id);
+        panel.classList.toggle("open");
+        if (panel.classList.contains("open")) {
+          $(id === "left" ? "right" : "left").classList.remove("open");
+          panel.querySelector("button").focus();
+        } else $("prompt").focus();
+      }
+      let power = false;
+      function useMode(value) {
+        const next = value === "advanced";
+        $("level").value = next ? "advanced" : "basic";
+        if (power === next) return;
+        power = next;
+        document.body.classList.toggle("basic", !power);
+        $("fileTools").textContent = power ? "Files & Git" : "Files";
+        lastProject = null;
+        lastFeed = "";
+        lastNav = "";
+        $("edit").checked = false;
+        render();
+      }
+      $("level").onchange = () =>
+        attempt(async () => {
+          const mode = $("level").value;
+          try {
+            const r = await fetch("/api/settings/workspace-mode", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ mode }),
+            });
+            if (!r.ok) throw Error("Could not save workspace mode. Try again in Studio.");
+            if (parent !== window) parent.applyWorkspaceMode(mode);
+            useMode(mode);
+          } finally {
+            $("level").value = power ? "advanced" : "basic";
+          }
+        });
+      window.addEventListener("message", (e) => {
+        if (e.origin !== location.origin || e.source !== parent || parent === window) return;
+        if (e.data === "mode-change" || e.data === "show-projects") {
+          useMode(parent.document.documentElement.dataset.workspace);
+          if (e.data === "show-projects") {
+            document.documentElement.classList.toggle(
+              "dark",
+              localStorage.getItem("benchlm_theme") === "dark",
+            );
+            attemptState();
+          }
+        }
+      });
       const preferences = new Map(),
         drafts = new Map(),
         names = { local: "Local", codex: "Codex", claude: "Claude Code" };
@@ -488,6 +816,7 @@
         $("question").textContent = message;
         $("answer").hidden = initial === null;
         $("answer").value = initial ?? "";
+        $("answer").setAttribute("aria-label", message.slice(0, 80));
         $("answer").style.marginBottom = "12px";
         $("confirm").textContent = label;
         $("modal").showModal();
@@ -547,6 +876,7 @@
         $("left").classList.remove("open");
         $("right").classList.remove("open");
         $("edit").checked = false;
+        notice();
         lastFeed = "";
         lastNav = "";
         render();
@@ -585,6 +915,7 @@
           );
           $("crumb").textContent = p?.name || "Scratch";
           $("title").textContent = t?.title || "New task";
+          $("title").title = $("title").textContent;
           const list = $("threads"),
             a = $("actions");
           list.replaceChildren();
@@ -718,25 +1049,54 @@
           const empty = el("div", "", "");
           empty.id = "empty";
           empty.append(
-            el("div", "BENCHLM   /   PROJECTS", "label"),
-            el("h2", "What are we building?"),
+            el("div", p ? "Working in " + p.name : "Start a thread", "label"),
+            el("h2", power ? "What are we building?" : "What do you need to get done?"),
             el(
               "p",
-              "Keep a task running while you work in another thread. Start with a prompt or open a trusted folder.",
+              power
+                ? "Choose a workflow, then add your goal and any relevant files."
+                : "Pick a starting point or type your own task. Switch threads while the answer is prepared.",
             ),
           );
-          for (const [title, text, mode] of [
-            ["Plan a change", "Break this feature into small, testable changes: ", "single"],
-            ["Get a second opinion", "Review this approach and check for edge cases: ", "review"],
-            ["Run a swarm", "Design a solution and independently assess the risks: ", "swarm"],
-          ]) {
+          const everyday = [
+            [
+              "Turn notes into action items",
+              "From these notes, list decisions, owners, deadlines and open questions. Flag missing details.\n\n",
+              "Paste meeting notes or insert a text excerpt.",
+            ],
+            [
+              "Draft a reply",
+              "Write a concise, professional reply. Keep the facts unchanged and flag questions I need to answer.\n\n",
+              "Start with an email and the outcome you want.",
+            ],
+            [
+              "Compare two options",
+              "Compare the following options on cost, time and risk. Highlight assumptions and recommend a next step.\n\n",
+              "Weigh trade-offs and identify missing information.",
+            ],
+          ];
+          for (const [title, text, mode] of power
+            ? [
+                ["Plan a change", "Break this feature into small, testable changes: ", "single"],
+                ["Get a second opinion", "Review this approach and check for edge cases: ", "review"],
+                ["Run a swarm", "Design a solution and independently assess the risks: ", "swarm"],
+              ]
+            : everyday) {
             const b = button(
               empty,
               "",
               () => {
-                $("mode").value = mode;
+                $("mode").value = power ? mode : "single";
+                if (
+                  power &&
+                  mode === "review" &&
+                  (!pid || data.locked || !data.agents.includes($("reviewer").value))
+                )
+                  $("reviewer").value = "local";
+                if (power && mode === "swarm" && $("agent").value === $("reviewer").value)
+                  $("reviewer").value = $("agent").value === "local" ? data.agents[0] || "codex" : "local";
                 settings();
-                $("prompt").value += text;
+                $("prompt").value = text + $("prompt").value;
                 $("prompt").focus();
               },
               "card",
@@ -745,11 +1105,13 @@
               el("b", title),
               el(
                 "span",
-                mode === "single"
-                  ? "One agent, one focused task"
-                  : mode === "review"
-                    ? "Pass a draft to a reviewer"
-                    : "Two perspectives in parallel, then a synthesis",
+                !power
+                  ? mode
+                  : mode === "single"
+                    ? "One agent, one focused task"
+                    : mode === "review"
+                      ? "Pass a draft to a reviewer"
+                      : "Two perspectives in parallel, then a synthesis",
                 "muted",
               ),
             );
@@ -784,17 +1146,27 @@
               },
               "flat",
             );
-            button(block, "Copy", () => navigator.clipboard.writeText(m.text), "flat");
-            button(
+            const copy = button(
               block,
-              "Hand off",
-              () => {
-                $("prompt").value +=
-                  "Continue from this result:\n" + m.text.slice(0, 10000) + "\nNext task: ";
-                $("agent").focus();
+              "Copy",
+              async () => {
+                await navigator.clipboard.writeText(m.text);
+                copy.textContent = "Copied";
+                setTimeout(() => (copy.textContent = "Copy"), 1500);
               },
               "flat",
             );
+            if (power)
+              button(
+                block,
+                "Hand off",
+                () => {
+                  $("prompt").value +=
+                    "Continue from this result:\n" + m.text.slice(0, 10000) + "\nNext task: ";
+                  $("agent").focus();
+                },
+                "flat",
+              );
           } else
             button(
               block,
@@ -812,18 +1184,73 @@
           for (const [label, text] of Object.entries(active.output))
             feed.append(el("small", label), el("pre", text));
         }
-        if (bottom) feed.scrollTop = feed.scrollHeight;
+        if (bottom) feed.scrollTop = !active && !t?.messages.length ? 0 : feed.scrollHeight;
       }
 
+      function readiness() {
+        const source = power ? $("agent").value : "local";
+        const mode = power ? $("mode").value : "single";
+        const choices = mode === "single" ? [source] : [source, $("reviewer").value];
+        const external = choices.filter((x) => x !== "local");
+        const setup = () => {
+          back();
+          if (parent !== window) parent.switchView("models");
+        };
+        const local = () => {
+          $("agent").value = "local";
+          $("mode").value = "single";
+          settings();
+        };
+        if (mode === "swarm" && choices[0] === choices[1])
+          return ["Choose two different agents for a swarm.", "Choose reviewer", () => $("reviewer").focus()];
+        if (external.length && data.locked)
+          return ["Offline Lock blocks external agents.", "Use Local", local];
+        if (external.length && !pid)
+          return [
+            "Choose a trusted project folder before running external agents.",
+            "Choose folder",
+            () => openFolder(true),
+          ];
+        const missing = external.find((a) => !data.agents.includes(a));
+        if (missing)
+          return [
+            names[missing] + " was not detected. Install the native CLI and sign in, or use Local.",
+            "Use Local",
+            local,
+          ];
+        if (choices.includes("local")) {
+          if (!data.local || data.lifecycle === "error")
+            return ["A local model is required.", "Open Models", setup];
+          if (data.lifecycle !== "ready") return ["The local model is starting. You can keep writing."];
+          if (data.demo)
+            return [
+              "Demo replies are examples. Start a model to use your own content.",
+              "Open Models",
+              setup,
+              mode !== "single",
+            ];
+        }
+        return [];
+      }
       function settings() {
-        const agent = $("agent").value,
-          mode = $("mode").value;
+        const agent = power ? $("agent").value : "local",
+          mode = power ? $("mode").value : "single";
+        $("reviewLabel").hidden = mode === "single";
+        $("localBadge").textContent = data.demo
+          ? "Demo · sample replies"
+          : data.local
+            ? "Local · " + data.local
+            : "Local setup needed";
+        if (!power) $("edit").checked = false;
         for (const name of ["codex", "claude"])
           $(name + "Model").hidden = agent !== name && (mode === "single" || $("reviewer").value !== name);
         $("reviewer").hidden = mode === "single";
         $("editBox").hidden = agent !== "codex" || !project()?.parent || mode === "swarm";
-        $("hint").textContent =
-          mode === "swarm"
+        $("hint").textContent = !power
+          ? data.demo || !data.local
+            ? "Start a model in Studio for answers based on your prompt."
+            : "Your thread is saved on this computer."
+          : mode === "swarm"
             ? "Choose different agents. The lead combines both responses."
             : mode === "review"
               ? "The reviewer receives the task and first response."
@@ -831,6 +1258,13 @@
                 ? (data.demo ? "Demo response · " : "") +
                   (data.local || "Launch a model in Studio to use Local.")
                 : "Uses your external CLI. Review access before sending.";
+        const [reason, label, fix, blocked = true] = readiness();
+        if (reason) $("hint").textContent = reason;
+        $("fix").hidden = !label;
+        $("fix").textContent = label || "";
+        $("fix").onclick = () => attempt(fix);
+        $("send").disabled = busy || Boolean(reason && blocked);
+        $("send").title = reason || "Ctrl or Command + Enter";
       }
       function showProject() {
         const p = project(),
@@ -838,15 +1272,23 @@
         git.replaceChildren();
         $("files").replaceChildren();
         $("viewer").hidden = true;
+        expandFile(false);
+        $("fileFilter").hidden = !p;
         folder = "";
         $("path").textContent = p
           ? p.path
           : "Open a trusted local folder to browse files, inspect changes and create Git worktrees.";
         if (!p) {
           button(git, "Open folder", openFolder);
+          if (!power) $("path").textContent = "Browse a trusted folder and add excerpts to your prompt.";
           return;
         }
         button(git, "Files", () => browse(""));
+        if (!power) {
+          button(git, "Refresh", () => browse(folder));
+          attempt(() => browse(""));
+          return;
+        }
         button(git, "Git diff", () => preview("diff", "Working changes"));
         if (!p.parent) {
           button(git, "＋ Worktree", async () => {
@@ -882,6 +1324,8 @@
         const result = await api("files", { path });
         if (id !== pid || folder !== path) return;
         const files = $("files");
+        $("fileFilter").value = "";
+        $("fileFilter").placeholder = path ? "Filter " + path.split("/").at(-1) : "Filter this folder";
         files.replaceChildren();
         if (path) button(files, "← " + path, () => browse(path.split("/").slice(0, -1).join("/")), "item");
         for (const item of result.entries) {
@@ -901,36 +1345,82 @@
         if (id !== pid) return;
         $("viewer").hidden = false;
         $("filename").textContent = path;
-        $("preview").textContent = result.text;
+        if (action === "diff") {
+          const lines = document.createDocumentFragment();
+          for (const line of result.text.split("\n")) {
+            const type = line.startsWith("+")
+              ? "added"
+              : line.startsWith("-")
+                ? "removed"
+                : line.startsWith("@@") || line.startsWith("diff --git")
+                  ? "hunk"
+                  : "";
+            lines.append(el("span", line || " ", type));
+          }
+          $("preview").replaceChildren(lines);
+        } else $("preview").textContent = result.text;
+        $("viewer").scrollIntoView({ block: "nearest" });
+        $("preview").scrollTop = 0;
         $("attach").onclick = () => {
           const selection = getSelection(),
             excerpt =
               (selection.anchorNode && $("preview").contains(selection.anchorNode) && selection.toString()) ||
               result.text;
           $("prompt").value += "\n" + path + ":\n" + excerpt.slice(0, 12000) + "\n";
+          expandFile(false);
           if (excerpt.length > 12000) notice("Inserted the first 12,000 characters.");
           $("right").classList.remove("open");
           $("prompt").focus();
         };
       }
-      async function openFolder() {
-        const path = await ask(
-          "Open a trusted folder by absolute path. Git may use repository configuration. External agents require separate approval.",
-          "",
-        );
+      function expandFile(expanded) {
+        $("viewer").classList.toggle("expanded", expanded);
+        for (const node of document.querySelectorAll("main,#left,#right > :not(#viewer)"))
+          node.inert = expanded;
+        if (expanded) $("expandFile").focus();
+        $("expandFile").textContent = expanded ? "Collapse" : "Expand";
+        $("expandFile").setAttribute("aria-pressed", String(expanded));
+      }
+      $("expandFile").onclick = () => expandFile(!$("viewer").classList.contains("expanded"));
+      $("fileFilter").oninput = () => {
+        const query = $("fileFilter").value.toLowerCase();
+        for (const b of $("files").querySelectorAll("button"))
+          b.hidden = !!b.title && !b.textContent.toLowerCase().includes(query);
+      };
+      async function openFolder(transfer = false) {
+        const path = parent.pywebview?.api?.pick_project_folder
+          ? await parent.pywebview.api.pick_project_folder()
+          : await ask(
+              "Paste the full path to a trusted local folder. Git may use repository settings. External agents require separate approval.",
+              "",
+            );
         if (path) {
-          const r = await change("open", { path });
-          choose("", r.project);
+          const prior = $("prompt").value,
+            options = ["agent", "mode", "reviewer", "codexModel", "claudeModel"].map((id) => $(id).value);
+          const r = await change("open", { path: path.trim().replace(/^"|"$/g, "") });
+          if (transfer === true) {
+            const started = await change("new", { project: r.project });
+            preferences.set(started.thread, options);
+            drafts.set(started.thread, prior);
+            choose(started.thread, r.project);
+          } else choose("", r.project);
         }
       }
       async function submit() {
         const prompt = $("prompt").value.trim();
-        if (!prompt || busy) return;
+        if (busy) return;
+        if (!prompt) {
+          $("prompt").focus();
+          notice("Describe the task before sending.");
+          return;
+        }
+        const [reason, , , blocked = true] = readiness();
+        if (reason && blocked) throw Error(reason);
         busy = true;
         $("send").disabled = true;
         try {
-          const agent = $("agent").value,
-            mode = $("mode").value,
+          const agent = power ? $("agent").value : "local",
+            mode = power ? $("mode").value : "single",
             reviewer = $("reviewer").value,
             edit = !$("editBox").hidden && $("edit").checked;
           const models = { codex: $("codexModel").value.trim(), claude: $("claudeModel").value.trim() };
@@ -985,7 +1475,7 @@
           await refresh();
         } finally {
           busy = false;
-          $("send").disabled = false;
+          settings();
         }
       }
       for (const id of ["agent", "reviewer"]) {
@@ -1015,11 +1505,88 @@
         else parent.document.getElementById("projectDialog").close();
       }
       $("back").onclick = back;
+      function listMatches() {
+        const query = $("lookup").value.trim().toLowerCase();
+        const results = $("matches");
+        results.replaceChildren();
+        const add = (label, category, run) => {
+          if (![label, category].join(" ").toLowerCase().includes(query) || results.children.length >= 40)
+            return;
+          const b = button(
+            results,
+            label,
+            () => {
+              $("finder").close();
+              return run();
+            },
+            "item",
+          );
+          b.append(el("small", category));
+        };
+        add("New thread", "Action", () => $("new").click());
+        add("Open folder", "Action", openFolder);
+        add("Return to Studio", "Action", back);
+        if (power && pid)
+          add("View Git diff", "Action", () => {
+            $("right").classList.add("open");
+            return preview("diff", "Working changes");
+          });
+        for (const [id, p] of Object.entries(data.projects))
+          add(p.name, "Folder · " + p.path, () => choose("", id));
+        for (const [id, t] of Object.entries(data.threads).sort((a, b) => b[1].updated - a[1].updated)) {
+          add(
+            t.title,
+            (data.projects[t.project]?.name || "Scratch") + (t.archived ? " · Archived" : " · Thread"),
+            () => {
+              $("archive").checked = t.archived;
+              $("search").value = "";
+              choose(id, t.project);
+            },
+          );
+        }
+        if (!results.children.length)
+          results.append(el("p", "No results. Try another title or folder name."));
+      }
+      $("quick").onclick = () => {
+        $("lookup").value = "";
+        listMatches();
+        $("finder").showModal();
+        $("lookup").focus();
+      };
+      $("lookup").oninput = listMatches;
+      $("finder").onkeydown = (e) => {
+        const items = Array.from($("matches").querySelectorAll("button"));
+        if (!items.length) return;
+        if (e.key === "Enter" && e.target === $("lookup")) {
+          e.preventDefault();
+          items[0].click();
+        }
+        if (["ArrowDown", "ArrowUp"].includes(e.key)) {
+          e.preventDefault();
+          const i = items.indexOf(document.activeElement);
+          items[(i + (e.key === "ArrowDown" ? 1 : i === -1 ? 0 : -1) + items.length) % items.length].focus();
+        }
+      };
       document.onkeydown = (e) => {
+        if ($("finder").open || $("modal").open) return;
+        if ($("viewer").classList.contains("expanded") && e.key !== "Escape") return;
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          $("quick").click();
+          return;
+        }
+        if (e.key === "Escape" && $("viewer").classList.contains("expanded")) {
+          e.preventDefault();
+          expandFile(false);
+          return;
+        }
         if (e.key === "Escape" && !$("modal").open) {
-          if (document.querySelector("aside.open"))
+          e.preventDefault();
+          if (document.querySelector("aside.open")) {
+            e.preventDefault();
             document.querySelectorAll("aside").forEach((a) => a.classList.remove("open"));
-          else back();
+            $("prompt").focus();
+          } else back();
         }
       };
       async function poll() {
@@ -1050,6 +1617,12 @@
         parent.document.getElementById("projectDialog")?.addEventListener("toggle", (e) => {
           if (e.newState === "open") attemptState();
         });
+      if (parent !== window) useMode(parent.document.documentElement.dataset.workspace);
+      else
+        fetch("/api/config")
+          .then((r) => r.json())
+          .then((config) => useMode(config.workspace_mode))
+          .catch(() => {});
       settings();
       poll();
     </script>

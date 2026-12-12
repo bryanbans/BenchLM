@@ -1541,6 +1541,73 @@
     .mcp-form :is(input,select,textarea,pre) {width:100%;min-width:0;padding:8px;background:var(--bg-subtle);color:var(--text);border:1px solid var(--border-strong);border-radius:8px}
     .mcp-form pre {max-height:12rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
     .mcp-form .wizard-actions {flex-wrap:wrap}
+    /* Task launchers and compact toolbar */
+    .welcome-hero{margin:0 auto;max-width:790px;gap:12px;padding:12px 8px 22px;text-align:left;align-items:stretch}
+    .welcome-logo{display:none}
+    .welcome-title{font-size:clamp(23px,2.4vw,29px);letter-spacing:-.035em}
+    .welcome-sub{max-width:none;font-size:14px;margin-top:-7px;color:var(--text-secondary)}
+    #welcomeHero .setup-card{background:var(--bg-subtle);border:1px solid var(--border);padding:15px 17px;gap:8px 16px;margin:5px 0}
+    .setup-card p{font-size:13px;color:var(--text-secondary)}
+    [data-workspace=basic] :is(#setupConfig,#setupBenchmarkEvidence){display:none}
+    .start-switch{display:flex;gap:20px;border-bottom:1px solid var(--border)}
+    .start-switch button{background:none;border:0;border-bottom:2px solid transparent;padding:9px 0 11px;font:inherit;font-weight:600;font-size:13px;color:var(--muted);cursor:pointer}
+    .start-switch button[aria-pressed=true],.start-switch button:hover{border-color:var(--accent);color:var(--accent-text)}
+    #welcomeHero:not([data-start=samples]) .guided-spaces-wrap,
+    [data-start=samples] .starter-grid,
+    [data-start=tasks] .starter-card:is(:nth-child(2),:nth-child(3),:nth-child(n+7)),
+    [data-start=tools] .starter-card:is(:first-child,:nth-child(n+4):nth-child(-n+6)){display:none}
+    #welcomeHero .starter-grid{margin:0;gap:10px}
+    .starter-card{position:relative;padding:16px 30px 16px 16px;gap:5px}
+    .starter-card:after{content:"→";position:absolute;right:14px;top:14px;color:var(--accent-text);font-size:16px}
+    .starter-card-title{font-size:14px}.starter-card-desc{font-size:13px;color:var(--text-secondary)}
+    .starter-card:hover{background:var(--accent-soft)}
+    .nav-link,.btn{min-height:34px}
+    @media(max-width:1160px){#topbarVramPill,.topbar .view-title{display:none}.tune-toggle-label{display:none}}
+    @media(max-width:960px){.topbar-left{flex:1}#modelPillWrap{flex:1;min-width:0;max-width:none}#modelPillWrap>.header-pill{max-width:100%}}
+    @media(max-width:640px){
+      header.topbar{height:auto;flex-wrap:wrap;padding:7px 12px;gap:6px}
+      .topbar-left,.topbar-right{flex:1 0 100%;justify-content:space-between;gap:6px}
+      .topbar #modelPillWrap>.header-pill{width:100%;justify-content:space-between}
+      .topbar .header-pill,.topbar .icon-btn,#workspaceMode{min-height:35px}
+      #airlockPillLabel{max-width:105px}
+      #airlockPopover,#modelDropdown,#tunePopover{position:fixed;left:10px;right:10px;top:92px;width:auto;max-width:none;max-height:calc(100dvh - 110px);overflow:auto}
+      .chat-scroll{padding:14px 12px}.welcome-hero{padding:2px;gap:10px}
+      .welcome-sub{font-size:13px;margin-top:0}
+      .start-switch{gap:12px;justify-content:space-between}.start-switch button{font-size:12px}
+      .starter-card{padding:12px 28px 12px 12px}
+      .guided-spaces-hdr{flex-wrap:wrap;gap:8px}
+      #welcomeHero .setup-card{padding:12px}
+      .composer-region{padding:6px 10px 10px}
+      .preview-pane,aside.brief-pane{top:91px}
+    }
+    .catalog-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 18px}
+    .catalog-tools :is(select,input){min-height:38px;background:var(--bg-card);color:var(--text);border:1px solid var(--border-strong);font:inherit;font-size:13px;border-radius:8px;padding:6px 12px;max-width:100%}
+    .catalog-tools input{flex:1 1 200px;min-width:0}
+    #modelMatches{font-size:12px;color:var(--text-secondary)}
+    #modelsStorageDesc,.model-card{overflow-wrap:anywhere;min-width:0}
+    #engineInstallHeaderBox{flex-wrap:wrap}
+    #modelsCatalogGrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+    [data-workspace=basic] #modelsCatalogGrid :is(.modelSpecs,.modelSpeed,.tier-bar){display:none}
+    [data-workspace=basic] #modelsStorageDesc{display:none}
+    #modelsCatalogGrid .model-card:focus-within{border-color:var(--accent)}
+    #modelsCatalogGrid .model-card.recommended{border-color:var(--accent-border)}
+    @media(max-width:640px){.catalog-tools input{flex-basis:100%}.catalog-tools select{flex:1 1 110px;min-width:0}.catalog-tools #modelMatches{flex-basis:100%}}
+    aside.sidebar{overflow-y:auto;height:100dvh}
+    aside.sidebar>*,.spaces-list>*,.chat-list>*{flex-shrink:0}
+    aside.sidebar .chat-list{min-height:88px}
+    .chat-item:focus-within .chat-del-btn{opacity:1}
+    .chat-item-title{border:0;background:none;text-align:left;padding:0;font-family:inherit;cursor:pointer}
+    @media (hover:none){.chat-del-btn{opacity:1}}
+    @media(max-height:740px){
+      aside.sidebar .sidebar-dock{padding-block:6px;gap:5px}
+      .sidebar-top{padding-block:8px;gap:7px}
+      .sidebar-dock .nav-link{min-height:30px;padding-block:6px}
+      .sidebar-dock .active-model-card{display:none}
+      .sidebar-dock .advanced-nav summary{padding-block:6px}
+      .spaces-list{max-height:86px}
+      .welcome-hero{padding-block:0}
+      .chat-scroll{padding-block:15px}
+    }
   </style>
 </head>
 <body>
@@ -1566,7 +1633,7 @@
 
       <div class="search-box">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input id="chatSearchInput" type="text" placeholder="Search conversations…" oninput="renderChatSidebar()" />
+        <input aria-label="Search conversations" id="chatSearchInput" type="text" placeholder="Search conversations…" oninput="renderChatSidebar()" />
       </div>
     </div>
 
@@ -1590,7 +1657,7 @@
     <div class="sidebar-dock">
       <div id="downloadQueueWrap" class="dl-queue hidden"></div>
 
-      <div class="active-model-card" onclick="switchView('models')" title="Click to manage or switch local AI models">
+      <div class="active-model-card" tabindex="0" role="button" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="switchView('models')" title="Click to manage or switch local AI models">
         <div class="model-avatar">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
           <span id="sidebarLiveDot" class="live-dot"></span>
@@ -1602,7 +1669,7 @@
       </div>
 
       <div class="nav-card">
-        <div class="headroom-row" onclick="switchView('monitor')" title="Open live GPU VRAM &amp; System RAM monitor">
+        <div class="headroom-row" tabindex="0" role="button" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="switchView('monitor')" title="Open live GPU VRAM &amp; System RAM monitor">
           <span class="headroom-left">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20v-6M6 20V10M18 20V4"/></svg>
             <span>PC Memory</span>
@@ -1617,7 +1684,7 @@
           </span>
         </button>
 
-        <button class="nav-link" onclick="document.getElementById('projectDialog').showModal()">
+        <button class="nav-link" id="nav-projects" onclick="openProjects()">
           <span class="nav-link-left">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h7l2 3h9v11H3zM3 10h18"/></svg>
             <span>Projects</span>
@@ -1645,7 +1712,7 @@
           <button class="nav-link" type="button" onclick="openTaskGuide('benchmark')">Run a benchmark</button>
         </details>
         <details id="advancedNav" class="advanced-nav">
-        <summary>Advanced</summary>
+        <summary>Power tools</summary>
         <button class="nav-link" id="nav-monitor" onclick="switchView('monitor')">
           <span class="nav-link-left">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
@@ -1790,20 +1857,20 @@
         <div class="pill-wrap" id="airlockPillWrap">
           <button type="button" class="header-pill" onclick="toggleBenchMenu('airlockPopover')" title="Verify local offline operation and privacy locks">
             <span id="airlockDot" style="width:7px;height:7px;border-radius:50%;background:#10b981;"></span>
-            <span id="airlockPillLabel">Local · 0 B sent</span>
+            <span id="airlockPillLabel">Privacy</span>
           </button>
           <div id="airlockPopover" class="popover right-aligned airlock-popover hidden">
             <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--border);">
-              <strong style="font-size:12.5px;">Local Physics &amp; Privacy</strong>
-              <span class="badge accent">On This PC</span>
+              <strong style="font-size:12.5px;">Privacy &amp; network</strong>
+              <span class="badge accent">Studio</span>
             </div>
             <div style="font-size:11.5px;color:var(--text-secondary);line-height:1.45;">
-              Nothing leaves your computer—not because of a privacy policy, but because BenchLM runs on your own hardware.
+              Local models run on this computer. Approved external agents may send prompts and project files to their providers.
             </div>
             <div class="tune-label">
               <div>
                 <div style="color:var(--text);font-weight:600;">Offline Lock</div>
-                <div style="font-size:11px;font-weight:400;color:var(--muted);">Block all internet access inside BenchLM</div>
+                <div style="font-size:11px;font-weight:400;color:var(--muted);">Block remote connections in BenchLM and disable external agent launches. Other processes can still connect.</div>
               </div>
               <label class="switch">
                 <input id="airlockLockToggle" type="checkbox" aria-label="Offline Lock" onchange="toggleAirlockLock(this)" />
@@ -1823,7 +1890,7 @@
             <div class="airlock-fact-grid">
               <div class="airlock-fact-row"><span>Engine bind</span><strong id="airlockBindFact">127.0.0.1 (this PC only)</strong></div>
               <div class="airlock-fact-row"><span>PC network</span><strong id="airlockNetFact">Checking…</strong></div>
-              <div class="airlock-fact-row"><span>Chat data sent out</span><strong>0 bytes</strong></div>
+              <div class="airlock-fact-row"><span>External project runs</span><strong id="agentAccess">Approval required</strong></div>
               <div class="airlock-fact-row"><span>Local data folder</span><strong id="airlockStorageFact">~/.benchlm</strong></div>
             </div>
           </div>
@@ -1834,10 +1901,10 @@
           <span class="tune-toggle-label">Brief</span>
         </button>
 
-        <select id="workspaceMode" aria-label="Workspace mode" title="Workspace mode" onchange="saveWorkspaceMode(this)">
-          <option value="basic">Basic</option><option value="advanced">Advanced</option>
+        <select id="workspaceMode" aria-label="Workspace mode" title="Basic for everyday work · Power for model tuning, agents and Git" onchange="saveWorkspaceMode(this)">
+          <option value="basic">Basic</option><option value="advanced">Power</option>
         </select>
-        <span class="badge" id="topbarVramPill" title="Real-time GPU VRAM and System RAM headroom" style="cursor:pointer;" onclick="switchView('monitor')">VRAM — · RAM —</span>
+        <button class="badge" id="topbarVramPill" title="Real-time GPU VRAM and System RAM headroom" style="cursor:pointer;" onclick="switchView('monitor')">VRAM — · RAM —</button>
 
         <button class="icon-btn" id="themeToggleBtn" title="Switch Light / Dark theme" onclick="toggleTheme()">
           <svg id="themeIconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -1858,10 +1925,10 @@
           <input id="spaceFilePicker" type="file" multiple accept=".pdf,.docx,.xlsx,.eml,.txt,.md,.csv,.tsv,.py,.js,.ts,.tsx,.json,.html,.css,.log,image/*" class="hidden" onchange="onSpaceFilesPicked(event)" />
           <div id="activeSpaceBar" class="active-space-bar hidden"></div>
 
-          <div id="welcomeHero" class="welcome-hero">
+          <div id="welcomeHero" class="welcome-hero" data-start="tasks">
             <img src="/logo.svg" alt="BenchLM" class="welcome-logo" />
-            <h1 class="welcome-title">Your own personal, powerful AI.</h1>
-            <p class="welcome-sub">Chat, write &amp; preview code, and work with images, PDFs, and Office files right on this computer. Smart, secure, safe.</p>
+            <h1 class="welcome-title">What would you like to do?</h1>
+            <p class="welcome-sub">Ask a question below, start with a task, or explore a sample project.</p>
 
             <section id="localSetup" class="setup-card" aria-labelledby="setupTitle">
               <div role="status">
@@ -1877,9 +1944,14 @@
               <button class="setup-alt-link" type="button" onclick="openGgufDialog()">Already have a .gguf model? Open it from disk</button>
             </section>
 
+            <div class="start-switch" role="group" aria-label="Choose a starting point">
+              <button aria-pressed="true" onclick="homeSection(this,'tasks')">Everyday tasks</button>
+              <button aria-pressed="false" onclick="homeSection(this,'samples')">Sample files</button>
+              <button aria-pressed="false" onclick="homeSection(this,'tools')">Developer tools</button>
+            </div>
             <div class="guided-spaces-wrap">
               <div class="guided-spaces-hdr">
-                <span>Try a real-world Private Space (offline-ready sample files)</span>
+                <span>Explore sample files saved on this PC</span>
                 <button type="button" class="mini-add-btn" onclick="openCreateSpaceDialog()">+ Create your own Space</button>
               </div>
               <div id="guidedSpacesGrid" class="guided-spaces-grid"></div>
@@ -1899,16 +1971,24 @@
                 <span class="starter-card-desc">Check a model on a real task or compare two on this PC.</span>
               </button>
               <button type="button" class="starter-card" onclick="byId('presetSelect').value='questions'; applyPreset(); useStarterPrompt('Help me turn the attached paperwork into clear questions, key figures, and clauses to clarify: ')">
-                <span class="starter-card-title">Prepare questions for an appointment</span>
-                <span class="starter-card-desc">Organize benefits, leases, taxes, or contracts before an important meeting.</span>
+                <span class="starter-card-title">Prepare for a meeting</span>
+                <span class="starter-card-desc">Turn a contract or benefits letter into questions to ask.</span>
               </button>
               <button type="button" class="starter-card" onclick="byId('presetSelect').value='tutor'; applyPreset(); useStarterPrompt('Tutor me one question at a time using my notes, wait for my answer, and cite which page to revisit: ')">
-                <span class="starter-card-title">Practice with a personal tutor</span>
-                <span class="starter-card-desc">Test yourself on course notes or case briefs one scenario at a time.</span>
+                <span class="starter-card-title">Study my notes</span>
+                <span class="starter-card-desc">Practice one question at a time with page references.</span>
               </button>
               <button type="button" class="starter-card" onclick="byId('presetSelect').value='gaps'; applyPreset(); useStarterPrompt('Compare these procedures and reports to spot broken handoffs and draft a checklist: ')">
-                <span class="starter-card-title">Spot process gaps &amp; build a checklist</span>
-                <span class="starter-card-desc">Cross-check SOPs, schedules, and spreadsheets to find where time or margin slips.</span>
+                <span class="starter-card-title">Build a checklist</span>
+                <span class="starter-card-desc">Compare procedures and flag missing steps.</span>
+              </button>
+              <button type="button" class="starter-card" onclick="openProjects()">
+                <span class="starter-card-title">Open a coding project</span>
+                <span class="starter-card-desc">Review files, compare changes and queue work.</span>
+              </button>
+              <button type="button" class="starter-card" onclick="switchView('models')">
+                <span class="starter-card-title">Manage local models</span>
+                <span class="starter-card-desc">See what fits, download a model or open a GGUF.</span>
               </button>
             </div>
           </div>
@@ -1953,7 +2033,7 @@
             <div id="exportActions" class="hidden"><button onclick="openCaseEditor()">Make a benchmark</button><button onclick="exportMarkdown(false)">Export chat .md</button><button onclick="exportMarkdown(false, true)">Export redacted .md</button><button onclick="exportMarkdown(true)">Save latest answer .md</button></div>
             <div id="attachedChips" class="attached-chips hidden"></div>
 
-            <textarea id="promptInput" rows="1" aria-label="Message BenchLM" placeholder="Ask anything or drop in PDF, Word (.docx), Excel (.xlsx), or notes…"></textarea>
+            <textarea id="promptInput" rows="1" aria-label="Message BenchLM" placeholder="Ask a question or drop in a file…"></textarea>
 
             <div class="composer-toolbar">
               <div class="composer-tools-left">
@@ -1998,11 +2078,22 @@
                 <p class="page-desc" id="modelsStorageDesc">Download verified models once and run them offline anytime. All files are SHA-256 verified.</p>
               </div>
               <div style="display:flex;gap:8px;" id="engineInstallHeaderBox">
-                <button class="btn primary" id="openGgufBtn" type="button" onclick="openGgufDialog()">Open GGUF from disk</button>
+                <button class="btn" id="openGgufBtn" type="button" onclick="openGgufDialog()">Open GGUF from disk</button>
                 <button class="btn" id="installEngineBtn" onclick="setupEngine()">Set up local engine</button>
               </div>
             </div>
 
+            <div class="catalog-tools">
+              <input type="search" aria-label="Search local model catalog" placeholder="Search models…" id="modelQuery" oninput="renderModelsCatalog()">
+              <select aria-label="Filter models by task" id="modelTask" onchange="renderModelsCatalog()">
+                <option value="">All tasks</option><option value="local">On this PC</option>
+                <option value="vision">Images &amp; scans</option><option value="coding">Coding</option><option value="chat">Chat</option>
+              </select>
+              <select id="modelOrder" aria-label="Sort models" onchange="renderModelsCatalog()">
+                <option value="fit">Best match</option><option value="size">Smallest first</option><option value="name">Name A–Z</option>
+              </select>
+              <span role="status" id="modelMatches"></span>
+            </div>
             <div class="models-grid" id="modelsCatalogGrid"></div>
           </div>
         </section>
@@ -2527,7 +2618,16 @@
     </div>
   </form></dialog>
   <dialog id="sourceDialog" aria-labelledby="sourceHeading"><div class="source-header"><div><small id="sourcePage"></small><h2 id="sourceHeading"></h2></div><button class="btn" onclick="this.closest('dialog').close()">Close</button></div><div id="sourceBody"></div><button class="btn" id="originalPage" hidden>View original PDF page</button><div id="originalContent"></div><div class="source-nav"><button id="prevSource" class="btn">Previous page</button><button id="nextSource" class="btn">Next page</button></div></dialog>
-  <dialog id="projectDialog" style="padding:0;border:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0">
+  <dialog id="deleteChatDialog" class="setup-dialog" aria-labelledby="deleteChatTitle">
+    <form method="dialog">
+      <h2 id="deleteChatTitle">Delete this conversation?</h2>
+      <p id="deleteChatName" style="overflow-wrap:anywhere"></p>
+      <p>This permanently removes the saved messages from this computer.</p>
+      <div class="wizard-actions"><button class="btn" autofocus value="cancel" type="submit">Cancel</button>
+      <button class="btn danger-outline" type="submit" value="delete">Delete conversation</button></div>
+    </form>
+  </dialog>
+  <dialog aria-label="Project workspace" id="projectDialog" style="padding:0;border:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0">
     <iframe title="BenchLM Projects" src="/projects" style="display:block;width:100%;height:100%;border:0"></iframe>
   </dialog>
   <script src="/documents.js"></script>
@@ -2587,6 +2687,7 @@
 
     const narrowScreen = matchMedia('(max-width:760px)');
     function fitSidebar() {
+      byId('appSidebar').inert = narrowScreen.matches;
       byId('appSidebar').classList.toggle('collapsed', narrowScreen.matches);
       byId('expandSidebarBtn').classList.toggle('hidden', !narrowScreen.matches);
     }
@@ -2595,14 +2696,32 @@
     function toggleSidebar() {
       const sb = document.getElementById('appSidebar');
       sb.classList.toggle('collapsed');
+      sb.inert = sb.classList.contains('collapsed');
+      if (sb.inert) requestAnimationFrame(() => byId('expandSidebarBtn').focus());
+      else sb.querySelector('button')?.focus();
       document.getElementById('expandSidebarBtn').classList.toggle('hidden', !sb.classList.contains('collapsed'));
     }
 
+    function homeSection(button, name) {
+      byId('welcomeHero').dataset.start = name;
+      for (const item of button.parentElement.children) item.setAttribute('aria-pressed',String(item === button));
+    }
+    function openProjects() {
+      if (airlockState?.ephemeral_mode) {
+        switchView('chat');
+        showActionBanner('Projects saves thread history. Leave Private mode to open it.', 'Privacy settings', () => toggleBenchMenu('airlockPopover'));
+        return;
+      }
+      if(narrowScreen.matches) fitSidebar();
+      byId('projectDialog').showModal();
+      byId('projectDialog').querySelector('iframe').contentWindow.postMessage('show-projects',location.origin);
+    }
     function applyWorkspaceMode(mode) {
       const advanced = mode === 'advanced';
       document.documentElement.dataset.workspace = advanced ? 'advanced' : 'basic';
       byId('workspaceMode').value = document.documentElement.dataset.workspace;
       byId('advancedNav').open = advanced;
+      byId('projectDialog').querySelector('iframe').contentWindow.postMessage('mode-change',location.origin);
       byId('tuneToggle').setAttribute('aria-label', advanced ? 'Model settings' : 'Settings');
       closeAllMenus();
       if (!advanced && ['finder','monitor','connect'].includes(currentView)) switchView('chat');
@@ -2809,6 +2928,7 @@
         document.getElementById('modelsStorageDesc').textContent =
           `Stored in ${cfg.models_dir} · ${hw.disk_free_gb} GB SSD free · SHA-256 verified downloads.`;
       }
+      byId('installEngineBtn').classList.toggle('primary', !hw.llama_server_path);
       if (!setupInProgress) byId('installEngineBtn').textContent = hw.llama_server_path
         ? 'Update local engine'
         : 'Set up local engine';
@@ -2903,7 +3023,7 @@
       document.getElementById('barRam').style.width = `${(ramGb / total) * 100}%`;
       document.getElementById('barSsd').style.width = `${(ssdGb / total) * 100}%`;
 
-      byId('tuneToggle').title = 'Advanced model settings · ' + `${Math.round(ctxVal / 1024)}K · ${gpuEnabled ? 'GPU' : 'CPU'}`;
+      byId('tuneToggle').title = document.documentElement.dataset.workspace === 'basic' ? 'Performance and settings' : 'Advanced model settings · ' + `${Math.round(ctxVal / 1024)}K · ${gpuEnabled ? 'GPU' : 'CPU'}`;
       document.getElementById('tuneFitBadge').textContent = gpuEnabled ? p.fit_label : 'CPU + RAM';
 
       const meas = savedProfilesByModel[selectedModelId];
@@ -2921,8 +3041,30 @@
 
     function renderModelsCatalog() {
       const grid = document.getElementById('modelsCatalogGrid');
-      grid.innerHTML = '';
-      for (const item of allModels) {
+      grid.replaceChildren();
+      const query = byId('modelQuery').value.trim().toLowerCase();
+      const task = byId('modelTask').value;
+      const order = byId('modelOrder').value;
+      const rank = m => m.local_path ? (latestStatus?.active_model?.id === m.id ? 0 : 1) :
+        m.id === recommendedId ? 2 : m.has_partial ? 3 : 4;
+      const rows = allModels.filter(({model:m}) =>
+        (!task || (task === 'local' ? Boolean(m.local_path) : m.capabilities.includes(task))) &&
+        [m.name,m.id,m.quantization,m.parameters,...m.capabilities].join(' ').toLowerCase().includes(query));
+      rows.sort(({model:a},{model:b}) => order === 'size' ? a.size_gb-b.size_gb :
+        order === 'name' ? a.name.localeCompare(b.name) : rank(a)-rank(b));
+      byId('modelMatches').textContent = rows.length + ' of ' + allModels.length + ' models';
+      if (!rows.length) {
+        const empty = document.createElement('div');
+        empty.className = 'model-card';
+        empty.textContent = task === 'local' && !query ? 'No models installed yet. Download a model or open a file from disk.' : 'No models match these filters.';
+        const clear = document.createElement('button');
+        clear.className = 'btn';
+        clear.textContent = 'Show all models';
+        clear.onclick = () => {byId('modelQuery').value='';byId('modelTask').value='';renderModelsCatalog();byId('modelQuery').focus()};
+        empty.append(clear);
+        grid.append(empty);
+      }
+      for (const item of rows) {
         const m = item.model;
         const p = item.plan;
         const isActive = latestStatus?.active_model?.id === m.id && latestStatus?.backend_mode === 'llama-server';
@@ -2930,11 +3072,11 @@
         const total = Math.max(0.1, p.total_required_gb);
 
         const card = document.createElement('div');
-        card.className = 'model-card' + (isActive ? ' active-card' : '');
+        card.className = 'model-card' + (isActive ? ' active-card' : m.id === recommendedId ? ' recommended' : '');
 
         const perfBadge = (meas && meas.status === 'passed' && meas.warm_tok_per_sec)
           ? `<span class="badge accent">${meas.warm_tok_per_sec} tok/s measured</span>`
-          : `<span class="badge">${escapeHtml(p.estimated_speed)}</span>`;
+          : `<span class="badge">Est. ${escapeHtml(p.estimated_speed)}</span>`;
 
         let actionBtns = '';
         if (m.source === 'imported') {
@@ -2965,7 +3107,7 @@
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
               <div>
                 <div style="font-size:14px;font-weight:700;">${escapeHtml(m.name)}${m.source === 'imported' ? ' <span class="badge">Your file</span>' : ''}</div>
-                <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${escapeHtml(m.parameters)} · ${escapeHtml(m.quantization)} · ${escapeHtml(m.capabilities.join(' · '))}</div>
+                <div class="modelSpecs" style="font-size:11.5px;color:var(--muted);margin-top:2px;">${escapeHtml(m.parameters)} · ${escapeHtml(m.quantization)} · ${escapeHtml(m.capabilities.join(' · '))}</div>
               </div>
               ${m.id === recommendedId ? '<span class="badge accent">Recommended</span>' : ''}
             </div>
@@ -2980,7 +3122,7 @@
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);">
               <span>${escapeHtml(p.fit_label)}</span>
-              ${perfBadge}
+              <span class="modelSpeed">${perfBadge}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:4px;">${actionBtns}</div>
           </div>
@@ -4561,17 +4703,34 @@
         div.onclick = () => switchChatSession(c.id);
         div.innerHTML = `
           <div class="chat-item-top">
-            <span class="chat-item-title">${escapeHtml(c.title || 'Untitled chat')}</span>
+            <button type="button" class="chat-item-title">${escapeHtml(c.title || 'Untitled chat')}</button>
             <span class="chat-item-time">${formatShortTime(c.updated_at)}</span>
           </div>
           <div class="chat-item-sub">${escapeHtml(c.model_id || selectedModelId || 'Local chat')}</div>
           <button class="chat-del-btn" title="Delete conversation">×</button>
         `;
+        div.querySelector('.chat-del-btn').setAttribute('aria-label','Delete conversation ' + (c.title || 'Untitled chat'));
         div.querySelector('.chat-del-btn').onclick = async e => {
           e.stopPropagation();
-          await fetch(`/api/chats/${encodeURIComponent(c.id)}`, { method: 'DELETE' });
-          if (c.id === chatId) newChatSession();
-          else await loadChatList();
+          const dialog = byId('deleteChatDialog');
+          byId('deleteChatName').textContent = c.title || 'Untitled chat';
+          dialog.returnValue = '';
+          dialog.showModal();
+          await new Promise(resolve => dialog.addEventListener('close',resolve,{once:true}));
+          if (dialog.returnValue !== 'delete') return;
+          if (c.id === chatId && (activeAbort || preparingSources || launchInProgress)) {
+            showActionBanner('Wait for this conversation to finish before deleting it.', 'Dismiss', () => byId('statusBanner').classList.add('hidden'));
+            return;
+          }
+          try {
+            const response = await fetch(`/api/chats/${encodeURIComponent(c.id)}`, {method:'DELETE'});
+            if (!response.ok) throw Error('The server could not remove this conversation.');
+            if (c.id === chatId) newChatSession();
+            await loadChatList();
+          } catch {
+            switchView('chat');
+            showActionBanner('Could not confirm deletion. Check your connection and refresh.', 'Refresh', loadChatList);
+          }
         };
         list.appendChild(div);
       }
@@ -5074,12 +5233,12 @@
       wizardPage = page;
       byId('wizardStep').textContent = 'Step ' + page + ' of 3';
       byId('wizardTitle').textContent = [
-        'Your own personal, powerful AI',
+        'Set up local AI on this computer',
         'Set up once. Run locally anytime.',
         'Chat, code, and work with media'
       ][page - 1];
       byId('wizardIntro').textContent = [
-        'Smart, secure, safe. Run top open models directly on your own hardware—with zero accounts or subscriptions.',
+        'Check what your computer can run. You’ll choose a model and see its download size before installing it. Local chat needs no account.',
         'BenchLM recommends a model and settings for this computer. Once the engine and model are installed, you can work offline.',
         'Pick a starter workflow below or drop in images, code, PDFs, Word (.docx), or Excel (.xlsx) files.'
       ][page - 1];
@@ -5103,6 +5262,8 @@
       const examples = byId('wizardExamples');
       examples.replaceChildren();
       for (const starter of byId('welcomeHero').querySelectorAll('.starter-card')) {
+        if (document.documentElement.dataset.workspace === 'basic' &&
+            ![0,3,4,5].includes([...starter.parentElement.children].indexOf(starter))) continue;
         const choice = starter.cloneNode(true);
         choice.removeAttribute('onclick');
         choice.onclick = () => finishWizard(starter);

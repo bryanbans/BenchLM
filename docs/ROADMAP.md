@@ -5,12 +5,20 @@
 **Repository:** https://github.com/bryanbans/BenchLM · [main](https://github.com/bryanbans/BenchLM/tree/main) is the only branch. The merged `platform-setup`, `release-v0.8.2`, and `placement-check` branches were deleted on December 8, 2026.  
 **This document:** `docs/ROADMAP.md` in the repository. Update it in the same commit as the change it describes.  
 **Canonical local clone:** `C:\Users\User\software-development\BenchLM` (tool-neutral location, moved December 8, 2026). The previous clone at `C:\Users\User\.gemini\antigravity\scratch\BenchLM` is retained untouched as a backup and is no longer used.  
-**Current build:** **[v0.9.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.9.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
+**Current build:** **[v0.9.1](https://github.com/bryanbans/BenchLM/releases/tag/v0.9.1)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
 **Platform previews:** The Apple Silicon DMG and Ubuntu 24.04 amd64 Debian package are built and smoke-tested by the **Cross-platform packages** CI workflow on main. They remain previews. [Build results](https://github.com/bryanbans/BenchLM/actions/runs/48077497572)  
-**Automated tests:** 105 tests in 10 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
+**Automated tests:** 107 tests in 11 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
 **Brand positioning:** *"Your own personal, powerful AI on your PC. Chat, code, and work with images, media, and files locally. Smart, secure, safe."*
 
 ---
+
+## v0.9.1 • Studio and Projects usability
+
+- Basic and Power are shared across Studio and Projects. The stored value for Power remains `advanced` for compatibility. Basic starts new project runs locally and hides coding controls. Power surfaces provider prerequisites before sending.
+- Chat groups everyday tasks, sample files and developer tools. Models prioritizes installed and recommended options and adds search, task filters, ordering and empty-state recovery. Power distinguishes estimates from measurements.
+- Projects adds a native folder picker with a browser path fallback, quick navigation, file filtering and larger diff previews. See the [workspace guide](PROJECTS.md).
+- The network indicator describes connection and lock state. The UI no longer presents an unmeasured byte count. Chat deletion requires confirmation and defaults to Cancel.
+- Browser checks covered light and dark themes, 375–390 px phone layouts, 960 × 640 and 1280 × 720 desktop layouts, keyboard navigation, project setup, model filters and cancellation. Remaining validation includes native picker behavior across operating systems, assistive technology testing, longer sessions with large project histories and live provider sign-in flows.
 
 ## v0.9.0 • Projects workspace
 
@@ -247,7 +255,7 @@ Record a candidate's suggested phase, validation criteria, and decision. Use **P
 
 ---
 
-## Current Development Priorities (v0.9.0 → v1.0)
+## Current Development Priorities (v0.9.1 → v1.0)
 
 In build-forward priority order, as of December 9, 2026 *(priorities 1–2 from December 8—faster placement check and hybrid prefill speedup—shipped in [v0.8.4](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.4) and [v0.8.5](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.5), followed by Codex CLI, scanned-PDF OCR, desktop guides, and the terminal workspace through [v0.8.9](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.9))*:
 

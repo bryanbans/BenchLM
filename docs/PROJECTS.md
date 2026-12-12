@@ -1,10 +1,18 @@
-# Projects in BenchLM 0.9.0
+# Projects in BenchLM 0.9.1
 
 Open **Projects** in the Studio sidebar. **← BenchLM Studio** returns to Chat or Models. The workspace runs inside the same local server. Projects has its own history and queue, separate from ordinary Chat and document Spaces.
 
+## Choose your workspace
+
+**Basic** starts with Local. Select a template to prepare meeting actions, draft an email or weigh two options. Review the prompt before sending. **Demo** returns examples. Use **Open Models** for actual model responses.
+
+**Power** exposes the lead agent, optional reviewer, workflow, model overrides, Git and worktrees. The setting is shared with Studio. Switching to Basic keeps your draft and sends new prompts through Local. It does not stop existing jobs. Previously saved Advanced settings open as Power.
+
+**Find** or **Ctrl / Cmd + K** searches project names, thread titles and actions across folders. Use the arrow keys and Enter to select a result. Search in the left sidebar also matches reply text in the current project. On narrow screens, use Threads for the sidebar and Files for the project panel.
+
 ## Try a two-thread workflow
 
-1. Launch a model in Studio. Open Projects and use Scratch, or choose **＋ Folder** and paste the absolute path of a trusted local folder. Git is optional.
+1. Launch a model in Studio. Open Projects and use Scratch, or choose **＋ Folder** and select a trusted local folder in the desktop picker. In a browser, paste its absolute path. Git is optional.
 2. Ask Local to outline a change. Start **＋ New thread** while it runs. Queue another question. Switch back to watch the first reply. Ctrl or Command + Enter sends a prompt.
 3. Use **Edit**, **↑**, or **Cancel** on waiting prompts. Stop requests are cooperative. Local inference may take until the next stream event to stop. Closing Projects leaves work running while the server is alive.
 4. Search the selected project's titles and replies, pin ongoing tasks, or archive completed work. Archived threads can be restored or permanently deleted. **Fork here** copies the conversation up to a reply. **Hand off** puts that answer in the composer for editing before you switch agents.
@@ -14,9 +22,9 @@ Projects serializes top-level runs. It does not schedule ordinary Chat or other 
 
 ## Files and branches
 
-Browse folders, open UTF-8 text files up to 96 KB, and select text before **Insert excerpt**. With no selection, the first 12,000 characters are inserted. Review the prompt for secrets. The file list excludes links, .env files and common dependency directories. This filter does not govern what an external CLI can read. Local only sees text you supply and recent context.
+Filter the current folder by name, open UTF-8 text files up to 96 KB, and select text before **Insert excerpt**. With no selection, the first 12,000 characters are inserted. Review the prompt for secrets. The file list excludes links, .env files and common dependency directories. This filter does not govern what an external CLI can read. Local only sees text you supply and recent context.
 
-**Git diff** shows status and tracked changes against HEAD, including edits made outside BenchLM. Untracked files appear in status. The patch preview stops at 120,000 characters. Refresh it after an agent runs.
+In Power, **Git diff** shows status and tracked changes against HEAD, including edits made outside BenchLM. Untracked files appear in status. The patch preview stops at 120,000 characters. Refresh it after an agent runs. **Expand** opens a large viewer with highlighted additions and removals. Escape returns to the compact view.
 
 **＋ Worktree** creates a branch from HEAD in `BENCHLM_HOME/worktrees`. Select that project to give a task a separate checkout. Uncommitted changes stay in the original folder. Commit or merge manually with Git. To remove a checkout, delete its archived threads after saving anything you need. BenchLM refuses dirty checkouts, ignored files and unexpected branch changes. It retains the Git branch. **Forget** removes an unused project link and leaves the original folder intact.
 

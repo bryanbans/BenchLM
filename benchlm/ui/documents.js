@@ -1304,15 +1304,16 @@ function renderAirlockBadge(snap) {
   const dot = byId('airlockDot');
   if (!pill || !dot) return;
   const privSuffix = snap.ephemeral_mode ? ' · Private' : '';
+  byId('agentAccess').textContent = snap.ephemeral_mode || snap.airlock_locked ? 'Disabled' : 'Approval required';
   if (snap.device_offline) {
     dot.style.background = '#10b981';
-    pill.textContent = 'Offline · On This PC' + privSuffix;
+    pill.textContent = 'Offline' + privSuffix;
   } else if (snap.airlock_locked) {
     dot.style.background = '#10b981';
-    pill.textContent = 'Offline Lock ON · 0 B' + privSuffix;
+    pill.textContent = 'Locked' + privSuffix;
   } else if (snap.loopback_only) {
     dot.style.background = 'var(--gpu)';
-    pill.textContent = 'Local · 0 B sent' + privSuffix;
+    pill.textContent = 'Local' + privSuffix;
   } else {
     dot.style.background = 'var(--ssd)';
     pill.textContent = snap.bound_host + privSuffix;
@@ -1326,8 +1327,8 @@ function renderAirlockBadge(snap) {
   const netFact = byId('airlockNetFact');
   if (netFact) {
     netFact.textContent = snap.device_offline
-      ? 'Airplane Mode / Disconnected (100% offline)'
-      : (snap.airlock_locked ? 'Blocked inside BenchLM (Offline Lock ON)' : 'Connected (chats stay on 127.0.0.1)');
+      ? 'No connection detected'
+      : (snap.airlock_locked ? 'Blocked inside BenchLM (Offline Lock ON)' : 'Connected');
   }
   const bindFact = byId('airlockBindFact');
   if (bindFact) bindFact.textContent = snap.bound_host + (snap.loopback_only ? ' (this PC only)' : '');

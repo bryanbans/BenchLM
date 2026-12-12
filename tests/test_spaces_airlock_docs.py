@@ -261,7 +261,11 @@ class TestSpacesAirlockDocsAndSandbox(unittest.TestCase):
                 # 1. UI & documents.js serve new positioning & features cleanly
                 with urllib.request.urlopen(root + "/") as r:
                     html_txt = r.read().decode("utf-8")
-                self.assertIn("Your own personal, powerful AI.", html_txt)
+                self.assertIn("What would you like to do?", html_txt)
+                self.assertIn("Everyday tasks", html_txt)
+                self.assertIn("Sample files", html_txt)
+                self.assertIn("Developer tools", html_txt)
+                self.assertNotIn("0 B sent", html_txt)
                 self.assertIn("airlockPopover", html_txt)
                 self.assertIn("briefPane", html_txt)
                 self.assertIn("Second opinion", html_txt)

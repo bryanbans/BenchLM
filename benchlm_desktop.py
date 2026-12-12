@@ -39,6 +39,18 @@ class DesktopApi:
     def __init__(self) -> None:
         self._window = None
 
+    def pick_project_folder(self) -> str | None:
+        """Return just the local directory explicitly selected in the native picker."""
+        import webview
+
+        if self._window is None:
+            return None
+        dialog = getattr(getattr(webview, "FileDialog", None), "FOLDER", None) or webview.FOLDER_DIALOG
+        chosen = self._window.create_file_dialog(dialog, allow_multiple=False)
+        if not chosen:
+            return None
+        return str(chosen[0] if isinstance(chosen, (list, tuple)) else chosen)
+
     def pick_gguf(self, purpose: str = "model") -> str | None:
         import webview  # type: ignore
 

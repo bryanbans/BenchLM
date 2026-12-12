@@ -75,11 +75,21 @@ Getting real work out of a local model usually means guessing which model fits y
 
 ## Projects
 
+Choose **Basic** for everyday work or **Power** for development. Switch modes in Studio or Projects without losing the current draft.
+
+| When you need to… | Start here |
+| --- | --- |
+| Prepare for a meeting or study a reading | **Chat → Everyday tasks**. Attach files or explore **Sample files** first. |
+| Turn notes into owners and deadlines | **Projects → Turn notes into action items** in Basic. Paste notes or insert a text excerpt. |
+| Find a smaller vision model | **Models → Images & scans → Smallest first**. Power also shows memory placement and estimated or measured speed. |
+| Review a change before merging | **Projects → Power → Git diff → Expand**. Insert a selected excerpt for review. |
+| Jump to another task | Use **Find** or **Ctrl / Cmd + K** inside Projects. |
+
 Open **Projects** in Studio to keep working while a reply runs. Start in Scratch or open a trusted local folder. Queue a follow-up, switch threads, and fork a promising answer without losing the original conversation.
 
 - Browse files, insert selected text, inspect a Git diff, or create a separate worktree for a change.
 - Use the current local model or approve a run through an installed Codex or Claude Code CLI.
-- Choose **Auto review** for a second pass or **Swarm** for parallel proposal and risk analysis followed by a synthesis.
+- In Power, choose **Auto review** for a second pass or **Swarm** for parallel proposal and risk analysis followed by a synthesis.
 
 Local is the default. **External CLIs can send project data to their configured providers and may incur charges.** They require approval and Offline Lock off. Projects saves history and is disabled in Private mode.
 
@@ -88,7 +98,7 @@ Local is the default. **External CLIs can send project data to their configured 
 <a id="guided-workflows"></a>
 ## Start with a guide
 
-Open **Guides** in the desktop app. Pick a task in **Basic**, or use **Advanced** for full tuning, diagnostics, and benchmark details.
+Open **Guides** in the desktop app. Pick a task in **Basic**, or use **Power** for full tuning, diagnostics, and benchmark details.
 
 - **Connect a coding tool.** Copy the local setup for Codex CLI or Claude Code and check that BenchLM served a real response.
 - **Ask about files.** Use PDFs, scans, or Office documents. Start a vision model and retry a scan with your draft intact. Click a citation to check the original page.
