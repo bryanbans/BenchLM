@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-<h1 align="center">Put local AI to work on your files and code</h1>
+<h1 align="center">Your own personal, powerful AI.<br>Right on your computer.</h1>
 
 <p align="center">
   <strong>Find a model that fits your computer. Give it real work. Check the result.</strong><br>
