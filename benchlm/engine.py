@@ -1500,7 +1500,7 @@ class BenchEngine:
         lower = last_text.lower()
         if image_count > 0:
             reply = (
-                f"[BenchLM Demo â€¢ {model.name} â€¢ {plan.fit_label}]\n\n"
+                f"[BenchLM Demo · {model.name} · {plan.fit_label}]\n\n"
                 f"Received {image_count} image(s) locally with prompt: \"{last_text or 'Analyze this image'}\".\n\n"
                 "With `llama-server` and a vision `.gguf` + `--mmproj` projector loaded, BenchLM runs "
                 f"vision analysis 100% locally across {plan.vram_allocated_gb:.1f} GB VRAM, "
@@ -1508,7 +1508,7 @@ class BenchEngine:
             )
         elif any(k in lower for k in ("code", "python", "function", "bug", "refactor", "script", "rust", "ts", "js")):
             reply = (
-                f"[BenchLM Demo â€¢ {model.name} â€¢ {plan.fit_label}]\n\n"
+                f"[BenchLM Demo · {model.name} · {plan.fit_label}]\n\n"
                 "Sample local coding response over BenchLM's OpenAI/Anthropic-compatible API:\n\n"
                 "```python\n"
                 "def allocate_tiers(model_gb: float, vram_gb: float, ram_gb: float) -> dict[str, float]:\n"
@@ -1521,7 +1521,7 @@ class BenchEngine:
             )
         else:
             reply = (
-                f"[BenchLM Demo â€¢ {model.name} â€¢ {plan.fit_label}]\n\n"
+                f"[BenchLM Demo · {model.name} · {plan.fit_label}]\n\n"
                 f"Prompt received locally: \"{last_text or '(empty)'}\"\n\n"
                 f"Tiered Memory Plan on your hardware:\n"
                 f"- GPU VRAM:   {plan.vram_allocated_gb:.1f} GB ({plan.gpu_layers}/{plan.total_layers} layers)\n"

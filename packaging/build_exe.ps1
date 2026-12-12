@@ -47,6 +47,7 @@ Write-Output "Building standalone windowed Desktop App (dist\BenchLM.exe)..."
     --add-data "benchlm\benchmarks;benchlm\benchmarks" `
     --add-data "benchlm\manifest.json;benchlm" `
     --add-data "benchlm\ui\documents.js;benchlm\ui" `
+    --add-data "benchlm\ui\projects.html;benchlm\ui" `
     --add-data "benchlm\ui\index.html;benchlm\ui" `
     --add-data "benchlm\ui\logo.svg;benchlm\ui" `
     --collect-all "webview" `
@@ -69,6 +70,7 @@ Write-Output "Building standalone Terminal CLI (dist\benchlm-cli.exe)..."
     --add-data "benchlm\benchmarks;benchlm\benchmarks" `
     --add-data "benchlm\manifest.json;benchlm" `
     --add-data "benchlm\ui\documents.js;benchlm\ui" `
+    --add-data "benchlm\ui\projects.html;benchlm\ui" `
     --add-data "benchlm\ui\index.html;benchlm\ui" `
     --add-data "benchlm\ui\logo.svg;benchlm\ui" `
     benchlm_cli_entry.py

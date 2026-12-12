@@ -1,15 +1,26 @@
 # BenchLM Feature Inventory, Architecture Handoff & v1 Roadmap
 
-**Project status update:** December 9, 2026  
+**Project status update:** December 11, 2026
+
 **Repository:** https://github.com/bryanbans/BenchLM · [main](https://github.com/bryanbans/BenchLM/tree/main) is the only branch. The merged `platform-setup`, `release-v0.8.2`, and `placement-check` branches were deleted on December 8, 2026.  
 **This document:** `docs/ROADMAP.md` in the repository. Update it in the same commit as the change it describes.  
 **Canonical local clone:** `C:\Users\User\software-development\BenchLM` (tool-neutral location, moved December 8, 2026). The previous clone at `C:\Users\User\.gemini\antigravity\scratch\BenchLM` is retained untouched as a backup and is no longer used.  
-**Latest public release:** **[v0.8.9](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.9)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
+**Current build:** **[v0.9.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.9.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
 **Platform previews:** The Apple Silicon DMG and Ubuntu 24.04 amd64 Debian package are built and smoke-tested by the **Cross-platform packages** CI workflow on main. They remain previews. [Build results](https://github.com/bryanbans/BenchLM/actions/runs/48077497572)  
-**Automated tests:** 97 tests in 9 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Known status: 2 skipped, and 3 source-mode sandbox tests fail on Linux without `bwrap` and on Windows when Python is installed under the user profile, because AppContainer cannot launch it from there. The packaged sandbox passes.
+**Automated tests:** 105 tests in 10 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
 **Brand positioning:** *"Your own personal, powerful AI on your PC. Chat, code, and work with images, media, and files locally. Smart, secure, safe."*
 
 ---
+
+## v0.9.0 • Projects workspace
+
+[Project guide](PROJECTS.md) • Server and job lifecycle in `benchlm/projects.py`, HTTP integration in `benchlm/server.py`, UI in `benchlm/ui/projects.html`, coverage in `tests/test_projects.py`.
+
+- **Implemented** folder and scratch threads with a persistent FIFO queue, cancellation, restart approval, forks, search, pinning and archiving. Studio Chat and Spaces remain separate.
+- **Implemented** text preview, excerpt insertion, repository status, tracked diffs, managed Git worktrees and guarded cleanup.
+- **Implemented** local and opt-in external Codex/Claude Code calls, model overrides, editable handoffs, automated review and a bounded two-agent swarm with synthesis. Codex edits require a managed checkout. No provider credentials are stored by Projects.
+- **Still open** live cross-provider compatibility testing, per-turn change attribution, CLI progress streaming, parallel local model loading, merge assistance and autonomous PM workflows. The later waves describe broader targets. The v0.9.0 features above supersede overlapping plans.
+- **Validation** includes a real Qwen 2.5 Coder 7B reply, real Git checkout and cleanup checks, and simulated CLI and parallel execution tests. No live paid provider sessions were used.
 
 ## Quick Handoff Brief (For Continuing Development)
 
@@ -236,11 +247,11 @@ Record a candidate's suggested phase, validation criteria, and decision. Use **P
 
 ---
 
-## Current Development Priorities (v0.8.9 → v1.0)
+## Current Development Priorities (v0.9.0 → v1.0)
 
 In build-forward priority order, as of December 9, 2026 *(priorities 1–2 from December 8—faster placement check and hybrid prefill speedup—shipped in [v0.8.4](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.4) and [v0.8.5](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.5), followed by Codex CLI, scanned-PDF OCR, desktop guides, and the terminal workspace through [v0.8.9](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.9))*:
 
-1. **Stabilize CI and source-mode sandbox tests.** Fix the **Cross-platform packages** Ubuntu job timeout (slow apt installs) and make source-mode sandbox tests pass when Python lives under the user profile (for example, by copying the minimal runtime into `%TEMP%` the way the frozen build does). Doing this first keeps every subsequent PR and release fast and trustworthy.
+1. **Monitor CI and source-mode sandbox tests.** The last two v0.8.9 packaging runs passed. Reproduce historical failures before changing isolation. Previous plan follows. Fix the **Cross-platform packages** Ubuntu job timeout (slow apt installs) and make source-mode sandbox tests pass when Python lives under the user profile (for example, by copying the minimal runtime into `%TEMP%` the way the frozen build does). Doing this first keeps every subsequent PR and release fast and trustworthy.
 2. **Hardware detection and planner accuracy.**
    - Detect AMD and Intel GPUs on Linux (they currently fall back to CPU).
    - Correct planner speed estimates for large dense models spilling to RAM (currently reported as 12–32 tok/s regardless of size).

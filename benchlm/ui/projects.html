@@ -1,0 +1,1057 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Projects · BenchLM</title>
+    <style>
+      :root {
+        font:
+          14px/1.5 "Segoe UI",
+          system-ui,
+          sans-serif;
+        --paper: #fff;
+        --wash: #f5f7fb;
+        --ink: #18243b;
+        --sub: #586982;
+        --line: #dce3ed;
+        --brand: #245fbd;
+        --soft: #e6efff;
+        --good: #08735e;
+        --bad: #ab3527;
+      }
+      :root.dark {
+        color-scheme: dark;
+        --paper: #151a24;
+        --wash: #10151e;
+        --ink: #edf2fa;
+        --sub: #acbad1;
+        --line: #303b50;
+        --soft: #1c3459;
+        --brand: #90baff;
+        --good: #65d7bc;
+        --bad: #ffa398;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr) 310px;
+        height: 100dvh;
+        color: var(--ink);
+        background: var(--paper);
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        padding: 7px 10px;
+        background: var(--paper);
+        min-width: 0;
+        max-width: 100%;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button:hover {
+        color: var(--brand);
+        border-color: var(--brand);
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 3px solid var(--brand);
+        outline-offset: 2px;
+      }
+      .primary {
+        background: #245fbd;
+        color: white;
+        border-color: transparent;
+        font-weight: 600;
+      }
+      .primary:hover {
+        background: #174d9c;
+        color: white;
+      }
+      aside,
+      main {
+        min-height: 0;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      aside {
+        padding: 18px 14px;
+        gap: 12px;
+        background: var(--wash);
+        border-right: 1px solid var(--line);
+        overflow: auto;
+      }
+      #right {
+        border-left: 1px solid var(--line);
+        border-right: 0;
+      }
+      .row,
+      header {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+      }
+      header {
+        padding: 14px 22px;
+        border-bottom: 1px solid var(--line);
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .full {
+        width: 100%;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 17px;
+      }
+      h2 {
+        font-size: 23px;
+        letter-spacing: -0.6px;
+      }
+      small,
+      .muted {
+        color: var(--sub);
+        font-size: 12px;
+      }
+      small {
+        display: block;
+        overflow-wrap: anywhere;
+      }
+      .label {
+        font-size: 11px;
+        text-transform: uppercase;
+        color: var(--sub);
+        font-weight: 700;
+        letter-spacing: 1.3px;
+        margin: 8px 0;
+      }
+      .flat,
+      .item {
+        background: transparent;
+        border: 1px solid transparent;
+        text-align: left;
+      }
+      .item {
+        display: block;
+        width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .selected {
+        color: var(--brand);
+        background: var(--soft);
+        font-weight: 600;
+      }
+      #feed {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        padding: 24px max(20px, calc((100% - 800px) / 2));
+      }
+      #compose {
+        padding: 14px 18px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        margin: 10px auto 20px;
+        width: min(94%, 800px);
+        box-shadow: 0 5px 20px #12325e0c;
+      }
+      #prompt {
+        width: 100%;
+        resize: vertical;
+        border: 0;
+        padding: 5px 0;
+        min-height: 60px;
+        max-height: 25vh;
+      }
+      article {
+        margin: 0 0 18px;
+        overflow-wrap: anywhere;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin: 8px 0;
+        font: inherit;
+      }
+      .user {
+        background: var(--wash);
+        padding: 12px 16px;
+        border-radius: 13px;
+        margin-left: 8%;
+      }
+      #preview {
+        font:
+          12px/1.6 Consolas,
+          monospace;
+        overflow: auto;
+        max-height: 42vh;
+      }
+      #files {
+        max-height: 30vh;
+        overflow: auto;
+        flex-shrink: 0;
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .good {
+        color: var(--good);
+      }
+      .card {
+        padding: 12px;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        margin-bottom: 8px;
+        overflow-wrap: anywhere;
+      }
+      #empty {
+        max-width: 560px;
+        margin: 8vh auto 0;
+      }
+      #empty p {
+        margin: 10px 0 22px;
+        color: var(--sub);
+      }
+      #empty .card {
+        padding: 16px;
+        text-align: left;
+        width: 100%;
+      }
+      #empty b {
+        display: block;
+        color: var(--brand);
+        margin-bottom: 4px;
+      }
+      dialog {
+        background: var(--paper);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        padding: 24px;
+        border-radius: 16px;
+        width: min(92vw, 490px);
+      }
+      dialog::backdrop {
+        background: #0c193966;
+      }
+      dialog p {
+        margin-bottom: 14px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 48vh;
+        overflow: auto;
+      }
+      dialog input {
+        margin-bottom: 14px;
+      }
+      #notice {
+        padding: 8px 22px;
+        background: var(--wash);
+        overflow-wrap: anywhere;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .mobile,
+      .tools {
+        display: none;
+      }
+      @media (max-width: 1120px) {
+        body {
+          grid-template-columns: 230px minmax(0, 1fr);
+        }
+        #right {
+          display: none;
+        }
+        .tools {
+          display: block;
+        }
+        #right.open {
+          display: flex;
+          position: fixed;
+          right: 0;
+          inset-block: 0;
+          width: min(95vw, 365px);
+          z-index: 3;
+          box-shadow: -6px 0 30px #12213c24;
+        }
+      }
+      @media (max-width: 740px) {
+        body {
+          display: block;
+        }
+        main {
+          height: 100dvh;
+        }
+        #left {
+          display: none;
+        }
+        #left.open {
+          display: flex;
+          position: fixed;
+          inset: 0 auto 0 0;
+          width: min(95vw, 320px);
+          z-index: 3;
+          box-shadow: 6px 0 30px #12213c24;
+        }
+        .mobile {
+          display: block;
+        }
+        header {
+          padding: 8px;
+        }
+        #compose {
+          padding: 10px;
+          margin-bottom: 8px;
+        }
+        button,
+        select {
+          padding: 6px 8px;
+        }
+        #empty {
+          margin-top: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside id="left">
+      <div class="row">
+        <button id="back" class="flat grow">← BenchLM Studio</button
+        ><button class="mobile" onclick="toggle('left')">Close</button>
+      </div>
+      <h1>Projects</h1>
+      <div class="row">
+        <select class="grow" id="project" aria-label="Project"></select
+        ><button id="open" title="Open folder">＋ Folder</button>
+      </div>
+      <button id="new" class="primary">＋ New thread</button>
+      <input type="search" placeholder="Search threads and replies" aria-label="Search threads" id="search" />
+      <label class="muted"><input id="archive" type="checkbox" /> Show archived</label>
+      <div id="threads"></div>
+      <div class="label" id="count">Run queue</div>
+      <div id="queue"></div>
+    </aside>
+    <main>
+      <header>
+        <button class="mobile" onclick="toggle('left')">Threads</button>
+        <div class="grow" style="overflow-wrap: anywhere">
+          <small id="crumb">Scratch</small>
+          <h1 id="title">New task</h1>
+        </div>
+        <div class="row" id="actions"></div>
+        <button class="tools" onclick="toggle('right')">Files & Git</button>
+      </header>
+      <div id="notice" class="bad" role="alert" hidden></div>
+      <div id="feed"></div>
+      <div id="compose">
+        <div class="row">
+          <small class="grow" id="status" role="status"></small><button id="stop" hidden>Stop</button>
+        </div>
+        <textarea
+          id="prompt"
+          aria-label="Task prompt"
+          placeholder="Describe a task or ask a question…"
+          rows="3"
+        ></textarea>
+        <div class="row">
+          <select id="agent" aria-label="Lead agent"></select>
+          <select id="mode" aria-label="Workflow">
+            <option value="single">Single</option>
+            <option value="review">Auto review</option>
+            <option value="swarm">Swarm</option>
+          </select>
+          <select id="reviewer" hidden aria-label="Reviewer"></select>
+          <label id="editBox" hidden><input id="edit" type="checkbox" /> Allow edits</label>
+          <span class="grow"></span
+          ><button id="send" class="primary" title="Ctrl or Command + Enter">Send ↑</button>
+        </div>
+        <div class="row" style="margin-top: 6px">
+          <input
+            hidden
+            class="grow"
+            id="codexModel"
+            placeholder="Codex model (CLI default)"
+            aria-label="Codex model ID"
+          />
+          <input
+            hidden
+            class="grow"
+            id="claudeModel"
+            placeholder="Claude model (CLI default)"
+            aria-label="Claude model ID"
+          />
+        </div>
+        <small id="hint" style="margin-top: 7px"></small>
+      </div>
+    </main>
+    <aside id="right">
+      <div class="row">
+        <h1 class="grow">Workspace</h1>
+        <button class="tools" onclick="toggle('right')">Close</button>
+      </div>
+      <small id="path"></small>
+      <div class="row" id="git"></div>
+      <div id="files"></div>
+      <div id="viewer" hidden>
+        <div class="row">
+          <strong id="filename" class="grow" style="overflow-wrap: anywhere"></strong
+          ><button id="attach">Insert excerpt</button>
+        </div>
+        <pre id="preview"></pre>
+      </div>
+      <div class="label">Provider access</div>
+      <div id="providers"></div>
+      <small
+        >Local sees only your prompt and recent thread context. External CLIs may read the project and use
+        your signed-in accounts.</small
+      >
+    </aside>
+    <dialog id="modal">
+      <form method="dialog">
+        <p id="question"></p>
+        <textarea id="answer" class="full" aria-label="Value" rows="3"></textarea>
+        <div class="row">
+          <span class="grow"></span
+          ><button value="cancel" type="button" onclick="$('modal').close('cancel')">Cancel</button
+          ><button class="primary" id="confirm" value="ok">Continue</button>
+        </div>
+      </form>
+    </dialog>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const toggle = (id) => $(id).classList.toggle("open");
+      const preferences = new Map(),
+        drafts = new Map(),
+        names = { local: "Local", codex: "Codex", claude: "Claude Code" };
+      let data = { threads: {}, projects: {}, queue: [], agents: [] },
+        tid = "",
+        pid = "",
+        lastFeed = "",
+        lastNav = "",
+        lastProject = null,
+        sequence = 0,
+        folder = "",
+        busy = false;
+      const thread = () => data.threads[tid],
+        project = () => data.projects[pid];
+      const el = (tag, text, cls = "") => {
+        const n = document.createElement(tag);
+        n.textContent = text;
+        n.className = cls;
+        return n;
+      };
+      function button(node, text, fn, cls = "") {
+        const b = el("button", text, cls);
+        b.onclick = () => attempt(fn);
+        node.append(b);
+        return b;
+      }
+      function notice(msg = "") {
+        $("notice").hidden = !msg;
+        $("notice").textContent = msg;
+      }
+      async function attempt(fn) {
+        try {
+          notice();
+          await fn();
+        } catch (e) {
+          notice(e.message);
+        }
+      }
+      function ask(message, initial = null, label = "Continue") {
+        $("question").textContent = message;
+        $("answer").hidden = initial === null;
+        $("answer").value = initial ?? "";
+        $("answer").style.marginBottom = "12px";
+        $("confirm").textContent = label;
+        $("modal").showModal();
+        $("modal").returnValue = "";
+        if (initial !== null) {
+          $("answer").focus();
+          $("answer").select();
+        }
+        return new Promise(
+          (resolve) =>
+            ($("modal").onclose = () =>
+              resolve(
+                $("modal").returnValue === "ok" ? (initial === null ? true : $("answer").value) : null,
+              )),
+        );
+      }
+      async function api(action, extra = {}) {
+        const r = await fetch("/api/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, thread: tid, project: pid, ...extra }),
+        });
+        const result = await r.json();
+        if (!r.ok) throw Error(result.error);
+        return result;
+      }
+      async function refresh() {
+        const stamp = ++sequence,
+          next = await api("state");
+        if (stamp !== sequence) return;
+        data = next;
+        if (!project()) pid = "";
+        if (!thread() && tid) {
+          tid = "";
+          $("prompt").value = "";
+        }
+        render();
+      }
+      async function change(action, extra = {}) {
+        const result = await api(action, extra);
+        await refresh();
+        return result;
+      }
+      function choose(id, key) {
+        preferences.set(
+          tid || "scratch" + pid,
+          ["agent", "mode", "reviewer", "codexModel", "claudeModel"].map((k) => $(k).value),
+        );
+        const previous = preferences.get(id || "scratch" + key) || ["local", "single", "codex", "", ""];
+        ["agent", "mode", "reviewer", "codexModel", "claudeModel"].forEach(
+          (k, i) => ($(k).value = previous[i]),
+        );
+        drafts.set(tid || "scratch" + pid, $("prompt").value);
+        tid = id;
+        pid = key;
+        $("prompt").value = drafts.get(tid || "scratch" + pid) || "";
+        $("left").classList.remove("open");
+        $("right").classList.remove("open");
+        $("edit").checked = false;
+        lastFeed = "";
+        lastNav = "";
+        render();
+        $("prompt").focus();
+      }
+      function selectOptions(id, options, value) {
+        const menu = $(id);
+        menu.replaceChildren(...options.map(([v, t]) => new Option(t, v)));
+        menu.value = value;
+      }
+      function render() {
+        const t = thread(),
+          p = project(),
+          q = data.queue;
+        if (data.warning) notice(data.warning);
+        const nav = JSON.stringify([
+          tid,
+          pid,
+          data.projects,
+          data.agents,
+          data.local,
+          data.demo,
+          data.lifecycle,
+          data.locked,
+          q.map((j) => [j.id, j.status, j.prompt]),
+          Object.entries(data.threads).map(([id, x]) => [id, x.updated, x.title, x.pinned, x.archived]),
+          $("search").value,
+          $("archive").checked,
+        ]);
+        if (nav !== lastNav) {
+          lastNav = nav;
+          selectOptions(
+            "project",
+            [["", "Scratch"], ...Object.entries(data.projects).map(([id, x]) => [id, x.name])],
+            pid,
+          );
+          $("crumb").textContent = p?.name || "Scratch";
+          $("title").textContent = t?.title || "New task";
+          const list = $("threads"),
+            a = $("actions");
+          list.replaceChildren();
+          a.replaceChildren();
+          const query = $("search").value.toLowerCase();
+          for (const [id, x] of Object.entries(data.threads).sort(
+            ([, a], [, b]) => b.pinned - a.pinned || b.updated - a.updated,
+          )) {
+            if (
+              x.project !== pid ||
+              x.archived !== $("archive").checked ||
+              ![x.title, ...x.messages.map((m) => m.text)].join(" ").toLowerCase().includes(query)
+            )
+              continue;
+            const item = button(
+              list,
+              (x.pinned ? "★ " : "") + x.title,
+              () => choose(id, pid),
+              "item" + (tid === id ? " selected" : ""),
+            );
+            item.title = x.title;
+            item.append(
+              el("small", q.find((j) => j.thread === id)?.status || x.messages.at(-1)?.status || "Draft"),
+            );
+          }
+          if (!list.children.length)
+            list.append(el("small", query ? "No matching threads." : "No threads here yet."));
+          if (t) {
+            button(
+              a,
+              "Rename",
+              async () => {
+                const title = await ask("Thread title", t.title);
+                if (title) await change("rename", { title });
+              },
+              "flat",
+            );
+            button(a, t.pinned ? "Unpin" : "Pin", () => change("pinned"), "flat");
+            button(a, t.archived ? "Restore" : "Archive", () => change("archived"), "flat");
+            if (t.archived)
+              button(
+                a,
+                "Delete",
+                async () => {
+                  if (await ask("Delete this archived conversation permanently?", null, "Delete")) {
+                    drafts.delete(tid);
+                    await change("delete");
+                    choose("", pid);
+                  }
+                },
+                "flat bad",
+              );
+          }
+          $("queue").replaceChildren();
+          $("count").textContent = "Run queue · " + q.length;
+          if (!q.length) $("queue").append(el("small", "Ready for the next task."));
+          q.forEach((job, index) => {
+            const card = el("div", "", "card"),
+              ref = { job: job.id, thread: job.thread };
+            card.append(el("small", job.status + " · " + names[job.agent]));
+            button(
+              card,
+              job.prompt.slice(0, 55),
+              () => choose(job.thread, data.threads[job.thread].project),
+              "item",
+            );
+            const row = el("div", "", "row");
+            if (["queued", "paused"].includes(job.status)) {
+              if (index) button(row, "↑", () => change("up", ref)).title = "Move earlier";
+              button(row, "Edit", async () => {
+                const prompt = await ask("Queued prompt", job.prompt);
+                if (prompt) await change("edit", { ...ref, prompt });
+              });
+              if (job.status === "paused")
+                button(row, "Resume", async () => {
+                  if (
+                    await ask(
+                      "Start this task again? Check for previous edits first. " +
+                        (job.external ? "External CLI access and provider usage will resume. " : "") +
+                        (job.edit ? "Codex can edit this worktree." : "") +
+                        "\n" +
+                        job.prompt.slice(0, 300),
+                    )
+                  )
+                    await change("resume", { ...ref, approved: true });
+                });
+            }
+            button(row, "Cancel", () => change("cancel", ref), "flat bad");
+            card.append(row);
+            $("queue").append(card);
+          });
+          $("providers").replaceChildren();
+          for (const [key, label] of Object.entries(names)) {
+            const ok = key === "local" ? data.local : data.agents.includes(key);
+            const card = el("div", label, "card");
+            card.append(
+              el(
+                "small",
+                key === "local"
+                  ? (data.demo ? "Demo · " : "") + (data.local || "Launch a model in Studio")
+                  : !ok
+                    ? "CLI not found"
+                    : data.locked
+                      ? "Offline Lock"
+                      : "CLI detected",
+                ok ? "good" : "",
+              ),
+            );
+            $("providers").append(card);
+          }
+          $("send").textContent = q.length ? "Queue ↑" : "Send ↑";
+          settings();
+        }
+        if (lastProject !== pid) {
+          lastProject = pid;
+          showProject();
+        }
+        const active = q.find((j) => j.thread === tid);
+        $("status").textContent = active
+          ? active.status + " · " + names[active.agent]
+          : t?.messages.at(-1)?.status || "Enter a task · Ctrl + Enter to send";
+        $("stop").hidden = !active;
+        $("stop").onclick = () => attempt(() => change("cancel", { job: active.id }));
+        const key = JSON.stringify([tid, t?.updated, active?.status, active?.output]);
+        if (lastFeed === key) return;
+        const feed = $("feed"),
+          bottom = !lastFeed || feed.scrollHeight - feed.scrollTop - feed.clientHeight < 90;
+        lastFeed = key;
+        feed.replaceChildren();
+        if (!t?.messages.length && !active) {
+          const empty = el("div", "", "");
+          empty.id = "empty";
+          empty.append(
+            el("div", "BENCHLM   /   PROJECTS", "label"),
+            el("h2", "What are we building?"),
+            el(
+              "p",
+              "Keep a task running while you work in another thread. Start with a prompt or open a trusted folder.",
+            ),
+          );
+          for (const [title, text, mode] of [
+            ["Plan a change", "Break this feature into small, testable changes: ", "single"],
+            ["Get a second opinion", "Review this approach and check for edge cases: ", "review"],
+            ["Run a swarm", "Design a solution and independently assess the risks: ", "swarm"],
+          ]) {
+            const b = button(
+              empty,
+              "",
+              () => {
+                $("mode").value = mode;
+                settings();
+                $("prompt").value += text;
+                $("prompt").focus();
+              },
+              "card",
+            );
+            b.append(
+              el("b", title),
+              el(
+                "span",
+                mode === "single"
+                  ? "One agent, one focused task"
+                  : mode === "review"
+                    ? "Pass a draft to a reviewer"
+                    : "Two perspectives in parallel, then a synthesis",
+                "muted",
+              ),
+            );
+          }
+          feed.append(empty);
+        }
+        t?.messages.forEach((m, i) => {
+          const block = el("article", "", m.role === "user" ? "user" : "");
+          block.append(
+            el(
+              "small",
+              m.role === "user"
+                ? "You"
+                : names[m.agent] +
+                    " · " +
+                    (m.agent === "local" ? m.model + " · " : (m.models?.[m.agent] || "CLI default") + " · ") +
+                    m.mode +
+                    " · " +
+                    m.seconds +
+                    "s · " +
+                    m.status,
+            ),
+            el("pre", m.text, m.status === "failed" ? "bad" : ""),
+          );
+          if (m.role === "assistant") {
+            button(
+              block,
+              "Fork here",
+              async () => {
+                const r = await change("fork", { through: i, title: "Fork · " + t.title });
+                choose(r.thread, pid);
+              },
+              "flat",
+            );
+            button(block, "Copy", () => navigator.clipboard.writeText(m.text), "flat");
+            button(
+              block,
+              "Hand off",
+              () => {
+                $("prompt").value +=
+                  "Continue from this result:\n" + m.text.slice(0, 10000) + "\nNext task: ";
+                $("agent").focus();
+              },
+              "flat",
+            );
+          } else
+            button(
+              block,
+              "Reuse",
+              () => {
+                $("prompt").value = m.text;
+                $("prompt").focus();
+              },
+              "flat",
+            );
+          feed.append(block);
+        });
+        if (active) {
+          feed.append(el("pre", active.prompt, "user"));
+          for (const [label, text] of Object.entries(active.output))
+            feed.append(el("small", label), el("pre", text));
+        }
+        if (bottom) feed.scrollTop = feed.scrollHeight;
+      }
+
+      function settings() {
+        const agent = $("agent").value,
+          mode = $("mode").value;
+        for (const name of ["codex", "claude"])
+          $(name + "Model").hidden = agent !== name && (mode === "single" || $("reviewer").value !== name);
+        $("reviewer").hidden = mode === "single";
+        $("editBox").hidden = agent !== "codex" || !project()?.parent || mode === "swarm";
+        $("hint").textContent =
+          mode === "swarm"
+            ? "Choose different agents. The lead combines both responses."
+            : mode === "review"
+              ? "The reviewer receives the task and first response."
+              : agent === "local"
+                ? (data.demo ? "Demo response · " : "") +
+                  (data.local || "Launch a model in Studio to use Local.")
+                : "Uses your external CLI. Review access before sending.";
+      }
+      function showProject() {
+        const p = project(),
+          git = $("git");
+        git.replaceChildren();
+        $("files").replaceChildren();
+        $("viewer").hidden = true;
+        folder = "";
+        $("path").textContent = p
+          ? p.path
+          : "Open a trusted local folder to browse files, inspect changes and create Git worktrees.";
+        if (!p) {
+          button(git, "Open folder", openFolder);
+          return;
+        }
+        button(git, "Files", () => browse(""));
+        button(git, "Git diff", () => preview("diff", "Working changes"));
+        if (!p.parent) {
+          button(git, "＋ Worktree", async () => {
+            if (
+              await ask(
+                "Create a branch from HEAD and a separate checkout under BenchLM home? Uncommitted changes stay here.",
+              )
+            ) {
+              const r = await change("worktree");
+              choose("", r.project);
+            }
+          });
+          button(git, "Forget", async () => {
+            if (await ask("Forget this folder? Local files stay in place.")) {
+              await change("forget");
+              choose("", "");
+            }
+          });
+        } else {
+          $("path").textContent += " · " + p.branch;
+          button(git, "Remove worktree", async () => {
+            if (await ask("Remove this clean checkout? Its Git branch will remain.", null, "Remove")) {
+              await change("remove");
+              choose("", p.parent);
+            }
+          });
+        }
+        attempt(() => browse(""));
+      }
+      async function browse(path) {
+        const id = pid;
+        folder = path;
+        const result = await api("files", { path });
+        if (id !== pid || folder !== path) return;
+        const files = $("files");
+        files.replaceChildren();
+        if (path) button(files, "← " + path, () => browse(path.split("/").slice(0, -1).join("/")), "item");
+        for (const item of result.entries) {
+          const name = (path ? path + "/" : "") + item.name;
+          button(
+            files,
+            (item.folder ? "▸  " : "   ") + item.name,
+            () => (item.folder ? browse(name) : preview("file", name)),
+            "item",
+          ).title = name;
+        }
+        if (!files.children.length) files.append(el("small", "Empty folder"));
+      }
+      async function preview(action, path) {
+        const id = pid,
+          result = await api(action, { path });
+        if (id !== pid) return;
+        $("viewer").hidden = false;
+        $("filename").textContent = path;
+        $("preview").textContent = result.text;
+        $("attach").onclick = () => {
+          const selection = getSelection(),
+            excerpt =
+              (selection.anchorNode && $("preview").contains(selection.anchorNode) && selection.toString()) ||
+              result.text;
+          $("prompt").value += "\n" + path + ":\n" + excerpt.slice(0, 12000) + "\n";
+          if (excerpt.length > 12000) notice("Inserted the first 12,000 characters.");
+          $("right").classList.remove("open");
+          $("prompt").focus();
+        };
+      }
+      async function openFolder() {
+        const path = await ask(
+          "Open a trusted folder by absolute path. Git may use repository configuration. External agents require separate approval.",
+          "",
+        );
+        if (path) {
+          const r = await change("open", { path });
+          choose("", r.project);
+        }
+      }
+      async function submit() {
+        const prompt = $("prompt").value.trim();
+        if (!prompt || busy) return;
+        busy = true;
+        $("send").disabled = true;
+        try {
+          const agent = $("agent").value,
+            mode = $("mode").value,
+            reviewer = $("reviewer").value,
+            edit = !$("editBox").hidden && $("edit").checked;
+          const models = { codex: $("codexModel").value.trim(), claude: $("claudeModel").value.trim() };
+          const agents = [...new Set(mode === "single" ? [agent] : [agent, reviewer])];
+          if (mode === "swarm" && agents.length < 2) throw Error("Choose two different agents for a swarm.");
+          if (agents.includes("local") && !data.local) throw Error("Launch a model in Studio first.");
+          const external = agents.filter((a) => a !== "local");
+          if (external.length) {
+            if (!pid || data.locked)
+              throw Error("External agents need a trusted project and Offline Lock off.");
+            if (external.some((a) => !data.agents.includes(a)))
+              throw Error("Install the selected CLIs and sign in first.");
+            if (
+              !(await ask(
+                external.map((a) => names[a] + " (" + (models[a] || "CLI default") + ")").join(" + ") +
+                  " may read project files and send your prompt, recent conversation and workflow outputs to configured providers. Account charges may apply.\n\n" +
+                  project().path +
+                  "\n\n" +
+                  (edit
+                    ? "Codex can modify this worktree and run commands. Review the Git diff afterward."
+                    : "Read-only agent settings requested.") +
+                  "\n\n" +
+                  prompt.slice(0, 400),
+                null,
+                "Approve run",
+              ))
+            )
+              return;
+          }
+          const origin = tid,
+            projectId = pid;
+          const id = origin || (await api("new")).thread;
+          await api("send", {
+            thread: id,
+            project: projectId,
+            prompt,
+            agent,
+            mode,
+            reviewer,
+            edit,
+            model: data.local,
+            models,
+            approved: external.length > 0,
+          });
+          if (tid === origin && pid === projectId) {
+            tid = id;
+            if ($("prompt").value.trim() === prompt) $("prompt").value = "";
+            drafts.delete(origin || "scratch" + pid);
+            $("edit").checked = false;
+            $("archive").checked = false;
+          }
+          await refresh();
+        } finally {
+          busy = false;
+          $("send").disabled = false;
+        }
+      }
+      for (const id of ["agent", "reviewer"]) {
+        selectOptions(id, Object.entries(names), id === "agent" ? "local" : "codex");
+        $(id).onchange = settings;
+      }
+      $("mode").onchange = settings;
+      $("send").onclick = () => attempt(submit);
+      $("prompt").onkeydown = (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          e.preventDefault();
+          attempt(submit);
+        }
+      };
+      $("open").onclick = () => attempt(openFolder);
+      $("project").onchange = () => choose("", $("project").value);
+      $("new").onclick = () =>
+        attempt(async () => {
+          const r = await change("new");
+          $("archive").checked = false;
+          $("search").value = "";
+          choose(r.thread, pid);
+        });
+      $("search").oninput = $("archive").onchange = render;
+      function back() {
+        if (parent === window) location.href = "/";
+        else parent.document.getElementById("projectDialog").close();
+      }
+      $("back").onclick = back;
+      document.onkeydown = (e) => {
+        if (e.key === "Escape" && !$("modal").open) {
+          if (document.querySelector("aside.open"))
+            document.querySelectorAll("aside").forEach((a) => a.classList.remove("open"));
+          else back();
+        }
+      };
+      async function poll() {
+        if (parent === window || parent.document.getElementById("projectDialog")?.open) {
+          document.documentElement.classList.toggle("dark", localStorage.getItem("benchlm_theme") === "dark");
+          await attemptState();
+        }
+        setTimeout(poll, data.queue.length ? 650 : 1800);
+      }
+      async function attemptState() {
+        try {
+          await refresh();
+          if ($("notice").textContent.includes("Private mode")) notice();
+        } catch (e) {
+          notice(e.message);
+          if (e.message.includes("Private mode")) {
+            data = { threads: {}, projects: {}, queue: [], agents: [] };
+            drafts.clear();
+            tid = pid = "";
+            $("prompt").value = "";
+            $("preview").textContent = "";
+            $("search").value = "";
+            render();
+          }
+        }
+      }
+      if (parent !== window)
+        parent.document.getElementById("projectDialog")?.addEventListener("toggle", (e) => {
+          if (e.newState === "open") attemptState();
+        });
+      settings();
+      poll();
+    </script>
+  </body>
+</html>

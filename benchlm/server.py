@@ -23,6 +23,7 @@ from benchlm.airlock import AIRLOCK, AirlockBlockedError
 from benchlm.mcp_connector import connector_action, connector_endpoint
 from benchlm.bench import build_redacted_diagnostics
 from benchlm.calibrate import calibrate_model
+from benchlm.projects import Projects
 from benchlm.engine import BenchEngine, ResponsesUnavailable, build_integration_snippets
 from benchlm.documents import extract_document, page_preview, MAX_FILE_BYTES, ScanNeedsVision
 from benchlm.redactor import redact_sensitive_text
@@ -126,6 +127,8 @@ def _create_handler(
 ):
     local_only = host in _LOOPBACK_HOSTS
 
+    projects = None
+    projects_lock = threading.Lock()
     eval_lock = threading.Lock()
     coding_job_lock = threading.Lock()
     coding_job: dict[str, Any] = {
@@ -309,6 +312,17 @@ def _create_handler(
                     self._send_html(UI_INDEX_PATH.read_text(encoding="utf-8"))
                 else:
                     self._send_html("<h1>BenchLM UI missing</h1>")
+                return
+
+            if path == "/projects":
+                body = (UI_INDEX_PATH.parent / "projects.html").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("X-Frame-Options", "SAMEORIGIN")
+                self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
                 return
 
             if path == "/documents.js":
@@ -737,6 +751,29 @@ def _create_handler(
 
             # Guard all write/control and inference endpoints when api_key is configured
             if not self._check_auth():
+                return
+
+            if path == "/api/projects":
+                nonlocal projects
+                authority = self.headers.get("Host", "")
+                allowed = {f"{name}:{self._bound_port()}" for name in ("localhost", "127.0.0.1", "[::1]")}
+                if (not local_only or authority not in allowed or
+                        self.headers.get("Origin") != "http://" + authority or
+                        self.headers.get("Sec-Fetch-Site") not in (None, "same-origin") or
+                        self.headers.get_content_type() != "application/json"):
+                    self._send_json({"error": "Open Projects on this computer in BenchLM."}, 403)
+                    return
+                try:
+                    if not 0 < int(self.headers.get("Content-Length", "0")) <= 160000:
+                        raise ValueError("Invalid request size.")
+                    with projects_lock:
+                        if projects is None:
+                            projects = Projects(engine)
+                    result = projects.api(self._read_json())
+                except (ValueError, OSError, TypeError, KeyError, AttributeError, TimeoutError, subprocess.SubprocessError) as exc:
+                    self._send_json({"error": str(exc)}, 400)
+                    return
+                self._send_json(result)
                 return
 
             if path in API_PATHS:
@@ -1180,7 +1217,14 @@ def _create_handler(
                         save_config(updated_cfg)
                     engine.config = updated_cfg
                 if "ephemeral_mode" in payload:
-                    AIRLOCK.set_ephemeral_mode(bool(payload["ephemeral_mode"]))
+                    if projects and payload["ephemeral_mode"]:
+                        with projects.lock:
+                            if projects.data["queue"]:
+                                self._send_json({"error": "Finish or cancel project tasks before Private mode."}, 409)
+                                return
+                            AIRLOCK.set_ephemeral_mode(True)
+                    else:
+                        AIRLOCK.set_ephemeral_mode(bool(payload["ephemeral_mode"]))
                 self._send_json(AIRLOCK.snapshot(bound_host=host, storage_dir=str(benchlm_home())))
                 return
 

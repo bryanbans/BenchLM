@@ -16,7 +16,7 @@
   <a href="https://github.com/bryanbans/BenchLM/releases/latest"><img src="https://img.shields.io/github/v/release/bryanbans/BenchLM?label=release&color=2f81f7" alt="Latest release"></a>
   <a href="https://github.com/bryanbans/BenchLM/releases"><img src="https://img.shields.io/github/downloads/bryanbans/BenchLM/total?color=2f81f7" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20x64-0078D6" alt="Platform: Windows x64">
-  <img src="https://img.shields.io/badge/runs-100%25%20local-2ea043" alt="Runs 100% local">
+  <img src="https://img.shields.io/badge/inference-local%20by%20default-2ea043" alt="Local by default">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/bryanbans/BenchLM?color=8957e5" alt="MIT License"></a>
   <a href="https://github.com/bryanbans/BenchLM/stargazers"><img src="https://img.shields.io/github/stars/bryanbans/BenchLM?style=social" alt="GitHub stars"></a>
 </p>
@@ -29,6 +29,7 @@
 
 <p align="center">
   <a href="#why-benchlm">Why BenchLM</a> &nbsp;·&nbsp;
+  <a href="#projects">Projects</a> &nbsp;·&nbsp;
   <a href="#guided-workflows">Guided workflows</a> &nbsp;·&nbsp;
   <a href="#claude-code">Claude Code</a> &nbsp;·&nbsp;
   <a href="#codex-cli">Codex CLI</a> &nbsp;·&nbsp;
@@ -71,6 +72,18 @@ Getting real work out of a local model usually means guessing which model fits y
 - **Private by design.** BenchLM runs inference on your machine. Turn on Offline Lock to block BenchLM’s internet access after setup.
 
 ---
+
+## Projects
+
+Open **Projects** in Studio to keep working while a reply runs. Start in Scratch or open a trusted local folder. Queue a follow-up, switch threads, and fork a promising answer without losing the original conversation.
+
+- Browse files, insert selected text, inspect a Git diff, or create a separate worktree for a change.
+- Use the current local model or approve a run through an installed Codex or Claude Code CLI.
+- Choose **Auto review** for a second pass or **Swarm** for parallel proposal and risk analysis followed by a synthesis.
+
+Local is the default. **External CLIs can send project data to their configured providers and may incur charges.** They require approval and Offline Lock off. Projects saves history and is disabled in Private mode.
+
+[Projects guide, permissions and recovery](docs/PROJECTS.md)
 
 <a id="guided-workflows"></a>
 ## Start with a guide
@@ -225,8 +238,8 @@ Ask BenchLM to build **Orbit Lab**, an interactive spacecraft simulator. In **Li
 </details>
 
 ### 🔒 Secure: your data stays on your machine
-- **100% local.** Models run on `127.0.0.1`. No account, no usage tracking, no cloud sync.
-- **Offline Lock.** One toggle blocks BenchLM from making any internet connection, even while the rest of your PC stays online.
+- **Local by default.** Built-in models run on `127.0.0.1` without an account. Optional external project agents use their own provider settings.
+- **Offline Lock.** Blocks non-loopback connections in the Python process and disables external project agents. It cannot firewall other processes.
 - **Private Sessions.** Chat without saving any history to disk.
 
 ### 🛡️ Safe: guardrails you don't have to think about

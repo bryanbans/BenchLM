@@ -1617,6 +1617,12 @@
           </span>
         </button>
 
+        <button class="nav-link" onclick="document.getElementById('projectDialog').showModal()">
+          <span class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h7l2 3h9v11H3zM3 10h18"/></svg>
+            <span>Projects</span>
+          </span>
+        </button>
         <button class="nav-link" id="nav-models" onclick="switchView('models')">
           <span class="nav-link-left">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -2521,6 +2527,9 @@
     </div>
   </form></dialog>
   <dialog id="sourceDialog" aria-labelledby="sourceHeading"><div class="source-header"><div><small id="sourcePage"></small><h2 id="sourceHeading"></h2></div><button class="btn" onclick="this.closest('dialog').close()">Close</button></div><div id="sourceBody"></div><button class="btn" id="originalPage" hidden>View original PDF page</button><div id="originalContent"></div><div class="source-nav"><button id="prevSource" class="btn">Previous page</button><button id="nextSource" class="btn">Next page</button></div></dialog>
+  <dialog id="projectDialog" style="padding:0;border:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0">
+    <iframe title="BenchLM Projects" src="/projects" style="display:block;width:100%;height:100%;border:0"></iframe>
+  </dialog>
   <script src="/documents.js"></script>
   <script>
     const PRESETS = {
