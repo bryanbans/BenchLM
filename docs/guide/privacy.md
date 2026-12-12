@@ -13,6 +13,35 @@ Open the privacy indicator in the Studio header. Its label changes with the curr
 | Keep new chat messages out of disk history | **Private Session** | Existing files and earlier saved history remain. Projects is unavailable. |
 | Keep a collection for future questions | **Private Spaces** | Sources persist locally. A Space is different from a temporary session. |
 
+## Private memory
+
+### Basic walkthrough
+
+1. Open an ordinary chat outside a Private Space. Select **Memory** above the message box. Check that the heading says **Personal**.
+2. Choose **+ New note** and type “Use UTC for observation times. Show elevations in degrees.” Choose **7 days** and **Save for review**. This writes a local draft. **Reject** removes it.
+3. Choose **Approve**. The note is now available for future chats. Select **Use once** and **Done**. Check the selected count before sending. Reopen **Memory** and choose **Deselect all** to change your mind.
+4. Ask an installed model “What should I record during a meteor watch?” Expand **Memory** on your message to inspect the exact notes selected for that request. The model may ignore them. The selection clears after sending. Earlier answers can still influence the conversation.
+
+![Review and select memories in Studio](../images/memory-review.png)
+
+### Power walkthrough
+
+| Where you open Memory | Available notes | Try this |
+| --- | --- | --- |
+| Chat outside a Space | Personal | Set a preferred answer format. |
+| Chat inside a Private Space | Workspace for that Space only | Specify that the observation log uses UTC. Start another chat in the same Space to reuse it. |
+| Projects with a folder open | That project only | Record “Store raw frames separately from calibrated images.” Choose one local agent and select the note for your next task. |
+
+Open another Space or project to check that the list changes. Scratch threads have no project memory. Worktrees have separate lists. Projects checks the selected notes again when a queued task starts. If they changed, select them again and resubmit. External and multi-agent tasks cannot attach memories. A reply can quote a note, so review thread history before sharing it with an external agent. Terminal, API inference and second opinions do not automatically retrieve notes.
+
+### Retention and troubleshooting
+
+- **Edit** replaces the note, starts the chosen lifetime again and requires fresh approval. Choose 1, 7, 30 or 90 days, or **Until deleted**. The default is 30 days. Each scope holds 100 notes of up to 400 characters. Select up to four per request.
+- **Delete** removes an approved note. Removing a Space or forgetting a project also removes its notes. Expired notes are excluded on access and cleaned up during successful memory operations. No background service runs. The database is plain SQLite in `~/.benchlm/memory.sqlite3` or your configured BenchLM home. Protect your account and backups. Avoid storing secrets.
+- History records selection IDs. The receipt looks up the original notes when expanded. An edited, deleted or expired selection becomes unavailable. Existing answers, exports and backups can still contain details. Delete affected chats or threads separately.
+- **Private Session** starts a fresh chat when switched on or off. Finish active work first. Memory is unavailable and new chat history is temporary. Explicit file saves, exports and Space changes are separate actions. Earlier saved chats remain on disk.
+- **Nothing selected?** Approval alone never attaches a note. Check your scope, choose **Use once** and use an installed local model. If memory is unavailable, open Studio on the computer running BenchLM and check the privacy indicator.
+
 ## Try an offline session
 
 1. While connected, install the engine and a model. For scans, also install the matching vision projector. Verify a local reply.

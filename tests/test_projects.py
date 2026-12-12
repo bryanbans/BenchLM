@@ -10,6 +10,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
 from benchlm.projects import Projects, git
+from benchlm.memory import memories
 from benchlm.server import create_server
 
 
@@ -57,6 +58,22 @@ class TestProjects(unittest.TestCase):
             worker.join(6)
         self.assertIsNone(self.ws.worker)
         return self.ws.data["threads"][self.tid]["messages"]
+
+    def test_project_memory_is_explicit_and_local(self):
+        scope = "project:" + self.key
+        item = memories(self.ws.home, scope, dict(action="create", text="Use UTC", days=1))["items"][0]
+        key = item["id"]
+        memories(self.ws.home, scope, dict(action="approve", id=key))
+        with self.assertRaises(ValueError):
+            self.send(memory=[key], mode="review", reviewer="local")
+        self.send(memory=[key])
+        history = self.finish()
+        self.assertIn("Use UTC", self.engine.calls[0])
+        self.assertNotIn("Use UTC", json.dumps(history))
+        self.assertEqual(history[0]["memory"], [key])
+        self.send()
+        self.finish()
+        self.assertNotIn("Use UTC", self.engine.calls[1])
 
     def test_queue_isolation_edit_reorder_cancel(self):
         self.engine.release.clear()

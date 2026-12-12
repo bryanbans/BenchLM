@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import sqlite3
 import time
 import webbrowser
 from http import HTTPStatus
@@ -23,6 +24,7 @@ from benchlm.airlock import AIRLOCK, AirlockBlockedError
 from benchlm.mcp_connector import connector_action, connector_endpoint
 from benchlm.bench import build_redacted_diagnostics
 from benchlm.calibrate import calibrate_model
+from benchlm.memory import memories
 from benchlm.projects import Projects
 from benchlm.engine import BenchEngine, ResponsesUnavailable, build_integration_snippets
 from benchlm.routing import route
@@ -43,6 +45,7 @@ from benchlm.spaces import (
     render_space_pdf_page,
     retrieve_relevant_pages,
     space_index_path,
+    space_exists,
     save_space_connector,
     update_pin_in_space,
 )
@@ -225,6 +228,7 @@ def _create_handler(
         def _send_json(self, data: Any, status: int = HTTPStatus.OK) -> None:
             body = json.dumps(data).encode("utf-8")
             self.send_response(status)
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Access-Control-Allow-Origin", self._cors_origin())
@@ -275,6 +279,14 @@ def _create_handler(
                 from urllib.parse import unquote
                 sid = unquote(path.split("/api/spaces/", 1)[1])
                 try:
+                    if not space_exists(sid, spaces_root):
+                        self._send_json({"deleted": False})
+                        return
+                    if self.headers.get("Origin") not in (None, "http://" + self.headers.get("Host", "")):
+                        self._send_json({"error": "Open Studio on this computer."}, 403)
+                        return
+                    if (benchlm_home() / "memory.sqlite3").exists():
+                        memories(benchlm_home(), "workspace:" + sid, {"action": "clear"})
                     ok = delete_space(sid, base_dir=spaces_root)
                     self._send_json({"deleted": ok})
                 except ValueError as exc:
@@ -321,14 +333,14 @@ def _create_handler(
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("X-Frame-Options", "SAMEORIGIN")
-                self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'")
+                self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
                 return
 
-            if path == "/documents.js":
-                body = (UI_INDEX_PATH.parent / "documents.js").read_bytes()
+            if path in ("/documents.js", "/memory.js"):
+                body = (UI_INDEX_PATH.parent / path[1:]).read_bytes()
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "application/javascript; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
@@ -755,7 +767,7 @@ def _create_handler(
             if not self._check_auth():
                 return
 
-            if path == "/api/projects":
+            if path in ("/api/projects", "/api/memory"):
                 nonlocal projects
                 authority = self.headers.get("Host", "")
                 allowed = {f"{name}:{self._bound_port()}" for name in ("localhost", "127.0.0.1", "[::1]")}
@@ -763,15 +775,37 @@ def _create_handler(
                         self.headers.get("Origin") != "http://" + authority or
                         self.headers.get("Sec-Fetch-Site") not in (None, "same-origin") or
                         self.headers.get_content_type() != "application/json"):
-                    self._send_json({"error": "Open Projects on this computer in BenchLM."}, 403)
+                    self._send_json({"error": "Open Studio on this computer in BenchLM."}, 403)
                     return
                 try:
                     if not 0 < int(self.headers.get("Content-Length", "0")) <= 160000:
                         raise ValueError("Invalid request size.")
+                    if path == "/api/memory":
+                        if AIRLOCK.ephemeral_mode:
+                            raise ValueError("Memory is off in Private Session.")
+                        req = self._read_json()
+                        scope = req["scope"]
+                        if scope.startswith("workspace:"):
+                            sid = scope[10:]
+                            if not sid or not space_exists(sid, spaces_root):
+                                raise ValueError("Choose an existing Private Space.")
+                        elif scope.startswith("project:"):
+                            with projects_lock:
+                                if projects is None:
+                                    projects = Projects(engine)
+                            with projects.lock:
+                                projects.project(scope[8:])
+                        elif scope != "personal":
+                            raise ValueError("Choose a memory scope.")
+                        self._send_json(memories(benchlm_home(), scope, req))
+                        return
                     with projects_lock:
                         if projects is None:
                             projects = Projects(engine)
                     result = projects.api(self._read_json())
+                except sqlite3.Error:
+                    self._send_json({"error": "Local memory unavailable. Retry shortly."}, 503)
+                    return
                 except (ValueError, OSError, TypeError, KeyError, AttributeError, TimeoutError, subprocess.SubprocessError) as exc:
                     self._send_json({"error": str(exc)}, 400)
                     return

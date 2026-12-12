@@ -62,6 +62,10 @@ def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
 _index_lock = threading.Lock()
 
 
+def space_exists(space_id, base_dir=None):
+    return _safe_space_id(space_id) == space_id and _space_json_path(space_id, base_dir).is_file()
+
+
 def space_index_path(space_id, base_dir=None):
     return _space_json_path(space_id, base_dir).with_suffix(".bm25")
 

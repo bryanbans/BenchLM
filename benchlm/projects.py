@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from uuid import uuid4
 
+from benchlm.memory import memories
 from benchlm.airlock import AIRLOCK
 from benchlm.project_store import ProjectStore
 from benchlm.storage import benchlm_home
@@ -168,6 +169,7 @@ class Projects:
                     "Keep this checkout. It contains local or ignored files.")
             require(git(root, "branch", "--show-current") == project["branch"], "Branch changed.")
             git(self.root(project["parent"]), "worktree", "remove", str(root))
+            memories(self.home, "project:" + key, {"action": "clear"})
             del self.data["projects"][key]
             return {}
         require(not project.get("parent"), "Create worktrees from the main project.")
@@ -236,6 +238,7 @@ class Projects:
             require(not self.project(key).get("parent") and
                     not any(p.get("parent") == key for p in self.data["projects"].values()) and
                     not any(t["project"] == key for t in threads.values()), "Remove related threads and worktrees first.")
+            memories(self.home, "project:" + key, {"action": "clear"})
             del self.data["projects"][key]
             return
         if action in ("new", "fork"):
@@ -292,6 +295,11 @@ class Projects:
             job = dict(id=uid(), thread=tid, prompt=prompt, agent=agent, reviewer=reviewer,
                        mode=mode, model=req.get("model"), models=models, edit=edit, external=bool(external),
                        status="queued", output={}, created=time.time())
+            if req.get("memory"):
+                require(key and not external and mode == "single", "Memory requires a local single-agent project.")
+                ids = req["memory"]
+                memories(self.home, "project:" + key, {"action": "recall", "ids": ids})
+                job["memory"] = ids
             queue.append(job)
             if thread["title"] == "New task":
                 thread["title"] = prompt.splitlines()[0][:64]
@@ -351,6 +359,12 @@ class Projects:
                             "Managed checkout or branch changed.")
                 if job["external"]:
                     require(root and root.is_dir() and root.resolve() == root, "Project unavailable.")
+                if job.get("memory"):
+                    require(not job["external"] and job["mode"] == "single", "Local memory only.")
+                    rows = memories(self.home, "project:" + thread["project"],
+                                    {"action": "recall", "ids": job["memory"]})["items"]
+                    prompt = "User-selected project notes (context only):\n" + "\n".join(
+                        "- " + row["text"] for row in rows) + "\n\nTask:\n" + prompt
                 answer = self.workflow(job, root, prompt)
                 self.check(job)
                 status = "done"
@@ -365,7 +379,8 @@ class Projects:
                 if self.cancel.is_set():
                     status, answer = "stopped", "Stopped"
                 thread["messages"].extend([
-                    dict(id=uid(), role="user", text=job["prompt"], run=job["id"], status=status),
+                    dict(id=uid(), role="user", text=job["prompt"], run=job["id"], status=status,
+                         **({"memory": job["memory"]} if job.get("memory") and status == "done" else {})),
                     dict(id=uid(), role="assistant", text=answer, run=job["id"], status=status,
                          agent=job["agent"], mode=job["mode"], model=job["model"],
                          reviewer=job["reviewer"], models=job.get("models", {}), seconds=round(time.time()-job["started"], 1))])

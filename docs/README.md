@@ -10,6 +10,7 @@
 
 | I want to… | Open this walkthrough |
 | --- | --- |
+| Remember a preference or a project decision | [Approve a note and inspect its use](guide/privacy.md#private-memory) |
 | Set up a local model | [Download, verify and launch Studio](guide/start.md#set-up-studio) |
 | Check a figure in a workbook | [Trace a $31,720 overrun to the right sheet](guide/files.md#find-a-budget-overrun) |
 | Work with a folder over time | [Create a Private Space and save a Working Brief](guide/files.md#reuse-sources-across-chats) |
@@ -35,4 +36,4 @@
 - [Projects reference](PROJECTS.md) covers permissions, worktrees, agent workflows and stored history.
 - [Sample files and prompts](../examples/README.md) let you try workflows without sharing your own data.
 
-Written for [BenchLM 0.11.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.11.0). Demos show earlier releases with shortened waits. Labels can differ and model answers vary.
+Written for [BenchLM 0.12.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.12.0). Demos show earlier releases with shortened waits. Labels can differ and model answers vary.

@@ -9,12 +9,18 @@
 **README release check** · For each major user-facing feature, explain the benefit near the top of the [README](../README.md), link to a concrete walkthrough, and show how to try it. Verify examples against the build, state relevant limitations and check the rendered links. See [hardware-aware intelligent routing](../README.md#model-routing).
 
 **Canonical local clone:** `C:\Users\User\software-development\BenchLM` (tool-neutral location, moved December 8, 2026). The previous clone at `C:\Users\User\.gemini\antigravity\scratch\BenchLM` is retained untouched as a backup and is no longer used.  
-**Current build:** **[v0.11.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.11.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
+**Current build:** **[v0.12.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.12.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
 **Platform previews:** The Apple Silicon DMG and Ubuntu 24.04 amd64 Debian package are built and smoke-tested by the **Cross-platform packages** CI workflow on main. They remain previews. [Build results](https://github.com/bryanbans/BenchLM/actions/workflows/platform-packages.yml)
-**Automated tests:** 127 tests in 13 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
+**Automated tests:** 132 tests in 14 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
 **Brand positioning:** *"Your own personal, powerful AI on your PC. Chat, code, and work with images, media, and files locally. Smart, secure, safe."*
 
 ---
+
+## v0.12.0 • Private memory
+
+- [Studio memory walkthrough](guide/privacy.md#private-memory) covers personal notes, separate Private Space workspaces, local project decisions, review, expiry, receipts and temporary sessions.
+- Python SQLite storage in `benchlm/memory.py` and shared vanilla JS in `benchlm/ui/memory.js`. Explicit, bounded selection keeps inference free of background extraction and embeddings. Edited notes receive new IDs. Queued tasks revalidate IDs at execution.
+- The database is unencrypted. Memory deletion cannot revoke details already generated in a reply. Separate evidence-only document answering remains open.
 
 ## v0.11.0 • Hardware-aware model routing
 
@@ -253,7 +259,8 @@ BenchLM will use measured performance on the owner’s computer to guide model c
 | Priority | Capability | What a user should be able to do | Acceptance check |
 | --- | --- | --- | --- |
 | 1 | Model routing · shipped in v0.11.0 | Choose Automatic, Fastest, Highest Quality, or Manual. Route local requests by task, available memory, and this computer’s benchmarks. | Show the reason, distinguish measurements from estimates, preserve manual choices, and never download or call a provider automatically. |
-| 2 | Memory and document query mode | Approve, inspect, and delete personal or project memories. Request answers strictly from cited evidence. | Test unsupported questions and prevent cross-project or Private mode memory leaks. |
+| 2 | Private memory · shipped in v0.12.0 | Approve, select and audit scoped notes. | Enforce isolation, expiration and Private Session exclusion. |
+| 2a | Document query mode | Request answers strictly from cited evidence. | Test unsupported questions and verify citations. |
 | 3 | Semantic retrieval and document sync | Combine local embeddings with BM25. Watch selected folders and inspect changes. | Benchmark paraphrases and exact identifiers. Preserve page citations and clear deleted content from both indexes. |
 | 4 | Scheduled jobs and visual workflows | Build a recurring report from changed files and review the run history. | Include a dry run, explicit permissions, resource limits, missed-run handling, and cancellation. |
 | 5 | Custom skills, tool selection, and voice | Select relevant tools from an approved set and dictate or hear responses locally. | Measure context savings and routing errors. Require confirmation for side effects and keep microphone use visible. |

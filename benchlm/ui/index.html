@@ -1893,7 +1893,7 @@
             <div class="tune-label">
               <div>
                 <div style="color:var(--text);font-weight:600;">Private Session</div>
-                <div style="font-size:11px;font-weight:400;color:var(--muted);">Keep new chats in memory only (no disk history)</div>
+                <div style="font-size:11px;font-weight:400;color:var(--muted);">Starts a fresh chat. No saved history or memory use.</div>
               </div>
               <label class="switch">
                 <input id="ephemeralToggle" type="checkbox" aria-label="Private Session" onchange="toggleEphemeralSession(this)" />
@@ -2046,6 +2046,7 @@
               <summary id="routeSummary" aria-live="polite"></summary>
               <p id="routeReason"></p>
             </details>
+            <button id="memoryButton" type="button" class="btn" style="align-self:flex-start;font-size:12px;padding:5px 10px;border-radius:16px" onclick="memoryPanel.open()">Memory</button>
             <div id="sourceNotice" role="status"></div>
             <div id="exportActions" class="hidden"><button onclick="openCaseEditor()">Make a benchmark</button><button onclick="exportMarkdown(false)">Export chat .md</button><button onclick="exportMarkdown(false, true)">Export redacted .md</button><button onclick="exportMarkdown(true)">Save latest answer .md</button></div>
             <div id="attachedChips" class="attached-chips hidden"></div>
@@ -2656,6 +2657,7 @@
     <iframe title="BenchLM Projects" src="/projects" style="display:block;width:100%;height:100%;border:0"></iframe>
   </dialog>
   <script src="/documents.js"></script>
+  <script src="/memory.js"></script>
   <script>
     const PRESETS = {
       general: "You are a clear, capable local AI assistant running privately on the user's PC. Give direct, well-structured, practical answers grounded in what the user shares.",
@@ -2690,6 +2692,7 @@
     let latestStatus = null;
     let hwInfo = null;
     let savedChats = [];
+    let temporaryChat = false;
     let chatId = 'chat_' + Date.now();
     let chatHistory = [];
     let attachedContextFiles = [];
@@ -4777,6 +4780,8 @@
       const data = await fetch(`/api/chats/${encodeURIComponent(id)}`).then(r => r.json());
       if (data.error) return;
       attachedContextFiles = []; renderContextChips(); sourceNotice(); byId("routeInfo").hidden = true;
+      memoryPanel.reset();
+      temporaryChat = !!airlockState.ephemeral_mode;
       chatId = data.id;
       chatHistory = data.messages || [];
       const thread = document.getElementById('chatThread');
@@ -4796,6 +4801,7 @@
         priorSources.push(...(m.sources || []));
         if (typeof m.content === 'string') {
           const bubble = addBubble(m.role, m.content, null, priorSources.slice());
+          if (m.role === 'user' && Array.isArray(m.memory?.ids)) memoryPanel.receipt(bubble.parentElement, m.memory.scope, m.memory.ids);
           if (m.role === 'assistant' && m.model_id) {
             const attribution = document.createElement('div');
             attribution.className = 'msg-footer';
@@ -4816,7 +4822,9 @@
       if (activeAbort || preparingSources || launchInProgress) return;
       attachedContextFiles = []; renderContextChips(); sourceNotice(); byId("routeInfo").hidden = true;
       byId('exportActions').classList.add('hidden'); byId('promptInput').value = '';
+      memoryPanel.reset();
       chatId = 'chat_' + Date.now();
+      temporaryChat = !!airlockState.ephemeral_mode;
       chatHistory = [];
       document.getElementById('chatThread').innerHTML = '';
       document.getElementById('chatThread').classList.add('hidden');
@@ -4828,7 +4836,7 @@
     }
 
     async function persistChat() {
-      if (airlockState?.ephemeral_mode) {
+      if (temporaryChat || airlockState?.ephemeral_mode) {
         if (currentView === 'chat') {
           document.getElementById('headerTitle').textContent = getActiveChatTitle() + ' (Private)';
         }
@@ -5050,6 +5058,8 @@
 
     let preparingSources = false;
     async function sendMessage() {
+      if (temporaryChat && !airlockState.ephemeral_mode) return sourceNotice('Start a new chat to leave this temporary session.');
+      if (airlockState.ephemeral_mode) temporaryChat = true;
       if (guideBenchmarkBusy) {
         sourceNotice('A benchmark is running. Wait for it to finish before sending your draft.');
         return;
@@ -5061,6 +5071,8 @@
       const question = text || 'Summarize the attached sources with citations.';
       const session = chatId;
       let retrievedContext = null;
+      let recall = null;
+      if (memoryPanel.selection().length && demoModelId && demoModelId === selectedModelId) return sourceNotice('Launch an installed model to use memory.');
       if (sources.length || !demoModelId || demoModelId !== selectedModelId) {
         if (!hwInfo?.llama_server_path || (!latestStatus?.active_model?.local_path && !allModels.some(row => row.model.local_path))) {
           const next = byId('setupNext');
@@ -5072,14 +5084,15 @@
         byId('sendBtn').disabled = true;
         sourceNotice(sources.length ? 'Indexing local pages & preparing your model…' : 'Preparing the local model…');
         try {
+          recall = await memoryPanel.recall();
           const hasImages = sources.some(s => s.kind === 'image');
           const st = routingMode() === 'manual'
             ? await readyForSources(hasImages)
-            : await routeChat(question, sources, hasImages || sources.some(s => s.ocr_pages?.length));
+            : await routeChat(question, sources, hasImages || sources.some(s => s.ocr_pages?.length), false, recall?.context || "");
           if (session !== chatId) return;
           if (sources.length) {
             const ctxBudget = Number(st.active_plan?.recommended_context || byId('ctxSelect').value || 8192);
-            const room = ctxBudget - 1024 - chatTokens(question);
+            const room = ctxBudget - 1024 - chatTokens(question + (recall?.context || ""));
             if (room < 1200 && !hasImages) throw Error('Start a new chat or increase the context window to fit these sources.');
             const docBudget = Math.max(1200, Math.min(room, Math.floor((ctxBudget - 1024) * 0.68)));
             const chatOnlySources = [...chatHistory.flatMap(m => m.sources || []), ...attachedContextFiles];
@@ -5099,12 +5112,20 @@
           } else {
             sourceNotice();
           }
+          if (recall && memoryPanel.current(recall)) await memoryPanel.recall();
         } catch (error) { if (session === chatId) sourceNotice(error.message); return; }
         finally { preparingSources = false; byId('sendBtn').disabled = false; }
       }
+      if (session !== chatId) return;
+      if (recall && !memoryPanel.current(recall)) return sourceNotice('Memory selection changed. Review before sending.');
       const message = {role:'user', content:question};
       if (attachedContextFiles.length) message.sources = attachedContextFiles;
-      addBubble('user', question, attachedContextFiles.find(s => s.kind === 'image')?.content);
+      const sent = addBubble('user', question, attachedContextFiles.find(s => s.kind === 'image')?.content);
+      if (recall) {
+        message.memory = {scope:recall.key, ids:recall.ids};
+        memoryPanel.receipt(sent.parentElement, recall.key, recall.ids);
+        memoryPanel.reset();
+      }
       chatHistory.push(message);
       input.value = '';
       input.style.height = 'auto';
@@ -5131,8 +5152,14 @@
       } else {
         outbound = chatHistory.map(modelMessage);
       }
-      if (sysText) outbound.unshift({role:'system', content:sysText});
       const outboundForVerify = JSON.parse(JSON.stringify(outbound));
+      if (sysText) outboundForVerify.unshift({role:"system", content:sysText});
+      if (recall) {
+        const turn = outbound[outbound.length - 1];
+        if (typeof turn.content === 'string') turn.content += recall.context;
+        else turn.content.push({type:'text', text:recall.context});
+      }
+      if (sysText) outbound.unshift({role:'system', content:sysText});
       const runModelId = selectedModelId;
 
       const targetEl = addBubble('assistant', '');

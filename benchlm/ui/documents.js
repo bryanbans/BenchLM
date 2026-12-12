@@ -710,7 +710,7 @@ function chatTokens(question) {
     question.length + byId('sysPrompt').value.length + (activeSpace?.assistant_instructions?.length || 0));
   return Math.ceil(chars / 3);
 }
-async function routeChat(question, sources, vision, scan = false) {
+async function routeChat(question, sources, vision, scan = false, memory = '') {
   if (activeAbort || guideBenchmarkBusy || launchInProgress || byId('routingMode').disabled) throw Error('Wait for the current task before changing models.');
   const session = chatId, menu = byId('routingMode'), mode = menu.value;
   const info = byId('routeInfo');
@@ -725,7 +725,7 @@ async function routeChat(question, sources, vision, scan = false) {
       code_context:sources.some(s => /\.(py|js|ts|tsx|cpp|rs|go|java|sql)$/i.test(s.name)) ||
         (/\b(test|fix|change|update|rewrite|optimise|optimize|modify|extend)\b/i.test(question) &&
           /\x60{3}/.test(chatHistory.at(-1)?.content || '')),
-      input_tokens:scan ? 2048 : chatTokens(question) + (vision ? 1024 : 0) + (sources.length ? 1200 : 0),
+      input_tokens:scan ? 2048 : chatTokens(question + memory) + (vision ? 1024 : 0) + (sources.length ? 1200 : 0),
       document_tokens:docs
     });
     const name = allModels.find(r => r.model.id === route.model_id)?.model.name || route.model_id;
@@ -1392,12 +1392,14 @@ let briefMaskIds = false;
 async function refreshAirlockUI() {
   try {
     const snap = await localRequest('/api/airlock');
+    if (snap.ephemeral_mode !== airlockState.ephemeral_mode && chatHistory.length) temporaryChat = true;
     airlockState = snap;
     renderAirlockBadge(snap);
   } catch {}
 }
 
 function renderAirlockBadge(snap) {
+  memoryPanel.privateMode(snap.ephemeral_mode);
   const pill = byId('airlockPillLabel');
   const dot = byId('airlockDot');
   if (!pill || !dot) return;
@@ -1449,11 +1451,18 @@ async function toggleAirlockLock(checkbox) {
 }
 
 async function toggleEphemeralSession(checkbox) {
+  if (activeAbort || preparingSources || pendingSources || launchInProgress) {
+    checkbox.checked = !checkbox.checked;
+    sourceNotice('Finish the current operation before switching privacy.');
+    return;
+  }
   checkbox.disabled = true;
   try {
     const snap = await localRequest('/api/airlock', {ephemeral_mode: checkbox.checked});
     airlockState = snap;
     renderAirlockBadge(snap);
+    clearActiveSpace();
+    newChatSession();
     sourceNotice(snap.ephemeral_mode
       ? 'Private Session ON — new messages stay in memory and are not saved to disk.'
       : 'Private Session OFF — chats save locally on this PC.');
@@ -1572,9 +1581,11 @@ function renderSpacesSidebar() {
     del.textContent = '×';
     del.onclick = async e => {
       e.stopPropagation();
-      if (!confirm(`Delete Private Space "${sp.name}" and its pinned brief from this PC?`)) return;
-      await fetch(`/api/spaces/${encodeURIComponent(sp.id)}`, {method: 'DELETE'});
-      if (activeSpace?.id === sp.id) clearActiveSpace();
+      if (!confirm(`Delete Private Space "${sp.name}" and its pinned brief and workspace memories from this PC?`)) return;
+      if (activeAbort || preparingSources || launchInProgress) return;
+      const result = await fetch(`/api/spaces/${encodeURIComponent(sp.id)}`, {method:'DELETE'});
+      if (!result.ok) return sourceNotice('Could not remove Space. Check privacy settings and retry.');
+      if (activeSpace?.id === sp.id) { newChatSession(); clearActiveSpace(); }
       await refreshSpacesList();
     };
 
@@ -1584,6 +1595,7 @@ function renderSpacesSidebar() {
 }
 
 function setActiveSpaceObject(spaceObj) {
+  if (activeSpace?.id !== spaceObj.id) memoryPanel.reset();
   activeSpace = spaceObj;
   renderSpacesSidebar();
   renderActiveSpaceBar();
@@ -1594,6 +1606,8 @@ async function activateSpace(spaceId) {
   if (activeAbort || preparingSources) return;
   try {
     const sp = await localRequest(`/api/spaces/${encodeURIComponent(spaceId)}`);
+    if (activeAbort || preparingSources) return;
+    if (activeSpace?.id !== sp.id && chatHistory.length) newChatSession();
     switchView('chat');
     setActiveSpaceObject(sp);
     if (sp.default_mode && byId('presetSelect') && chatHistory.length === 0) {
@@ -1607,6 +1621,7 @@ async function activateSpace(spaceId) {
 }
 
 function clearActiveSpace() {
+  memoryPanel.reset();
   activeSpace = null;
   byId('briefPane')?.classList.add('hidden');
   renderSpacesSidebar();
@@ -1662,6 +1677,8 @@ async function saveSpaceFromDialog(ev) {
     });
     byId('spaceDialog').close();
     await refreshSpacesList();
+    if (activeAbort || preparingSources) return;
+    if (activeSpace?.id !== sp.id && chatHistory.length) newChatSession();
     switchView('chat');
     setActiveSpaceObject(sp);
     if (sp.default_mode && byId('presetSelect')) {
@@ -1871,7 +1888,11 @@ function renderActiveSpaceBar() {
   closeBtn.style.cssText = 'padding:4px 8px;font-size:11.5px;';
   closeBtn.title = 'Exit Space and return to general chat';
   closeBtn.textContent = 'Exit Space';
-  closeBtn.onclick = () => clearActiveSpace();
+  closeBtn.onclick = () => {
+    if (activeAbort || preparingSources || launchInProgress) return;
+    if (chatHistory.length) newChatSession();
+    clearActiveSpace();
+  };
 
   const settingsBtn = document.createElement('button');
   settingsBtn.type = 'button';

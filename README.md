@@ -11,6 +11,7 @@
 <p align="center">
   <strong>One intelligent workspace for your files, your code, and your ideas.</strong><br>
   Ask questions about your documents, build and test software, and coordinate AI agents.<br>
+  <strong><a href="#private-memory">Private memory</a></strong> lets you choose exactly which notes your local model sees, one message at a time.<br>
   <strong><a href="#model-routing">Hardware-aware intelligent routing</a></strong> uses your local benchmarks and available memory to choose an installed model for each request in Studio Chat.
 </p>
 
@@ -71,9 +72,21 @@
 
 **[Open the user guide](docs/README.md)** · [First chat](docs/guide/start.md) · [Files and citations](docs/guide/files.md) · [Model routing](docs/guide/models.md) · [Troubleshooting](docs/guide/help.md)
 
-**Release status** · [v0.11.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.11.0) adds hardware-aware model routing in Studio Chat. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
+**Release status** · [v0.12.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.12.0) adds private memory in Studio Chat and Projects. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
 
 <a id="model-routing"></a>
+
+## Private memory
+
+Keep preferences, workspace conventions and project decisions on this computer. BenchLM never mines your conversations for notes. Every note starts in review, and **you choose when to use it**.
+
+1. Open **Memory → + New note** above the message box. Try “Use UTC for observation times and show elevations in degrees.” Choose a lifetime and **Save for review**.
+2. Choose **Approve → Use once → Done**. Ask your installed model to plan a meteor watch. Expand **Memory** on your message to check which notes you selected.
+3. Start a **Private Session** from the privacy menu for a temporary chat without memory or saved chat history.
+
+![Memory showing one note in review and one selected for the next message](docs/images/memory-review.png)
+
+Personal notes stay in ordinary chats. Each Private Space has separate workspace notes. Each project has its own decisions for single-agent local tasks. The local database is unencrypted and replies may repeat details in history. [Walk through scopes, retention, and deletion](docs/guide/privacy.md#private-memory).
 
 ## Hardware-aware intelligent routing
 

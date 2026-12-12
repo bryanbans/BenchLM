@@ -609,7 +609,7 @@
       <div id="feed" tabindex="0" aria-label="Conversation"></div>
       <div id="compose">
         <div class="row">
-          <small class="grow" id="status" role="status"></small><button id="stop" hidden>Stop</button>
+          <small class="grow" id="status" role="status"></small><button id="memoryButton" onclick="memoryPanel.open()">Memory</button><button id="stop" hidden>Stop</button>
         </div>
         <textarea
           id="prompt"
@@ -720,6 +720,7 @@
         </div>
       </form>
     </dialog>
+    <script src="/memory.js"></script>
     <script>
       "use strict";
       const $ = (id) => document.getElementById(id);
@@ -908,6 +909,7 @@
         );
         drafts.set(tid || "scratch" + pid, $("prompt").value);
         tid = id;
+        memoryPanel.reset();
         pid = key;
         $("prompt").value = drafts.get(tid || "scratch" + pid) || "";
         $("left").classList.remove("open");
@@ -1190,6 +1192,7 @@
             ),
             el("pre", m.text, m.status === "failed" ? "bad" : ""),
           );
+          if (m.memory) memoryPanel.receipt(block, "project:" + pid, m.memory);
           if (m.role === "assistant") {
             button(
               block,
@@ -1356,7 +1359,7 @@
             }
           });
           button(git, "Forget", async () => {
-            if (await ask("Forget this folder? Local files stay in place.")) {
+            if (await ask("Forget this folder and delete its project memories? Local files stay in place.")) {
               await change("forget");
               choose("", "");
             }
@@ -1364,7 +1367,7 @@
         } else {
           $("path").textContent += " · " + p.branch;
           button(git, "Remove worktree", async () => {
-            if (await ask("Remove this clean checkout? Its Git branch will remain.", null, "Remove")) {
+            if (await ask("Remove this clean checkout and its project memories? Its Git branch will remain.", null, "Remove")) {
               await change("remove");
               choose("", p.parent);
             }
@@ -1504,12 +1507,15 @@
             )
               return;
           }
+          const memory = memoryPanel.selection();
+          if (memory.length && (external.length || mode !== "single")) throw Error("Clear memory or choose a single local model.");
           const origin = tid,
             projectId = pid;
           const id = origin || (await api("new")).thread;
           await api("send", {
             thread: id,
             project: projectId,
+            memory,
             prompt,
             agent,
             mode,
@@ -1519,6 +1525,7 @@
             models,
             approved: external.length > 0,
           });
+          memoryPanel.reset();
           if (tid === origin && pid === projectId) {
             tid = id;
             if ($("prompt").value.trim() === prompt) $("prompt").value = "";
@@ -1658,6 +1665,7 @@
         } catch (e) {
           notice(e.message);
           if (e.message.includes("Private mode")) {
+            memoryPanel.reset();
             data = { threads: {}, projects: {}, queue: [], agents: [] };
             searchSequence++;
             clearTimeout(searchTimer);
