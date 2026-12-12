@@ -216,6 +216,27 @@ class PlacementLaunchTest(unittest.TestCase):
         self.assertIn("--fit", self.commands[0])
         self.assertNotIn("-ot", self.commands[0])
 
+    def test_interactive_reuse_checks_settings_files_and_liveness(self):
+        def launch(**opts):
+            return self.engine.launch("llama-3.3-70b", reuse=True, **opts)
+
+        with patch("benchlm.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
+                patch("benchlm.engine.threading.Thread"):
+            launch()
+            first = self.engine.state.process
+            self.assertTrue(launch()["reused"])
+            self.assertIs(self.engine.state.process, first)
+            launch(reserve_gb=1)
+            self.assertTrue(first.stopped)
+            second = self.engine.state.process
+            self.binary.write_bytes(b"updated engine")
+            launch(reserve_gb=1)
+            self.assertTrue(second.stopped)
+            third = self.engine.state.process
+            third.terminate()
+            launch(reserve_gb=1)
+            self.assertIsNot(self.engine.state.process, third)
+
     def test_plan_mode_never_compares(self):
         status = self._launch("plan")
         self.assertIsNone(status["placement"])

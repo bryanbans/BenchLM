@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import threading
 import json
 import math
 import re
@@ -55,6 +57,13 @@ def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
         tmp.replace(path)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+_index_lock = threading.Lock()
+
+
+def space_index_path(space_id, base_dir=None):
+    return _space_json_path(space_id, base_dir).with_suffix(".bm25")
 
 
 def _space_json_path(space_id: str, base_dir: Path | None = None) -> Path:
@@ -153,7 +162,9 @@ def delete_space(space_id: str, base_dir: Path | None = None) -> bool:
     if blobs.is_dir():
         shutil.rmtree(blobs, ignore_errors=True)
     if fp.is_file():
-        fp.unlink()
+        with _index_lock:
+            space_index_path(sid, base_dir).unlink(missing_ok=True)
+            fp.unlink()
         return True
     return False
 
@@ -235,7 +246,9 @@ def add_source_to_space(
     entry["space_id"] = sid
     sources.append(entry)
     space["updated_at"] = round(time.time(), 2)
-    _atomic_write_json(_space_json_path(sid, base_dir), space)
+    with _index_lock:
+        space_index_path(sid, base_dir).unlink(missing_ok=True)
+        _atomic_write_json(_space_json_path(sid, base_dir), space)
     return space
 
 
@@ -255,7 +268,9 @@ def remove_source_from_space(space_id: str, source_name: str, base_dir: Path | N
         kept.append(src)
     space["sources"] = kept
     space["updated_at"] = round(time.time(), 2)
-    _atomic_write_json(_space_json_path(sid, base_dir), space)
+    with _index_lock:
+        space_index_path(sid, base_dir).unlink(missing_ok=True)
+        _atomic_write_json(_space_json_path(sid, base_dir), space)
     return space
 
 
@@ -423,12 +438,47 @@ def _tokenize(text: str) -> list[str]:
     return tokens
 
 
+def _page_counts(pages, path, sources):
+    """Reuse term frequencies only for the identical ordered document set."""
+    if path is not None:
+        digest = hashlib.sha256(b"benchlm-bm25-v1")
+        for page in pages:
+            for value in (page["name"], page["text"]):
+                raw = value.encode()
+                digest.update(len(raw).to_bytes(8, "big"))
+                digest.update(raw)
+        key = digest.hexdigest()
+        try:
+            cached = json.loads(path.read_bytes())
+            counts = cached["counts"]
+            if (cached["key"] == key and isinstance(counts, list) and len(counts) == len(pages)
+                    and all(isinstance(row, dict) and all(type(v) is int and v > 0 for v in row.values())
+                            for row in counts)):
+                return counts
+        except (OSError, ValueError, TypeError, KeyError):
+            pass
+    counts = [Counter(_tokenize(p["name"] + " " + p["text"])) for p in pages]
+    if path is not None:
+        try:
+            with _index_lock:
+                # A concurrent removal must never be undone by a late index writer.
+                if path.suffix == ".bm25":
+                    current = load_space(path.stem, path.parent)
+                    if not current or current.get("sources") != sources:
+                        return counts
+                _atomic_write_json(path, {"key": key, "counts": counts})
+        except (OSError, ValueError):
+            pass  # A read-only Space can still answer questions.
+    return counts
+
+
 def retrieve_relevant_pages(
     sources: list[dict[str, Any]],
     query: str,
     *,
     recent_context: str = "",
     token_budget: int = 4800,
+    index_path: Path | None = None,
 ) -> dict[str, Any]:
     """Select exact pages across a document collection to fit within `token_budget` while preserving page numbers."""
     doc_pages: list[dict[str, Any]] = []
@@ -506,17 +556,9 @@ def retrieve_relevant_pages(
             "images": images,
         }
 
-    page_tfs: list[Counter[str]] = []
-    page_lens: list[int] = []
-    df: Counter[str] = Counter()
-
-    for p in doc_pages:
-        toks = _tokenize(f"{p['name']} {p['text']}")
-        tf = Counter(toks)
-        page_tfs.append(tf)
-        page_lens.append(max(1, len(toks)))
-        for uniq in tf.keys():
-            df[uniq] += 1
+    page_tfs = _page_counts(doc_pages, index_path, sources)
+    page_lens = [max(1, sum(tf.values())) for tf in page_tfs]
+    df = Counter(term for tf in page_tfs for term in tf)
 
     avg_dl = sum(page_lens) / max(1, len(page_lens))
     n_docs = len(doc_pages)

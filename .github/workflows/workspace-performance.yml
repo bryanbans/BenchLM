@@ -1,0 +1,32 @@
+name: Workspace performance
+on:
+  push:
+    paths: ['benchlm/**', 'tests/**', 'pyproject.toml', '.github/workflows/workspace-performance.yml']
+  pull_request:
+    paths: ['benchlm/**', 'tests/**', 'pyproject.toml', '.github/workflows/workspace-performance.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workspace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - name: Check storage, search, streaming cursors and model lifecycle
+        env:
+          BENCHLM_HOME: ${{ runner.temp }}/benchlm-tests
+        run: python -m unittest tests.test_performance tests.test_placement.PlacementLaunchTest
+      - name: Measure workspaces and enforce response size budgets
+        run: python -m benchlm.perf | tee workspace.json
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workspace-measurements
+          path: workspace.json

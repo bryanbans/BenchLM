@@ -11,9 +11,11 @@ import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from uuid import uuid4
 
 from benchlm.airlock import AIRLOCK
+from benchlm.project_store import ProjectStore
 from benchlm.storage import benchlm_home
 
 HIDDEN = {".git", ".venv", "node_modules", "__pycache__", ".build-venv", ".ssh"}
@@ -85,20 +87,64 @@ class Projects:
     def __init__(self, engine, home=None):
         self.engine = engine
         self.home = (home or benchlm_home()).resolve()
-        self.path = self.home / "projects.json"
+        self.store = ProjectStore(self.home)
+        self.session = uid()
+        self.revision = 0
+        self.touched = {}
+        self.agent_expiry = 0.0
         self.lock = threading.RLock()
         self.worker = None
         self.cancel = threading.Event()
-        self.data = json.loads(self.path.read_text(encoding="utf8")) if self.path.exists() else {
-            "threads": {}, "queue": [], "projects": {}}
+        self.events = threading.Condition(self.lock)
+        self.data = self.store.load()
         for item in self.data["queue"]:
             item["status"] = "paused"
 
-    def save(self):
-        self.home.mkdir(parents=True, exist_ok=True)
-        temp = self.path.with_suffix(".tmp")
-        temp.write_text(json.dumps(self.data, ensure_ascii=False), encoding="utf8")
-        temp.replace(self.path)
+    def changed(self, keys=()):
+        with self.events:
+            self.revision += 1
+            for key in keys:
+                self.touched[key] = self.revision
+            self.events.notify_all()
+
+    def save(self, keys=None):
+        self.store.save(self.data, keys)
+        if keys is None:
+            self.session = uid()
+            self.touched.clear()
+        self.changed(keys or ())
+
+    def snapshot(self, req):
+        # A process-specific cursor prevents a restarted server from applying
+        # deltas to an unrelated client history.
+        session, _, number = str(req.get("since", "")).partition(":")
+        since = int(number) if session == self.session and number.isdecimal() and len(number) < 20 else -1
+        if since == self.revision and req.get("wait"):
+            self.events.wait_for(lambda: self.revision != since or AIRLOCK.ephemeral_mode, timeout=4)
+        require(not AIRLOCK.ephemeral_mode, "Projects save history. Leave Private mode to continue.")
+        if time.monotonic() >= self.agent_expiry:
+            self.agents = [a for a in ("codex", "claude") if executable(a)]
+            self.agent_expiry = time.monotonic() + 10
+        state = self.engine.state
+        result = dict(version=f"{self.session}:{self.revision}", locked=AIRLOCK.locked,
+                      demo=state.backend_mode == "demo", lifecycle=state.lifecycle,
+                      local=state.active_model.id if state.active_model else "", agents=self.agents)
+        if since == self.revision:
+            return dict(result, unchanged=True)
+        threads = self.data["threads"]
+        if 0 <= since < self.revision:
+            dirty = [k for k, rev in self.touched.items() if rev > since]
+            result.update(delta=True, removed=[k for k in dirty if k not in threads])
+            threads = {k: threads[k] for k in dirty if k in threads}
+        if req.get("compact"):
+            selected = req.get("thread")
+            threads = {
+                key: item if key == selected or not item["messages"] else
+                dict(item, messages=[], lastStatus=item["messages"][-1].get("status"), deferred=True)
+                for key, item in threads.items()
+            }
+        return dict(result, projects=deepcopy(self.data["projects"]), threads=deepcopy(threads),
+                    queue=deepcopy(self.data["queue"]), warning=self.data.get("warning"))
 
     def project(self, key):
         item = self.data["projects"].get(key)
@@ -139,19 +185,30 @@ class Projects:
         with self.lock:
             require(not AIRLOCK.ephemeral_mode, "Projects save history. Leave Private mode to continue.")
             if action == "state":
-                model = self.engine.state.active_model
-                return json.loads(json.dumps(dict(self.data, locked=AIRLOCK.locked,
-                    demo=self.engine.state.backend_mode == "demo",
-                    local=model.id if model else "", lifecycle=self.engine.state.lifecycle,
-                    agents=[a for a in ("codex", "claude") if executable(a)])))
+                return self.snapshot(req)
+            if action == "history":
+                return deepcopy(self.data["threads"][req["thread"]]["messages"])
+            if action == "search":
+                return {"matches": self.store.search(str(req.get("query", ""))[:1024])}
             if action in ("files", "file", "diff"):
                 return inspect_project(self.root(req["project"]), action, req.get("path", ""))
-            previous = json.dumps(self.data)
+            # Only one existing thread can change. Messages are append-only
+            # and the worker holds the same lock during completion.
+            previous = dict(self.data, projects=self.data["projects"].copy(),
+                            threads=self.data["threads"].copy(), queue=deepcopy(self.data["queue"]))
+            tid = req.get("thread")
+            if tid in previous["threads"]:
+                previous["threads"][tid] = previous["threads"][tid].copy()
             try:
                 result = self.change(action, req)
-                self.save()
+                keys = set()
+                if action in ("new", "fork"):
+                    keys.add(result["thread"])
+                elif action in ("delete", "rename", "archived", "pinned", "send"):
+                    keys.add(tid)
+                self.save(keys)
             except Exception:
-                self.data = json.loads(previous)
+                self.data = previous
                 raise
             if not self.worker and any(j["status"] == "queued" for j in self.data["queue"]):
                 self.worker = threading.Thread(target=self.run, daemon=True)
@@ -280,6 +337,7 @@ class Projects:
                     return
                 self.cancel.clear()
                 job.update(status="running", started=time.time())
+                self.changed()
                 thread = self.data["threads"][job["thread"]]
                 history = "\n\n".join(f"{m['role']}: {m['text']}" for m in thread["messages"]
                                        if m.get("status", "done") == "done")[-16000:]
@@ -313,9 +371,10 @@ class Projects:
                          reviewer=job["reviewer"], models=job.get("models", {}), seconds=round(time.time()-job["started"], 1))])
                 thread["updated"] = time.time()
                 try:
-                    self.save()
+                    self.save({job["thread"]})
                 except OSError as error:
                     self.data["warning"] = f"Could not save results: {error}"
+                    self.changed([job["thread"]])
                     self.worker = None
                     return
 
@@ -338,6 +397,7 @@ class Projects:
                     with self.lock:
                         current = next(j for j in self.data["queue"] if j["id"] == job["id"])
                         current["output"][label + " · " + agent] = output
+                        self.changed()
             if agent == "local" and output.startswith("Upstream error:"):
                 raise ValueError(output)
             require(output.strip(), f"{agent} returned no text.")

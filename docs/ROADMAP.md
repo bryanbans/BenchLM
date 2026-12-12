@@ -5,16 +5,22 @@
 **Repository:** https://github.com/bryanbans/BenchLM · [main](https://github.com/bryanbans/BenchLM/tree/main) is the only branch. The merged `platform-setup`, `release-v0.8.2`, and `placement-check` branches were deleted on December 8, 2026.  
 **This document:** `docs/ROADMAP.md` in the repository. Update it in the same commit as the change it describes.  
 **Canonical local clone:** `C:\Users\User\software-development\BenchLM` (tool-neutral location, moved December 8, 2026). The previous clone at `C:\Users\User\.gemini\antigravity\scratch\BenchLM` is retained untouched as a backup and is no longer used.  
-**Current build:** **[v0.9.1](https://github.com/bryanbans/BenchLM/releases/tag/v0.9.1)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
-**Platform previews:** The Apple Silicon DMG and Ubuntu 24.04 amd64 Debian package are built and smoke-tested by the **Cross-platform packages** CI workflow on main. They remain previews. [Build results](https://github.com/bryanbans/BenchLM/actions/runs/48077497572)  
-**Automated tests:** 107 tests in 11 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
+**Current build:** **[v0.10.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.10.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
+**Platform previews:** The Apple Silicon DMG and Ubuntu 24.04 amd64 Debian package are built and smoke-tested by the **Cross-platform packages** CI workflow on main. They remain previews. [Build results](https://github.com/bryanbans/BenchLM/actions/workflows/platform-packages.yml)
+**Automated tests:** 114 tests in 12 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
 **Brand positioning:** *"Your own personal, powerful AI on your PC. Chat, code, and work with images, media, and files locally. Smart, secure, safe."*
 
 ---
 
+## v0.10.0 • Workspace performance and storage
+
+- Projects uses transactional SQLite, FTS5 with a scan fallback, summary-first loading and revision-based long polling. [Upgrade and retention](PROJECTS.md#storage-and-upgrades) covers the preserved JSON backup.
+- Private Spaces caches BM25 term counts for stored documents. Interactive launches can reuse a live model. GGUF discovery caches only bounded header metadata.
+- [Measurements and language decision](benchmarks/workspace-0.10.md) cover the matched 0.9.1 comparison. CI records synthetic timings and gates payload sizes. Keep native SQLite and llama.cpp alongside Python. Profile diverse, large collections and server memory before adding another compiled dependency.
+
 ## December 12 · Workflow demos
 
-The [README](../README.md) now shows the v0.9.1 Studio preview, cited workbook analysis and Projects queue using a local model. The [Nightshift example](../examples/nightshift/README.md) includes the recorded HTML, starter files and a repeatable coding benchmark. The external agent workflow is documented separately from the local API demo. The Windows release remains v0.9.1.
+The [README](../README.md) now shows the v0.9.1 Studio preview, cited workbook analysis and Projects queue using a local model. The [Nightshift example](../examples/nightshift/README.md) includes the recorded HTML, starter files and a repeatable coding benchmark. The external agent workflow is documented separately from the local API demo. These demos were recorded on v0.9.1.
 
 ## v0.9.1 • Studio and Projects usability
 
@@ -190,7 +196,7 @@ These were single paired runs on a 16 GiB-class RTX 5070 Ti with a Ryzen 7 7800X
 | Ubuntu container on WSL2 | Confirmed the GTK desktop window and live CPU inference. A CUDA 12.8 engine run with RTX 5070 Ti passthrough generated a response. |
 | Physical Windows 11, RTX 5070 Ti | With an installed engine, a deliberately invalid model produced a startup error. Retrying with valid Qwen 2.5 Coder 7B weights reached live inference. The v0.8.3 release script passed the packaged `sandbox-check`. The packaged installation-to-inference retest remains open. |
 
-Both platform build jobs passed and the preview package SHA-256 checks matched. Remaining physical coverage includes Apple Silicon with Metal and native Ubuntu with CPU, NVIDIA CUDA, AMD Radeon Vulkan, and Intel Arc Vulkan. The physical 8 to 12 GiB benchmark work remains separate from the software-budget runs. [Build results](https://github.com/bryanbans/BenchLM/actions/runs/48077497572) · [Physical validation protocol](https://github.com/bryanbans/BenchLM/blob/main/docs/PLATFORM-VALIDATION.md)
+Both platform build jobs passed and the preview package SHA-256 checks matched. Remaining physical coverage includes Apple Silicon with Metal and native Ubuntu with CPU, NVIDIA CUDA, AMD Radeon Vulkan, and Intel Arc Vulkan. The physical 8 to 12 GiB benchmark work remains separate from the software-budget runs. [Build results](https://github.com/bryanbans/BenchLM/actions/workflows/platform-packages.yml) · [Physical validation protocol](https://github.com/bryanbans/BenchLM/blob/main/docs/PLATFORM-VALIDATION.md)
 
 ## Mac and Linux Product Test Plan
 

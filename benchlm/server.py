@@ -41,6 +41,7 @@ from benchlm.spaces import (
     remove_source_from_space,
     render_space_pdf_page,
     retrieve_relevant_pages,
+    space_index_path,
     save_space_connector,
     update_pin_in_space,
 )
@@ -923,6 +924,7 @@ def _create_handler(
                 try:
                     status = engine.launch(
                         model_id=model_id,
+                        reuse=payload.get("force_reload") is not True,
                         gguf_path=payload.get("gguf_path") or None,
                         mmproj_path=payload.get("mmproj_path") or None,
                         context_length=payload.get("context_length"),
@@ -1326,6 +1328,7 @@ def _create_handler(
                         combined_sources: list[dict[str, Any]] = []
                         seen_names: set[str] = set()
                         sid_opt = payload.get("space_id")
+                        sp_obj = None
                         if sid_opt:
                             sp_obj = load_space(str(sid_opt), base_dir=spaces_root)
                             if sp_obj:
@@ -1342,6 +1345,10 @@ def _create_handler(
                             str(payload.get("query") or ""),
                             recent_context=str(payload.get("recent_context") or ""),
                             token_budget=budget,
+                            index_path=(space_index_path(str(sid_opt), spaces_root)
+                                        if sp_obj and not AIRLOCK.ephemeral_mode
+                                        and not payload.get("ephemeral") and not payload.get("sources")
+                                        else None),
                         )
                         self._send_json(ret)
                     elif path == "/api/spaces/pins/add":
@@ -1611,6 +1618,7 @@ def serve_benchlm(
     initial_model = model_id or engine.config.default_model or catalog[0].id
     status = engine.launch(
         initial_model,
+        reuse=True,
         gguf_path=gguf_path,
         mmproj_path=mmproj_path,
         context_length=context_length,

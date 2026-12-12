@@ -1,4 +1,4 @@
-# Projects in BenchLM 0.9.1
+# Projects in BenchLM 0.10.0
 
 Open **Projects** in the Studio sidebar. **← BenchLM Studio** returns to Chat or Models. The workspace runs inside the same local server. Projects has its own history and queue, separate from ordinary Chat and document Spaces.
 
@@ -18,7 +18,7 @@ Open **Projects** in the Studio sidebar. **← BenchLM Studio** returns to Chat 
 4. Search the selected project's titles and replies, pin ongoing tasks, or archive completed work. Archived threads can be restored or permanently deleted. **Fork here** copies the conversation up to a reply. **Hand off** puts that answer in the composer for editing before you switch agents.
 5. After a server restart, interrupted and queued tasks wait for **Resume**. Inspect the checkout first. Resuming runs the prompt from the beginning and could repeat side effects.
 
-Projects serializes top-level runs. It does not schedule ordinary Chat or other API clients. Keep the selected local model loaded until its jobs finish. Each task includes up to the last 16,000 characters of successful conversation history. Drafts stay in the current window. Threads, prompts, output and absolute paths are stored as plain JSON in `BENCHLM_HOME/projects.json` (normally `~/.benchlm/projects.json`). Use one server per home. Projects requires localhost and is unavailable in Private mode. Finish or cancel queued tasks before enabling Private mode.
+Projects serializes top-level runs. It does not schedule ordinary Chat or other API clients. Keep the selected local model loaded until its jobs finish. Each task includes up to the last 16,000 characters of successful conversation history. Drafts stay in the current window. [Storage and upgrades](#storage-and-upgrades) covers local history. Use one server per home. Projects requires localhost and is unavailable in Private mode. Finish or cancel queued tasks before enabling Private mode.
 
 ## Files and branches
 
@@ -47,3 +47,11 @@ Use a native CLI executable on PATH (`codex.exe` or `claude.exe` on Windows). Au
 - **Swarm** runs two distinct agents in parallel, one proposing a solution and one evaluating risks. The lead synthesizes their findings using up to 12,000 characters from each. The two original reports are retained. This is a fixed three-call workflow with no write mode.
 
 Local replies stream. External results appear when each CLI exits. Each CLI call has a ten-minute timeout. Check the folder and provider before retrying failed jobs. A failed review can follow a successful edit. Stopping a task does not revert files.
+
+## Storage and upgrades
+
+Projects opens **`BENCHLM_HOME/projects.sqlite3`** (normally `~/.benchlm/projects.sqlite3`). The database stores threads, prompts, replies, folder paths, queue and search index in unencrypted form. Keep it in a private user directory. Stop the server before copying the database.
+
+On first use, BenchLM imports the existing `projects.json` in a transaction. It keeps that file untouched as a backup. Check your history before retiring the old file. **Deleting a migrated thread does not erase its copy in the backup.** Older versions read that backup and cannot see newer changes. Running both versions against the same home can create diverging histories. If the database is removed while the JSON backup remains, the next startup imports the backup again.
+
+The sidebar loads thread summaries and opens messages on demand. Changes wake a waiting request and the client merges changed threads. Search uses a local SQLite FTS5 trigram index where available. One- and two-character searches and SQLite builds without trigram support use a literal scan. No query is sent to a model.

@@ -366,3 +366,11 @@ BenchLM ships both a **windowed desktop executable** (native WebView2/WKWebView 
 ```powershell
 python -m unittest discover -s tests -v
 ```
+
+## Workspace performance in 0.10.0
+
+- **Projects** loads summaries first. See [storage and upgrades](PROJECTS.md#storage-and-upgrades) before moving your history.
+- **Spaces** saves page term counts in an unencrypted `.bm25` file beside the saved Space when ranking is needed. The index can reveal document words. BenchLM checks the ordered page names and text before reuse. Adding or removing a source invalidates the index. Deleting the Space removes the index. Private mode and requests with temporary chat attachments skip persistent indexing. With BenchLM closed, you can discard the index to rebuild it on the next ranked query.
+- **Model loading** reuses a matching running or starting model in Studio. A ready process must answer its health check. Changing launch settings or replacing model files triggers a new launch. Stop and launch again to clear the process, or pass `"force_reload": true` to `/api/launch`. Benchmarks keep independent launches. The discovery cache holds up to 64 parsed GGUF headers, without holding weights open.
+
+[Performance measurements and reproduction instructions](benchmarks/workspace-0.10.md)

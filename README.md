@@ -53,7 +53,7 @@
 2. Follow setup to download the engine and a recommended model. BenchLM checks catalog downloads against pinned SHA-256 hashes. Once the model is running, local chat and document analysis work offline.
 3. Start in **Basic**. Choose **Chat → Sample files** to try the example below, or open **Guides** for a walkthrough. Switch to **Power** for model tuning, Git and agent controls.
 
-**Release status** · [v0.9.1](https://github.com/bryanbans/BenchLM/releases/tag/v0.9.1) ships the shared Basic and Power modes across Studio and Projects. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
+**Release status** · [v0.10.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.10.0) adds indexed Projects search, faster repeat document queries and reuse of a loaded model. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
 
 <a id="chat-with-your-documents-completely-offline"></a>
 <a id="document-analysis"></a>
@@ -155,6 +155,8 @@ Verified with Codex CLI reading a Python file, editing it, and running its unit 
 
 ## Which model earns its place on your PC?
 
+**What changed in 0.10.0?** On one PC, opening a 500-thread sample workspace transferred **79 KB** of initial state, down from **10.4 MB**. A repeat search across 1,000 sample pages took **8.5 ms**, down from **76.8 ms**. Building the index added **15 ms** to the first query. [See the measurements and reproduce them](docs/benchmarks/workspace-0.10.md).
+
 Open **Guides → Run a benchmark**. Give two installed models the same invoice, then compare the fields they got right, elapsed time and peak GPU memory when available.
 
 ![Two local models pass the same invoice checks with different runtimes and memory use.](docs/images/guided-benchmark-demo.gif)
@@ -191,7 +193,7 @@ Start with **Quality**. Compare **Balanced** and **Max Speed** on your own case 
 | --- | --- |
 | **Local inference** | The model runs on your computer. Setup and new downloads need connectivity. You can work offline with installed models. |
 | **Offline Lock** | Blocks non-loopback connections in BenchLM’s Python process and new external Projects runs. It cannot firewall other programs, including clients, connectors and child processes. |
-| **Private mode** | Avoids saving chat history. Projects is unavailable in this mode. Ordinary Projects history includes prompts, replies and folder paths in plain JSON under `BENCHLM_HOME`. |
+| **Private mode** | Avoids saving chat history. Projects is unavailable in this mode. Ordinary Projects history includes prompts, replies and folder paths in an unencrypted SQLite database under `BENCHLM_HOME`. [Read the migration and retention notes](docs/PROJECTS.md#storage-and-upgrades). |
 | **Redacted export** | Masks common sensitive patterns. Review the exported text before sharing it. |
 | **Python isolation** | The Windows package runs generated Python in an AppContainer. External coding tools use their own permissions. |
 

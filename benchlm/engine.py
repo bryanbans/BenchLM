@@ -13,12 +13,13 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, replace
+from functools import wraps
 from pathlib import Path
 from typing import Any, Iterator
 
 from benchlm.documents import ScanNeedsVision
 from benchlm.downloader import DownloadManager
-from benchlm.gguf import scan_local_ggufs
+from benchlm.gguf import file_identity, scan_local_ggufs
 from benchlm.gguf_check import check_gguf, describe_failure, explain_engine_failure, spec_for_file
 from benchlm.hardware import HardwareProfile, detect_hardware, native_subprocess_env, sample_nvidia_vram_gib
 from benchlm.models import ModelSpec, get_model, load_catalog, model_from_gguf
@@ -70,6 +71,14 @@ class ResponsesUnavailable(RuntimeError):
     """The local inference engine cannot handle a Responses request yet."""
 
 
+def _serialized_lifecycle(fn):
+    @wraps(fn)
+    def locked(self, *args, **kwargs):
+        with self._lifecycle_lock:
+            return fn(self, *args, **kwargs)
+    return locked
+
+
 class BenchEngine:
     """Coordinates model lifecycle, local GGUF discovery, and OpenAI/Anthropic inference."""
 
@@ -88,6 +97,8 @@ class BenchEngine:
         self._logs: collections.deque[str] = collections.deque(maxlen=250)
         self._log_lock = threading.Lock()
         self._stop_health = threading.Event()
+        self._lifecycle_lock = threading.RLock()
+        self._launch_key = None
         self.api_activity = ApiActivity()
         self._ocr_lock = threading.Lock()
         self._api_vram_lock = threading.Lock()
@@ -230,7 +241,9 @@ class BenchEngine:
             "logs": self.logs()[-40:],
         }
 
+    @_serialized_lifecycle
     def stop(self) -> None:
+        self._launch_key = None
         self._stop_health.set()
         if self.state.process and self.state.process.poll() is None:
             self._log("Stopping llama-server process...")
@@ -239,8 +252,10 @@ class BenchEngine:
                 self.state.process.wait(timeout=4)
             except subprocess.TimeoutExpired:
                 self.state.process.kill()
+                self.state.process.wait(timeout=4)
         self.state = EngineState()
 
+    @_serialized_lifecycle
     def launch(
         self,
         model_id: str,
@@ -256,6 +271,7 @@ class BenchEngine:
         _force_full_moe_cpu: bool = False,
         _oom_retries: int = 0,
         placement: str = "plan",
+        reuse: bool = False,
     ) -> dict[str, Any]:
         """Launch a model with llama-server (with readiness polling & automatic OOM step-down) or Demo Runtime.
 
@@ -271,9 +287,6 @@ class BenchEngine:
         model = self.resolve_model(
             gguf_path if (gguf_path and Path(gguf_path).is_file() and not get_model(model_id)) else model_id
         )
-        self.stop()
-        self._stop_health.clear()
-        self.refresh_hardware()
 
         resolved_gguf: Path | None = None
         if gguf_path:
@@ -300,6 +313,34 @@ class BenchEngine:
         if resolved_mmproj:
             model = replace(model, mmproj_size_gb=resolved_mmproj.stat().st_size / 1024**3)
 
+        # Reuse only interactive requests. Calibration, benchmarks and OOM
+        # fallback launches must still start with a fresh process.
+        key_inputs = (model.id, context_length, self.config.default_context, kv_quant,
+                      gpu_offload, reserve_gb, automatic, profile, placement,
+                      _gpu_layers_override, _force_full_moe_cpu, _oom_retries)
+        def identity():
+            binary = self.hardware.llama_server_path
+            try:
+                return (key_inputs, file_identity(resolved_gguf), file_identity(resolved_mmproj),
+                        file_identity(binary)) if reuse and resolved_gguf and binary else None
+            except OSError:
+                return None
+
+        proc = self.state.process
+        if (reuse and self._launch_key and self._launch_key == identity() and proc
+                and proc.poll() is None and self.state.lifecycle in ("loading", "ready")):
+            if self.state.lifecycle == "loading":
+                return dict(self.status(), reused=True)
+            try:
+                with urllib.request.urlopen(f"{self.state.upstream_url}/health", timeout=1) as response:
+                    if response.status == 200:
+                        return dict(self.status(), reused=True)
+            except OSError:
+                pass
+        self.stop()
+        self._stop_health.clear()
+        self.refresh_hardware()
+        self._launch_key = identity()
         llama_bin = self.hardware.llama_server_path
         if llama_bin:
             receipt = Path(llama_bin).parent / "benchlm-engine.json"

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
+from copy import copy
 import struct
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -281,6 +283,20 @@ def _find_suffix(meta: dict[str, object], suffix: str) -> object | None:
     return None
 
 
+def file_identity(path):
+    if not path:
+        return None
+    path = Path(path).resolve()
+    stat = path.stat()
+    return path, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+@lru_cache(maxsize=64)
+def _cached_header(identity):
+    # Cache only small parsed headers. No open handles or mapped model weights.
+    return inspect_gguf(identity[0])
+
+
 def scan_local_ggufs(directory: str | Path) -> list[GGUFInfo]:
     """Scan a directory recursively for valid .gguf files and parse their headers."""
     root = Path(directory).expanduser()
@@ -289,7 +305,7 @@ def scan_local_ggufs(directory: str | Path) -> list[GGUFInfo]:
     found: list[GGUFInfo] = []
     for fp in sorted(root.rglob("*.gguf")):
         try:
-            found.append(inspect_gguf(fp))
+            found.append(copy(_cached_header(file_identity(fp))))
         except (OSError, ValueError):
             continue
     return found

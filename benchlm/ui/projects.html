@@ -843,17 +843,54 @@
         if (!r.ok) throw Error(result.error);
         return result;
       }
-      async function refresh() {
-        const stamp = ++sequence,
-          next = await api("state");
+      let searchMatches = null, searchSequence = 0, searchTimer, foreground = 0;
+      function searchReplies() {
+        const query = $("search").value, stamp = ++searchSequence;
+        clearTimeout(searchTimer);
+        searchMatches = null;
+        render();
+        if (!query) { searchTimer = null; return; }
+        searchTimer = setTimeout(() => attempt(async () => {
+          if (stamp === searchSequence) searchTimer = null;
+          const result = await api("search", { query });
+          if (stamp !== searchSequence) return;
+          searchMatches = new Set(result.matches);
+          lastNav = "";
+          render();
+        }), 160);
+      }
+      async function refresh(wait = false) {
+        if (wait && foreground) return;
+        const stamp = ++sequence;
+        if (!wait) foreground++;
+        let next;
+        try {
+          next = await api("state", { since: data.version, wait, compact: true });
+        } finally {
+          if (!wait) foreground--;
+        }
         if (stamp !== sequence) return;
-        data = next;
+        if (next.unchanged) {
+          if (["locked", "demo", "lifecycle", "local", "agents"].every(
+            k => JSON.stringify(next[k]) === JSON.stringify(data[k]))) return;
+          Object.assign(data, next);
+        } else {
+          if (next.delta) {
+            Object.assign(data.threads, next.threads);
+            for (const id of next.removed) delete data.threads[id];
+            const changed = Object.keys(next.threads).length || next.removed.length;
+            next.threads = data.threads;
+            if (changed) searchMatches = null;
+          } else searchMatches = null;
+          data = next;
+        }
         if (!project()) pid = "";
         if (!thread() && tid) {
           tid = "";
           $("prompt").value = "";
         }
-        render();
+        if ($("search").value && !searchMatches && !searchTimer) searchReplies();
+        else render();
       }
       async function change(action, extra = {}) {
         const result = await api(action, extra);
@@ -927,7 +964,7 @@
             if (
               x.project !== pid ||
               x.archived !== $("archive").checked ||
-              ![x.title, ...x.messages.map((m) => m.text)].join(" ").toLowerCase().includes(query)
+              (query && !(searchMatches ? searchMatches.has(id) : x.title.toLowerCase().includes(query)))
             )
               continue;
             const item = button(
@@ -938,7 +975,7 @@
             );
             item.title = x.title;
             item.append(
-              el("small", q.find((j) => j.thread === id)?.status || x.messages.at(-1)?.status || "Draft"),
+              el("small", q.find((j) => j.thread === id)?.status || x.lastStatus || x.messages.at(-1)?.status || "Draft"),
             );
           }
           if (!list.children.length)
@@ -1039,12 +1076,33 @@
           : t?.messages.at(-1)?.status || "Enter a task · Ctrl + Enter to send";
         $("stop").hidden = !active;
         $("stop").onclick = () => attempt(() => change("cancel", { job: active.id }));
-        const key = JSON.stringify([tid, t?.updated, active?.status, active?.output]);
-        if (lastFeed === key) return;
+        const key = JSON.stringify([tid, t?.updated, t?.deferred, active?.status, active?.output]);
+        if (lastFeed === key && !t?.deferred) return;
         const feed = $("feed"),
           bottom = !lastFeed || feed.scrollHeight - feed.scrollTop - feed.clientHeight < 90;
         lastFeed = key;
         feed.replaceChildren();
+        if (t?.deferred) {
+          feed.append(el("p", "Loading conversation…"));
+          if (t.fetching) return;
+          t.fetching = true;
+          const id = tid;
+          api("history", { thread: id }).then((messages) => {
+            if (data.threads[id] !== t) return;
+            t.messages = messages;
+            t.deferred = false;
+            if (tid === id) {
+              lastFeed = "";
+              render();
+            }
+          }).catch((error) => {
+            t.fetching = false;
+            if (thread() !== t) return;
+            feed.replaceChildren(el("p", error.message));
+            button(feed, "Try again", () => { lastFeed = ""; render(); });
+          });
+          return;
+        }
         if (!t?.messages.length && !active) {
           const empty = el("div", "", "");
           empty.id = "empty";
@@ -1125,14 +1183,10 @@
               "small",
               m.role === "user"
                 ? "You"
-                : names[m.agent] +
-                    " · " +
-                    (m.agent === "local" ? m.model + " · " : (m.models?.[m.agent] || "CLI default") + " · ") +
-                    m.mode +
-                    " · " +
-                    m.seconds +
-                    "s · " +
-                    m.status,
+                : [names[m.agent] || "Assistant",
+                   m.agent === "local" ? m.model : m.agent && (m.models?.[m.agent] || "CLI default"),
+                   m.mode, Number.isFinite(m.seconds) ? m.seconds + "s" : "", m.status]
+                    .filter(Boolean).join(" · "),
             ),
             el("pre", m.text, m.status === "failed" ? "bad" : ""),
           );
@@ -1499,7 +1553,8 @@
           $("search").value = "";
           choose(r.thread, pid);
         });
-      $("search").oninput = $("archive").onchange = render;
+      $("search").oninput = searchReplies;
+      $("archive").onchange = render;
       function back() {
         if (parent === window) location.href = "/";
         else parent.document.getElementById("projectDialog").close();
@@ -1592,18 +1647,22 @@
       async function poll() {
         if (parent === window || parent.document.getElementById("projectDialog")?.open) {
           document.documentElement.classList.toggle("dark", localStorage.getItem("benchlm_theme") === "dark");
-          await attemptState();
+          await attemptState(true);
         }
-        setTimeout(poll, data.queue.length ? 650 : 1800);
+        setTimeout(poll, data.queue.length ? 180 : 800);
       }
-      async function attemptState() {
+      async function attemptState(wait = false) {
         try {
-          await refresh();
+          await refresh(wait);
           if ($("notice").textContent.includes("Private mode")) notice();
         } catch (e) {
           notice(e.message);
           if (e.message.includes("Private mode")) {
             data = { threads: {}, projects: {}, queue: [], agents: [] };
+            searchSequence++;
+            clearTimeout(searchTimer);
+            searchTimer = null;
+            searchMatches = null;
             drafts.clear();
             tid = pid = "";
             $("prompt").value = "";
