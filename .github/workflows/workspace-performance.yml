@@ -22,7 +22,7 @@ jobs:
       - name: Check storage, search, streaming cursors and model lifecycle
         env:
           BENCHLM_HOME: ${{ runner.temp }}/benchlm-tests
-        run: python -m unittest tests.test_performance tests.test_placement.PlacementLaunchTest
+        run: python -m unittest tests.test_performance tests.test_placement.PlacementLaunchTest tests.test_routing
       - name: Measure workspaces and enforce response size budgets
         run: python -m benchlm.perf | tee workspace.json
         shell: bash

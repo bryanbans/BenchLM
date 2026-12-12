@@ -5,12 +5,18 @@
 **Repository:** https://github.com/bryanbans/BenchLM · [main](https://github.com/bryanbans/BenchLM/tree/main) is the only branch. The merged `platform-setup`, `release-v0.8.2`, and `placement-check` branches were deleted on December 8, 2026.  
 **This document:** `docs/ROADMAP.md` in the repository. Update it in the same commit as the change it describes.  
 **Canonical local clone:** `C:\Users\User\software-development\BenchLM` (tool-neutral location, moved December 8, 2026). The previous clone at `C:\Users\User\.gemini\antigravity\scratch\BenchLM` is retained untouched as a backup and is no longer used.  
-**Current build:** **[v0.10.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.10.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
+**Current build:** **[v0.11.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.11.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
 **Platform previews:** The Apple Silicon DMG and Ubuntu 24.04 amd64 Debian package are built and smoke-tested by the **Cross-platform packages** CI workflow on main. They remain previews. [Build results](https://github.com/bryanbans/BenchLM/actions/workflows/platform-packages.yml)
-**Automated tests:** 114 tests in 12 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
+**Automated tests:** 127 tests in 13 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
 **Brand positioning:** *"Your own personal, powerful AI on your PC. Chat, code, and work with images, media, and files locally. Smart, secure, safe."*
 
 ---
+
+## v0.11.0 • Hardware-aware model routing
+
+- [Studio Chat routing](GUIDE.md#model-routing) supports Automatic, Fastest, Highest Quality, and Manual in both workspaces. Selecting a model explicitly in the header pins the choice. Each new response records its model.
+- Rules use the task, local calibration profiles and coding outcomes, available memory, reserve, context, and installed projector files. Automatic PDF import probes for scanned pages before starting vision. Projects and API callers keep explicit controls.
+- Next, collect routing accuracy and switch latency across more hardware and languages. Test the [local intelligence roadmap](#local-intelligence-roadmap) against user workflows before extending its scope.
 
 ## v0.10.0 • Workspace performance and storage
 
@@ -236,6 +242,20 @@ Publish support claims only for configurations whose required checks passed. A s
 
 ---
 
+## Local intelligence roadmap
+
+BenchLM will use measured performance on the owner’s computer to guide model choice. Later milestones are proposals, subject to testing and user feedback.
+
+| Priority | Capability | What a user should be able to do | Acceptance check |
+| --- | --- | --- | --- |
+| 1 | Model routing · shipped in v0.11.0 | Choose Automatic, Fastest, Highest Quality, or Manual. Route local requests by task, available memory, and this computer’s benchmarks. | Show the reason, distinguish measurements from estimates, preserve manual choices, and never download or call a provider automatically. |
+| 2 | Memory and document query mode | Approve, inspect, and delete personal or project memories. Request answers strictly from cited evidence. | Test unsupported questions and prevent cross-project or Private mode memory leaks. |
+| 3 | Semantic retrieval and document sync | Combine local embeddings with BM25. Watch selected folders and inspect changes. | Benchmark paraphrases and exact identifiers. Preserve page citations and clear deleted content from both indexes. |
+| 4 | Scheduled jobs and visual workflows | Build a recurring report from changed files and review the run history. | Include a dry run, explicit permissions, resource limits, missed-run handling, and cancellation. |
+| 5 | Custom skills, tool selection, and voice | Select relevant tools from an approved set and dictate or hear responses locally. | Measure context savings and routing errors. Require confirmation for side effects and keep microphone use visible. |
+
+Before v1.0, prioritize reliability, offline behavior, accessibility, and packaging over adding more features. Revisit hosted widgets, branding, and multi-user administration only if shared deployments become a product goal.
+
 ## Roadmap Candidates
 
 Record a candidate's suggested phase, validation criteria, and decision. Use **Proposed**, **Validating**, **Planned**, **Deferred**, or **Closed** to track its disposition. For a planned or closed candidate, add the decision date and link to the relevant roadmap item, issue, or test results when available.
@@ -265,7 +285,7 @@ Record a candidate's suggested phase, validation criteria, and decision. Use **P
 
 ---
 
-## Current Development Priorities (v0.9.1 → v1.0)
+## Current Development Priorities (v0.11.0 → v1.0)
 
 In build-forward priority order, as of December 9, 2026 *(priorities 1–2 from December 8—faster placement check and hybrid prefill speedup—shipped in [v0.8.4](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.4) and [v0.8.5](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.5), followed by Codex CLI, scanned-PDF OCR, desktop guides, and the terminal workspace through [v0.8.9](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.9))*:
 

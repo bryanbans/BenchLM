@@ -10,7 +10,7 @@
 
 <p align="center">
   <strong>One intelligent workspace for your files, your code, and your ideas.</strong><br>
-  BenchLM recommends models that fit your hardware. Ask questions about your documents, build and test software, and coordinate AI agents. Compare models on the work you actually do.
+  BenchLM can choose a local model for each question using your hardware and test results. Ask questions about your documents, build and test software, and coordinate AI agents. Compare models on the work you actually do.
 </p>
 
 <p align="center">
@@ -49,6 +49,7 @@
 
 | Start with a goal | What you can do |
 | --- | --- |
+| 🧭 **[Route each question](#model-routing)** | Let BenchLM select an installed model for chat, code, or scans. See why it chose that model or take control manually. |
 | 🧠 **[Find a model that fits](#model-fit)** | Check GPU memory, system RAM, and disk space. See how BenchLM plans to run a model before you download it. |
 | 📄 **[Check a claim](#document-analysis)** | Ask about files in a Private Space, open a cited page, and pin verified findings to a Working Brief. |
 | 💻 **[Build and test software](#build-and-test)** | Try an interactive web app beside the chat or run Python in the Windows sandbox. |
@@ -67,7 +68,24 @@
 2. Follow setup to download the engine and a recommended model. BenchLM checks catalog downloads against pinned SHA-256 hashes. Once the model is running, local chat and document analysis work offline.
 3. Start in **Basic**. Choose **Chat → Sample files** to try the example below, or open **Guides** for a walkthrough. Switch to **Power** for model tuning, Git and agent controls.
 
-**Release status** · [v0.10.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.10.0) adds indexed Projects search, faster repeat document queries and reuse of a loaded model. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
+**Release status** · [v0.11.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.11.0) adds hardware-aware model routing in Studio Chat. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
+
+<a id="model-routing"></a>
+
+## Let the task choose the model
+
+Ask a quick question, then ask for a Python function in the same chat. On our test PC, **Automatic** used a 7B model for the first answer and switched to a 30B model for code. The larger model had passed **2 of 3** local coding tasks, compared with **1 of 3** for the smaller one. Attaching an image-only PDF started a vision model to read the scan.
+
+Choose **Model** beside the message box in Basic or Power.
+
+| Mode | How it chooses |
+| --- | --- |
+| **Automatic** | Favors lightweight everyday answers, local coding results for code, and a vision model with its projector for scans. |
+| **Fastest** | Prioritizes memory fit and measured generation speed. Falls back to estimates when calibration is missing. |
+| **Highest Quality** | Favors coding evidence, context capacity, model size, and cache precision. Larger models can take longer to load. |
+| **Manual** | Keeps the model you choose in the header. Select a vision model yourself for scans. |
+
+Expand the selection above the prompt to see the reason, memory plan, and available measurements. The router only uses installed models. Projects, benchmarks, and connected clients keep their existing controls. [How routing works and how to calibrate it](docs/GUIDE.md#model-routing).
 
 <a id="model-fit"></a>
 

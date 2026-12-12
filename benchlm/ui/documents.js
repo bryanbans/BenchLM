@@ -66,6 +66,22 @@ async function handleFiles(fileList, targetSpaceId = null, replacements = new Ma
         const isPdf = file.name.toLowerCase().endsWith('.pdf');
         if (isPdf && session === chatId) sourceNotice('Reading ' + file.name + ' locally. Scanned pages may take longer.');
         const url = await dataUrl(file);
+        let extracted;
+        if (isPdf && routingMode() !== 'manual') {
+          const body = {name:file.name, data:url.split(',')[1]};
+          try {
+            extracted = await localRequest('/api/extract-document', {...body, probe_scan:true});
+          } catch (error) {
+            if (error.code !== 'scan_needs_vision') throw error;
+          }
+          if (session !== chatId) return [];
+          if (!extracted || extracted.needs_vision) {
+            sourceNotice('Scanned pages detected. Choosing a local vision model…');
+            try { await routeChat('', [], true, true); }
+            catch (error) { error.code = 'scan_needs_vision'; throw error; }
+            extracted = null;
+          }
+        }
         if (targetSpaceId) {
           const payload = file.type.startsWith('image/')
             ? {space_id: targetSpaceId, name: file.name, image_data_url: url}
@@ -78,7 +94,7 @@ async function handleFiles(fileList, targetSpaceId = null, replacements = new Ma
         }
         const source = file.type.startsWith('image/')
           ? {name: file.name, kind: 'image', content: url}
-          : await localRequest('/api/extract-document', {name: file.name, data: url.split(',')[1]});
+          : extracted || await localRequest('/api/extract-document', {name: file.name, data: url.split(',')[1]});
         if (isPdf) source.pdf = url.split(',')[1];
         if (session !== chatId) return [];
         const replaced = replacements.get(file.name);
@@ -665,6 +681,88 @@ async function exportMarkdown(latest, redact = false) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
+const routingHelp = {
+  automatic: 'Match each message to an installed model using the task, memory fit and local tests.',
+  fastest: 'Prefer GPU residency and measured generation speed. Unmeasured models use a size estimate.',
+  quality: 'Favor passing coding results, model capacity and cache precision, even if responses take longer.',
+  manual: 'Keep the model selected at the top of Chat. Select a vision model before importing scans.'
+};
+function routingMode() { return byId('routingMode').value; }
+function initRouting() {
+  const value = localStorage.getItem('benchlm_routing');
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  byId('routingMode').value = local && Object.hasOwn(routingHelp, value) ? value : local ? 'automatic' : 'manual';
+  byId('routingMode').disabled = !local;
+  byId('routingMode').title = routingHelp[routingMode()];
+}
+function setRoutingMode(mode) {
+  const menu = byId('routingMode');
+  menu.value = mode;
+  menu.title = routingHelp[mode];
+  localStorage.setItem('benchlm_routing', mode);
+  byId('routeInfo').hidden = false;
+  byId('routeInfo').open = false;
+  byId('routeSummary').textContent = menu.selectedOptions[0].textContent + ' · ' + routingHelp[mode];
+  byId('routeReason').textContent = 'Applies to Studio Chat. Choose a model in the header to switch to Manual. Projects keeps its assigned model.';
+}
+function chatTokens(question) {
+  const chars = chatHistory.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : 0) + 16,
+    question.length + byId('sysPrompt').value.length + (activeSpace?.assistant_instructions?.length || 0));
+  return Math.ceil(chars / 3);
+}
+async function routeChat(question, sources, vision, scan = false) {
+  if (activeAbort || guideBenchmarkBusy || launchInProgress || byId('routingMode').disabled) throw Error('Wait for the current task before changing models.');
+  const session = chatId, menu = byId('routingMode'), mode = menu.value;
+  const info = byId('routeInfo');
+  const docs = sources.reduce((n, s) => n + (Number(s.estimated_tokens) ||
+    (s.pages || []).reduce((total, page) => total + Math.ceil(page.length / 4), 0)), 0);
+  menu.disabled = true;
+  info.hidden = true;
+  try {
+    const route = await localRequest('/api/route', {
+      mode, start:true, preset:scan ? 'vision' : byId('presetSelect').value,
+      prompt:question.slice(0, 8000), vision, documents:!!sources.length, reserve_gb:reserveValue(),
+      code_context:sources.some(s => /\.(py|js|ts|tsx|cpp|rs|go|java|sql)$/i.test(s.name)) ||
+        (/\b(test|fix|change|update|rewrite|optimise|optimize|modify|extend)\b/i.test(question) &&
+          /\x60{3}/.test(chatHistory.at(-1)?.content || '')),
+      input_tokens:scan ? 2048 : chatTokens(question) + (vision ? 1024 : 0) + (sources.length ? 1200 : 0),
+      document_tokens:docs
+    });
+    const name = allModels.find(r => r.model.id === route.model_id)?.model.name || route.model_id;
+    if (session !== chatId) throw Error('Chat changed during model selection.');
+    sourceNotice((route.reused ? 'Using ' : 'Starting ') + name + ' locally…');
+    const deadline = Date.now() + 180000;
+    let st = await localRequest('/api/status');
+    while (st.lifecycle === 'loading' && Date.now() < deadline && session === chatId) {
+      await new Promise(resolve => setTimeout(resolve, 300));
+      st = await localRequest('/api/status');
+    }
+    if (session !== chatId || st.active_model?.id !== route.model_id || st.lifecycle !== 'ready' ||
+        st.backend_mode !== 'llama-server' || (vision && !st.mmproj_path)) {
+      throw Error(st.last_error || 'Model changed or is unavailable. Check Models and retry.');
+    }
+    selectedModelId = route.model_id;
+    demoModelId = null;
+    autoTuningModel = route.model_id;
+    lastLaunchRequest = {model_id:route.model_id, context_length:route.context_length,
+      reserve_gb:route.reserve_gb, runtime_profile:route.runtime_profile};
+    updateStatusUI(st);
+    renderModelSelectors();
+    info.hidden = false;
+    byId('routeSummary').textContent = name.replace(/ Instruct$/i, '') + ' · ' + route.reason;
+    const plan = st.active_plan;
+    const free = route.free_vram_gb == null ? 'Live VRAM unavailable' : route.free_vram_gb + ' GiB free before routing';
+    byId('routeReason').textContent = [menu.selectedOptions[0].textContent, route.task,
+      plan.fit_label, plan.recommended_context.toLocaleString() + ' tokens', plan.kv_quant + ' cache', free,
+      plan.vram_allocated_gb + ' GiB planned on GPU',
+      route.measured_tps && mode !== 'fastest' ? route.measured_tps.toFixed(1) + ' tokens/s measured' : '',
+      'Local only'].filter(Boolean).join(' · ');
+    return st;
+  } finally {
+    menu.disabled = false;
+  }
+}
+
 function visionModel() {
   const installed = allModels.map(row => row.model).filter(m => m.local_path && m.capabilities.includes('vision'));
   return installed.find(m => m.id === selectedModelId) || installed[0];
@@ -672,10 +770,10 @@ function visionModel() {
 
 async function readyForSources(images) {
   let status = await localRequest('/api/status');
-  const model = images ? visionModel() : (
-    status.active_model?.id === selectedModelId ? status.active_model
-      : allModels.map(row => row.model).find(m => m.id === selectedModelId)
-  );
+  const model = status.active_model?.id === selectedModelId ? status.active_model
+    : allModels.map(row => row.model).find(m => m.id === selectedModelId);
+  if (images && !model?.capabilities.includes('vision'))
+    throw Error('Manual mode keeps your model. Select a vision model or choose Automatic for images.');
   if (!model?.local_path) throw new Error('Open Models and download ' + (images ? 'a vision model and its projector.' : 'a local model.'));
   if (status.active_model?.id !== model.id || ['idle', 'error'].includes(status.lifecycle) || status.active_plan?.reserve_gb !== reserveValue() || status.backend_mode === 'demo') {
     selectedModelId = model.id;
@@ -2186,9 +2284,9 @@ async function triggerSecondOpinion(msgRowEl, outboundSnapshot, primaryText, pri
       box.appendChild(actRow);
     } catch (e) {
       diffBar.textContent = 'Second opinion could not complete: ' + e.message;
+    } finally {
       selectedModelId = prevModelId;
       renderModelSelectors();
-    } finally {
       goBtn.disabled = false;
       picker.disabled = false;
       goBtn.textContent = 'Re-run';

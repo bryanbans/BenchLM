@@ -950,6 +950,7 @@
 
     .msg-footer {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 10px;
       font-size: 11px;
@@ -1080,6 +1081,18 @@
       gap: 6px;
     }
 
+    .composer-toolbar, .composer-tools-left {flex-wrap:wrap}
+    .composer-tools-left {min-width:0}
+    .composer-tools-right {margin-left:auto}
+    .route-picker {display:inline-flex;align-items:center;gap:4px;padding-left:8px;border:1px solid var(--border);
+      border-radius:7px;color:var(--text-secondary);font-size:11.5px;background:var(--bg-subtle)}
+    .route-picker #routingMode {color:var(--accent-text);font-weight:600;border:0;padding-left:0}
+    .route-picker:focus-within,.tool-pill-select:focus-visible,#routeInfo summary:focus-visible {
+      outline:2px solid var(--accent);outline-offset:2px}
+    #routeInfo {padding:6px 10px;color:var(--text-secondary);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+    #routeInfo summary {cursor:pointer;color:var(--accent-text);font-weight:600}
+    #routeReason {margin:4px 0 0}
+    @media(max-width:650px){#composerRuntimeHint {display:none}.composer-tools-left {gap:4px}}
     .tool-pill-select {
       background: var(--bg-subtle);
       border: 1px solid var(--border);
@@ -1844,7 +1857,7 @@
             </div>
 
             <div style="display:flex;gap:6px;padding-top:4px;">
-              <button class="btn primary" style="flex:1;justify-content:center;" id="applyLaunchBtn" onclick="launchSelected(); closeAllMenus();">Apply &amp; Restart</button>
+              <button class="btn primary" style="flex:1;justify-content:center;" id="applyLaunchBtn" onclick="setRoutingMode('manual'); launchSelected(); closeAllMenus();">Apply &amp; Restart</button>
               <button class="btn" onclick="stopEngineUI()">Stop</button>
             </div>
             <div class="wizard-actions"><button class="btn" onclick="closeAllMenus(); openSetupWizard()">Setup guide</button>
@@ -2029,6 +2042,10 @@
           <input id="contextFilePicker" type="file" multiple accept=".pdf,.docx,.xlsx,.eml,.txt,.md,.py,.js,.ts,.tsx,.json,.html,.css,.csv,.tsv,.log,image/*" class="hidden" onchange="onContextFilesPicked(event)" />
 
           <div class="composer-card" id="composerDropCard">
+            <details id="routeInfo" hidden>
+              <summary id="routeSummary" aria-live="polite"></summary>
+              <p id="routeReason"></p>
+            </details>
             <div id="sourceNotice" role="status"></div>
             <div id="exportActions" class="hidden"><button onclick="openCaseEditor()">Make a benchmark</button><button onclick="exportMarkdown(false)">Export chat .md</button><button onclick="exportMarkdown(false, true)">Export redacted .md</button><button onclick="exportMarkdown(true)">Save latest answer .md</button></div>
             <div id="attachedChips" class="attached-chips hidden"></div>
@@ -2041,6 +2058,14 @@
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
                 </button>
 
+                <label class="route-picker">Model
+                  <select id="routingMode" class="tool-pill-select" aria-label="Model routing" onchange="setRoutingMode(this.value)">
+                    <option value="automatic">Automatic</option>
+                    <option value="fastest">Fastest</option>
+                    <option value="quality">Highest Quality</option>
+                    <option value="manual">Manual</option>
+                  </select>
+                </label>
                 <select id="presetSelect" class="tool-pill-select" onchange="applyPreset()" aria-label="Response style" title="Choose how BenchLM works with you">
                   <option value="general">Everyday assistant</option>
                   <option value="questions">Prepare questions &amp; figures</option>
@@ -2810,6 +2835,7 @@
         fetch(`/api/recommend?workload=chat&reserve_gb=${reserveValue()}`).then(r => r.json()).catch(() => null),
         fetch('/api/profiles').then(r => r.json()),
       ]);
+      initRouting();
       applyWorkspaceMode(cfg.workspace_mode);
       byId('placementToggle').checked = cfg.placement_check !== false;
       runtimeProfile = performanceProfiles[cfg.runtime_profile] ? cfg.runtime_profile : 'quality';
@@ -2975,6 +3001,7 @@
         row.onclick = async () => {
           if (activeAbort || preparingSources || launchInProgress) return;
           demoModelId = null;
+          setRoutingMode("manual");
           selectedModelId = im.id;
           closeAllMenus();
           renderModelSelectors();
@@ -3154,6 +3181,7 @@
 
     async function selectAndLaunchModel(mid, demo = false, automatic) {
       if (activeAbort || preparingSources || launchInProgress) return;
+      if (automatic !== true || demo) setRoutingMode("manual");
       demoModelId = demo ? mid : null;
       selectedModelId = mid;
       renderModelSelectors();
@@ -3187,6 +3215,7 @@
       renderRuntimeProfile();
       try {
         await localRequest('/api/settings/runtime-profile', {profile: selected});
+        setRoutingMode("manual");
         runtimeProfile = selected;
         byId('kvSelect').value = performanceProfiles[selected].kv;
         if (latestStatus?.backend_mode === 'llama-server' && latestStatus.active_model) {
@@ -4747,7 +4776,7 @@
       if (activeAbort || preparingSources || !id || id === chatId) return;
       const data = await fetch(`/api/chats/${encodeURIComponent(id)}`).then(r => r.json());
       if (data.error) return;
-      attachedContextFiles = []; renderContextChips(); sourceNotice();
+      attachedContextFiles = []; renderContextChips(); sourceNotice(); byId("routeInfo").hidden = true;
       chatId = data.id;
       chatHistory = data.messages || [];
       const thread = document.getElementById('chatThread');
@@ -4766,7 +4795,13 @@
       for (const m of chatHistory) {
         priorSources.push(...(m.sources || []));
         if (typeof m.content === 'string') {
-          addBubble(m.role, m.content, null, priorSources.slice());
+          const bubble = addBubble(m.role, m.content, null, priorSources.slice());
+          if (m.role === 'assistant' && m.model_id) {
+            const attribution = document.createElement('div');
+            attribution.className = 'msg-footer';
+            attribution.textContent = modelLabel(m.model_id);
+            bubble.parentElement.appendChild(attribution);
+          }
         } else if (Array.isArray(m.content)) {
           const txt = m.content.filter(p => p.type === 'text').map(p => p.text).join('\n');
           const img = m.content.find(p => p.type === 'image_url')?.image_url?.url || null;
@@ -4779,7 +4814,7 @@
 
     function newChatSession() {
       if (activeAbort || preparingSources || launchInProgress) return;
-      attachedContextFiles = []; renderContextChips(); sourceNotice();
+      attachedContextFiles = []; renderContextChips(); sourceNotice(); byId("routeInfo").hidden = true;
       byId('exportActions').classList.add('hidden'); byId('promptInput').value = '';
       chatId = 'chat_' + Date.now();
       chatHistory = [];
@@ -5008,6 +5043,11 @@
       if (activeAbort) { activeAbort.abort(); activeAbort = null; }
     }
 
+    function modelLabel(id) {
+      const model = allModels.find(row => row.model.id === id)?.model;
+      return model ? model.name.replace(/ Instruct$/i, '') : id;
+    }
+
     let preparingSources = false;
     async function sendMessage() {
       if (guideBenchmarkBusy) {
@@ -5032,11 +5072,16 @@
         byId('sendBtn').disabled = true;
         sourceNotice(sources.length ? 'Indexing local pages & preparing your model…' : 'Preparing the local model…');
         try {
-          const st = await readyForSources(sources.some(s => s.kind === 'image'));
+          const hasImages = sources.some(s => s.kind === 'image');
+          const st = routingMode() === 'manual'
+            ? await readyForSources(hasImages)
+            : await routeChat(question, sources, hasImages || sources.some(s => s.ocr_pages?.length));
           if (session !== chatId) return;
           if (sources.length) {
             const ctxBudget = Number(st.active_plan?.recommended_context || byId('ctxSelect').value || 8192);
-            const docBudget = Math.max(1500, Math.floor((ctxBudget - 1024) * 0.68));
+            const room = ctxBudget - 1024 - chatTokens(question);
+            if (room < 1200 && !hasImages) throw Error('Start a new chat or increase the context window to fit these sources.');
+            const docBudget = Math.max(1200, Math.min(room, Math.floor((ctxBudget - 1024) * 0.68)));
             const chatOnlySources = [...chatHistory.flatMap(m => m.sources || []), ...attachedContextFiles];
             const recentCtx = chatHistory.slice(-4).map(m => typeof m.content === 'string' ? m.content : '').join('\n');
             retrievedContext = await localRequest('/api/spaces/retrieve', {
@@ -5154,6 +5199,9 @@
 
       const footer = document.createElement('div');
       footer.className = 'msg-footer';
+      const attribution = document.createElement('span');
+      attribution.textContent = modelLabel(runModelId);
+      footer.appendChild(attribution);
       const copyBtn = document.createElement('button');
       copyBtn.className = 'msg-action-btn';
       copyBtn.textContent = 'Copy';
@@ -5186,7 +5234,7 @@
       }
       targetEl.parentElement.appendChild(footer);
 
-      chatHistory.push({ role: 'assistant', content: acc });
+      chatHistory.push({ role: 'assistant', content: acc, model_id: runModelId });
       persistChat();
     }
 

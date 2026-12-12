@@ -256,6 +256,21 @@ class BenchEngine:
         self.state = EngineState()
 
     @_serialized_lifecycle
+    def start_route(self, choice):
+        """Keep exact context and cache decisions from the router. Never interrupt an active run."""
+        if self.api_activity.active or self._ocr_lock.locked():
+            raise ValueError("The local engine is busy. Wait for it to finish, then retry.")
+        if self.state.lifecycle == "loading":
+            raise ValueError("A model is loading. Wait for it to finish, then retry.")
+        status = self.launch(
+            choice["model_id"], context_length=choice["context_length"],
+            runtime_profile=choice["runtime_profile"], reserve_gb=choice["reserve_gb"],
+            placement=self.placement_mode(), reuse=True, _routed=True)
+        if status["lifecycle"] == "error" or status["backend_mode"] != "llama-server":
+            raise ValueError(status.get("last_error") or "Check your installed model and engine.")
+        return bool(status.get("reused"))
+
+    @_serialized_lifecycle
     def launch(
         self,
         model_id: str,
@@ -272,6 +287,7 @@ class BenchEngine:
         _oom_retries: int = 0,
         placement: str = "plan",
         reuse: bool = False,
+        _routed: bool = False,
     ) -> dict[str, Any]:
         """Launch a model with llama-server (with readiness polling & automatic OOM step-down) or Demo Runtime.
 
@@ -327,7 +343,17 @@ class BenchEngine:
                 return None
 
         proc = self.state.process
-        if (reuse and self._launch_key and self._launch_key == identity() and proc
+        requested_key = identity()
+        same = self._launch_key == requested_key
+        if (_routed and self._launch_key and requested_key and self.state.active_plan
+                and self.state.active_model and self.state.active_model.id == model.id):
+            # An automatic startup may have selected this exact effective plan.
+            # Still require identical files and a passing health probe.
+            same = same or (self._launch_key[1:] == requested_key[1:]
+                            and self.state.active_plan.recommended_context == context_length
+                            and self.state.active_plan.reserve_gb == reserve_gb
+                            and self.state.runtime_profile == profile)
+        if (reuse and self._launch_key and same and proc
                 and proc.poll() is None and self.state.lifecycle in ("loading", "ready")):
             if self.state.lifecycle == "loading":
                 return dict(self.status(), reused=True)

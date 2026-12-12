@@ -59,6 +59,28 @@ Open **Models** to see download sizes, available local weights, and estimated me
 
 Weight size excludes scratch space and runtime memory. [See the full model and compatibility manifest](../benchlm/manifest.json).
 
+## Model routing
+
+In local Studio Chat, choose **Model** beside the prompt in Basic or Power. The default is **Automatic**. Studio remembers this preference in the current browser. Selecting a model from the header or applying custom tuning switches to **Manual**. The response style menu controls instructions independently. The runtime profile controls cache precision for a particular launch.
+
+**See why a model ran.** Expand the selection above the message box. It shows the task category, memory placement, context window, cache precision, and free GPU memory when reported. New replies record the model name in the conversation. A multi-model conversation may take time to switch because Studio keeps one model loaded.
+
+- **Automatic** uses local rules based on the request, response style, and attachments. Simple questions favor small models. Coding prompts favor local test results. For ordinary documents the router also estimates how much context is useful. A scan or image requires a vision model and matching projector. A PDF with selectable text does not need OCR. The existing limit of eight scanned pages per import applies.
+- **Fastest** ranks GPU residency before generation speed. A median of successful local calibration runs provides the speed estimate for measured models. Generation speed excludes model switching time. Cache precision can drop to Q4 where supported.
+- **Highest Quality** favors evidence for code and otherwise uses context, model capacity, and cache precision as estimates. A larger model is no guarantee of a better answer. It may split work across GPU and RAM.
+- **Manual** leaves the selection to you. Use this for repeatable comparisons or when a request is misclassified. If a scan needs vision, start a compatible model first.
+
+**Teach the router about your hardware.** Run the following from the extracted Windows folder with Studio closed. Substitute an installed model ID and repeat for each model. Calibration measures speed. The coding suite measures independently checked tasks and requires working Python isolation.
+
+```powershell
+.\benchlm-cli.exe calibrate qwen2.5-coder-7b
+.\benchlm-cli.exe eval-coding qwen2.5-coder-7b
+```
+
+The router checks the installation and GPU name before using results. It ignores demos and unverified imported measurements. For coding it prefers models with passing tasks on the current full suite, then ranks the fraction passed across those runs. Personal coding cases can provide evidence where suite data is missing. A partial score describes individual tasks. Review the actual checks before trusting a fix. Without passing results, the decision is labeled as an estimate.
+
+**Memory and scope.** Automatic modes consider available RAM, GPU memory, the GPU reserve, and the estimated size of the conversation and sources. They allow for memory released by unloading the current model. They can adjust the context window and cache precision, and avoid plans requiring disk spill. Token counts and memory fit are estimates. If no candidate fits, shorten the conversation or use Manual to tune the model yourself. If a run is busy, wait and retry. Routing never downloads weights, invokes an external agent, or changes queued Projects assignments. API clients and terminal sessions have their own model controls.
+
 ## Hardware
 
 | Platform | What you can use today |

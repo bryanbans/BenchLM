@@ -26,7 +26,7 @@ class Markup(HTMLParser):
 class WorkspaceInterface(TestCase):
     def test_control_targets_and_accessible_names(self):
         for page, controls in [
-            ("index.html", ("modelQuery", "modelTask", "modelOrder", "workspaceMode", "chatSearchInput")),
+            ("index.html", ("modelQuery", "modelTask", "modelOrder", "workspaceMode", "routingMode", "chatSearchInput")),
             ("projects.html", ("level", "project", "lookup", "fileFilter", "agent", "reviewer", "prompt")),
         ]:
             markup = Markup(page)

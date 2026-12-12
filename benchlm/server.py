@@ -25,6 +25,7 @@ from benchlm.bench import build_redacted_diagnostics
 from benchlm.calibrate import calibrate_model
 from benchlm.projects import Projects
 from benchlm.engine import BenchEngine, ResponsesUnavailable, build_integration_snippets
+from benchlm.routing import route
 from benchlm.documents import extract_document, page_preview, MAX_FILE_BYTES, ScanNeedsVision
 from benchlm.redactor import redact_sensitive_text
 from benchlm.sample_packs import get_sample_packs_metadata, instantiate_sample_space
@@ -787,7 +788,7 @@ def _create_handler(
 
             if path in (
                 "/api/activity/clear", "/api/cases/dry-run", "/api/airlock", "/api/sandbox/execute",
-                "/api/models/check", "/api/models/import", "/api/models/forget",
+                "/api/models/check", "/api/models/import", "/api/models/forget", "/api/route",
             ):
                 origin = self.headers.get("Origin")
                 if origin and origin != f"http://{self.headers.get('Host', '')}":
@@ -896,7 +897,8 @@ def _create_handler(
                         result = {"image": page_preview(base64.b64decode(payload["data"], validate=True), int(payload["page"]))}
                     elif path.endswith("document"):
                         data = base64.b64decode(payload["data"], validate=True)
-                        result = extract_document(str(payload["name"]), data, transcribe_page=engine.transcribe_pdf_page)
+                        result = extract_document(str(payload["name"]), data, transcribe_page=(
+                            None if payload.get("probe_scan") is True else engine.transcribe_pdf_page))
                     else:
                         if not eval_lock.acquire(blocking=False):
                             self._send_json({"error": "Another benchmark is running."}, 409)
@@ -919,6 +921,30 @@ def _create_handler(
                 if comparing_profiles:
                     self._send_json({"error": "Wait for the profile comparison to finish."}, HTTPStatus.CONFLICT)
                     return
+
+            if path == "/api/route":
+                if not local_only or self.headers.get_content_type() != "application/json":
+                    self._send_json({"error": "Model routing requires local Studio."}, 403)
+                    return
+                if not eval_lock.acquire(blocking=False):
+                    self._send_json({"error": "Finish the benchmark before routing."}, 409)
+                    return
+                try:
+                    choice = route(engine, payload)
+                    if payload.get("start") is True and choice["mode"] != "manual":
+                        with projects_lock:
+                            with (projects.lock if projects else contextlib.nullcontext()):
+                                pending = projects and any(
+                                    job["status"] != "paused" for job in projects.data["queue"])
+                                if pending or coding_job["running"]:
+                                    raise ValueError("Wait for queued work to finish before routing.")
+                                choice["reused"] = engine.start_route(choice)
+                    self._send_json(choice)
+                except (TypeError, ValueError, OverflowError, OSError) as exc:
+                    self._send_json({"error": str(exc)}, 400)
+                finally:
+                    eval_lock.release()
+                return
 
             if path == "/api/launch":
                 model_id = payload.get("model_id")
