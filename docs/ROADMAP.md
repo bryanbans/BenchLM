@@ -316,9 +316,11 @@ Record a candidate's suggested phase, validation criteria, and decision. Use **P
 
 ## Current Development Priorities (v0.15.0 → v1.0)
 
-**Core mission reset (December 13, 2026):** BenchLM's primary purpose is to benchmark local models on a user's PC and optimize them to run as well as possible on **min-to-low-end PCs** (basic laptops, CPU-only desktops, integrated graphics, and entry-level 4–8 GB gaming GPUs). The six priorities below sit at the top of the queue ahead of all further workspace/agent expansion:
+**Active development (December 13, 2026)**
 
-1. **Freeze new workspace and agent features until low-end optimization gaps are closed.** Hold all post-v1.0 harness waves (PM bots, Swarms, background browser, mobile app, voice mode) and any new non-core Studio workspace features until priorities 2–6 below are complete and verified on low-end hardware.
+BenchLM’s core mission is to benchmark local models and optimize them for everyday PCs, including CPU-only laptops, integrated graphics and entry-level 4–8 GB gaming GPUs. Workspace, agent and multi-model features can advance alongside this work. The v1.x waves describe release targets. Development can begin now.
+
+1. **Ship each iteration to GitHub.** Start from GitHub `main`, verify the changes, commit and push to `main` at the end of each iteration. Check the impact of significant features on low-end hardware and document any remaining validation gaps.
 2. **Min-spec catalog added (December 13).** Qwen 2.5 Coder 1.5B and 3B support coding and chat. Qwen 2.5 VL 3B adds vision. The catalog pins SHA-256 digests for the weights and vision projector. Physical performance validation belongs to priority 5.
 3. **Budget-PC planner implemented (December 13).** Physical AMD, Intel and low-end GPU coverage remains open under priority 5.
    - Vulkan plans allow flash attention and `q8_0`/`q4_0` for matching 64- or 128-wide key/value heads with GPU offload. Presets retry failed quantized startup with FP16 and automatic attention. Linux probes `vulkaninfo` for AMD/Intel devices and local heaps, then DRM sysfs if needed. Shared heaps draw from system RAM. Unknown heap sizes receive no GPU budget.
@@ -333,7 +335,7 @@ Record a candidate's suggested phase, validation criteria, and decision. Use **P
    - Gate releases on regressions in startup time, first token, sustained decode, peak memory, failures and task correctness. Establish physical baselines before setting thresholds. Measure the whole app during retrieval, OCR and indexing. Load expensive services on demand and leave room for everyday applications.
 6. **Lead onboarding and the README with tuning (started).** Help users find, benchmark and optimize the best local AI for their PC. Show what they can do next with offline documents, coding clients and workflows. Review the low-end resource impact of every significant feature before expanding the workspace.
 
-### Remaining v1.0 Stabilization & Distribution Gates (after Priorities 1–6)
+### Remaining v1.0 Stabilization & Distribution Gates
 
 *(Carried forward from December 9, 2026; priorities 1–2 from December 8—faster placement check and hybrid prefill speedup—shipped in [v0.8.4](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.4) and [v0.8.5](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.5), followed by Codex CLI, scanned-PDF OCR, desktop guides, terminal workspace, Projects, routing, memory, knowledge base, workflows, and evidence modes through [v0.15.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.15.0))*:
 
