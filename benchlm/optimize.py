@@ -1,0 +1,252 @@
+"""Local, bounded tuning trials for Studio. Never download or execute model output."""
+import hashlib
+import json
+import math
+import threading
+import time
+from statistics import median
+
+from benchlm.calibrate import ResourceSampler, _stream_timed_turn
+from benchlm.engine import BenchEngine
+from benchlm.gguf import file_identity
+from benchlm.manifest import recommend_for_hardware
+from benchlm.planner import plan_with_profile
+from benchlm.storage import benchlm_home
+
+CHECKS = {
+    "chat": [
+        ("Reply with only the city. Nia lives in Lima. Sol lives in Riga. Where does Sol live?", "riga"),
+        ("Return just the total in digits. I bought 3 packs of 4 pens and gave away 5 pens.", "7"),
+    ],
+    "coding": [
+        ("Only print the output of this Python expression: sum(range(2, 9, 2))", "20"),
+        ("Return only the output of Python print('abcdef'[1::2]) without quotes.", "bdf"),
+    ],
+}
+PROMPTS = {
+    "chat": "Write a detailed walking itinerary for a rainy weekend in Edinburgh with indoor alternatives.",
+    "coding": "Write a Python function that merges overlapping intervals. Include examples and explain complexity.",
+}
+
+
+def fingerprint(hw, model):
+    identity = ("tuning-v2", hw.cpu_name, hw.cpu_cores, hw.gpu_name, hw.gpu_backend, hw.gpu_vram_gb,
+                hw.ram_total_gb, hw.os_name, file_identity(hw.llama_server_path),
+                file_identity(model.local_path), file_identity(model.local_mmproj_path))
+    return hashlib.sha256(repr(identity).encode()).hexdigest()
+
+
+def candidates(hw, model, reserve):
+    cores = hw.cpu_physical_cores or max(1, hw.cpu_cores // 2)
+    seen = set()
+    for profile, limit, threads, extra in (
+        ("quality", 8192, cores, 0), ("balanced", 4096, cores, 0),
+        ("max_speed", 2048, max(1, cores * 3 // 4), 0),
+        ("balanced", 4096, max(1, cores * 3 // 4), 0),
+        ("balanced", 4096, cores, 0.75),
+    ):
+        ctx = min(limit, model.context_length)
+        plan = plan_with_profile(model, hw, profile, context_length=ctx, reserve_gb=reserve + extra)
+        if plan.ssd_mmap_gb or (extra and not hw.gpu_vram_gb):
+            continue
+        if plan.tier_mode == "gpu_only" and profile == "balanced" and threads != cores:
+            continue
+        key = (ctx, plan.kv_quant, threads, plan.gpu_layers, plan.moe_offload_pattern)
+        if key in seen:
+            continue
+        seen.add(key)
+        yield dict(model_id=model.id, context_length=ctx, kv_quant=plan.kv_quant,
+                   reserve_gb=reserve + extra, _threads=threads)
+
+
+def choose(rows, task):
+    passed = [i for i, row in enumerate(rows) if row.get("checks") == len(CHECKS[task]) and "speed" in row]
+    if not passed:
+        return {}
+
+    def rate(i):
+        return rows[i]["speed"]
+
+    def quality(i):
+        r = rows[i]
+        return (r["settings"]["context_length"], r["settings"]["kv_quant"] == "f16", r["size"], rate(i))
+
+    def balance(i):
+        r = rows[i]
+        return (min(1, r["settings"]["context_length"] / 4096)
+                / (r["first_ms"] / 1000 + 80 / rate(i)))
+
+    return {name: max(passed, key=score) for name, score in (
+        ("Fastest", rate), ("Balanced", balance), ("Best Quality", quality))}
+
+
+def measure(worker, settings, task, cancel):
+    sampler = ResourceSampler()
+    sampler.start()
+    try:
+        start = time.monotonic()
+        worker.launch(**settings)
+        while worker.state.lifecycle == "loading" and time.monotonic() - start < 180:
+            if cancel.wait(.2):
+                raise InterruptedError()
+        state = worker.state
+        if state.lifecycle != "ready" or state.backend_mode != "llama-server" or state.oom_retries:
+            raise ValueError(state.last_error or "Could not start with the requested settings.")
+        load = round(time.monotonic() - start, 2)
+        plan = state.active_plan
+        if plan.kv_quant != settings["kv_quant"] or plan.ssd_mmap_gb:
+            raise ValueError("Memory availability changed. Skipped this configuration.")
+
+        def turn(prompt, tokens):
+            if cancel.is_set():
+                raise InterruptedError()
+            return _stream_timed_turn(worker, settings["model_id"], [{"role": "user", "content": prompt}],
+                                      tokens, request_options={"temperature": 0, "seed": 7, "cache_prompt": False})
+
+        checks = sum(turn(prompt, 32)[0].strip(" \n\t.'\""+chr(96)).lower() == answer
+                     for prompt, answer in CHECKS[task])
+        samples = []
+        for _ in range(3):
+            answer, first, speed, _, _ = turn(PROMPTS[task], 80)
+            if not answer.strip() or not all(x and math.isfinite(x) and x > 0 for x in (speed, first)):
+                raise ValueError("No usable output or engine token timings.")
+            samples.append((first, speed))
+        first, speed = map(median, zip(*samples))
+        return dict(speed=round(speed, 2), first_ms=first, load_s=load, samples=samples,
+                    checks=checks, ram=sampler.peak_ram_used_gb or None, vram=sampler.peak_vram_gb,
+                    layers=plan.gpu_layers, tier=plan.tier_mode, experts=plan.moe_offload_pattern)
+    finally:
+        sampler.stop()
+        worker.stop()
+
+
+class Optimizer:
+    def __init__(self, engine, lock):
+        self.engine = engine
+        self.lock = lock
+        self.cancel = threading.Event()
+        self.state = {"running": False}
+        self.worker = None
+
+    def path(self, task):
+        return benchlm_home() / f"optimization-{task}.json"
+
+    def saved(self, task):
+        try:
+            data = json.loads(self.path(task).read_text("utf8"))
+            models = {m.id: m for m in self.engine.all_models() if m.local_path}
+            for i in data["winners"].values():
+                row = data["rows"][i]
+                model = models[row["settings"]["model_id"]]
+                if row["stamp"] != fingerprint(self.engine.hardware, model):
+                    return None
+            return data
+        except (OSError, ValueError, KeyError, IndexError, TypeError):
+            return None
+
+    def action(self, payload):
+        task = payload.get("task", "chat")
+        if task not in ("chat", "coding"):
+            raise ValueError("Choose chat or coding.")
+        action = payload.get("action")
+        if action == "status":
+            if self.state["running"]:
+                return self.state
+            saved = self.saved(task)
+            if self.state.get("task") == task and not self.state.get("winners"):
+                return {**self.state, "previous": bool(saved)}
+            return saved or {"running": False}
+        if action == "previous":
+            return self.saved(task) or {"running": False}
+        if action == "cancel":
+            self.cancel.set()
+            return self.state
+        if not self.lock.acquire(False):
+            raise ValueError("Another benchmark is running.")
+        started = False
+        try:
+            if self.engine.api_activity.active or self.engine._ocr_lock.locked():
+                raise ValueError("Finish the current request before tuning.")
+            hw = self.engine.refresh_hardware()
+            if action == "apply":
+                saved = self.saved(task)
+                choice = str(payload.get("choice"))
+                if not saved or choice not in saved["winners"]:
+                    raise ValueError("Hardware, model or engine changed. Run the comparison again.")
+                row = saved["rows"][saved["winners"][choice]]
+                settings = row["settings"]
+                return self.engine.launch(**{k: settings[k] for k in (
+                    "model_id", "context_length", "kv_quant", "reserve_gb", "_threads")})
+            if action != "start" or not hw.llama_server_path:
+                raise ValueError("Install the local llama.cpp engine first.")
+            reserve = float(payload.get("reserve_gb", 0))
+            if not 0 <= reserve <= 1023:
+                raise ValueError("Invalid GPU reserve.")
+            models = [m for m in self.engine.all_models(task) if m.local_path and
+                      (not m.mmproj_filename or m.local_mmproj_path)]
+            ids = payload.get("models")
+            if ids:
+                if not isinstance(ids, list) or len(ids) > 2:
+                    raise ValueError("Choose up to two installed models.")
+                models = [m for m in models if m.id in ids]
+            if not models:
+                raise ValueError("Install a compatible model in Models first.")
+            self.cancel.clear()
+            self.state = dict(task=task, running=True, phase="Checking available memory", rows=[])
+            threading.Thread(target=self.run, args=(task, models, reserve), daemon=True).start()
+            started = True
+            return self.state
+        finally:
+            if not started:
+                self.lock.release()
+
+    def run(self, task, models, reserve):
+        rows = []
+        try:
+            if self.cancel.is_set():
+                raise InterruptedError()
+            self.engine.stop()
+            worker = self.worker = BenchEngine(config=self.engine.config)
+            hw = worker.hardware
+            trials = []
+            for _ in range(min(2, len(models))):
+                try:
+                    rec = recommend_for_hardware(hw, task, models=models, reserve_gb=reserve)
+                    model = next(m for m in models if m.id == rec.model["id"])
+                except ValueError:
+                    # The default quality recommendation excludes some low-bit files.
+                    model = min(models, key=lambda m: m.size_gb)
+                models.remove(model)
+                trials.extend((model, cfg) for cfg in candidates(hw, model, reserve))
+            if not trials:
+                raise ValueError("No configuration fits without disk spill. Free memory or choose a smaller model.")
+            for index, (model, settings) in enumerate(trials, 1):
+                if self.cancel.is_set():
+                    raise InterruptedError()
+                self.state = dict(task=task, running=True, phase=model.name, index=index,
+                                  total=len(trials), rows=rows.copy(), settings=settings)
+                row = dict(name=model.name, size=model.size_gb, quant=model.quantization, settings=settings)
+                try:
+                    row["stamp"] = fingerprint(hw, model)
+                    row.update(measure(worker, settings, task, self.cancel))
+                except InterruptedError:
+                    raise
+                except Exception as exc:
+                    row["failure"] = str(exc)[:240] or "Trial failed."
+                rows.append(row)
+            if self.cancel.is_set():
+                raise InterruptedError()
+            result = dict(task=task, running=False, rows=rows, winners=choose(rows, task), timestamp=int(time.time()))
+            if result["winners"]:
+                path = self.path(task)
+                temp = path.with_suffix(".tmp")
+                temp.write_text(json.dumps(result, allow_nan=False), "utf8")
+                temp.replace(path)
+            self.state = result
+        except InterruptedError:
+            self.state = dict(task=task, running=False, message="Stopped. Previous presets are unchanged.")
+        except Exception as exc:
+            self.state = dict(task=task, running=False, message=str(exc))
+        finally:
+            self.worker = None
+            self.lock.release()

@@ -24,6 +24,7 @@ from benchlm.airlock import AIRLOCK, AirlockBlockedError
 from benchlm.mcp_connector import connector_action, connector_endpoint
 from benchlm.bench import build_redacted_diagnostics
 from benchlm.calibrate import calibrate_model
+from benchlm.optimize import Optimizer
 from benchlm.memory import memories
 from benchlm.knowledge import Knowledge
 from benchlm.workflows import Workflows
@@ -139,6 +140,7 @@ def _create_handler(
     projects = None
     projects_lock = threading.Lock()
     eval_lock = threading.Lock()
+    optimizer = Optimizer(engine, eval_lock)
     coding_job_lock = threading.Lock()
     coding_job: dict[str, Any] = {
         "running": False,
@@ -308,6 +310,9 @@ def _create_handler(
                 except (ValueError, OSError) as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
+            if path.startswith("/api/models/") and optimizer.state["running"]:
+                self._send_json({"error": "Finish the comparison first."}, 409)
+                return
             if path.startswith("/api/models/"):
                 from urllib.parse import unquote
                 mid = unquote(path.split("/api/models/", 1)[1])
@@ -355,7 +360,7 @@ def _create_handler(
                 self.wfile.write(body)
                 return
 
-            if path in ("/documents.js", "/memory.js", "/knowledge.js", "/workflows.js", "/evidence.js"):
+            if path in ("/optimize.js", "/documents.js", "/memory.js", "/knowledge.js", "/workflows.js", "/evidence.js"):
                 body = (UI_INDEX_PATH.parent / path[1:]).read_bytes()
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "application/javascript; charset=utf-8")
@@ -783,7 +788,7 @@ def _create_handler(
             if not self._check_auth():
                 return
 
-            if path in ("/api/projects", "/api/memory", "/api/knowledge", "/api/workflows"):
+            if path in ("/api/projects", "/api/memory", "/api/knowledge", "/api/workflows", "/api/optimize"):
                 nonlocal projects
                 authority = self.headers.get("Host", "")
                 allowed = {f"{name}:{self._bound_port()}" for name in ("localhost", "127.0.0.1", "[::1]")}
@@ -796,6 +801,14 @@ def _create_handler(
                 try:
                     if not 0 < int(self.headers.get("Content-Length", "0")) <= 160000:
                         raise ValueError("Invalid request size.")
+                    if path == "/api/optimize":
+                        request = self._read_json()
+                        if request.get("action") in ("start", "apply") and (
+                                coding_job["running"] or engine.state.lifecycle == "loading" or
+                                (projects and any(job["status"] != "paused" for job in projects.data["queue"]))):
+                            raise ValueError("Wait for model loading or queued work to finish.")
+                        self._send_json(optimizer.action(request))
+                        return
                     if path == "/api/workflows":
                         self._send_json(workflows.api(self._read_json()))
                         return
@@ -839,6 +852,12 @@ def _create_handler(
                 except ConnectionError:
                     # Closing Projects can disconnect a waiting state request.
                     self.close_connection = True
+                return
+
+            if optimizer.state["running"] and (path in API_PATHS or path in (
+                    "/api/launch", "/api/stop", "/api/settings/reset", "/api/settings/runtime-profile",
+                    "/api/models/delete", "/api/models/forget", "/api/setup", "/api/benchmark")):
+                self._send_json({"error": "Finish or stop Optimize My PC first."}, 409)
                 return
 
             if path in API_PATHS:
@@ -1677,6 +1696,7 @@ def _create_handler(
 
             self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
 
+    BenchHandler.optimizer = optimizer
     return BenchHandler
 
 
@@ -1697,6 +1717,10 @@ def create_server(
 
     class StudioServer(ThreadingHTTPServer):
         def server_close(self):
+            handler_cls.optimizer.cancel.set()
+            worker = handler_cls.optimizer.worker
+            if worker:
+                worker.stop()
             if workflows:
                 workflows.close()
             if knowledge:

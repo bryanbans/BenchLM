@@ -50,6 +50,7 @@ Write-Output "Building standalone windowed Desktop App (dist\BenchLM.exe)..."
     --add-data "benchlm\ui\memory.js;benchlm\ui" `
     --add-data "benchlm\ui\knowledge.js;benchlm\ui" `
     --add-data "benchlm\ui\workflows.js;benchlm\ui" `
+    --add-data "benchlm\ui\optimize.js;benchlm\ui" `
     --add-data "benchlm\ui\evidence.js;benchlm\ui" `
     --add-data "benchlm\ui\projects.html;benchlm\ui" `
     --add-data "benchlm\ui\index.html;benchlm\ui" `
@@ -77,6 +78,7 @@ Write-Output "Building standalone Terminal CLI (dist\benchlm-cli.exe)..."
     --add-data "benchlm\ui\memory.js;benchlm\ui" `
     --add-data "benchlm\ui\knowledge.js;benchlm\ui" `
     --add-data "benchlm\ui\workflows.js;benchlm\ui" `
+    --add-data "benchlm\ui\optimize.js;benchlm\ui" `
     --add-data "benchlm\ui\evidence.js;benchlm\ui" `
     --add-data "benchlm\ui\projects.html;benchlm\ui" `
     --add-data "benchlm\ui\index.html;benchlm\ui" `

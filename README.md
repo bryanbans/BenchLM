@@ -6,11 +6,11 @@
   </picture>
 </p>
 
-<h1 align="center">Your own personal, powerful AI.<br>Right on your computer.</h1>
+<h1 align="center">Get the best local AI performance<br>from the PC you already own.</h1>
 
 <p align="center">
-  <strong>One intelligent workspace for your files, your code, and your ideas.</strong><br>
-  Ask questions about your documents, build and test software, and coordinate AI agents.<br>
+  <strong>Find a model that fits. Benchmark it locally. Tune it for your hardware.</strong><br>
+  Start with <a href="#benchmarks"><strong>Optimize My PC</strong></a> in the source build, then work offline with your files and code.<br>
   <strong><a href="#evidence-based-answers">Evidence-based answers</a></strong> let you choose between everyday help, document-first answers, exact excerpts and source comparison.<br>
   <strong><a href="#automated-ai-workflows">Automated AI workflows</a></strong> turn project documents into scheduled reports with review and resource controls.<br>
   <strong><a href="#living-knowledge-base">Living knowledge base</a></strong> keeps a local folder searchable as documents change. Ask in plain language and inspect the cited passages.<br>
@@ -285,6 +285,12 @@ Verified with Codex CLI reading a Python file, editing it, and running its unit 
 <a id="benchmarks"></a>
 
 ## Which model earns its place on your PC?
+
+**Optimize My PC** is available on the development branch in both Basic and Power modes. Install the local engine and at least one model, choose Everyday chat or Coding, then run the comparison. BenchLM unloads the active model, tests up to two installed models and leaves the engine idle until you choose a preset. Finish active tasks before starting.
+
+Each trial checks two short answers and measures three replies. Compare median generation speed, first-token delay, startup and sampled system memory. **Fastest** favors throughput, **Balanced** favors interactive response time with room for context, and **Best Quality** favors context and precision among passing configurations. These are short probes. Check important work with your own tasks.
+
+The last successful comparison for each workload stays on this PC. Starting a preset applies it to the current session. BenchLM recalculates layer placement against available memory. Rerun after changing the engine, model or hardware.
 
 Open **Guides → Run a benchmark**. Give two installed models the same invoice, then compare the fields they got right, elapsed time and peak GPU memory when available.
 

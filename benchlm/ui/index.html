@@ -1630,6 +1630,34 @@
       .welcome-hero{padding-block:0}
       .chat-scroll{padding-block:15px}
     }
+    #view-optimize {font-size:14px;line-height:1.55}
+    #view-optimize h2 {font-size:clamp(22px,3vw,30px);letter-spacing:-.035em;margin:0}
+    #view-optimize p {margin:4px 0;color:var(--text-secondary);font-size:13px}
+    #optControls {padding:20px;gap:10px}
+    .optFields {display:grid;grid-template-columns:1fr 1.7fr auto;align-items:end;gap:14px}
+    .optFields label {display:grid;gap:6px;font-weight:600;font-size:13px;min-width:0}
+    .optFields select,#view-optimize button {height:40px;min-width:0;font-size:14px}
+    .optFields select {width:100%;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-card);color:var(--text);padding:0 9px}
+    #optPreview {padding:14px 0 0;border-top:1px solid var(--border)}
+    #optPreview strong {overflow-wrap:anywhere}
+    #optProgress {accent-color:var(--accent);width:100%;height:10px}
+    #optNote {color:var(--accent-text);overflow-wrap:anywhere}
+    #optNote:empty,#optResult:empty {display:none}
+    .optHelp {border-top:1px solid var(--border);padding:14px 0}
+    .optHelp summary {cursor:pointer;font-weight:600}
+    .optWinner {background:var(--accent-soft);border-left:3px solid var(--accent);padding:18px 20px;display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap;border-radius:4px 12px 12px 4px;margin:12px 0 22px}
+    .optWinner strong {font-size:18px;overflow-wrap:anywhere}
+    .optChoices {display:flex;gap:5px;flex-wrap:wrap}
+    .optChoices [aria-pressed=true] {color:var(--accent-text);border-color:var(--accent);background:var(--accent-soft)}
+    .optTrial {padding:13px 0;border-bottom:1px solid var(--border);font-size:13px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+    .optTrial summary {display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;align-items:center;cursor:pointer}
+    .optTrial summary>span:first-child::before {content:"+";color:var(--accent-text);margin-right:8px;font-weight:700}
+    .optTrial[open] summary>span:first-child::before {content:"−"}
+    .optTrial summary:hover,.optTrial[open] summary {color:var(--accent-text)}
+    .optTrial small {display:block;font-size:12px;color:var(--text-secondary)}
+    .optBar {height:5px;border-radius:4px;background:var(--accent);display:block;margin:6px 0}
+    .optTrial[open] p {padding:8px;background:var(--bg-card)}
+    @media(max-width:900px){.optFields {grid-template-columns:1fr}.optTrial summary {grid-template-columns:1fr 1fr}.optTrial summary>span:first-child {grid-column:1/-1}#optControls{padding:14px}}
   </style>
 </head>
 <body>
@@ -1706,6 +1734,12 @@
           </span>
         </button>
 
+        <button class="nav-link" id="nav-optimize" onclick="switchView('optimize')">
+          <span class="nav-link-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 18a10 10 0 1 1 18 0M12 14l5-6M6 13H4m16 0h-2M12 6V4"/><circle cx="12" cy="14" r="1.5"/></svg>
+            Optimize My PC
+          </span>
+        </button>
         <button class="nav-link" id="nav-projects" onclick="openProjects()">
           <span class="nav-link-left">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h7l2 3h9v11H3zM3 10h18"/></svg>
@@ -2149,6 +2183,32 @@
         <!-- ==================================================================
              VIEW 3: CAN MY PC RUN IT? (Hardware Finder, Calibration & Evals)
              ================================================================== -->
+        <section id="view-optimize" class="page-view hidden" aria-labelledby="optTitle">
+          <div class="page-inner">
+            <div>
+              <h2 id="optTitle">Find your best local setup</h2>
+              <p id="optMachine"></p>
+            </div>
+            <div class="stat-card" id="optControls">
+              <div class="optFields">
+                <label>Workload<select id="optTask" onchange="tuning.open()"><option value="chat">Everyday chat</option><option value="coding">Coding</option></select></label>
+                <label>Installed models<select id="optModels" onchange="tuning.describe()"></select></label>
+                <button class="btn primary" id="optRun" onclick="tuning.run()">Run comparison</button>
+              </div>
+              <p id="optHint"></p>
+              <div id="optPreview" hidden></div>
+              <div id="optNote" role="status"></div>
+              <progress id="optProgress" hidden aria-label="Comparison progress"></progress>
+            </div>
+            <div id="optResult"></div>
+            <details class="optHelp"><summary>How BenchLM compares settings</summary>
+              <p>Each trial starts a real local model, checks two short answers, then times three replies of up to 80 tokens. Results show the median speed and first-token delay. BenchLM varies context, CPU threads and cache precision. When extra GPU headroom changes placement, it tests that split too.</p>
+              <p>Only trials passing both checks qualify. Fastest favors decode speed. Balanced favors short waits for an 80-token reply with room for 4K context. Best Quality favors longer context, full-precision cache and larger weights. These checks cannot establish overall answer quality.</p>
+              <p>Presets stay on this computer. Starting one replaces the active model for this session. Start a model from Models to use manual settings again.</p>
+            </details>
+          </div>
+        </section>
+
         <section id="view-finder" class="page-view hidden">
           <div class="page-inner">
             <div class="page-header">
@@ -2679,6 +2739,7 @@
     <iframe title="BenchLM Projects" src="/projects" style="display:block;width:100%;height:100%;border:0"></iframe>
   </dialog>
   <script src="/documents.js"></script>
+  <script src="/optimize.js"></script>
   <script src="/memory.js"></script>
   <script src="/knowledge.js"></script>
   <script src="/workflows.js"></script>
@@ -2809,7 +2870,7 @@
     function switchView(view) {
       if (narrowScreen.matches) fitSidebar();
       currentView = view;
-      for (const v of ['chat', 'models', 'finder', 'monitor', 'connect']) {
+      for (const v of ['chat', 'optimize', 'models', 'finder', 'monitor', 'connect']) {
         document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
         const nav = document.getElementById(`nav-${v}`);
         if (nav) {
@@ -2823,12 +2884,14 @@
       const titles = {
         chat: getActiveChatTitle(),
         models: 'Local AI Models',
+        optimize: 'Optimize My PC',
         finder: 'Hardware & benchmarks',
         monitor: 'System Monitor & Logs',
         connect: 'Coding tools & API',
       };
       document.getElementById('headerTitle').textContent = titles[view] || 'BenchLM';
 
+      if (view === 'optimize') tuning.open();
       if (view === 'models') renderModelsCatalog();
       if (view === 'finder') { loadLookup(); loadFinder(); loadEvalHistory(); loadLibrary(); }
       if (view === 'monitor') { pollLiveHardware(); pollStatus(); }
@@ -5388,12 +5451,12 @@
       byId('wizardTitle').textContent = [
         'Set up local AI on this computer',
         'Set up once. Run locally anytime.',
-        'Chat, code, and work with media'
+        'Tune your PC or start working'
       ][page - 1];
       byId('wizardIntro').textContent = [
         'Check what your computer can run. You’ll choose a model and see its download size before installing it. Local chat needs no account.',
         'BenchLM recommends a model and settings for this computer. Once the engine and model are installed, you can work offline.',
-        'Pick a starter workflow below or drop in images, code, PDFs, Word (.docx), or Excel (.xlsx) files.'
+        'Compare local settings for chat or coding, or choose a task to try first.'
       ][page - 1];
       byId('wizardSetup').hidden = page !== 2;
       byId('wizardExamples').classList.toggle('hidden', page !== 3);
@@ -5413,8 +5476,14 @@
       byId('wizardSetup').append(byId('localSetup'));
       byId('wizardNotice').append(byId('engineRecovery'), byId('statusBanner'));
       const examples = byId('wizardExamples');
-      examples.replaceChildren();
-      for (const starter of byId('welcomeHero').querySelectorAll('.starter-card')) {
+      const tune = document.createElement('button');
+      tune.type = 'button';
+      tune.className = 'starter-card';
+      tune.style.gridColumn = '1 / -1';
+      tune.innerHTML = '<span class="starter-card-title">Optimize My PC</span><span class="starter-card-desc">Compare speed, memory and answer checks on this computer.</span>';
+      tune.onclick = () => finishWizard(byId('nav-optimize'));
+      examples.replaceChildren(tune);
+      for (const starter of byId('welcomeHero').querySelectorAll('.starter-grid > .starter-card')) {
         if (document.documentElement.dataset.workspace === 'basic' &&
             ![0,3,4,5].includes([...starter.parentElement.children].indexOf(starter))) continue;
         const choice = starter.cloneNode(true);

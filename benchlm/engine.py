@@ -289,6 +289,7 @@ class BenchEngine:
         placement: str = "plan",
         reuse: bool = False,
         _routed: bool = False,
+        _threads: int | None = None,
     ) -> dict[str, Any]:
         """Launch a model with llama-server (with readiness polling & automatic OOM step-down) or Demo Runtime.
 
@@ -334,7 +335,7 @@ class BenchEngine:
         # fallback launches must still start with a fresh process.
         key_inputs = (model.id, context_length, self.config.default_context, kv_quant,
                       gpu_offload, reserve_gb, automatic, profile, placement,
-                      _gpu_layers_override, _force_full_moe_cpu, _oom_retries)
+                      _gpu_layers_override, _force_full_moe_cpu, _oom_retries, _threads)
         def identity():
             binary = self.hardware.llama_server_path
             try:
@@ -395,6 +396,11 @@ class BenchEngine:
             else:
                 plan = plan_with_profile(model, effective_hw, profile, **settings)
 
+        if _threads is not None:
+            if not 1 <= _threads <= self.hardware.cpu_cores:
+                raise ValueError("Invalid CPU thread count.")
+            args = plan.llama_server_args
+            args[args.index("-t") + 1] = str(_threads)
 
         if llama_bin and resolved_gguf and resolved_gguf.is_file() and model.hf_repo == "local":
             # Files the user brings are checked before launch so failures come with a reason, not a crash log.
