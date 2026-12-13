@@ -100,6 +100,7 @@ class GGUFInfo:
     is_vision_projector: bool
 
     routed_expert_bytes: tuple[int, ...] = ()
+    input_embedding_bytes: int = 0
     attention_key_length: int | None = None
     attention_value_length: int | None = None
 
@@ -170,6 +171,7 @@ def inspect_gguf(path: str | Path) -> GGUFInfo:
     meta: dict[str, object] = {}
 
     routed_expert_bytes: tuple[int, ...] = ()
+    input_embedding_bytes: int = 0
     with fp.open("rb") as fh:
         magic = _read_exact(fh, 4)
         if magic != GGUF_MAGIC:
@@ -196,7 +198,7 @@ def inspect_gguf(path: str | Path) -> GGUFInfo:
             and meta[f"{arch}.expert_count"] > 1
             and isinstance(alignment, int) and 0 < alignment <= 4096
         ):
-            routed_expert_bytes = _read_expert_sizes(fh, tensor_count, block_count, alignment, fp.stat().st_size)
+            routed_expert_bytes, input_embedding_bytes = _read_expert_sizes(fh, tensor_count, block_count, alignment, fp.stat().st_size)
 
     arch = str(meta.get("general.architecture") or "unknown")
     name = str(meta.get("general.name") or fp.stem)
@@ -231,6 +233,7 @@ def inspect_gguf(path: str | Path) -> GGUFInfo:
         quantization=quant,
         is_vision_projector=is_vision_proj,
         routed_expert_bytes=routed_expert_bytes,
+        input_embedding_bytes=input_embedding_bytes,
         attention_key_length=meta.get(f"{arch}.attention.key_length"),
         attention_value_length=meta.get(f"{arch}.attention.value_length"),
     )
@@ -241,39 +244,42 @@ _ROUTED_EXPERT_TENSOR = re.compile(r"blk\.(\d+)\.ffn_.*_exps\.")
 
 def _read_expert_sizes(
     fh: BinaryIO, tensor_count: int, layers: int, alignment: int, file_size: int,
-) -> tuple[int, ...]:
+) -> tuple[tuple[int, ...], int]:
     """Read routed expert allocation sizes from the aligned tensor directory."""
     if not 0 < tensor_count <= 100_000:
-        return ()
-    tensors: list[tuple[int, int | None]] = []
+        return (), 0
+    tensors: list[tuple[int, int | None, bool]] = []
     try:
         for _ in range(tensor_count):
             name = _read_string(fh, max_len=4096)
             (dimensions,) = struct.unpack("<I", _read_exact(fh, 4))
             if not 0 < dimensions <= 4:
-                return ()
+                return (), 0
             fh.seek(dimensions * 8 + 4, 1)  # dimensions and tensor type
             (offset,) = struct.unpack("<Q", _read_exact(fh, 8))
             match = _ROUTED_EXPERT_TENSOR.match(name)
             layer = int(match[1]) if match else None
             if layer is not None and layer >= layers:
-                return ()
-            tensors.append((offset, layer))
+                return (), 0
+            tensors.append((offset, layer, name == "token_embd.weight"))
     except ValueError:
-        return ()
+        return (), 0
 
     data_start = ((fh.tell() + alignment - 1) // alignment) * alignment
     data_size = file_size - data_start
     tensors.sort(key=lambda tensor: tensor[0])
     if tensors[0][0] != 0:
-        return ()
+        return (), 0
     totals = [0] * layers
-    for (offset, layer), (next_offset, _) in zip(tensors, tensors[1:] + [(data_size, None)]):
+    embedding = 0
+    for (offset, layer, is_embedding), (next_offset, _, _) in zip(tensors, tensors[1:] + [(data_size, None, False)]):
         if offset % alignment or not offset < next_offset <= data_size:
-            return ()
+            return (), 0
+        if is_embedding:
+            embedding = next_offset - offset
         if layer is not None:
             totals[layer] += next_offset - offset
-    return tuple(totals) if any(totals) else ()
+    return (tuple(totals), embedding) if any(totals) else ((), 0)
 
 
 def _find_suffix(meta: dict[str, object], suffix: str) -> object | None:

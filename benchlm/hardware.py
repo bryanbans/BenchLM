@@ -6,6 +6,7 @@ import ctypes
 import functools
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,7 @@ class GPUDevice:
     backend: str  # "cuda", "metal", "rocm", "vulkan", "cpu"
     vram_used_gb: float = 0.0
     utilization_pct: int | None = None
+    shared_memory: bool = False
 
 
 @dataclass
@@ -174,7 +176,51 @@ def _detect_gpus() -> list[GPUDevice]:
         if cim_gpus:
             return cim_gpus
 
+    if platform.system() == "Linux":
+        return _linux_gpus(_run_quiet(["vulkaninfo"]) or "")
     return []
+
+
+def _linux_gpus(report: str, drm: Path = Path("/sys/class/drm")) -> list[GPUDevice]:
+    """Prefer Vulkan's device-local heaps. Minimal installations may only expose DRM."""
+    devices = []
+    for block in re.split(r"(?m)^GPU\d+:\s*$", report)[1:]:
+        name = re.search(r"deviceName\s*=\s*(.+)", block)
+        kind = re.search(r"deviceType\s*=\s*PHYSICAL_DEVICE_TYPE_(INTEGRATED|DISCRETE)_GPU", block)
+        if not name or not kind or not re.search(r"vendorID\s*=\s*0x(1002|8086)\b", block, re.I):
+            continue
+        shared = kind[1] == "INTEGRATED"
+        sizes = []
+        for heap in re.split(r"memoryHeaps\[\d+\]:", block)[1:]:
+            heap = heap.split("memoryTypes:")[0]
+            size = re.search(r"size\s*=\s*(\d+)", heap)
+            if size and "DEVICE_LOCAL" in heap:
+                sizes.append(int(size[1]) / 2**30)
+        total = round(max(sizes, default=0), 2)
+        devices.append(GPUDevice(len(devices), name[1].strip(), total, round(total * .85, 2),
+                                 "vulkan", shared_memory=shared))
+    if not devices:
+        for card in sorted(drm.glob("card[0-9]*")):
+            if not card.name[4:].isdigit():
+                continue
+            device = card / "device"
+            try:
+                vendor = {"0x1002": "AMD", "0x8086": "Intel"}[(device / "vendor").read_text().strip().lower()]
+                pci_id = (device / "device").read_text().strip()
+            except (KeyError, OSError, UnicodeError):
+                continue
+            try:
+                total = max(0, int((device / "mem_info_vram_total").read_text())) / 2**30
+            except (ValueError, OSError, OverflowError):
+                total = 0
+            try:
+                free = max(0, total - max(0, int((device / "mem_info_vram_used").read_text())) / 2**30)
+            except (ValueError, OSError, OverflowError):
+                free = total * .85
+            devices.append(GPUDevice(len(devices), f"{vendor} GPU ({pci_id})", round(total, 2),
+                                     round(free, 2), "vulkan"))
+    # Do not pool an integrated adapter's shared heap with a discrete card.
+    return [g for g in devices if not g.shared_memory] or devices[:1]
 
 
 # Win32_VideoController.AdapterRAM is a 32-bit field, so Windows reports any card with

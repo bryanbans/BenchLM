@@ -57,15 +57,27 @@ class ExecutionPlan:
         return asdict(self)
 
 
-def _build_moe_offload_pattern(keep_gpu_expert_layers: int, total_layers: int) -> str:
-    """Build a llama.cpp `-ot` regex that keeps hot lower-layer experts in VRAM and spills upper experts to CPU RAM."""
-    if keep_gpu_expert_layers <= 0:
+def _build_moe_offload_pattern(cpu_blocks: list[str], total_layers: int) -> str:
+    """Match only routed experts in blocks assigned to RAM."""
+    if len(cpu_blocks) == total_layers:
         return r"\.ffn_.*_exps\.=CPU"
-    cpu_blocks = [str(i) for i in range(keep_gpu_expert_layers, total_layers)]
     if not cpu_blocks:
         return ""
     joined = "|".join(cpu_blocks)
     return rf"blk\.({joined})\.ffn_.*_exps\.=CPU"
+
+
+def _supports_flash(hw: HardwareProfile, model: ModelSpec) -> bool:
+    if hw.gpu_backend == "vulkan":
+        if not (model.head_count and model.embedding_length):
+            return False
+        dim, remainder = divmod(model.embedding_length, model.head_count)
+        if remainder:
+            return False
+        key = model.attention_key_length or dim
+        value = model.attention_value_length or dim
+        return key == value and key in (64, 128)
+    return hw.gpu_backend in ("cuda", "metal", "rocm")
 
 
 def plan_execution(
@@ -79,6 +91,8 @@ def plan_execution(
 ) -> ExecutionPlan:
     """Compute an optimal GPU + RAM + SSD memory plan (with MoE tensor offloading when applicable)."""
     kv_q = kv_quant if kv_quant in _KV_FACTORS else "q8_0"
+    if hw.gpu_backend == "vulkan" and not _supports_flash(hw, model):
+        kv_q = "f16"
     ctx = max(1, min(context_length or 8192, model.context_length))
     if model.head_count and model.head_count_kv and model.embedding_length:
         head_dim = max(64, model.embedding_length // max(1, model.head_count))
@@ -107,6 +121,9 @@ def plan_execution(
         effective_vram = min(effective_vram, free - reserve_gb - 0.8)
     usable_vram = max(0.0, effective_vram) if hw.gpu_vram_gb >= 2.0 else 0.0
     usable_ram = max(0.0, hw.ram_available_gb - 1.5)
+    shared_gpu = any(g.shared_memory for g in hw.gpus)
+    if shared_gpu:
+        usable_vram = min(usable_vram, usable_ram)
     usable_ssd = max(0.0, hw.disk_free_gb - 5.0)
 
     moe_pattern: str | None = None
@@ -114,11 +131,23 @@ def plan_execution(
     # and layers without experts. The catalog can still estimate before download.
     expert_sizes = [size / (1024**3) for size in model.routed_expert_bytes]
     expert_total = sum(expert_sizes)
-    if len(expert_sizes) != model.layers or not 0 < expert_total < model.size_gb:
+    measured = len(expert_sizes) == model.layers and 0 < expert_total < model.size_gb
+    if not measured:
         expert_total = model.size_gb * 0.88
         expert_sizes = [expert_total / max(1, model.layers)] * model.layers
     shared_attn_gb = model.size_gb - expert_total
+    # llama.cpp keeps input embeddings on the host even with -ngl 999.
+    if measured and hw.gpu_backend == "cuda":
+        shared_attn_gb -= min(shared_attn_gb, max(0, model.input_embedding_bytes) / 2**30)
     base_gpu_gb = shared_attn_gb + runtime_gb
+    moe_budget = usable_vram
+    measured_cuda = (measured and hw.gpu_backend == "cuda" and model.input_embedding_bytes > 0
+                     and model.head_count and model.head_count_kv and model.embedding_length)
+    # With exact tensor sizes and a separately budgeted compute buffer, keep
+    # 512 MiB free on a single CUDA card. Preserve explicit reserves and the
+    # total-memory guard, and never apply this to full-GPU admission.
+    if measured_cuda and len(hw.gpus) == 1 and not reserve_gb:
+        moe_budget = min(hw.gpu_vram_gb - 1.2, free_vram - 0.5)
 
     # 1. Allocate hot tensors/layers to GPU VRAM first
     batch_size: int | None = None
@@ -140,21 +169,33 @@ def plan_execution(
     elif model.is_moe and usable_vram >= max(3.0, base_gpu_gb) and gpu_layers_override is None:
         # Keep attention, shared weights and the KV cache on GPU; fill the remaining
         # VRAM with whole layers of routed experts.
-        if extra_batch_vram > 0.0 and usable_vram >= max(3.0, base_gpu_gb + extra_batch_vram):
+        # With measured CUDA tensors the 0.35 GiB runtime allowance already
+        # covers part of the compute buffer. Budget the larger of the two.
+        batch_cost = extra_batch_vram
+        if measured_cuda:
+            batch_cost = max(0.0, extra_batch_vram - 0.35)
+        if extra_batch_vram > 0.0 and moe_budget >= base_gpu_gb + batch_cost:
             batch_size = target_batch
             ubatch_size = target_batch
-            batch_vram_gb = extra_batch_vram
-        keep_exp_layers = 0
+            batch_vram_gb = batch_cost
         gpu_used_gb = base_gpu_gb + batch_vram_gb
+        first = end = 0
         if not force_full_moe_cpu:
-            for layer_size in expert_sizes:
-                if gpu_used_gb + layer_size > usable_vram:
-                    break
-                gpu_used_gb += layer_size
-                keep_exp_layers += 1
-        vram_alloc = round(min(usable_vram, gpu_used_gb), 2)
+            # Keep the earliest longest run to avoid scattered CPU/GPU switches.
+            left = 0
+            used = best = 0.0
+            for right, size in enumerate(expert_sizes, 1):
+                used += size
+                while left < right and gpu_used_gb + used > moe_budget:
+                    used -= expert_sizes[left]
+                    left += 1
+                if right - left > end - first:
+                    first, end, best = left, right, used
+            gpu_used_gb += best
+        vram_alloc = round(min(moe_budget, gpu_used_gb), 2)
         gpu_layers = model.layers
-        moe_pattern = _build_moe_offload_pattern(keep_exp_layers, model.layers) or None
+        cpu_blocks = [str(i) for i in range(model.layers) if not first <= i < end]
+        moe_pattern = _build_moe_offload_pattern(cpu_blocks, model.layers) or None
     else:
         gb_per_layer = model.size_gb / max(1, model.layers)
         if gpu_layers_override is not None:
@@ -175,12 +216,14 @@ def plan_execution(
             2,
         )
 
+    if hw.gpu_backend == "vulkan" and not gpu_layers and kv_q != "f16":
+        return plan_execution(model, hw, ctx, "f16", gpu_layers_override, force_full_moe_cpu, reserve_gb)
     if batch_vram_gb > 0.0:
         total_required = round(total_required + batch_vram_gb, 2)
     remaining_gb = round(max(0.0, total_required - vram_alloc), 2)
 
     # 2. Spill remaining tensors into system RAM
-    if hw.gpu_backend == "metal":
+    if hw.gpu_backend == "metal" or shared_gpu:
         usable_ram = max(0.0, usable_ram - vram_alloc)
     ram_alloc = round(min(remaining_gb, usable_ram), 2)
     remaining_after_ram = round(max(0.0, remaining_gb - ram_alloc), 2)
@@ -188,7 +231,7 @@ def plan_execution(
     # 3. Spill cold weights to SSD via OS memory-mapping (mmap)
     ssd_mmap = round(remaining_after_ram, 2)
     use_mmap = ssd_mmap > 0.0 or ram_alloc > 0.0
-    flash_attn = hw.gpu_backend in ("cuda", "metal", "rocm") and gpu_layers > 0
+    flash_attn = _supports_flash(hw, model) and gpu_layers > 0
 
     if ssd_mmap > usable_ssd:
         tier_mode = "insufficient"
@@ -214,7 +257,13 @@ def plan_execution(
     elif gpu_layers > 0 and ssd_mmap == 0.0:
         tier_mode = "hybrid_gpu_ram"
         fit_label = "Hybrid (GPU + RAM)"
-        estimated_speed = "12–32 tok/s"
+        # Dense decode streams weights once per token. Approximate serial
+        # CPU/GPU time using effective bandwidth ranges in GiB/s.
+        cpu_weights = model.size_gb * (1 - gpu_layers / model.layers)
+        gpu_weights = model.size_gb - cpu_weights
+        low = 1 / (cpu_weights / 12 + gpu_weights / (12 if shared_gpu else 80))
+        high = 1 / (cpu_weights / 40 + gpu_weights / (40 if shared_gpu else 240))
+        estimated_speed = f"{low:.1f}–{high:.1f} tok/s"
         notes = (
             f"Offloads {gpu_layers}/{model.layers} layers to {hw.gpu_name} "
             f"and keeps {ram_alloc:.1f} GB in system RAM."
@@ -270,7 +319,9 @@ def plan_execution(
     if gpu_layers == 0 and projector_gb:
         llama_args.append("--no-mmproj-offload")
     if flash_attn:
-        llama_args.extend(["-fa", "on"])
+        # FP16 permits the Vulkan runtime to fall back on older drivers.
+        mode = "auto" if hw.gpu_backend == "vulkan" and kv_q == "f16" else "on"
+        llama_args.extend(["-fa", mode])
     if batch_size and ubatch_size:
         llama_args.extend(["-b", str(batch_size), "-ub", str(ubatch_size)])
     if moe_pattern:
@@ -325,7 +376,7 @@ def plan_automatic(
     """Prefer GPU residency, then keep the largest practical context within that tier."""
     ceiling = max(1, min(context_limit or model.default_context, model.context_length))
     contexts = [ceiling] + [size for size in (16384, 8192, 4096, 2048) if size < ceiling]
-    quantized_cache = hw.gpu_backend in ("cuda", "metal", "rocm")
+    quantized_cache = _supports_flash(hw, model)
     if runtime_profile or kv_quant:
         precisions = (kv_quant or RUNTIME_PROFILES[runtime_profile],)
     else:

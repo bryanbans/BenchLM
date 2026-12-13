@@ -161,6 +161,7 @@ class BenchEngine:
                         "head_count_kv": local_hit.head_count_kv,
                         "embedding_length": local_hit.embedding_length,
                         "routed_expert_bytes": local_hit.routed_expert_bytes,
+                        "input_embedding_bytes": local_hit.input_embedding_bytes,
                         "attention_key_length": local_hit.attention_key_length,
                         "attention_value_length": local_hit.attention_value_length,
                     }
@@ -618,6 +619,20 @@ class BenchEngine:
                         _gpu_layers_override=next_ngl,
                         runtime_profile=launch_ctx["runtime_profile"],
                         _oom_retries=retries + 1,
+                    )
+                    return
+
+                # Vulkan kernel support varies by driver. Retry a preset once
+                # with driver-selected attention, preserving explicit cache requests.
+                if (self.hardware.gpu_backend == "vulkan" and plan and plan.flash_attn
+                        and plan.kv_quant != "f16" and not launch_ctx["requested_kv_quant"]
+                        and not launch_ctx["oom"].is_set() and not retries):
+                    self._log("Vulkan quantized cache launch failed. Retrying with FP16 and automatic attention.")
+                    self.launch(
+                        model_id=launch_ctx["model_id"], gguf_path=launch_ctx["gguf_path"],
+                        mmproj_path=launch_ctx["mmproj_path"], context_length=launch_ctx["context_length"],
+                        kv_quant="f16", reserve_gb=launch_ctx["reserve_gb"], runtime_profile="quality",
+                        automatic=launch_ctx["automatic"],
                     )
                     return
 

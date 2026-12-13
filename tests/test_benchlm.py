@@ -16,7 +16,7 @@ import zipfile
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from benchlm.bench import build_redacted_diagnostics, run_benchmark
 from benchlm.calibrate import calibrate_model
@@ -25,7 +25,7 @@ from benchlm.engine import BenchEngine, is_oom_log
 from benchlm.eval_coding import extract_python_file, run_coding_eval
 from benchlm.finder import query_hardware_finder
 from benchlm.gguf import GGUF_MAGIC, inspect_gguf
-from benchlm.hardware import GPUDevice, HardwareProfile
+from benchlm.hardware import GPUDevice, HardwareProfile, _detect_gpus, _linux_gpus
 from benchlm.hardware_bench import _PlacementBenchmarkEngine, _probe_prompt
 from benchlm.manifest import load_manifest, recommend_for_hardware
 from benchlm.models import get_model, load_catalog, model_from_gguf
@@ -122,6 +122,7 @@ class TestManifestGGUFAndPlanner(unittest.TestCase):
             path = Path(td) / "uneven-moe.gguf"
             _write_synthetic_gguf(path, moe=True)
             info = inspect_gguf(path)
+        self.assertEqual(info.input_embedding_bytes, 64)
         self.assertEqual(info.routed_expert_bytes, (128, 256) + (0,) * 34)
 
         gib = 1024**3
@@ -142,6 +143,89 @@ class TestManifestGGUFAndPlanner(unittest.TestCase):
         )
         self.assertLessEqual(plan8.vram_allocated_gb, 6.8)
         self.assertLessEqual(plan12.vram_allocated_gb, 10.8)
+
+    def test_moe_skips_oversized_leading_block_and_respects_reserve(self):
+        gib = 1024**3
+        model = replace(get_model("qwen3-30b-a3b"), size_gb=11, layers=4,
+                        head_count=16, head_count_kv=2, embedding_length=2048,
+                        input_embedding_bytes=gib // 4,
+                        routed_expert_bytes=(5*gib, 2*gib, 2*gib, gib))
+        hw = _mock_hw(8, 16)
+        plan = plan_execution(model, hw)
+        self.assertEqual(plan.moe_offload_pattern, r"blk\.(0)\.ffn_.*_exps\.=CPU")
+        reserved = plan_execution(model, hw, reserve_gb=2)
+        self.assertLessEqual(reserved.vram_allocated_gb, 4.7)
+        self.assertGreater(reserved.ram_allocated_gb, plan.ram_allocated_gb)
+
+    def test_vulkan_cache_and_unsupported_geometry(self):
+        model = get_model("qwen2.5-coder-3b")
+        hw = replace(_mock_hw(6, 12), gpu_backend="vulkan")
+        self.assertEqual(plan_automatic(model, hw).kv_quant, "q8_0")
+        for precision in ("q8_0", "q4_0"):
+            plan = plan_execution(model, hw, kv_quant=precision)
+            self.assertTrue(plan.flash_attn)
+            self.assertEqual(plan.llama_server_args.count(precision), 2)
+        fallback = plan_automatic(replace(model, attention_value_length=96), hw)
+        self.assertFalse(fallback.flash_attn)
+        self.assertEqual(fallback.kv_quant, "f16")
+
+    def test_vulkan_preset_start_failure_retries_fp16(self):
+        hw = replace(_mock_hw(6, 12), gpu_backend="vulkan")
+        model = get_model("qwen2.5-coder-3b")
+        with tempfile.TemporaryDirectory() as td:
+            engine = BenchEngine(hardware=hw, config=BenchConfig(models_dir=td))
+            proc = Mock()
+            proc.poll.return_value = 1
+            engine.state.process = proc
+            engine.state.active_plan = plan_execution(model, hw)
+            ctx = dict(model_id=model.id, gguf_path=None, mmproj_path=None, context_length=8192,
+                       reserve_gb=0, automatic=True, requested_kv_quant=None, oom=threading.Event())
+            with patch.object(engine, "launch") as launch:
+                engine._poll_readiness(proc, "", ctx)
+                launch.assert_called_once()
+                self.assertEqual(launch.call_args.kwargs["kv_quant"], "f16")
+        self.assertIn("auto", plan_execution(model, hw, kv_quant="f16").llama_server_args)
+        self.assertEqual(plan_execution(model, hw, gpu_layers_override=0).kv_quant, "f16")
+
+    def test_linux_vulkan_shared_heap_and_drm_fallback(self):
+        report = """GPU0:
+            vendorID = 0x8086
+            deviceType = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU
+            deviceName = Intel Graphics
+            memoryHeaps[0]:
+                size = 8589934592 (8 GiB)
+                MEMORY_HEAP_DEVICE_LOCAL_BIT
+            memoryHeaps[1]:
+                size = 17179869184
+                flags = None
+        """
+        with patch("benchlm.hardware.platform.system", return_value="Linux"), \
+                patch("benchlm.hardware._run_quiet", side_effect=[None, report]):
+            devices = _detect_gpus()
+        self.assertEqual(devices[0].vram_total_gb, 8)
+        hw = replace(_mock_hw(8, 5), gpu_backend="vulkan", gpus=devices)
+        plan = plan_execution(get_model("qwen2.5-coder-7b"), hw)
+        self.assertLessEqual(plan.vram_allocated_gb + plan.ram_allocated_gb, 3.5)
+        with tempfile.TemporaryDirectory() as td:
+            device = Path(td) / "card1/device"
+            device.mkdir(parents=True)
+            for key, value in {"vendor": "0x1002", "device": "0x73ff",
+                               "mem_info_vram_total": 8 << 30, "mem_info_vram_used": 2 << 30}.items():
+                (device / key).write_text(str(value))
+            gpu, = _linux_gpus("", Path(td))
+            self.assertEqual((gpu.backend, gpu.vram_free_gb), ("vulkan", 6))
+            (device / "vendor").write_text("0x1234")
+            self.assertEqual(_linux_gpus("", Path(td)), [])
+
+    def test_dense_spill_speed_scales_with_host_weights(self):
+        hw = _mock_hw(8, 96)
+        model = get_model("qwen2.5-coder-32b")
+        small = plan_execution(model, hw)
+        large = plan_execution(replace(model, size_gb=48), hw)
+        self.assertEqual(small.tier_mode, large.tier_mode)
+        self.assertEqual(large.tier_mode, "hybrid_gpu_ram")
+        self.assertLess(float(large.estimated_speed.split("\u2013")[0]),
+                        float(small.estimated_speed.split("\u2013")[0]))
 
     def test_kv_quant_and_tiered_ssd_plan(self) -> None:
         m32 = get_model("qwen2.5-coder-32b")
