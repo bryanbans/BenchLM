@@ -39,7 +39,7 @@ from benchlm.eval_vision import TIMES, run_vision_eval
 from benchlm.finder import query_hardware_finder
 from benchlm.gguf import inspect_gguf
 from benchlm.hardware import detect_hardware
-from benchlm.manifest import recommend_for_hardware
+from benchlm.optimize import recommendation
 from benchlm.models import load_catalog, model_from_gguf
 from benchlm.planner import plan_execution
 from benchlm.setup_engine import bootstrap_llama_server
@@ -398,19 +398,18 @@ def _cmd_recommend(args: argparse.Namespace) -> int:
     cfg = load_config()
     hw = detect_hardware(cfg.models_dir)
     eng = BenchEngine(hardware=hw, config=cfg)
-    rec = recommend_for_hardware(
-        hw, workload=args.workload, kv_quant=args.kv_quant,
-        models=eng.all_models(), runtime_profile=cfg.runtime_profile,
-    )
+    rec = recommendation(eng, args.workload, args.kv_quant)
     if args.json:
         print(json.dumps(rec.to_dict(), indent=2))
         return 0
-    print(f"BenchLM First-Run Recommendation ({rec.workload} • manifest v{rec.schema_version})")
+    print(f"BenchLM Recommendation ({rec.workload} • manifest v{rec.schema_version})")
     print("=" * 64)
     print(f"Model:          {rec.model['name']} ({rec.model['id']})")
     print(f"Weights:        {rec.model['quantization']}")
     print(f"Support Tier:   {rec.support_tier} ({hw.gpu_backend})")
-    print(f"Fit Mode:       {rec.plan['fit_label']} ({rec.plan['estimated_speed']})")
+    speed = (f"{rec.measurement['speed']:.1f} tok/s measured on this PC" if rec.measurement
+             else f"{rec.plan['estimated_speed']} estimated")
+    print(f"Fit Mode:       {rec.plan['fit_label']} ({speed})")
     print(f"Context / KV:   {rec.plan['recommended_context']} tokens / {rec.plan['kv_quant']}")
     print(f"Memory Split:   GPU {rec.plan['vram_allocated_gb']} GB | RAM {rec.plan['ram_allocated_gb']} GB | SSD {rec.plan['ssd_mmap_gb']} GB")
     print(f"Disk Needed:    {rec.total_disk_needed_gb} GB ({rec.download_gb} GB download + {rec.scratch_gb} GB scratch)")

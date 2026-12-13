@@ -290,7 +290,9 @@ Verified with Codex CLI reading a Python file, editing it, and running its unit 
 
 Each trial checks two short answers and measures three replies. Compare median generation speed, first-token delay, startup and sampled system memory. **Fastest** favors throughput, **Balanced** favors interactive response time with room for context, and **Best Quality** favors context and precision among passing configurations. These are short probes. Check important work with your own tasks.
 
-The last successful comparison for each workload stays on this PC. Starting a preset applies it to the current session. BenchLM recalculates layer placement against available memory. Rerun after changing the engine, model or hardware.
+The last successful comparison for each workload stays on this PC. Studio setup and `benchlm-cli recommend --workload coding` use matching results when available. Quality selects Best Quality, Balanced selects Balanced, and Max Speed selects Fastest. The reported speed is the median from that workload. If the files, hardware or placement change, or you specify a cache override, BenchLM returns to an estimated fit.
+
+Starting a preset applies it to the current session. BenchLM recalculates layer placement against available memory. Rerun after changing the engine, model or hardware.
 
 Open **Guides → Run a benchmark**. Give two installed models the same invoice, then compare the fields they got right, elapsed time and peak GPU memory when available.
 

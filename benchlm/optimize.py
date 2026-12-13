@@ -9,8 +9,9 @@ from statistics import median
 from benchlm.calibrate import ResourceSampler, _stream_timed_turn
 from benchlm.engine import BenchEngine
 from benchlm.gguf import file_identity
-from benchlm.manifest import recommend_for_hardware
-from benchlm.planner import plan_with_profile
+from benchlm.manifest import Recommendation, recommend_for_hardware
+from benchlm.models import load_manifest_raw
+from benchlm.planner import plan_execution, plan_with_profile
 from benchlm.storage import benchlm_home
 
 CHECKS = {
@@ -23,6 +24,7 @@ CHECKS = {
         ("Return only the output of Python print('abcdef'[1::2]) without quotes.", "bdf"),
     ],
 }
+CHECK_NAMES = {"chat": ("Fact lookup", "Arithmetic"), "coding": ("Python range", "String slicing")}
 PROMPTS = {
     "chat": "Write a detailed walking itinerary for a rainy weekend in Edinburgh with indoor alternatives.",
     "coding": "Write a Python function that merges overlapping intervals. Include examples and explain complexity.",
@@ -103,8 +105,11 @@ def measure(worker, settings, task, cancel):
             return _stream_timed_turn(worker, settings["model_id"], [{"role": "user", "content": prompt}],
                                       tokens, request_options={"temperature": 0, "seed": 7, "cache_prompt": False})
 
-        checks = sum(turn(prompt, 32)[0].strip(" \n\t.'\""+chr(96)).lower() == answer
-                     for prompt, answer in CHECKS[task])
+        outcomes = {}
+        for label, (prompt, answer) in zip(CHECK_NAMES[task], CHECKS[task]):
+            response = turn(prompt, 32)[0]
+            outcomes[label] = response.strip(" \n\t.'\"" + chr(96)).lower() == answer
+        checks = sum(outcomes.values())
         samples = []
         for _ in range(3):
             answer, first, speed, _, _ = turn(PROMPTS[task], 80)
@@ -113,11 +118,69 @@ def measure(worker, settings, task, cancel):
             samples.append((first, speed))
         first, speed = map(median, zip(*samples))
         return dict(speed=round(speed, 2), first_ms=first, load_s=load, samples=samples,
-                    checks=checks, ram=sampler.peak_ram_used_gb or None, vram=sampler.peak_vram_gb,
+                    checks=checks, outcomes=outcomes, ram=sampler.peak_ram_used_gb or None,
+                    vram=sampler.peak_vram_gb,
                     layers=plan.gpu_layers, tier=plan.tier_mode, experts=plan.moe_offload_pattern)
     finally:
         sampler.stop()
         worker.stop()
+
+
+PRESETS = {"quality": "Best Quality", "balanced": "Balanced", "max_speed": "Fastest"}
+
+
+def recommendation(engine, task, kv_quant=None, reserve_gb=0.0):
+    """Use local evidence only for the workload and placement actually measured."""
+    hw = engine.hardware
+    models = engine.all_models()
+    profile = engine.config.runtime_profile
+    if task in CHECKS and kv_quant is None and hw.llama_server_path and profile in PRESETS:
+        measured = _measured(hw, models, task, PRESETS[profile], reserve_gb)
+        if measured:
+            return measured
+    return recommend_for_hardware(hw, task, kv_quant, models=models, runtime_profile=profile,
+                                  reserve_gb=reserve_gb)
+
+
+def _measured(hw, models, task, choice, reserve):
+    try:
+        report = json.loads((benchlm_home() / f"optimization-{task}.json").read_text("utf8"))
+        index = report["winners"][choice]
+        if type(index) is not int or index < 0:
+            return None
+        row = report["rows"][index]
+        settings = row["settings"]
+        model = next(m for m in models if m.id == settings["model_id"] and m.local_path
+                     and task in m.capabilities)
+        if (report["task"] != task or row["stamp"] != fingerprint(hw, model)
+                or row.get("failure") or row["checks"] != len(CHECKS[task])
+                or ("outcomes" in row and row["outcomes"] != dict.fromkeys(CHECK_NAMES[task], True))
+                or settings["reserve_gb"] < reserve or not 0 <= reserve <= 1024
+                or type(settings["_threads"]) is not int or not 1 <= settings["_threads"] <= hw.cpu_cores
+                or type(settings["context_length"]) is not int
+                or not 1 <= settings["context_length"] <= model.context_length
+                or settings["kv_quant"] not in ("f16", "q8_0", "q4_0")
+                or not all(math.isfinite(v) and v > 0 for v in (row["speed"], row["first_ms"]))):
+            return None
+        plan = plan_execution(model, hw, context_length=settings["context_length"],
+                              kv_quant=settings["kv_quant"], reserve_gb=settings["reserve_gb"])
+        if (plan.ssd_mmap_gb or plan.tier_mode != row["tier"] or plan.gpu_layers != row["layers"]
+                or plan.moe_offload_pattern != row["experts"] or plan.kv_quant != settings["kv_quant"]):
+            return None
+        args = plan.llama_server_args
+        args[args.index("-t") + 1] = str(settings["_threads"])
+        evidence = dict(preset=choice, timestamp=int(report["timestamp"]), speed=row["speed"],
+                        first_ms=row["first_ms"], checks=row["checks"], threads=settings["_threads"])
+        return Recommendation(
+            workload=task, schema_version=str(load_manifest_raw().get("schema_version", "1.0.0")),
+            model=model.to_dict(), plan=plan.to_dict(), support_tier=model.support.get(hw.gpu_backend, "experimental"),
+            download_gb=0, scratch_gb=0, total_disk_needed_gb=0, installed=True, can_start=True,
+            measurement=evidence,
+            rationale=f"{choice} for {task} on this PC. Passed both short checks and measured "
+                      f"{row['speed']:.1f} tok/s with {row['first_ms']:.1f} ms to first token.",
+        )
+    except (OSError, ValueError, TypeError, KeyError, IndexError, StopIteration, OverflowError, AttributeError):
+        return None
 
 
 class Optimizer:
@@ -141,7 +204,7 @@ class Optimizer:
                 if row["stamp"] != fingerprint(self.engine.hardware, model):
                     return None
             return data
-        except (OSError, ValueError, KeyError, IndexError, TypeError):
+        except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
             return None
 
     def action(self, payload):
@@ -168,6 +231,14 @@ class Optimizer:
             if self.engine.api_activity.active or self.engine._ocr_lock.locked():
                 raise ValueError("Finish the current request before tuning.")
             hw = self.engine.refresh_hardware()
+            if action == "apply" and "recommendation" in payload:
+                rec = recommendation(self.engine, task, reserve_gb=float(payload.get("reserve_gb", 0)))
+                if (not rec.measurement or rec.measurement != payload["recommendation"]
+                        or rec.model["id"] != payload.get("model_id")):
+                    raise ValueError("The measured setup has changed. Check the refreshed recommendation.")
+                return self.engine.launch(rec.model["id"], context_length=rec.plan["recommended_context"],
+                                          kv_quant=rec.plan["kv_quant"], reserve_gb=rec.plan["reserve_gb"],
+                                          _threads=rec.measurement["threads"])
             if action == "apply":
                 saved = self.saved(task)
                 choice = str(payload.get("choice"))

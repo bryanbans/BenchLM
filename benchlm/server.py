@@ -24,7 +24,7 @@ from benchlm.airlock import AIRLOCK, AirlockBlockedError
 from benchlm.mcp_connector import connector_action, connector_endpoint
 from benchlm.bench import build_redacted_diagnostics
 from benchlm.calibrate import calibrate_model
-from benchlm.optimize import Optimizer
+from benchlm.optimize import Optimizer, recommendation
 from benchlm.memory import memories
 from benchlm.knowledge import Knowledge
 from benchlm.workflows import Workflows
@@ -85,7 +85,7 @@ from benchlm.benchmark_lookup import query as benchmark_query
 from benchlm.finder import query_hardware_finder
 from benchlm.gguf_check import check_gguf
 from benchlm.placement import clear_results as clear_placement_results
-from benchlm.manifest import load_manifest, recommend_for_hardware
+from benchlm.manifest import load_manifest
 from benchlm.models import load_catalog
 from benchlm.planner import plan_execution
 from benchlm.profiles import list_profiles
@@ -414,13 +414,9 @@ def _create_handler(
             if path == "/api/recommend":
                 wl = query.get("workload", ["coding"])[0]
                 kv_q = query.get("kv_quant", [None])[0]
-                hw = engine.refresh_hardware()
+                engine.refresh_hardware()
                 try:
-                    rec = recommend_for_hardware(
-                        hw, workload=wl, kv_quant=kv_q, models=engine.all_models(),
-                        reserve_gb=float(query.get("reserve_gb", ["0"])[0]),
-                        runtime_profile=engine.config.runtime_profile,
-                    )
+                    rec = recommendation(engine, wl, kv_q, float(query.get("reserve_gb", ["0"])[0]))
                     self._send_json(rec.to_dict())
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)

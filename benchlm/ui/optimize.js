@@ -15,7 +15,7 @@ const tuning = (() => {
       (el('Models').value ? 'Tests one model.' : 'Tests up to two models selected by hardware fit.') +
       ' This stops the active model and may take several minutes. No downloads or uploads.';
     const preview = el('Preview');
-    preview.hidden = busy || !!result?.winners || !recommendation || !!el('Models').value;
+    preview.hidden = busy || !!result?.winners || !!recommendation?.measurement || !recommendation || !!el('Models').value;
     if (!preview.hidden) {
       const rec = recommendation;
       const label = rec.installed ? 'Installed pick' : 'Suggested download';
@@ -34,6 +34,16 @@ const tuning = (() => {
         preview.append(browse);
       }
     }
+  }
+  async function launch(options) {
+    const st = await request('apply',options);
+    if (st.lifecycle === 'error') throw new Error(st.last_error);
+    setRoutingMode('manual');
+    selectedModelId = autoTuningModel = st.active_model.id;
+    demoModelId = null;
+    renderModelSelectors();
+    updateStatusUI(st);
+    switchView('chat');
   }
   function render() {
     const rows = result.rows || [];
@@ -74,17 +84,20 @@ const tuning = (() => {
       start.onclick = async () => {
         start.disabled = true;
         try {
-          const st = await request('apply',{choice});
-          if (st.lifecycle === 'error') throw new Error(st.last_error);
-          setRoutingMode('manual');
-          selectedModelId = autoTuningModel = st.active_model.id;
-          demoModelId = null;
-          renderModelSelectors();
-          updateStatusUI(st);
-          switchView('chat');
+          const measured = recommendation?.measurement;
+          if (measured?.preset === choice && measured.timestamp === result.timestamp) {
+            await launch({choice, recommendation:measured, model_id:r.settings.model_id, reserve_gb:reserveValue()});
+          } else {
+            await launch({choice});
+          }
         } catch(e) { note(e.message); }
         finally { start.disabled = false; }
       };
+      if (recommendation?.measurement?.preset === choice && recommendation.measurement.timestamp === result.timestamp) {
+        const matched = document.createElement('p');
+        matched.textContent = 'Matches your current performance profile and available memory.';
+        card.firstElementChild.append(matched);
+      }
       if (shared.length > 1) {
         const same = document.createElement('p');
         same.textContent = shared.length === 3 ? 'One setup won all three presets.' :
@@ -116,7 +129,14 @@ const tuning = (() => {
         fmt(r.ram)+' GiB system RAM',r.vram == null ? 'VRAM unavailable' : fmt(r.vram)+' GiB VRAM',
         fmt(r.settings.reserve_gb)+' GiB reserved',
         'Decode samples ' + r.samples.map(pair => fmt(pair[1])).join(', ') + ' tok/s'].join(' · ');
-      d.append(s,p);
+      if (r.outcomes) {
+        const checks = document.createElement('p');
+        checks.textContent = Object.entries(r.outcomes)
+          .map(([label, passed]) => label + (passed ? ' passed' : ' missed the expected answer')).join(' · ');
+        d.append(s,checks,p);
+      } else {
+        d.append(s,p);
+      }
       root.append(d);
     });
   }
@@ -138,10 +158,13 @@ const tuning = (() => {
       note(data.index ? 'Trial ' + data.index + ' of ' + data.total + ' · ' + data.phase + ' · ' + settings(data.settings) : data.phase);
       timer = setTimeout(poll,1200);
     } else {
-      choice = 'Balanced';
+      const matched = recommendation?.measurement;
+      choice = matched && matched.timestamp === data.timestamp && data.winners?.[matched.preset] !== undefined
+        ? matched.preset : 'Balanced';
+      if (data.task === 'chat' && data.winners) refreshSetupRecommendation();
       note(data.message || (data.winners ? Object.keys(data.winners).length ?
         'Saved on this PC · ' + new Date(data.timestamp*1000).toLocaleString() :
-        'No trial passed both checks. Previous presets are unchanged.' : ''));
+        'No trial passed both checks. Open the rows for details or try another model. Previous presets are unchanged.' : ''));
     }
     describe();
     render();
@@ -201,5 +224,5 @@ const tuning = (() => {
       if (busy) timer = setTimeout(poll,1200);
     }
   }
-  return {open,run,describe};
+  return {open,run,describe,launch};
 })();

@@ -3700,8 +3700,31 @@
         detail = 'Resume the download to continue setup.';
         label = 'Resume download';
         action = () => resumeDownload(job.model_id);
+      } else if (rec?.can_start && rec.measurement) {
+        const measured = rec.measurement;
+        title = measured.preset + ' for chat · Measured on this PC';
+        detail = rec.model.name + ' · ' + measured.speed.toFixed(1) + ' tok/s · ' +
+          Math.round(measured.first_ms) + ' ms to first token · Both short checks passed';
+        label = 'Start measured setup';
+        action = async () => {
+          if (launchInProgress || activeAbort || preparingSources) return;
+          launchInProgress = true;
+          if (inWizard) wizardModelId = rec.model.id;
+          renderLocalSetup();
+          try {
+            await tuning.launch({task:'chat', model_id:rec.model.id,
+              recommendation:measured, reserve_gb:reserveValue()});
+          } catch (error) {
+            await refreshSetupRecommendation();
+            if (inWizard) byId('wizardError').textContent = error.message;
+            else showActionBanner(error.message, 'Review settings', () => switchView('optimize'));
+          } finally {
+            launchInProgress = false;
+            renderLocalSetup();
+          }
+        };
       } else if (rec?.can_start) {
-        title = 'Recommended for this computer';
+        title = 'Recommended by estimated fit';
         detail = rec.model.name + (rec.installed ? ' · Already downloaded' : ` · ${rec.download_gb} GB download`);
         label = rec.installed ? 'Start model' : 'Download model';
         action = rec.installed ? () => {
@@ -3717,12 +3740,12 @@
         action = () => { if (byId('setupWizard').open) byId('setupWizard').close(); switchView('models'); };
       }
 
-      const tuning = byId('setupConfig');
-      if (tuning.textContent !== (configText || '')) tuning.textContent = configText || '';
-      tuning.hidden = !configText;
+      const setupConfig = byId('setupConfig');
+      if (setupConfig.textContent !== (configText || '')) setupConfig.textContent = configText || '';
+      setupConfig.hidden = !configText;
       const vram = Number(hwInfo?.gpu_vram_gb);
       byId('setupBenchmarkEvidence').hidden =
-        !(inWizard && configText && hwInfo?.gpu_backend === 'cuda' && vram >= 7.75 && vram <= 12.25);
+        !(inWizard && !rec?.measurement && configText && hwInfo?.gpu_backend === 'cuda' && vram >= 7.75 && vram <= 12.25);
       const button = byId('setupNext');
       if (byId('setupTitle').textContent !== title) byId('setupTitle').textContent = title;
       if (byId('setupDetail').textContent !== detail) byId('setupDetail').textContent = detail;

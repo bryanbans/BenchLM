@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from benchlm.models import get_model
-from benchlm.optimize import Optimizer, candidates, choose, fingerprint, measure
+from benchlm.optimize import Optimizer, candidates, choose, fingerprint, measure, recommendation
 from benchlm.planner import plan_execution
 from tests.test_benchlm import _mock_hw
 
@@ -44,6 +44,7 @@ class TestOptimizer(unittest.TestCase):
                             [("Riga.", 1), ("7", 1), ("a", 12), ("b", 21), ("c", 95)]]
         result = measure(worker, self.settings, "chat", threading.Event())
         self.assertEqual((result["checks"], result["speed"]), (2, 21))
+        self.assertEqual(result["outcomes"], {"Fact lookup": True, "Arithmetic": True})
         worker.stop.assert_called_once()
         sampler.return_value.stop.assert_called_once()
         worker.state.backend_mode = "demo"
@@ -95,3 +96,77 @@ class TestOptimizer(unittest.TestCase):
         engine.stop.assert_not_called()
         self.assertFalse(job.state["running"])
         self.assertFalse(job.lock.locked())
+
+
+class MeasuredRecommendationTests(unittest.TestCase):
+    def setUp(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        folder = Path(root.name)
+        home = patch("benchlm.optimize.benchlm_home", return_value=folder)
+        home.start()
+        self.addCleanup(home.stop)
+        binary = folder / "server"
+        binary.write_bytes(b"engine")
+        self.model_file = folder / "small.gguf"
+        self.model_file.write_bytes(b"weights")
+        self.hw = replace(_mock_hw(8, 16), llama_server_path=str(binary))
+        self.model = replace(get_model("qwen2.5-coder-1.5b"), local_path=str(self.model_file))
+        larger = replace(get_model("qwen2.5-coder-3b"), local_path=str(folder / "large.gguf"))
+        self.engine = Mock(hardware=self.hw)
+        self.engine.all_models.return_value = [self.model, larger]
+        self.engine.config.runtime_profile = "quality"
+        self.engine.api_activity.active = self.engine._ocr_lock.locked.return_value = False
+        self.job = Optimizer(self.engine, threading.Lock())
+        self.path = self.job.path("coding")
+        self.settings = dict(model_id=self.model.id, context_length=4096, kv_quant="f16",
+                             reserve_gb=0, _threads=2)
+        self.row = dict(settings=self.settings, stamp=fingerprint(self.hw, self.model), speed=22.5,
+                        checks=2, first_ms=123, tier="gpu_only", layers=self.model.layers, experts=None)
+        self.save()
+
+    def save(self):
+        self.path.write_text(json.dumps(dict(task="coding", timestamp=1234, rows=[self.row],
+                                            winners={"Best Quality": 0})), "utf8")
+
+    def test_winner_beats_size_heuristic_and_launches_with_measured_threads(self):
+        rec = recommendation(self.engine, "coding")
+        self.assertEqual(rec.model["id"], self.model.id)
+        self.assertEqual(rec.measurement["speed"], 22.5)
+        self.assertEqual(rec.plan["recommended_context"], 4096)
+        args = rec.plan["llama_server_args"]
+        self.assertEqual(args[args.index("-t") + 1], "2")
+        request = dict(action="apply", task="coding", model_id=self.model.id, recommendation=rec.measurement)
+        self.job.action(request)
+        self.engine.launch.assert_called_once_with(self.model.id, context_length=4096, kv_quant="f16",
+                                                  reserve_gb=0, _threads=2)
+        self.model_file.write_bytes(b"replacement")
+        with self.assertRaises(ValueError):
+            self.job.action(request)
+        self.assertEqual(self.engine.launch.call_count, 1)
+
+    def test_overrides_workload_and_changed_free_memory_fall_back(self):
+        self.assertIsNone(recommendation(self.engine, "chat").measurement)
+        self.assertIsNone(recommendation(self.engine, "coding", "q4_0").measurement)
+        self.assertIsNone(recommendation(self.engine, "coding", reserve_gb=1).measurement)
+        self.engine.hardware.gpus[0].vram_free_gb = 0.5
+        self.assertIsNone(recommendation(self.engine, "coding").measurement)
+
+    def test_corrupt_failed_or_changed_results_fall_back(self):
+        self.path.write_text("{")
+        self.assertIsNone(recommendation(self.engine, "coding").measurement)
+        for key, value in [("checks", 1), ("speed", float("nan")), ("stamp", "old")]:
+            with self.subTest(key=key), patch.dict(self.row, {key: value}):
+                self.save()
+                rec = recommendation(self.engine, "coding")
+                self.assertIsNone(rec.measurement)
+                self.assertEqual(rec.model["id"], "qwen2.5-coder-3b")
+
+    def test_profile_controls_which_winner_is_recommended(self):
+        self.engine.config.runtime_profile = "max_speed"
+        self.assertIsNone(recommendation(self.engine, "coding").measurement)
+        self.path.write_text(json.dumps(dict(task="coding", timestamp=1234, rows=[self.row],
+                                             winners={"Fastest": 0})), "utf8")
+        rec = recommendation(self.engine, "coding")
+        self.assertEqual(rec.measurement["preset"], "Fastest")
+        self.assertEqual(rec.measurement["first_ms"], 123)

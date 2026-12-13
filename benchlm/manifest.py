@@ -24,6 +24,7 @@ class Recommendation:
     rationale: str
     installed: bool
     can_start: bool
+    measurement: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
