@@ -184,14 +184,43 @@ class TestManifestGGUFAndPlanner(unittest.TestCase):
         self.assertEqual(hybrid.tier_mode, "hybrid_gpu_ram")
         self.assertIn("-ot", hybrid.llama_server_args)
 
-        no_disk = recommend_for_hardware(_mock_hw(vram=8, ram_avail=24, disk_free=2))
+        no_disk = recommend_for_hardware(_mock_hw(vram=8, ram_avail=24, disk_free=1))
         self.assertFalse(no_disk.can_start)
         installed = replace(q5, local_path="installed.gguf")
-        rec = recommend_for_hardware(_mock_hw(vram=8, ram_avail=24, disk_free=2), models=[installed])
+        rec = recommend_for_hardware(_mock_hw(vram=8, ram_avail=24, disk_free=1), models=[installed])
         self.assertTrue(rec.can_start)
         self.assertEqual(rec.download_gb, 0)
         cpu = plan_automatic(q5, _mock_hw(vram=0, ram_avail=24))
         self.assertEqual((cpu.tier_mode, cpu.kv_quant), ("cpu_ram", "f16"))
+
+    def test_min_spec_recommendations_for_low_end_pcs(self) -> None:
+        for spec in load_catalog():
+            self.assertRegex(spec.sha256 or "", r"^[0-9a-f]{64}$")
+            if spec.mmproj_filename:
+                self.assertRegex(spec.mmproj_sha256 or "", r"^[0-9a-f]{64}$")
+
+        # 4 GB entry-level GPU: fits 3B coding and 3B vision models cleanly on GPU.
+        gpu4 = _mock_hw(vram=4.0, ram_avail=10.0)
+        rec_code_4g = recommend_for_hardware(gpu4, workload="coding")
+        self.assertEqual(rec_code_4g.model["id"], "qwen2.5-coder-3b")
+        self.assertEqual(rec_code_4g.plan["tier_mode"], "gpu_only")
+        self.assertTrue(rec_code_4g.can_start)
+
+        rec_vis_4g = recommend_for_hardware(gpu4, workload="vision")
+        self.assertEqual(rec_vis_4g.model["id"], "qwen2.5-vl-3b")
+        self.assertTrue(rec_vis_4g.can_start)
+
+        # Basic CPU-only PC with 8 GB RAM (~5.5 GB available): picks ultra-light 1.5B for coding/chat.
+        cpu_basic = _mock_hw(vram=0.0, ram_avail=5.5)
+        rec_cpu = recommend_for_hardware(cpu_basic, workload="coding")
+        self.assertEqual(rec_cpu.model["id"], "qwen2.5-coder-1.5b")
+        self.assertEqual(rec_cpu.plan["tier_mode"], "cpu_ram")
+        self.assertTrue(rec_cpu.can_start)
+
+        rec_cpu_vis = recommend_for_hardware(cpu_basic, workload="vision")
+        self.assertEqual(rec_cpu_vis.model["id"], "qwen2.5-vl-3b")
+        self.assertEqual(rec_cpu_vis.plan["tier_mode"], "cpu_ram")
+        self.assertTrue(rec_cpu_vis.can_start)
 
     def test_quality_default_and_opt_in_cache_profiles(self) -> None:
         model = get_model("qwen2.5-coder-7b")

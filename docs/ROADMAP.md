@@ -314,24 +314,35 @@ Record a candidate's suggested phase, validation criteria, and decision. Use **P
 
 ---
 
-## Current Development Priorities (v0.11.0 → v1.0)
+## Current Development Priorities (v0.15.0 → v1.0)
 
-In build-forward priority order, as of December 9, 2026 *(priorities 1–2 from December 8—faster placement check and hybrid prefill speedup—shipped in [v0.8.4](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.4) and [v0.8.5](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.5), followed by Codex CLI, scanned-PDF OCR, desktop guides, and the terminal workspace through [v0.8.9](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.9))*:
+**Core mission reset (December 13, 2026):** BenchLM's primary purpose is to benchmark local models on a user's PC and optimize them to run as well as possible on **min-to-low-end PCs** (basic laptops, CPU-only desktops, integrated graphics, and entry-level 4–8 GB gaming GPUs). The six priorities below sit at the top of the queue ahead of all further workspace/agent expansion:
 
-1. **Monitor CI and source-mode sandbox tests.** The last two v0.8.9 packaging runs passed. Reproduce historical failures before changing isolation. Previous plan follows. Fix the **Cross-platform packages** Ubuntu job timeout (slow apt installs) and make source-mode sandbox tests pass when Python lives under the user profile (for example, by copying the minimal runtime into `%TEMP%` the way the frozen build does). Doing this first keeps every subsequent PR and release fast and trustworthy.
-2. **Hardware detection and planner accuracy.**
+1. **Freeze new workspace and agent features until low-end optimization gaps are closed.** Hold all post-v1.0 harness waves (PM bots, Swarms, background browser, mobile app, voice mode) and any new non-core Studio workspace features until priorities 2–6 below are complete and verified on low-end hardware.
+2. **Add genuine min-spec models (1.5B–4B) to the catalog (`benchlm/manifest.json`).** Add pinned-digest, verified-download 2B–4B coding, general chat, and small vision models so basic PCs (8–16 GB RAM CPU-only, iGPUs, and 4–6 GB VRAM GPUs) get fast, usable out-of-the-box recommendations instead of bottoming out at 7B Q3_K_M.
+3. **Fix budget-PC bottlenecks in the planner and hardware layer.**
+   - Enable Vulkan flash attention and quantized KV cache (`q8_0`/`q4_0`) where supported so Windows/Linux AMD Radeon and Intel Arc/iGPU users are not penalized.
    - Detect AMD and Intel GPUs on Linux (they currently fall back to CPU).
-   - Correct planner speed estimates for large dense models spilling to RAM (currently reported as 12–32 tok/s regardless of size).
-   - Follow up on MoE placement so BenchLM's native plan closes the ~16% gap against `llama-server --fit on` without relying solely on first-start timing.
-3. **Finish cross-platform packages and physical validation.** Complete macOS Developer ID signing/notarization, the POSIX packaged sandbox worker, and physical install-to-inference + recovery checks across Apple Silicon Metal, native Ubuntu (CPU/CUDA/Vulkan), and 8–12 GiB NVIDIA GPUs. See [docs/PLATFORM-VALIDATION.md](https://github.com/bryanbans/BenchLM/blob/main/docs/PLATFORM-VALIDATION.md).
-4. **Parallel local inference slots (`-np 2` when VRAM permits).** The server currently runs one slot (`-np 1`), queuing concurrent agent requests. Enabling two slots when VRAM headroom permits immediately unblocks parallel coding-client traffic and prepares the engine for v1.1 side-by-side execution and v1.2 Swarm.
-5. **Two-machine inference prototype (`llama-server --rpc`).** Measure whether splitting a model across two PCs unlocks models neither can run alone at usable speed (and inform v1.3 multi-PC fleet routing):
-   - Record both machines (GPU, VRAM, RAM, OS) and the link speed and round-trip time.
-   - A stdlib-only probe launches `llama-server --rpc` with a tensor split and reuses the existing timed-turn measurement for prefill, decode, first-token latency, VRAM, and load time.
-   - Matrix: Qwen 2.5 Coder 32B Q4_K_M and Llama 3.3 70B Q4_K_M, with Qwen 3 30B-A3B as a control, each against the best single-machine placement.
-   - Proposed pass rule: at least 8 tok/s decode and at least 1.5x the best single-machine result, with the 4K and 12K prompt recall checks passing.
-   - Keep it CLI-only and opt-in, bind the RPC server to a specific LAN address, and publish raw JSON before any product decision.
-6. **v1.0 Release Gates & Distribution Hardening.** Ship signed Windows installer and staged in-app updater (with health check and rollback), run overnight soak tests (multi-turn chat, SSE cancellation under VRAM pressure, concurrent external coding client load), complete a full keyboard and screen-reader accessibility pass, expand Anthropic round-trip coverage, and upload `docs/images/social-preview.png` to GitHub Settings → Social preview.
+   - Correct planner speed estimates for large dense models spilling to RAM (currently hardcoded to 12–32 tok/s regardless of size).
+   - Close the ~16% native MoE placement gap against `llama-server --fit on` without relying solely on first-start timing.
+4. **Collect real physical low-end hardware benchmarks and enable community submissions.** Expand beyond the single RTX 5070 Ti software-budget runs with physical measurements on CPU-only 8–16 GB DDR4/DDR5, 4–8 GB NVIDIA/AMD gaming GPUs (e.g., RTX 3050/3060/4060, RX 6600), and Intel/AMD iGPUs. Ship a redacted `bench-hardware` export and GitHub submission template so Hardware Lookup grows into a real low-end PC database.
+5. **Add an automated "Optimize for My PC" tuner.** Unify `plan`, `placement`, `calibrate`, `eval-profiles`, and `bench-hardware` into one guided benchmark-and-tune pass that tests quantization, KV cache precision, context ceiling, and GPU/RAM split on the user's machine and locks in the fastest quality-preserving preset.
+6. **Re-center README and onboarding on hardware fit and benchmarking.** Lead `README.md` and Studio onboarding with *"Find, benchmark, and optimize the best local AI for your PC"* and position Spaces, Projects, and Workflows as what you can do once your machine is tuned.
+
+### Remaining v1.0 Stabilization & Distribution Gates (after Priorities 1–6)
+
+*(Carried forward from December 9, 2026; priorities 1–2 from December 8—faster placement check and hybrid prefill speedup—shipped in [v0.8.4](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.4) and [v0.8.5](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.5), followed by Codex CLI, scanned-PDF OCR, desktop guides, terminal workspace, Projects, routing, memory, knowledge base, workflows, and evidence modes through [v0.15.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.15.0))*:
+
+7. **Monitor CI and source-mode sandbox tests.** The last two v0.8.9 packaging runs passed. Reproduce historical failures before changing isolation. Previous plan follows. Fix the **Cross-platform packages** Ubuntu job timeout (slow apt installs) and make source-mode sandbox tests pass when Python lives under the user profile (for example, by copying the minimal runtime into `%TEMP%` the way the frozen build does). Doing this first keeps every subsequent PR and release fast and trustworthy.
+8. **Finish cross-platform packages and physical validation.** Complete macOS Developer ID signing/notarization, the POSIX packaged sandbox worker, and physical install-to-inference + recovery checks across Apple Silicon Metal, native Ubuntu (CPU/CUDA/Vulkan), and 8–12 GiB NVIDIA GPUs. See [docs/PLATFORM-VALIDATION.md](https://github.com/bryanbans/BenchLM/blob/main/docs/PLATFORM-VALIDATION.md).
+9. **Parallel local inference slots (`-np 2` when VRAM permits).** The server currently runs one slot (`-np 1`), queuing concurrent agent requests. Enabling two slots when VRAM headroom permits immediately unblocks parallel coding-client traffic and prepares the engine for v1.1 side-by-side execution and v1.2 Swarm.
+10. **Two-machine inference prototype (`llama-server --rpc`).** Measure whether splitting a model across two PCs unlocks models neither can run alone at usable speed (and inform v1.3 multi-PC fleet routing):
+    - Record both machines (GPU, VRAM, RAM, OS) and the link speed and round-trip time.
+    - A stdlib-only probe launches `llama-server --rpc` with a tensor split and reuses the existing timed-turn measurement for prefill, decode, first-token latency, VRAM, and load time.
+    - Matrix: Qwen 2.5 Coder 32B Q4_K_M and Llama 3.3 70B Q4_K_M, with Qwen 3 30B-A3B as a control, each against the best single-machine placement.
+    - Proposed pass rule: at least 8 tok/s decode and at least 1.5x the best single-machine result, with the 4K and 12K prompt recall checks passing.
+    - Keep it CLI-only and opt-in, bind the RPC server to a specific LAN address, and publish raw JSON before any product decision.
+11. **v1.0 Release Gates & Distribution Hardening.** Ship signed Windows installer and staged in-app updater (with health check and rollback), run overnight soak tests (multi-turn chat, SSE cancellation under VRAM pressure, concurrent external coding client load), complete a full keyboard and screen-reader accessibility pass, expand Anthropic round-trip coverage, and upload `docs/images/social-preview.png` to GitHub Settings → Social preview.
 
 ### Follow-ups (opportunistic alongside v1.0 or early v1.x)
 
