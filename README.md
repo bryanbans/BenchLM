@@ -9,9 +9,9 @@
 <h1 align="center">Find the fastest local AI<br>your PC can actually run.</h1>
 
 <p align="center">
-  From CPU-only laptops to gaming GPUs, BenchLM picks models that fit and shows you the numbers.<br>
-  Power users get deep benchmarks, tuning, sandboxed coding, and local APIs for Claude Code &amp; Codex CLI.<br>
-  <strong>Private by default. Offline by design. Completely yours.</strong>
+  From CPU-only laptops to gaming GPUs, BenchLM finds the models your hardware can handle and proves every speedup.<br>
+  One desktop &amp; terminal studio for local chat, private documents, sandboxed coding, and Claude Code &amp; Codex CLI.<br>
+  <strong>Private by default. Offline by design. No accounts. No subscriptions. Completely yours.</strong>
 </p>
 
 <p align="center">
@@ -51,15 +51,14 @@
 
 BenchLM lets you run that kind of comparison on the computer you use every day. Try a faster setting, check the answers and memory use, then keep the setup that works for your tasks.
 
-| What would you like to do? | Try this in BenchLM |
+| What BenchLM does | How you use it |
 | --- | --- |
-| [Find a model that fits](#model-fit) | See what your CPU, graphics, and available memory can handle before downloading weights. |
-| [Get a faster reply](#benchmarks) | Time the first token, compare presets, and see whether speed holds up over five minutes. |
-| [Check a number in a spreadsheet](#document-analysis) | Find a $31,720 budget overrun in the sample files, then open the cited sheet to verify it. |
-| [Build something you can use](#build-and-test) | Preview a meteor photography planner, move the exposure slider, and test the math behind it. |
-| [Keep your coding tools](#coding-tools) | Point your editor or CLI at a local model and watch requests arrive in Studio. |
+| **[Benchmark & Tune Your PC](#benchmarks)** | Check hardware fit before downloading, measure speed, latency, memory, and accuracy, compare presets, and restore passing setups. |
+| **[Chat & Analyze Private Files](#document-analysis)** | Work across PDFs, Word, Excel, emails, and synced folders with clickable page citations, offline OCR, evidence modes, private memory, and scheduled reports. |
+| **[Build, Sandbox & Review Code](#build-and-test)** | Preview generated HTML/JS apps live, run Python in a Windows AppContainer sandbox, and run multi-agent Git diff reviews in Projects. |
+| **[Power Your Coding Tools Locally](#coding-tools)** | Serve local OpenAI and Anthropic APIs on `127.0.0.1` for Claude Code, Codex CLI, Continue, Cline, and Aider, or work in the [terminal workspace](#terminal-workspace). |
 
-[How local privacy works](#smart-secure-safe) · [Explore the demos](examples/README.md) · [Open the terminal workspace](#terminal-workspace)
+**Safe, private, and free.** Runs 100% locally with no accounts, no API keys, and no subscriptions. Includes Offline Lock, Private Sessions, SHA-256 verified downloads, and AppContainer Python isolation on Windows. [How local privacy works](#smart-secure-safe) · [Explore the demos](examples/README.md)
 
 ---
 
