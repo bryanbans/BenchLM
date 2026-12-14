@@ -6,12 +6,12 @@
   </picture>
 </p>
 
-<h1 align="center">Run local AI at full speed<br>on the PC you already own.</h1>
+<h1 align="center">Turn the PC you already own<br>into a private AI powerhouse.</h1>
 
 <p align="center">
-  <strong>Detect your PC. Recommend a model. Optimize it. Prove the improvement. Put it to work.</strong><br>
-  A complete local AI studio for everyday laptops, integrated graphics, and 4–12+ GB GPUs—combining<br>
-  hardware-verified benchmarking, cited document analysis, sandboxed coding, and local APIs for Claude Code &amp; Codex CLI.
+  <strong>Stop guessing which models fit. Stop settling for slow defaults.</strong><br>
+  BenchLM tunes local AI to your exact hardware, proves every speedup, and puts it to work—<br>
+  from cited PDFs and sandboxed apps to drop-in local APIs for Claude Code &amp; Codex CLI.
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@
 ![BenchLM Studio showing Optimize My PC comparing local speed, latency, and accuracy across settings alongside Private Spaces, Projects, Workflows, and Coding APIs.](docs/images/optimize-my-pc.png)
 
 <p align="center">
-  <em>One desktop &amp; terminal app. No Python, no Docker, no account, no subscription. Every speed claim is measured on your own hardware alongside real accuracy checks.</em>
+  <em>One app for desktop and terminal. No Python, no Docker, no cloud, no subscription. Every speedup is proved on your own hardware—with accuracy verified.</em>
 </p>
 
 ---
@@ -85,6 +85,7 @@ Most local AI tools make you guess which model fits, hand you opaque defaults, a
 Speed means nothing if a faster setting silently breaks answers or starves the rest of your desktop. BenchLM pairs **generation speed, first-token delay, startup time, and peak RAM/VRAM** with **pass/fail accuracy checks**—so you can see every trade-off before applying a change.
 
 - **Benchmark My PC:** Run a **Quick** baseline (9 replies) or a **1-minute / 5-minute Sustained** test to catch thermal throttling, latency drift, or memory pressure. BenchLM highlights bottlenecks first and tracks up to 100 runs locally in **Benchmark History** so you can compare across builds and restore passing settings in one click.
+- **Placement screening (source build)** runs five pairs with the same installed model. Compare stock auto-fit and BenchLM startup settings, warm reply times, exact-answer checks, and system memory peaks. A missed check rules out a speed win.
 - **Optimize My PC:** Automatically tests context sizes, KV cache precision, CPU threads, and GPU/RAM splits for Everyday Chat or Coding, then lets you retest any passing preset head-to-head against your baseline.
 - **Bring Your Own Task:** Turn any document question or Python bug into a repeatable local benchmark (**Make a benchmark** in Power mode) and score two installed models side by side.
 
