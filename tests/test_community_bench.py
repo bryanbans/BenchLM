@@ -50,6 +50,14 @@ class CommunityBenchmarkTests(unittest.TestCase):
         self.assertEqual(self.path.read_text(), data)
         self.measure.assert_called_once()
 
+    def test_disk_spill_explained_before_hash_or_launch(self):
+        with patch.object(bench, "plan_execution", return_value=SimpleNamespace(
+                tier_mode="tiered_gpu_ram_ssd", ssd_mmap_gb=1.25)):
+            with self.assertRaisesRegex(ValueError, "1.25 GiB of disk-backed weights"):
+                bench.benchmark(None, self.model, 2048, "f16", print)
+        self.verify.assert_not_called()
+        self.measure.assert_not_called()
+
     def test_reject_mixed_protocol_and_unverified_file(self):
         self.assertEqual(cli.main(self.args + ["--budget", "8"]), 1)
         self.verify.assert_not_called()

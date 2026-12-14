@@ -206,7 +206,10 @@ class MeasuredRecommendationTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "baseline"):
             run(preset=target)
-        baseline = run()["history"][0]
+        initial = run()
+        baseline = initial["history"][0]
+        self.assertIn("answer quality", initial["findings"][0]["title"])
+        self.assertNotIn("findings", baseline)
         self.assertEqual(baseline["context_length"], 2048)
         with self.assertRaisesRegex(ValueError, "Preset changed"):
             run(preset=dict(target, timestamp=1233))
@@ -221,6 +224,7 @@ class MeasuredRecommendationTests(unittest.TestCase):
         failed = run(preset=target)
         self.assertIn("placement changed", failed["phase"])
         self.assertEqual(failed["history"], [tuned, baseline])
+        self.assertEqual(failed["findings"], initial["findings"])
         self.model_file.write_bytes(b"replacement")
         with self.assertRaisesRegex(ValueError, "Preset changed"):
             run(preset=target)

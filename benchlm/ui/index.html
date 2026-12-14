@@ -1662,6 +1662,13 @@
     #benchCompare thead {color:var(--text-secondary)}
     #benchCompare tr>:nth-child(3) {background:var(--accent-soft);font-weight:600}
     #benchPlan {background:var(--accent-soft);padding:10px 12px;border-radius:8px}
+    #benchAdvice {border:1px solid var(--accent-border);border-radius:10px;padding:13px 16px;background:var(--accent-soft)}
+    #benchAdvice section {display:grid;gap:4px}
+    #benchAdvice h4 {font-size:15px;margin:0}
+    #benchAdvice .btn {justify-self:start;margin-top:5px}
+    #benchAdvice details {margin-top:10px;border-top:1px solid var(--accent-border);padding-top:9px}
+    #benchAdvice summary {cursor:pointer;font-weight:600;color:var(--accent-text)}
+    #benchAdvice details section {margin-top:14px}
     #benchReview {border-top:1px solid var(--border);padding-top:12px}
     #benchReview summary {cursor:pointer;font-weight:600;margin-bottom:6px}
     #benchJSON {max-height:220px;overflow:auto;font-size:12px}
@@ -2362,6 +2369,7 @@
             <div class="stat-card" id="benchResults" hidden>
               <div class="optHeading"><h3 id="benchHeading">Latest result</h3><span id="benchDelta"></span></div>
               <div class="optMetrics" id="benchMetrics"></div>
+              <aside id="benchAdvice" aria-label="Performance findings for the displayed run" hidden></aside>
               <table id="benchCompare" aria-label="Performance comparison" hidden></table>
               <p id="benchContext"></p>
               <div id="benchPlot" aria-label="Decode speed for each reply in tokens per second"></div>

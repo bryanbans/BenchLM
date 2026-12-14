@@ -105,7 +105,8 @@ def _run_quiet(cmd: list[str], timeout: float = 3.0) -> str | None:
     return None
 
 
-def _detect_ram_gb() -> tuple[float, float]:
+def _detect_ram_gb(*, measured_only: bool = False) -> tuple[float, float]:
+    """Return zeroes for unavailable telemetry when planning estimates are inappropriate."""
     system = platform.system()
     if system == "Windows":
         class MEMORYSTATUSEX(ctypes.Structure):
@@ -137,17 +138,19 @@ def _detect_ram_gb() -> tuple[float, float]:
                 if len(parts) >= 2 and parts[1].isdigit():
                     data[parts[0].rstrip(":")] = int(parts[1])
             total = data.get("MemTotal", 0) / (1024**2)
+            if measured_only and "MemAvailable" not in data:
+                return 0.0, 0.0
             avail = data.get("MemAvailable", data.get("MemFree", 0)) / (1024**2)
             if total > 0:
                 return round(total, 1), round(avail, 1)
 
-    elif system == "Darwin":
+    elif system == "Darwin" and not measured_only:
         out = _run_quiet(["sysctl", "-n", "hw.memsize"])
         if out and out.isdigit():
             total = int(out) / (1024**3)
             return round(total, 1), round(total * 0.7, 1)
 
-    return 16.0, 10.0
+    return (0.0, 0.0) if measured_only else (16.0, 10.0)
 
 
 def _detect_gpus() -> list[GPUDevice]:

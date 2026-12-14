@@ -46,7 +46,10 @@ class ResourceSampler:
             if vram is not None:
                 if self.peak_vram_gb is None or vram > self.peak_vram_gb:
                     self.peak_vram_gb = vram
-            total_ram, avail_ram = _detect_ram_gb()
+            try:
+                total_ram, avail_ram = _detect_ram_gb(measured_only=True)
+            except (OSError, ValueError):
+                total_ram = avail_ram = 0.0
             used = round(max(0.0, total_ram - avail_ram), 2)
             if used > self.peak_ram_used_gb:
                 self.peak_ram_used_gb = used
@@ -163,7 +166,7 @@ def calibrate_model(
                 warm_ttft_ms=None,
                 warm_tok_per_sec=None,
                 peak_vram_gb=sampler.peak_vram_gb,
-                peak_ram_gb=sampler.peak_ram_used_gb,
+                peak_ram_gb=sampler.peak_ram_used_gb or None,
                 failure_reason=err,
                 recommended_adjustment=adj,
                 reserve_gb=reserve_gb,
@@ -222,7 +225,7 @@ def calibrate_model(
             warm_ttft_ms=warm_ttft,
             warm_tok_per_sec=warm_tps,
             peak_vram_gb=sampler.peak_vram_gb,
-            peak_ram_gb=sampler.peak_ram_used_gb,
+            peak_ram_gb=sampler.peak_ram_used_gb or None,
             cold_prefill_tok_per_sec=cold_prefill,
             warm_prefill_tok_per_sec=warm_prefill,
             cold_prompt_tokens=cold_prompt_tokens,

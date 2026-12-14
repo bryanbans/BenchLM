@@ -574,7 +574,7 @@ def _cmd_calibrate(args: argparse.Namespace) -> int:
             decode_label = f"{decode:.1f} tok/s" if decode is not None else "unavailable"
             print(f"{label:<16} TTFT {ttft} ms | prefill {prefill_label} | decode {decode_label}"
                   + (f" | {tokens} input tokens" if tokens is not None else ""))
-        print(f"Peak VRAM / RAM: {profile.peak_vram_gb} GB VRAM / {profile.peak_ram_gb} GB RAM")
+        print(f"Peak VRAM / RAM: {_fmt_vram(profile.peak_vram_gb)} VRAM / {_fmt_vram(profile.peak_ram_gb)} RAM")
     else:
         print(f"Failure:         {profile.failure_reason}")
         print(f"Adjustment:      {profile.recommended_adjustment}")

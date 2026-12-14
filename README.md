@@ -157,6 +157,16 @@ Switching models takes time. The router only uses installed models. Projects, be
 
 In Studio, choose **Benchmark My PC** in the sidebar, select an installed text model and press **Run baseline**. If no eligible model is installed, open the setup guide from that screen. Starting a run unloads the active model. Close other heavy apps for more consistent results.
 
+### Understand the results
+
+Studio highlights one finding first. Expand additional findings for other possible limits. Follow the suggested action to compare settings, browse chat models from smallest to largest or review engine setup. BenchLM never changes settings or installs a model based on a warning.
+
+- **Memory** guidance appears at 90% system RAM use or 95% dedicated VRAM use. Both peaks include other apps. The VRAM rule requires one dedicated CUDA GPU because the sampler totals NVIDIA usage across devices. Shared graphics use system RAM.
+- **Responsiveness** guidance appears below 5 tokens per second or at a median first-token delay of one second or more. Studio also flags a drop of at least 20% from the first three replies to the last three, or 10% against the comparison run.
+- **Accuracy** guidance identifies missed checks. An answer with extra wording can fail exact matching even when the underlying answer is correct.
+
+These thresholds are starting points for investigation. Repeat the test under similar conditions before drawing conclusions. Guidance stays local and is excluded from the JSON report.
+
 ### Compare a tuning preset with your baseline
 
 1. Review the baseline speed, first-token latency, startup time, memory peaks and two chat checks. Use **Save or share results** for an optional community submission.
@@ -172,7 +182,7 @@ For the baseline test from the command line, install the engine and a pinned tex
 benchlm bench-hardware qwen2.5-coder-1.5b --export result.json
 ```
 
-Substitute your installed chat-capable catalog ID. BenchLM verifies the file, runs two exact-answer checks and times nine short replies at 2,048 context with f16 cache by default. Compare the first and last three median decode rates for early slowdowns. These short runs cannot establish long-term thermal stability. Peak memory includes other apps. Missing VRAM readings appear as `null`.
+Substitute your installed chat-capable catalog ID. BenchLM verifies the file, runs two exact-answer checks and times nine short replies at 2,048 context with f16 cache by default. Compare the first and last three median decode rates for early slowdowns. These short runs cannot establish long-term thermal stability. Peak memory includes other apps. Missing RAM and VRAM readings appear as `null`.
 
 The command creates a new file without uploading it. Review the OS family, core count, memory, model, placement, settings, check outcomes and timings before [submitting a public hardware report](https://github.com/bryanbans/BenchLM/issues/new?template=hardware-benchmark.yml). Add CPU and GPU models manually. The export omits device names, paths, prompts and replies. Hardware Lookup keeps these short chat measurements separate from its matched comparison dataset.
 

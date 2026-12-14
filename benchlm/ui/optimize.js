@@ -379,11 +379,49 @@ const nativeBench = (() => {
       row(name,a ?? 'N/A',b ?? 'N/A',delta == null ? 'N/A' : (delta>0?'+':'')+delta);
     }
   }
-  function results([r, previous]) {
+  function advice(findings) {
+    const panel = el('Advice');
+    panel.replaceChildren();
+    panel.hidden = !findings.length;
+    const routes = {
+      models: ['Browse smallest models', () => {
+        byId('modelQuery').value = '';
+        byId('modelTask').value = 'chat';
+        byId('modelOrder').value = 'size';
+        switchView('models');
+      }],
+      tune: ['Compare settings', tune],
+      setup: ['Review setup', () => openSetupWizard()]
+    };
+    const more = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = findings.length === 2 ? 'One more finding' : (findings.length-1)+' more findings';
+    more.append(summary);
+    findings.forEach((item,i) => {
+      const block = document.createElement('section');
+      const heading = document.createElement('h4');
+      const evidence = document.createElement('p');
+      const step = document.createElement('div');
+      heading.textContent = item.title;
+      evidence.textContent = item.evidence;
+      step.textContent = item.next_step;
+      block.append(heading,evidence,step);
+      if (item.route && routes[item.route]) {
+        const button = document.createElement('button');
+        button.className = 'btn';
+        [button.textContent,button.onclick] = routes[item.route];
+        block.append(button);
+      }
+      (i ? more : panel).append(block);
+    });
+    if (findings.length > 1) panel.append(more);
+  }
+  function results([r, previous], findings=[]) {
     el('Results').hidden = !r;
     el('Guide').hidden = !!r;
     if (!r) return;
     comparison(r,previous);
+    advice(findings);
     el('Heading').textContent = r.preset ? r.preset+' ('+r.tuning_task+') vs baseline' : 'Baseline result';
     const change = previous && (r.decode_tok_s / previous.decode_tok_s - 1) * 100;
     el('Delta').textContent = previous
@@ -411,7 +449,7 @@ const nativeBench = (() => {
     });
     el('Trend').textContent = 'Median speed in tokens per second · First three '+fmt(r.first_three_tok_s)+' · Last three '+fmt(r.last_three_tok_s)+'. Short runs cannot establish long-term stability.';
     el('Quality').textContent = Object.entries(r.checks).map(([k,v])=> k+(v?' passed':' missed')).join(' · ') + '. Two exact answers test only basic accuracy.';
-    el('Memory').textContent = 'System peaks including other apps · '+fmt(r.peak_system_ram_gib)+' GiB RAM · '+
+    el('Memory').textContent = 'System peaks including other apps · '+(r.peak_system_ram_gib == null ? 'RAM unavailable' : fmt(r.peak_system_ram_gib)+' GiB RAM')+' · '+
       (r.peak_system_vram_gib == null ? 'VRAM unavailable' : fmt(r.peak_system_vram_gib)+' GiB VRAM');
     el('Form').hidden = !!r.preset;
     el('Summary').textContent = r.preset ? 'Save both results' : 'Save or share results';
@@ -460,7 +498,7 @@ const nativeBench = (() => {
         : setup && !busy ? 'Set up the engine and install a chat-capable catalog text model.'
         : data.phase || 'Ready for two checks and nine timed replies.';
       if (busy || data.tuning) timer = setTimeout(()=>refresh(),700);
-      if (!busy) results(data.history);
+      if (!busy) results(data.history,data.findings);
     } catch(e) {
       if (id !== generation) return;
       stopping = false;

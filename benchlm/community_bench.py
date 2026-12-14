@@ -32,7 +32,11 @@ def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel
     reserve = preset.plan["reserve_gb"] if preset else 0
     plan = plan_execution(model, hw, context_length=context, kv_quant=cache, reserve_gb=reserve)
     if plan.tier_mode == "insufficient" or plan.ssd_mmap_gb:
-        raise ValueError("Insufficient memory. Close other apps or choose a smaller model or context.")
+        raise ValueError(
+            f"The plan needs about {plan.ssd_mmap_gb:.2f} GiB of disk-backed weights. "
+            "This benchmark requires the model to fit in memory. Close other apps and retry "
+            "or choose a smaller model."
+        )
     if cache != plan.kv_quant:
         raise ValueError(f"Unsupported cache for this backend. Try --kv-quant {plan.kv_quant}.")
     progress(f"Verifying {spec.id} against the catalog SHA-256...")

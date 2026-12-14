@@ -12,6 +12,7 @@ from benchlm.gguf import file_identity
 from benchlm.hardware import engine_hardware
 from benchlm.manifest import Recommendation, recommend_for_hardware
 from benchlm.models import load_manifest_raw
+from benchlm.benchmark_advice import explain_run
 from benchlm.planner import plan_execution, plan_with_profile
 from benchlm.storage import benchlm_home
 
@@ -197,6 +198,7 @@ class Optimizer:
         self.cancel = threading.Event()
         self.state = {"running": False}
         self.native_history = {}
+        self.native_findings = {}
         self.baseline_stamps = {}
         self.native_status = {}
         self.worker = None
@@ -231,6 +233,7 @@ class Optimizer:
             status = state if active else self.native_status
             return dict(running=bool(active), tuning=state["running"] and not active,
                         model_id=model_id, phase=status.get("phase") if status.get("model_id") == model_id else None,
+                        findings=self.native_findings.get(model_id, []),
                         completed=status.get("completed", 0), history=self.native_history.get(model_id, []))
         if action == "native_cancel":
             if self.state.get("native") and self.state["running"]:
@@ -360,6 +363,8 @@ class Optimizer:
                 history = []
             # A retest always references the latest fixed baseline, even after several retests.
             baseline = history[-1:] if history and history[0].get("preset") else history[:1]
+            findings = explain_run(report, self.worker.hardware, baseline[0] if baseline else None)
+            self.native_findings[model_id] = findings
             self.native_history[model_id] = [report] + baseline
             self.baseline_stamps[model_id] = stamp
             message = "Benchmark complete. Results stay in this session unless you save a copy."
