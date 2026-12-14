@@ -9,9 +9,9 @@
 <h1 align="center">AI that lives on your PC.<br>Private, personal, powerful.</h1>
 
 <p align="center">
-  Find a local model that fits your PC. Measure speed, memory use, and task results on your own hardware.<br>
-  Local chat, your own documents, sandboxed coding, and a local API for Claude Code and Codex CLI.<br>
-  <strong>Offline by design. No accounts. No subscriptions. Completely yours.</strong>
+  Your PC may already have everything it needs to run AI. BenchLM shows you what fits.<br>
+  Ask questions about your files, draft a letter, or get help with code right on your computer.<br>
+  <strong>Works offline after setup. No account or subscription required.</strong>
 </p>
 
 <p align="center">
@@ -36,7 +36,8 @@
 ![Optimize My PC compares local model settings, generation speed, first-token delay, and short accuracy checks.](docs/images/optimize-my-pc.png)
 
 <p align="center">
-  <em>Measured on an RTX 5070 Ti. Context &amp; Precision favors longer context and higher cache precision. Two short checks screen for mistakes and cannot rank overall quality.</em>
+  <em>Optimize My PC shows how quickly replies start and how much memory each setup uses.<br>
+  This PC has an RTX 5070 Ti. Yours can run a small model on the CPU if it has enough memory.</em>
 </p>
 
 ---
@@ -47,18 +48,19 @@
 
 ## Why BenchLM?
 
-**Which model would you keep?** In [one coding comparison](#coding-results), a 7B model generated tokens **3.3× as fast** as a 30B model. Only the 30B completed the multi-file refactor with BenchLM’s placement settings.
+**Do I need a dedicated graphics card?** Many PCs can run a small AI model using the main processor (CPU). A graphics processor (GPU) can speed up replies. BenchLM checks how much memory is available and suggests a model for your task before you download it.
 
-BenchLM lets you run that kind of comparison on the computer you use every day. Try a faster setting, check the answers and memory use, then keep the setup that works for your tasks.
+A model is the part that reads your question and generates a reply. Keeping it on your PC means you can ask about a private document without uploading it to an AI service.
 
-| What BenchLM does | How you use it |
+| What would you like to do? | Try this in BenchLM |
 | --- | --- |
-| **[Benchmark & Tune Your PC](#benchmarks)** | Check hardware fit before downloading, measure speed, latency, memory, and accuracy, compare presets, and restore passing setups. |
-| **[Chat & Analyze Private Files](#document-analysis)** | Work across PDFs, Word, Excel, emails, and synced folders with clickable page citations, offline OCR, evidence modes, private memory, and scheduled reports. |
-| **[Build, Sandbox & Review Code](#build-and-test)** | Preview generated HTML/JS apps live, run Python in a Windows AppContainer sandbox, and run multi-agent Git diff reviews in Projects. |
-| **[Power Your Coding Tools Locally](#coding-tools)** | Serve local OpenAI and Anthropic APIs on `127.0.0.1` for Claude Code, Codex CLI, Continue, Cline, and Aider, or work in the [terminal workspace](#terminal-workspace). |
+| **[See what your PC can run](#model-fit)** | Open the Setup wizard and choose Everyday chat. Check the suggested model’s size and memory needs. |
+| **[Find an answer in a file](#document-analysis)** | Ask which expense went over budget in a sample workbook. Open the citation to check the numbers yourself. |
+| **[Get quicker replies](#benchmarks)** | Compare how long you wait for the first words and how fast the rest of the answer appears. Save the settings you prefer. |
+| **[Try a coding idea](#build-and-test)** | Preview a small web app or run Python in an isolated Windows environment. |
+| **[Use your coding tools](#coding-tools)** | Connect Claude Code, Codex CLI or an editor to a model running on your PC through the local API. |
 
-**Safe, private, and free.** Runs 100% locally with no accounts, no API keys, and no subscriptions. Includes Offline Lock, Private Sessions, SHA-256 verified downloads, and AppContainer Python isolation on Windows. [How local privacy works](#smart-secure-safe) · [Explore the demos](examples/README.md)
+[How local privacy works](#smart-secure-safe) · [Explore the demos](examples/README.md)
 
 ---
 
@@ -70,15 +72,13 @@ BenchLM lets you run that kind of comparison on the computer you use every day. 
 
 **Windows x64** is the standalone release. The 0.17.0 executables are unsigned, so Windows may show a publisher warning. [Check the ZIP against the published SHA-256](docs/guide/start.md#verify-the-windows-download) before opening it.
 
-**Apple Silicon and Ubuntu** packages are [CI previews](docs/PLATFORM-VALIDATION.md) with no isolated Python execution. The 0.17.0 release includes Python packages and the Windows ZIP.
-
 1. **[Download BenchLM 0.17.0 for Windows x64](https://github.com/bryanbans/BenchLM/releases/download/v0.17.0/BenchLM-0.17.0-windows-x64.zip)**. Extract the entire ZIP and open `BenchLM.exe`. Python is included.
 2. **Choose a task in the Setup wizard.** Pick Everyday chat, Coding, or Images. Review the suggested model and download size, then install the engine and model. Already have a GGUF? [Open a compatible local file](docs/GUIDE.md#open-your-own-gguf).
-3. **Send a test prompt.** Choose **Save and open chat** to get started. With an eligible catalog text model, choose **Save and benchmark** to see how quickly your PC responds.
+3. **Try a question.** Choose **Save and open chat** and ask, “I have eggs, rice, and frozen peas. What can I make in 15 minutes?” Then add, “I only have one pan.” See how the answer changes as you add details.
 
 Initial downloads need an internet connection. Once the engine and model are installed, you can disconnect and keep working. Reopen **Setup wizard** from the sidebar anytime.
 
-[Installation guide](docs/guide/start.md) · [Release notes and Python packages](https://github.com/bryanbans/BenchLM/releases/tag/v0.17.0) · [Apple Silicon and Ubuntu previews](docs/PLATFORM-VALIDATION.md)
+[Installation guide](docs/guide/start.md) · [Release notes and Python packages](https://github.com/bryanbans/BenchLM/releases/tag/v0.17.0)
 
 ---
 
@@ -91,15 +91,15 @@ Initial downloads need an internet connection. Once the engine and model are ins
 
 ## 1. Find the settings worth keeping
 
-**Hardware coverage.** The published 8 and 12 GiB coding comparisons used software budgets on one 16 GiB RTX 5070 Ti. We still need [physical results from laptops, integrated graphics, and 4–8 GB GPUs](docs/guide/models.md#share-a-physical-pc-result), especially AMD Vulkan. You can run every test privately.
+**Start with a question you care about.** A quick reply is useful if it solves your problem. Try the same task with two settings and see which answer you would use.
 
-**Start with a baseline.** Open **Benchmark My PC** and run Quick for two short checks and nine timed replies. Compare startup time, first-token delay, generation speed, and peak system memory use.
+**Measure your starting point.** Open **Benchmark My PC** and run **Quick**. It times nine replies and checks two short answers. *Time to first token* tells you how long you wait for a reply to start. *Tokens per second* tells you how fast it continues. Tokens are pieces of text, sometimes just part of a word.
 
-**Compare settings.** In **Optimize My PC**, compare combinations of context length, cache precision, CPU threads, and GPU placement. Retest a passing preset against your baseline. The two checks catch simple mistakes. For a tougher test, turn a document question or Python bug into a repeatable comparison with **Make a benchmark** in Power.
+**Compare settings.** Open **Optimize My PC**. Choose **Fastest** for quicker generation, **Context & Precision** to favor room for longer conversations and more precise storage of earlier text, or **Balanced** for a mix. A score of **2 of 2** means the model answered both sample questions correctly. To check how well it handles your own work, use **Make a benchmark** in Power with a document question or a Python bug.
 
-**See if it lasts.** Run a one- or five-minute sustained test. Compare the first, middle, and final stretches, then use **Benchmark history** to revisit up to 100 local runs and restore compatible settings that passed.
+**See if it lasts.** Run a one- or five-minute test. Compare the beginning, middle and end, then use **Benchmark history** to revisit up to 100 local runs or [restore a verified preset](docs/guide/models.md#compare-placement-and-restore-a-preset).
 
-> **New in 0.17.0** · [Compare stock auto-fit with BenchLM](docs/GUIDE.md#local-placement-screening) over five pairs on the same model, using default placement, a fixed plan or a saved optimization preset. The CLI can also [tune native threads and batch sizes across fresh sessions](docs/GUIDE.md#independently-tuned-native-comparisons). Review up to fifteen distinct checks, available RAM, launch settings, and raw timings, or [restore a previously verified preset](docs/guide/models.md#compare-placement-and-restore-a-preset) after restarting Studio.
+**New in 0.17.0** · [Compare your preset with llama.cpp’s automatic settings](docs/GUIDE.md#local-placement-screening) using the same model five times on each side. For a deeper look, the [command-line study](docs/GUIDE.md#independently-tuned-native-comparisons) tests processor threads and batch sizes and shows how much results vary across sessions.
 
 ![Benchmark history compares quick runs across builds with separate timings, memory readings, and checks.](docs/images/benchmark-history.png)
 
@@ -282,7 +282,9 @@ Verified with Codex CLI reading a Python file, editing it, and passing its unit 
 
 ## What can your computer run?
 
-Start small and check available memory in the Setup wizard. These are **starting suggestions**. Context length, other apps, and shared graphics memory all affect what fits.
+**Start with the memory you have available.** The Setup wizard shows how much is free. RAM is the working space your apps share. Many graphics cards have their own memory, called VRAM. A longer conversation also takes up space, so leave room for the other apps you use.
+
+The numbers in names like 1.5B and 7B describe model size in billions of parameters. Smaller models generally need less memory. Here are starting points to try on your PC.
 
 | Your PC or task | Where to start |
 | --- | --- |
@@ -291,7 +293,9 @@ Start small and check available memory in the Setup wizard. These are **starting
 | 8–12 GB GPU with plenty of system RAM | Try a 7B model first. Larger models such as Qwen 3 30B-A3B can split work between GPU and RAM. Check the [measured memory peaks](docs/benchmarks/8-12-gib.md) before downloading. |
 | Scans, charts, and screenshots | Start with Qwen 2.5 VL 3B and its matching vision projector. |
 
-Already have weights? BenchLM checks GGUF files, split parts, templates, and required vision projectors before launch.
+Our [published tests](docs/benchmarks/8-12-gib.md) used memory limits on a 16 GiB RTX 5070 Ti. We welcome [measurements from everyday PCs](docs/guide/models.md#share-a-physical-pc-result), especially laptops and integrated graphics.
+
+Already have a model file? BenchLM checks GGUF files, split parts, templates, and required vision projectors before launch.
 
 <details>
 <summary><strong>Bring your own GGUF &amp; verify vision projectors</strong></summary>
@@ -339,7 +343,7 @@ Launch the full keyboard-driven workspace (**Chat**, **Models**, **Activity**, *
 
 ## For developers
 
-Run from source with Python 3.10+ on Windows, macOS, or Linux. These commands use Windows PowerShell.
+Run from source on Windows with Python 3.10+ and PowerShell.
 
 ```powershell
 git clone https://github.com/bryanbans/BenchLM.git
@@ -349,7 +353,7 @@ python -m venv .venv
 .\.venv\Scripts\benchlm.exe run --app
 ```
 
-On macOS or Linux, use `.venv/bin/python -m pip install .` and `.venv/bin/benchlm run --app` after creating the environment.
+Development currently focuses on Windows x64. [Linux and macOS previews are paused](docs/PLATFORM-VALIDATION.md).
 
 - **[User Guide](docs/README.md)** · **[Technical Reference](docs/GUIDE.md)** · **[Projects Guide](docs/PROJECTS.md)** · **[Roadmap](docs/ROADMAP.md)**
 - **[Sample Workspaces &amp; Prompts](examples/README.md)** · **[Hardware Benchmarks](docs/benchmarks/8-12-gib.md)** · **[Release Checksums](https://github.com/bryanbans/BenchLM/releases/latest)**

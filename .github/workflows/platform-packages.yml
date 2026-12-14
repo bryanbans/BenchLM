@@ -2,14 +2,6 @@ name: Cross-platform packages
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/platform-packages.yml'
-      - 'benchlm/**'
-      - 'benchlm_cli_entry.py'
-      - 'benchlm_desktop.py'
-      - 'packaging/**'
-      - 'pyproject.toml'
 
 permissions:
   contents: read

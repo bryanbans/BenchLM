@@ -1,5 +1,30 @@
 # Platform package validation
 
+## Windows focus and preview handoff · December 14, 2026
+
+Windows x64 is the active release target. Linux and macOS development and publication are paused. The DEB and DMG remain engineering previews. No platform code or build scripts were removed. Automatic source tests, workspace checks and Python packaging now run on Windows. The preview package workflow is manual. The two macOS jobs at the pause were still queued when cancelled. Their cancellation gives no result for that revision.
+
+| Platform | Last verified checkpoint | First work on return |
+| --- | --- | --- |
+| Ubuntu 24.04 x86-64 | At 1032973, [source tests](https://github.com/bryanbans/BenchLM/actions/runs/49396070770/job/152032894166) and [DEB build, install, checksum and CPU inference](https://github.com/bryanbans/BenchLM/actions/runs/49396070745/job/152032895702) passed. The overall workflows show cancellation because the Mac jobs were stopped. | Repeat on the current revision. Verify the GTK desktop on physical Ubuntu, then test CUDA and Vulkan on the devices below. Check the CA dependency on a minimal install. |
+| macOS 15 Apple Silicon | Last [passing source suite](https://github.com/bryanbans/BenchLM/actions/runs/49394569188/job/152027556309) at f9ae330. Last [passing DMG and CPU inference](https://github.com/bryanbans/BenchLM/actions/runs/49392487476/job/152020156234) at eef0dcc. The DMG predates the batch study and standalone worker startup change. | Recheck runner availability. Build and mount the current DMG, verify the copied app signature and run the new study from its CLI. Test desktop onboarding and Metal on a physical Mac. Complete Developer ID signing and notarization before public distribution. |
+
+### Resume the previews
+
+1. Start from current main. Compare changes since 1032973 for Ubuntu and eef0dcc for the Mac package. Review the entrypoints, sandbox, engine, UI assets and packaging dependencies. Check the linked job logs and archived reports if still available.
+2. When ready to resume both targets, run the following from an authenticated checkout. These manual runs leave the automatic Windows checks in place.
+
+~~~sh
+gh workflow run tests.yml --ref main -f include_previews=true
+gh workflow run platform-packages.yml --ref main
+gh run list --workflow tests.yml --limit 3
+gh run list --workflow platform-packages.yml --limit 3
+~~~
+
+3. Confirm both runs used the same commit. Verify each archive checksum and first-inference JSON. Repeat the desktop, offline and recovery checks below. Run a saved coding preset through the [six-session batch study](GUIDE.md#independently-tuned-native-comparisons) with the installed CLI outside the checkout. Check that worker processes exit and that recorded settings match the launches. Keep isolated Python execution unavailable until the platform-specific boundary has been verified.
+4. Record hardware and links here. Before re-enabling automatic preview builds, restore the path triggers in .github/workflows/platform-packages.yml from 1032973 and update the default matrix in .github/workflows/tests.yml. Revisit the roadmap and download guidance only after validation.
+
+
 Start with a clean BenchLM data directory or a fresh OS user. Check the SHA-256 before opening the package. The first setup downloads the llama.cpp engine and model weights, so it needs a network connection and free disk space. Subsequent inference can run offline.
 
 | Target | Package | Install path |

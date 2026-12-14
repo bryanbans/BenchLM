@@ -6,6 +6,11 @@ on:
   pull_request:
     paths: ['benchlm/**', 'tests/**', 'packaging/**', '*.py', 'pyproject.toml', '.github/workflows/tests.yml']
   workflow_dispatch:
+    inputs:
+      include_previews:
+        description: Also test the paused Ubuntu and macOS previews
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, ubuntu-24.04, macos-15]
+        os: ${{ fromJSON(inputs.include_previews && '["windows-2022","ubuntu-24.04","macos-15"]' || '["windows-2022"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:

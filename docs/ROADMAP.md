@@ -8,6 +8,10 @@ Help people run the most capable local model their PC can sustain. Start with CP
 
 Measure success by how quickly the user gets a correct result while the computer stays responsive. A failed task, hidden quality change or exhausted memory budget disqualifies a speed win.
 
+## Current platform priority
+
+**Windows x64 first · December 14, 2026.** Focus on verified installation, sandbox isolation, packaged benchmark workers, offline recovery and reliable performance on everyday Windows hardware. Linux and macOS work is paused. The [preview handoff](PLATFORM-VALIDATION.md#resume-the-previews) records passing jobs, the cancelled Mac queue, exact resume commands and the remaining physical tests. Ubuntu passed source and package checks at 1032973. The last passing Mac source and DMG checkpoints were f9ae330 and eef0dcc respectively.
+
 ## Delivery order
 
 This is the active plan. Stage numbers describe dependencies and investment order. Work can overlap. Collect physical measurements from day one and continue improving Studio, workspace features and integrations throughout. The [engineering reference](ROADMAP-REFERENCE.md) preserves prior decisions, architecture, release procedures and detailed future designs.
