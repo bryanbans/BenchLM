@@ -5,6 +5,56 @@ const tuning = (() => {
   let timer, result, choice, recommendation, busy = false, generation = 0, needsEngine = false;
   const fmt = n => n == null ? 'Unavailable' : n.toLocaleString(undefined,{maximumFractionDigits:1});
   const settings = s => fmt(s.context_length) + ' tokens · ' + s.kv_quant + ' · ' + s._threads + ' threads';
+  let target = null;
+  function forModel(model, task) {
+    target = model.id;
+    el('Task').value = ['chat','coding'].includes(task) && model.capabilities.includes(task)
+      ? task : model.capabilities.includes('coding') ? 'coding' : 'chat';
+    switchView('optimize');
+  }
+  function machine(root, hw) {
+    root.replaceChildren();
+    const shared = hw.gpus?.some(g => g.shared_memory);
+    for (const [name, total, available, label] of [
+      [hw.cpu_name, hw.ram_total_gb, hw.ram_available_gb, 'RAM'],
+      [hw.gpu_name, hw.gpu_vram_gb, hw.gpu_vram_free_gb, shared ? 'shared graphics memory' : 'VRAM']
+    ]) {
+      const part = document.createElement('section');
+      const title = document.createElement('strong');
+      title.textContent = name;
+      part.append(title);
+      const text = document.createElement('small');
+      if (total > 0 && (hw.gpu_backend !== 'cpu' || label === 'RAM')) {
+        const track = document.createElement('span');
+        track.className = 'optTrack';
+        const bar = document.createElement('i');
+        bar.style.width = Math.max(0,Math.min(100,100*available/total)) + '%';
+        track.append(bar);
+        part.append(track);
+        text.textContent = fmt(available) + ' of ' + fmt(total) + ' GiB ' + label + ' available';
+      } else {
+        text.textContent = label === 'RAM' ? 'Memory information unavailable' : 'CPU inference uses system RAM.';
+      }
+      part.append(text);
+      root.append(part);
+    }
+  }
+  function metrics(items) {
+    const box = document.createElement('div');
+    box.className = 'optMetrics';
+    for (const [key,value] of items) {
+      const field = document.createElement('span');
+      const number = document.createElement('b');
+      number.textContent = value;
+      field.append(key,number);
+      box.append(field);
+    }
+    return box;
+  }
+  function selection() {
+    describe();
+    render();
+  }
   function describe() {
     const hasModel = el('Models').options.length > 1;
     el('Run').textContent = busy ? 'Stop comparison' : needsEngine ? 'Set up engine' :
@@ -15,7 +65,16 @@ const tuning = (() => {
       (el('Models').value ? 'Tests one model.' : 'Tests up to two models selected by hardware fit.') +
       ' This stops the active model and may take several minutes. No downloads or uploads.';
     const preview = el('Preview');
-    preview.hidden = busy || !!result?.winners || !!recommendation?.measurement || !recommendation || !!el('Models').value;
+    const selected = allModels.find(row => row.model.id === el('Models').value);
+    const hasResult = result?.rows?.some(row => row.settings.model_id === selected?.model.id);
+    preview.hidden = busy || hasResult || (!selected && (!!result?.winners || !recommendation || !!recommendation.measurement));
+    if (!preview.hidden && selected) {
+      const p = selected.plan;
+      preview.innerHTML = '<strong>Estimated fit · ' + escapeHtml(p.fit_label) + '</strong>';
+      preview.append(metrics([['Weights',fmt(selected.model.size_gb)+' GiB'],['GPU allocation',fmt(p.vram_allocated_gb)+' GiB'],
+        ['System RAM',fmt(p.ram_allocated_gb)+' GiB'],['Context',fmt(p.recommended_context)+' tokens']]));
+      return;
+    }
     if (!preview.hidden) {
       const rec = recommendation;
       const label = rec.installed ? 'Installed pick' : 'Suggested download';
@@ -48,7 +107,13 @@ const tuning = (() => {
   function render() {
     const rows = result.rows || [];
     const root = el('Result');
+    const expanded = new Set(Array.from(root.querySelectorAll('details[open]'),d => d.dataset.index));
     root.replaceChildren();
+    const selected = el('Models').value;
+    if (!busy && selected && rows.length && rows.some(row => row.settings.model_id !== selected)) {
+      root.textContent = 'The last comparison used a different selection. Choose Automatic selection to review the entire run.';
+      return;
+    }
     if (result.previous) {
       const restore = document.createElement('button');
       restore.className = 'btn';
@@ -61,7 +126,12 @@ const tuning = (() => {
     const winners = result.winners || {};
     if (winners[choice] !== undefined) {
       const shared = Object.keys(winners).filter(key => winners[key] === winners[choice]);
+      const heading = document.createElement('div');
+      heading.className = 'optSection';
+      heading.innerHTML = '<h3>Saved presets</h3>';
       const tabs = document.createElement('div');
+      tabs.setAttribute('role','group');
+      tabs.setAttribute('aria-label','Choose a performance goal');
       tabs.className = 'optChoices';
       for (const key of Object.keys(winners)) {
         const b = document.createElement('button');
@@ -71,13 +141,16 @@ const tuning = (() => {
         b.onclick = () => {choice = key; render(); root.querySelector('[aria-pressed=true]').focus();};
         tabs.append(b);
       }
-      root.append(tabs);
+      heading.append(tabs);
+      root.append(heading);
       const r = rows[winners[choice]];
       const card = document.createElement('div');
       card.className = 'optWinner';
       const copy = {Fastest:'Highest measured decode speed',Balanced:'Quick replies with room for context','Best Quality':'Favors context and precision'};
       card.innerHTML = '<div><strong>' + escapeHtml(r.name) + '</strong><p>' + copy[choice] +
-        ' · ' + fmt(r.speed) + ' tok/s</p><p>' + escapeHtml(settings(r.settings)) + '</p></div>';
+        '</p><p>' + escapeHtml(settings(r.settings)) + '</p></div>';
+      card.firstElementChild.append(metrics([['Generation',fmt(r.speed)+' tok/s'],['First token',fmt(r.first_ms)+' ms'],
+        ['Startup',fmt(r.load_s)+' s'],['Checks',r.checks+' of 2']]));
       const start = document.createElement('button');
       start.className = 'btn primary';
       start.textContent = 'Start ' + choice;
@@ -109,33 +182,40 @@ const tuning = (() => {
     }
     if (!rows.length) return;
     const max = Math.max(1,...rows.map(r => r.speed || 0));
-    const title = document.createElement('strong');
+    const title = document.createElement('h3');
     title.textContent = 'Trial results · ' + rows.length;
     root.append(title);
     const help = document.createElement('p');
     help.textContent = 'Open a row for startup, placement and peak system memory.';
     root.append(help);
-    rows.forEach(r => {
+    rows.forEach((r,index) => {
       const d = document.createElement('details');
       d.className = 'optTrial';
+      d.dataset.index = String(index);
+      d.open = expanded.has(String(index));
+      if (winners[choice] === index) d.dataset.picked = '';
+      if (r.checks !== 2) d.dataset.missed = '';
       const s = document.createElement('summary');
-      s.innerHTML = '<span><b>' + escapeHtml(r.name) + '</b><small>' + escapeHtml(settings(r.settings)) +
+      s.innerHTML = '<span><b>' + (winners[choice] === index ? 'Selected · ' : '') + escapeHtml(r.name) + '</b><small>' + escapeHtml(settings(r.settings)) +
         '</small></span>' + (r.failure ? '<span>Failed</span>' :
         '<span><b>' + fmt(r.speed) + ' tok/s</b><i class="optBar" style="width:' + (100*r.speed/max) +
-        '%"></i></span><span>' + fmt(r.first_ms) + ' ms to first token<small>' + r.checks + ' of 2 checks passed</small></span>');
+        '%"></i></span><span>' + fmt(r.first_ms) + ' ms to first token<small class="optCheck">' + r.checks + ' of 2 checks passed</small></span>');
       const p = document.createElement('p');
-      p.textContent = r.failure || [r.quant,fmt(r.load_s)+' s startup',r.layers+' GPU layers',
-        r.experts ? 'Hybrid experts' : r.tier.replaceAll('_',' '),
-        fmt(r.ram)+' GiB system RAM',r.vram == null ? 'VRAM unavailable' : fmt(r.vram)+' GiB VRAM',
-        fmt(r.settings.reserve_gb)+' GiB reserved',
+      d.append(s);
+      if (!r.failure) {
+        const unit = n => n == null ? 'Unavailable' : fmt(n) + ' GiB';
+        d.append(metrics([['Startup',fmt(r.load_s)+' s'],['Peak system RAM',unit(r.ram)],
+          ['Peak GPU usage',unit(r.vram)],['GPU layers',r.layers],['Reserved',unit(r.settings.reserve_gb)]]));
+      }
+      p.textContent = r.failure || [r.quant, r.experts ? 'Hybrid experts' : r.tier.replaceAll('_',' '),
         'Decode samples ' + r.samples.map(pair => fmt(pair[1])).join(', ') + ' tok/s'].join(' · ');
       if (r.outcomes) {
         const checks = document.createElement('p');
         checks.textContent = Object.entries(r.outcomes)
           .map(([label, passed]) => label + (passed ? ' passed' : ' missed the expected answer')).join(' · ');
-        d.append(s,checks,p);
+        d.append(checks,p);
       } else {
-        d.append(s,p);
+        d.append(p);
       }
       root.append(d);
     });
@@ -143,6 +223,7 @@ const tuning = (() => {
   function show(data) {
     result = data;
     busy = !!data.running;
+    el('Busy').hidden = !busy;
     el('Task').disabled = el('Models').disabled = busy;
     el('Run').disabled = false;
     el('Progress').hidden = !busy;
@@ -192,12 +273,13 @@ const tuning = (() => {
       if (id !== generation) return;
       needsEngine = !hw.llama_server_path;
       recommendation = rec?.can_start ? rec : null;
-      el('Machine').textContent = [hw.cpu_name,fmt(hw.ram_total_gb)+' GiB RAM',hw.gpu_name,
-        hw.gpu_vram_gb ? fmt(hw.gpu_vram_gb)+' GiB GPU memory' : 'CPU only'].join(' · ');
+      machine(el('Machine'), hw);
       const models = allModels.map(r => r.model).filter(m => m.local_path && m.capabilities.includes(el('Task').value)
         && (!m.mmproj_filename || m.local_mmproj_path));
       el('Models').replaceChildren(new Option(models.length ? 'Automatic selection' : 'None installed',''),
         ...models.map(m => new Option(m.name,m.id)));
+      if (target && models.some(m => m.id === target)) el('Models').value = target;
+      target = null;
       await poll();
     } catch(e) {note(e.message);el('Run').disabled = false;}
   }
@@ -208,7 +290,11 @@ const tuning = (() => {
       await setupEngine();
       return open();
     }
-    if (!busy && el('Models').options.length < 2) return switchView('models');
+    if (!busy && el('Models').options.length < 2) {
+      byId('modelQuery').value = '';
+      byId('modelTask').value = el('Task').value;
+      return switchView('models');
+    }
     clearTimeout(timer);
     generation++;
     el('Task').disabled = el('Models').disabled = el('Run').disabled = true;
@@ -224,5 +310,5 @@ const tuning = (() => {
       if (busy) timer = setTimeout(poll,1200);
     }
   }
-  return {open,run,describe,launch};
+  return {open,run,selection,launch,forModel,machine};
 })();

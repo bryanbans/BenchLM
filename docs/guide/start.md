@@ -6,6 +6,16 @@
 
 Start in **Basic** on Windows x64. You need a connection for the initial engine and model downloads. You can work offline once both are installed. For macOS or Ubuntu, check the [preview status and limitations](../PLATFORM-VALIDATION.md) first.
 
+## Setup wizard
+
+The development build opens the wizard on first use. Choose **Setup wizard** in the sidebar at any time in Basic or Power. On a narrow screen, open the sidebar first. Repeating setup keeps your chats and installed models. **Exit setup** leaves the default unchanged. Downloads already started can continue in the background.
+
+1. **Your PC** shows processor, graphics, available memory and disk space. Pick Everyday chat, Coding or Images. Integrated graphics may share system RAM.
+2. **Engine** reuses an existing installation. On a new PC, check the download size, then install the engine. Automatic uses detected hardware. CPU only is available when installing without GPU acceleration. The size covers compressed archives, including the CUDA runtime when needed. Allow extra space for unpacking.
+3. **Model** shows a suggestion and its estimated memory needs. Choose a different model from the list or open your own GGUF file. Download, pause or resume as needed. Keep Offline Lock on if you already have everything locally. Otherwise, exit setup and turn it off before downloading.
+4. **Test** starts your selection. Starting another model replaces the running one. Send the optional test prompt to confirm a local text reply, or skip it after the model loads. This basic check does not test image recognition or measure generation speed.
+5. **Finish** saves the running model as your default. Choose **Save and open chat** or, for chat and coding models, **Save and optimize**. Review the settings before starting the timed comparison.
+
 ## Set up Studio
 
 1. Open [Releases](https://github.com/bryanbans/BenchLM/releases/latest). Under **Assets**, choose the Windows x64 ZIP. The source archives are for developers.
@@ -44,7 +54,7 @@ Now ask *“What if I shorten each exposure to 10 seconds?”* in the same chat.
 | Reuse a set of files | **Private Spaces → + New** |
 | Organize tasks in threads | **Projects** |
 | Download or start a model | **Models** |
-| Repeat initial setup | **Settings → Setup guide** |
+| Repeat initial setup | **Setup wizard** in the sidebar, or **Settings → Setup guide** |
 
 Switch **Basic** to **Power** in the header for model tuning, Git, external agents and diagnostics. You can use automatic routing in either workspace.
 

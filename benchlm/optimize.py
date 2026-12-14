@@ -9,6 +9,7 @@ from statistics import median
 from benchlm.calibrate import ResourceSampler, _stream_timed_turn
 from benchlm.engine import BenchEngine
 from benchlm.gguf import file_identity
+from benchlm.hardware import engine_hardware
 from benchlm.manifest import Recommendation, recommend_for_hardware
 from benchlm.models import load_manifest_raw
 from benchlm.planner import plan_execution, plan_with_profile
@@ -131,7 +132,7 @@ PRESETS = {"quality": "Best Quality", "balanced": "Balanced", "max_speed": "Fast
 
 def recommendation(engine, task, kv_quant=None, reserve_gb=0.0):
     """Use local evidence only for the workload and placement actually measured."""
-    hw = engine.hardware
+    hw = engine_hardware(engine.hardware)
     models = engine.all_models()
     profile = engine.config.runtime_profile
     if task in CHECKS and kv_quant is None and hw.llama_server_path and profile in PRESETS:
@@ -201,7 +202,7 @@ class Optimizer:
             for i in data["winners"].values():
                 row = data["rows"][i]
                 model = models[row["settings"]["model_id"]]
-                if row["stamp"] != fingerprint(self.engine.hardware, model):
+                if row["stamp"] != fingerprint(engine_hardware(self.engine.hardware), model):
                     return None
             return data
         except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
@@ -278,7 +279,7 @@ class Optimizer:
                 raise InterruptedError()
             self.engine.stop()
             worker = self.worker = BenchEngine(config=self.engine.config)
-            hw = worker.hardware
+            hw = engine_hardware(worker.hardware)
             trials = []
             for _ in range(min(2, len(models))):
                 try:

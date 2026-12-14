@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import ctypes
 import functools
+import json
 import os
 import platform
 import re
 import shutil
 import subprocess
 import sys
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from benchlm.storage import benchlm_home
@@ -59,6 +60,19 @@ class HardwareProfile:
         data["gpu_utilization_pct"] = max(utils) if utils else None
         data["ram_used_gb"] = round(max(0.0, self.ram_total_gb - self.ram_available_gb), 1)
         return data
+
+
+def engine_hardware(hw: HardwareProfile) -> HardwareProfile:
+    """Plan for the installed runtime while preserving the detected GPU for setup."""
+    if hw.llama_server_path and hw.gpu_backend != "cpu":
+        try:
+            receipt = Path(hw.llama_server_path).with_name("benchlm-engine.json")
+            installed = json.loads(receipt.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return hw
+        if isinstance(installed, dict) and installed.get("backend") == "cpu":
+            return replace(hw, gpu_backend="cpu", gpu_vram_gb=0.0, gpu_name="CPU engine", gpus=[])
+    return hw
 
 
 def native_subprocess_env() -> dict[str, str] | None:

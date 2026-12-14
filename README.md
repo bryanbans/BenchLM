@@ -10,7 +10,7 @@
 
 <p align="center">
   <strong>Find a model that fits. Benchmark it locally. Tune it for your hardware.</strong><br>
-  Start with <a href="#benchmarks"><strong>Optimize My PC</strong></a> in the source build, then work offline with your files and code.<br>
+  In the source build, open the <a href="docs/guide/start.md#setup-wizard"><strong>Setup wizard</strong></a>, then compare local settings with <a href="#benchmarks"><strong>Optimize My PC</strong></a>.<br>
   <strong><a href="#evidence-based-answers">Evidence-based answers</a></strong> let you choose between everyday help, document-first answers, exact excerpts and source comparison.<br>
   <strong><a href="#automated-ai-workflows">Automated AI workflows</a></strong> turn project documents into scheduled reports with review and resource controls.<br>
   <strong><a href="#living-knowledge-base">Living knowledge base</a></strong> keeps a local folder searchable as documents change. Ask in plain language and inspect the cited passages.<br>

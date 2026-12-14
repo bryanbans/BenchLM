@@ -1,0 +1,82 @@
+"""Setup preflight and completion checks against a disposable local server."""
+import json
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+from unittest.mock import patch
+
+from benchlm.engine import BenchEngine
+from benchlm.hardware import engine_hardware
+from benchlm.models import get_model
+from benchlm.server import create_server
+from benchlm.setup_engine import bootstrap_llama_server
+from benchlm.storage import BenchConfig
+from tests.test_benchlm import _mock_hw
+
+
+class WizardTests(unittest.TestCase):
+    def test_engine_estimate_includes_only_matching_cuda_runtime(self):
+        names = ["llama-b9999-bin-win-cuda-12.4-x64.zip", "cudart-llama-bin-win-cuda-12.4-x64.zip",
+                 "cudart-llama-bin-win-cuda-13.0-x64.zip"]
+        assets = [{"name": name, "browser_download_url": "https://example.invalid/" + name,
+                   "size": size * 2**20} for name, size in zip(names, [10, 15, 20])]
+        with (patch("benchlm.setup_engine.platform.system", return_value="Windows"),
+              patch("benchlm.setup_engine.platform.machine", return_value="AMD64"),
+              patch("benchlm.setup_engine.fetch_latest_release", return_value={"assets": assets}),
+              patch("benchlm.setup_engine._download_asset") as download):
+            preview = bootstrap_llama_server(_mock_hw(8, 12), dry_run=True)
+        self.assertEqual(preview["download_mib"], 25)
+        self.assertEqual(preview["archives"], names[:2])
+        download.assert_not_called()
+
+    def test_runtime_does_not_hide_physical_gpu(self):
+        with tempfile.TemporaryDirectory() as td:
+            hw = _mock_hw(8, 12)
+            hw.llama_server_path = str(Path(td) / "llama-server")
+            receipt = Path(td) / "benchlm-engine.json"
+            receipt.write_text('{"backend":"cpu"}')
+            cpu = engine_hardware(hw)
+            self.assertEqual((cpu.gpu_backend, cpu.gpu_vram_gb, cpu.gpus), ("cpu", 0, []))
+            self.assertEqual(hw.gpu_backend, "cuda")
+            receipt.write_text('{"backend":"cuda"}')
+            self.assertIs(engine_hardware(hw), hw)
+
+    def test_model_choice_and_finish_require_real_ready_model(self):
+        with tempfile.TemporaryDirectory() as td, patch("benchlm.server.save_config") as save:
+            cfg = BenchConfig(models_dir=td, default_model="original")
+            engine = BenchEngine(hardware=_mock_hw(4, 10), config=cfg)
+            server, _ = create_server(port=0, engine=engine, spaces_root=Path(td) / "spaces")
+            root = "http://127.0.0.1:" + str(server.server_port)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                target = "qwen2.5-coder-1.5b"
+                with urllib.request.urlopen(root + "/api/recommend?workload=coding&model_id=" + target) as r:
+                    preview = json.load(r)
+                self.assertEqual(preview["model"]["id"], target)
+                self.assertEqual(preview["download_gb"], 1.04)
+                with urllib.request.urlopen(root + "/setup.js") as r:
+                    self.assertIn(b"require_ready", r.read())
+                req = urllib.request.Request(root + "/api/settings/finish-setup",
+                    data=json.dumps({"model_id": target, "require_ready": True}).encode(),
+                    headers={"Content-Type": "application/json"})
+                engine.state.active_model = get_model(target)
+                for mode, status in [("demo", "ready"), ("llama-server", "loading")]:
+                    engine.state.backend_mode = mode
+                    engine.state.lifecycle = status
+                    with self.assertRaises(urllib.error.HTTPError) as err:
+                        urllib.request.urlopen(req)
+                    self.assertEqual(err.exception.code, 409)
+                    err.exception.close()
+                save.assert_not_called()
+                self.assertEqual(engine.config.default_model, "original")
+                engine.state.lifecycle = "ready"
+                with urllib.request.urlopen(req) as r:
+                    self.assertEqual(r.status, 200)
+                self.assertEqual(engine.config.default_model, target)
+                self.assertTrue(engine.config.setup_complete)
+            finally:
+                server.shutdown()
+                server.server_close()

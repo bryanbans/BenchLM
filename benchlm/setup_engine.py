@@ -269,10 +269,24 @@ def bootstrap_llama_server(
     release = _posix_release() if system in ("Linux", "Darwin") else fetch_latest_release()
     choice = select_release_asset(release, system, platform.machine(), backend)
     install_dir = target_bin_dir or bin_dir()
-    if dry_run:
-        return {"dry_run": True, "installed": False, "asset": choice.to_dict(), "dest_dir": str(install_dir)}
-
     assets = {asset["name"]: asset for asset in release.get("assets", [])}
+    companion = None
+    if choice.backend == "cuda":
+        if system == "Linux":
+            companion = assets.get("cudart-" + choice.asset_name)
+            if not companion:
+                raise RuntimeError("The required CUDA runtime archive is missing from this release.")
+        elif system == "Windows":
+            suffix = choice.asset_name.split("-win-cuda-", 1)[-1]
+            companion = next((asset for name, asset in assets.items()
+                              if name.startswith("cudart-") and name.endswith("-win-cuda-" + suffix)), None)
+    if dry_run:
+        archives = [assets[choice.asset_name]] + ([companion] if companion else [])
+        sizes = [int(asset.get("size") or 0) for asset in archives]
+        return {"dry_run": True, "installed": False, "asset": choice.to_dict(), "dest_dir": str(install_dir),
+                "archives": [asset["name"] for asset in archives],
+                "download_mib": round(sum(sizes) / 2**20, 1) if all(sizes) else None}
+
     install_dir.parent.mkdir(parents=True, exist_ok=True)
     with _ENGINE_INSTALL_LOCK, tempfile.TemporaryDirectory(dir=install_dir.parent) as td:
         temp = Path(td)
@@ -280,19 +294,10 @@ def bootstrap_llama_server(
         archive = temp / choice.asset_name
         _download_asset(assets[choice.asset_name], archive, require_digest=system != "Windows")
         server_exe = _extract_archive(archive, staging)
-        if choice.backend == "cuda":
-            if system == "Linux":
-                companion = assets.get("cudart-" + choice.asset_name)
-                if not companion:
-                    raise RuntimeError("The required CUDA runtime archive is missing from this release.")
-            else:
-                suffix = choice.asset_name.split("-win-cuda-", 1)[-1]
-                companion = next((asset for name, asset in assets.items()
-                                  if name.startswith("cudart-") and name.endswith("-win-cuda-" + suffix)), None)
-            if companion:
-                companion_path = temp / companion["name"]
-                _download_asset(companion, companion_path, require_digest=system != "Windows")
-                _extract_archive(companion_path, staging)
+        if companion:
+            companion_path = temp / companion["name"]
+            _download_asset(companion, companion_path, require_digest=system != "Windows")
+            _extract_archive(companion_path, staging)
 
         version = _verify_engine(server_exe)
         (staging / "benchlm-engine.json").write_text(

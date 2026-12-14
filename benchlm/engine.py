@@ -21,7 +21,7 @@ from benchlm.documents import ScanNeedsVision
 from benchlm.downloader import DownloadManager
 from benchlm.gguf import file_identity, scan_local_ggufs
 from benchlm.gguf_check import check_gguf, describe_failure, explain_engine_failure, spec_for_file
-from benchlm.hardware import HardwareProfile, detect_hardware, native_subprocess_env, sample_nvidia_vram_gib
+from benchlm.hardware import HardwareProfile, detect_hardware, engine_hardware, native_subprocess_env, sample_nvidia_vram_gib
 from benchlm.models import ModelSpec, get_model, load_catalog, model_from_gguf
 from benchlm.placement import (
     BENCHLM, NATIVE_FIT, choose_winner, forget_result, load_results, measure_upstream,
@@ -370,15 +370,11 @@ class BenchEngine:
         self.refresh_hardware()
         self._launch_key = identity()
         llama_bin = self.hardware.llama_server_path
-        if llama_bin:
-            receipt = Path(llama_bin).parent / "benchlm-engine.json"
-            try:
-                installed = json.loads(receipt.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                installed = {}
-            if isinstance(installed, dict) and installed.get("backend") == "cpu":
-                gpu_offload = False
-        effective_hw = self.hardware if gpu_offload else replace(self.hardware, gpu_vram_gb=0.0, gpu_backend="cpu")
+        effective_hw = engine_hardware(self.hardware)
+        if effective_hw.gpu_backend == "cpu":
+            gpu_offload = False
+        elif not gpu_offload:
+            effective_hw = replace(self.hardware, gpu_vram_gb=0.0, gpu_backend="cpu")
         if automatic:
             plan = plan_automatic(
                 model, effective_hw, context_limit=context_length, kv_quant=kv_quant,

@@ -42,6 +42,7 @@ def recommend_for_hardware(
     models: list[ModelSpec] | None = None,
     runtime_profile: str = DEFAULT_RUNTIME_PROFILE,
     reserve_gb: float = 0.0,
+    explicit_model: bool = False,
 ) -> Recommendation:
     """Resolve a single deterministic model + context recommendation shared by CLI and Desktop UI."""
     raw = load_manifest_raw()
@@ -51,7 +52,7 @@ def recommend_for_hardware(
     for spec in (load_catalog() if models is None else models):
         if wl not in spec.capabilities:
             continue
-        if runtime_profile == DEFAULT_RUNTIME_PROFILE and spec.id == "qwen2.5-coder-7b-q3_k_m":
+        if not explicit_model and runtime_profile == DEFAULT_RUNTIME_PROFILE and spec.id == "qwen2.5-coder-7b-q3_k_m":
             continue
         plan = plan_automatic(
             spec, hw, kv_quant=kv_quant, runtime_profile=runtime_profile, reserve_gb=reserve_gb,

@@ -85,7 +85,8 @@ from benchlm.benchmark_lookup import query as benchmark_query
 from benchlm.finder import query_hardware_finder
 from benchlm.gguf_check import check_gguf
 from benchlm.placement import clear_results as clear_placement_results
-from benchlm.manifest import load_manifest
+from benchlm.hardware import engine_hardware
+from benchlm.manifest import load_manifest, recommend_for_hardware
 from benchlm.models import load_catalog
 from benchlm.planner import plan_execution
 from benchlm.profiles import list_profiles
@@ -360,7 +361,7 @@ def _create_handler(
                 self.wfile.write(body)
                 return
 
-            if path in ("/optimize.js", "/documents.js", "/memory.js", "/knowledge.js", "/workflows.js", "/evidence.js"):
+            if path in ("/setup.js", "/optimize.js", "/documents.js", "/memory.js", "/knowledge.js", "/workflows.js", "/evidence.js"):
                 body = (UI_INDEX_PATH.parent / path[1:]).read_bytes()
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "application/javascript; charset=utf-8")
@@ -416,7 +417,15 @@ def _create_handler(
                 kv_q = query.get("kv_quant", [None])[0]
                 engine.refresh_hardware()
                 try:
-                    rec = recommendation(engine, wl, kv_q, float(query.get("reserve_gb", ["0"])[0]))
+                    reserve = float(query.get("reserve_gb", ["0"])[0])
+                    selected = query.get("model_id", [""])[0]
+                    if selected:
+                        models = [m for m in engine.all_models(wl) if m.id == selected]
+                        rec = recommend_for_hardware(engine_hardware(engine.hardware), wl, kv_q, models=models,
+                                                     runtime_profile=engine.config.runtime_profile,
+                                                     reserve_gb=reserve, explicit_model=True)
+                    else:
+                        rec = recommendation(engine, wl, kv_q, reserve)
                     self._send_json(rec.to_dict())
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
@@ -599,8 +608,9 @@ def _create_handler(
                 kv_q = query.get("kv_quant", [RUNTIME_PROFILES[engine.config.runtime_profile]])[0]
                 models_root = Path(engine.config.models_dir)
                 items = []
+                runtime_hw = engine_hardware(engine.hardware)
                 for m in engine.all_models(cap):
-                    plan = plan_execution(m, engine.hardware, context_length=ctx, kv_quant=kv_q, reserve_gb=float(query.get("reserve_gb", ["0"])[0]))
+                    plan = plan_execution(m, runtime_hw, context_length=ctx, kv_quant=kv_q, reserve_gb=float(query.get("reserve_gb", ["0"])[0]))
                     part_path = models_root / f"{m.default_filename}.part"
                     md = m.to_dict()
                     md["has_partial"] = part_path.is_file()
@@ -618,7 +628,7 @@ def _create_handler(
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
                     return
-                self._send_json(plan_execution(model, engine.hardware, context_length=ctx, kv_quant=kv_q).to_dict())
+                self._send_json(plan_execution(model, engine_hardware(engine.hardware), context_length=ctx, kv_quant=kv_q).to_dict())
                 return
 
             if path == "/api/integrations":
@@ -1647,6 +1657,11 @@ def _create_handler(
                 else:
                     active = engine.state.active_model
                     chosen = payload.get("model_id")
+                    if payload.get("require_ready") and not (
+                            active and active.id == chosen and engine.state.lifecycle == "ready"
+                            and engine.state.backend_mode == "llama-server"):
+                        self._send_json({"error": "Start the selected model again before finishing setup."}, 409)
+                        return
                     if active and active.id == chosen and engine.state.lifecycle == "ready" and engine.state.backend_mode == "llama-server":
                         updated = replace(config, setup_complete=True, default_model=active.id)
                     else:

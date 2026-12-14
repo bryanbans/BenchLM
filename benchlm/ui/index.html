@@ -1570,7 +1570,7 @@
     .welcome-sub{max-width:none;font-size:14px;margin-top:-7px;color:var(--text-secondary)}
     #welcomeHero .setup-card{background:var(--bg-subtle);border:1px solid var(--border);padding:15px 17px;gap:8px 16px;margin:5px 0}
     .setup-card p{font-size:13px;color:var(--text-secondary)}
-    [data-workspace=basic] :is(#setupConfig,#setupBenchmarkEvidence){display:none}
+    [data-workspace=basic] #setupConfig{display:none}
     .start-switch{display:flex;gap:20px;border-bottom:1px solid var(--border)}
     .start-switch button{background:none;border:0;border-bottom:2px solid transparent;padding:9px 0 11px;font:inherit;font-weight:600;font-size:13px;color:var(--muted);cursor:pointer}
     .start-switch button[aria-pressed=true],.start-switch button:hover{border-color:var(--accent);color:var(--accent-text)}
@@ -1609,7 +1609,13 @@
     #modelsStorageDesc,.model-card{overflow-wrap:anywhere;min-width:0}
     #engineInstallHeaderBox{flex-wrap:wrap}
     #modelsCatalogGrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
-    [data-workspace=basic] #modelsCatalogGrid :is(.modelSpecs,.modelSpeed,.tier-bar){display:none}
+    [data-workspace=basic] #modelsCatalogGrid .tier-bar{display:none}
+    .modelActions {display:flex;gap:6px;flex-wrap:wrap;padding-top:4px}
+    .modelActions [data-action=optimize] {color:var(--accent-text);background:var(--accent-soft);border-color:var(--accent-border)}
+    .modelActions [data-action=delete] {margin-left:auto}
+    #modelsCatalogGrid .modelSpeed {min-width:0;text-align:right}
+    #modelsCatalogGrid .modelSpeed .badge {white-space:normal}
+    #view-models .page-title,#view-finder .page-title {font-size:clamp(22px,3vw,28px);letter-spacing:-.035em}
     [data-workspace=basic] #modelsStorageDesc{display:none}
     #modelsCatalogGrid .model-card:focus-within{border-color:var(--accent)}
     #modelsCatalogGrid .model-card.recommended{border-color:var(--accent-border)}
@@ -1630,10 +1636,38 @@
       .welcome-hero{padding-block:0}
       .chat-scroll{padding-block:15px}
     }
+    .setup-card > .setupTools {display:flex;align-items:center;gap:12px;flex:1 1 100%;border-top:1px solid var(--border);padding-top:10px;flex-wrap:wrap}
+    .setupTools .setup-alt-link {margin:0}
+    #optBusy[hidden]{display:none}
     #view-optimize {font-size:14px;line-height:1.55}
     #view-optimize h2 {font-size:clamp(22px,3vw,30px);letter-spacing:-.035em;margin:0}
     #view-optimize p {margin:4px 0;color:var(--text-secondary);font-size:13px}
-    #optControls {padding:20px;gap:10px}
+    .optHeading {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    #optMachine,.wizardMachine {display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:18px}
+    #optMachine section,.wizardMachine section {min-width:0}
+    #optMachine strong,.wizardMachine strong {font-size:14px;display:block;overflow-wrap:anywhere}
+    .optTrack {display:block;background:var(--border);height:6px;border-radius:6px;overflow:hidden;margin:8px 0 5px}
+    .optTrack i {display:block;background:var(--gpu);height:100%}
+    #optMachine section:first-child .optTrack i,.wizardMachine section:first-child .optTrack i {background:var(--ram)}
+    #optMachine small,.wizardMachine small,.optCaption {color:var(--text-secondary);font-size:12px}
+    #optControls {padding:18px 20px;gap:7px}
+    #optControls:focus-within {border-color:var(--accent-border)}
+    #view-optimize :focus-visible,.modelActions button:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+    .optMetrics {display:flex;flex-wrap:wrap;gap:10px 26px;font-variant-numeric:tabular-nums;margin-top:10px}
+    .optMetrics span {display:grid;font-size:12px;color:var(--text-secondary)}
+    .optMetrics b {font-size:16px;line-height:1.45;color:var(--text)}
+    .optSection {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+    .optSection h3 {font-size:17px;margin:0}
+    .optTrial[data-picked] {background:var(--accent-soft)}
+    .optTrial[data-missed] .optBar {background:var(--muted)}
+    .optTrial[data-missed] .optCheck {font-weight:600;color:var(--text-secondary)}
+    .optTrial summary {padding:0 12px}
+    .optTrial .optCheck {font-weight:600;color:var(--accent-text)}
+    .optTrial[open] {padding-bottom:4px}
+    .optTrial .optMetrics {padding:4px 12px 10px}
+    #view-optimize .optTrial p {margin:0 12px;padding:5px 0;background:none}
+    @media(max-width:650px){#optMachine,.wizardMachine{grid-template-columns:1fr;gap:12px}.optWinner{padding:14px}.optWinner .btn{width:100%}.optTrial summary{padding:0 6px}.optMetrics{gap:8px 16px}}
+
     .optFields {display:grid;grid-template-columns:1fr 1.7fr auto;align-items:end;gap:14px}
     .optFields label {display:grid;gap:6px;font-weight:600;font-size:13px;min-width:0}
     .optFields select,#view-optimize button {height:40px;min-width:0;font-size:14px}
@@ -1645,9 +1679,12 @@
     #optNote:empty,#optResult:empty {display:none}
     .optHelp {border-top:1px solid var(--border);padding:14px 0}
     .optHelp summary {cursor:pointer;font-weight:600}
-    .optWinner {background:var(--accent-soft);border-left:3px solid var(--accent);padding:18px 20px;display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap;border-radius:4px 12px 12px 4px;margin:12px 0 22px}
+    .optWinner {background:var(--bg-subtle);border:1px solid var(--border);padding:18px 20px;display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap;border-radius:12px;margin:12px 0 22px}
     .optWinner strong {font-size:18px;overflow-wrap:anywhere}
-    .optChoices {display:flex;gap:5px;flex-wrap:wrap}
+    .optChoices {display:flex;gap:4px;flex-wrap:wrap}
+    #view-optimize .optChoices button {padding:6px 12px;height:36px;font-size:13px}
+    .optChoices button {background:none;border-color:transparent;box-shadow:none}
+    .optTrial summary::-webkit-details-marker{display:none}
     .optChoices [aria-pressed=true] {color:var(--accent-text);border-color:var(--accent);background:var(--accent-soft)}
     .optTrial {padding:13px 0;border-bottom:1px solid var(--border);font-size:13px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
     .optTrial summary {display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;align-items:center;cursor:pointer}
@@ -1658,6 +1695,69 @@
     .optBar {height:5px;border-radius:4px;background:var(--accent);display:block;margin:6px 0}
     .optTrial[open] p {padding:8px;background:var(--bg-card)}
     @media(max-width:900px){.optFields {grid-template-columns:1fr}.optTrial summary {grid-template-columns:1fr 1fr}.optTrial summary>span:first-child {grid-column:1/-1}#optControls{padding:14px}}
+    /* Guided setup */
+    #setupWizard {width:min(660px,calc(100vw - 24px));max-height:94dvh;padding:0;overflow:hidden;
+      font-size:14px;line-height:1.5;box-shadow:0 20px 64px #07152e33}
+    #setupWizard[open] {display:flex;flex-direction:column}
+    #setupWizard [hidden] {display:none!important}
+    #setupWizard header,#setupWizard footer {display:flex;align-items:center;gap:12px;padding:15px 26px;flex-wrap:wrap}
+    #setupWizard header {justify-content:space-between}
+    #setupWizard header strong {font-size:16px;letter-spacing:-.025em}
+    #setupWizard header button {border-color:transparent;background:none;color:var(--text-secondary)}
+    #setupWizard footer {border-top:1px solid var(--border);background:var(--bg-subtle)}
+    #wizardContinue {margin-left:auto}
+    #setupWizard button {min-height:38px}
+    #wizardSteps {display:flex;list-style:none;margin:0;padding:0 26px;gap:6px;counter-reset:step}
+    #wizardSteps li {flex:1;color:var(--text-secondary);font-size:12px;font-weight:600;
+      padding:0 0 10px;border-bottom:3px solid var(--border);counter-increment:step}
+    #wizardSteps li::before {content:counter(step);display:inline-grid;place-items:center;border-radius:100%;
+      width:21px;height:21px;margin-right:6px;background:var(--bg-subtle);border:1px solid var(--border)}
+    #wizardSteps li[aria-current],#wizardSteps .done {color:var(--accent-text);border-color:var(--accent)}
+    #wizardSteps li[aria-current]::before {background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+    #wizardSteps .done::before {content:"✓";background:var(--accent-soft)}
+    #wizardBody {padding:20px 26px 24px;min-height:0;overflow:auto;overflow-wrap:anywhere}
+    #wizardTitle {margin:0;font-size:clamp(21px,3vw,26px);letter-spacing:-.035em;outline:none;line-height:1.25}
+    #setupWizard p {margin:6px 0}
+    #wizardContent {display:grid;gap:14px;grid-template-columns:minmax(0,1fr);margin-top:16px}
+    #wizardContent .wizardMachine {margin:0;background:var(--bg-subtle);padding:14px;gap:16px;border-radius:10px}
+    #wizardContent .wizardMachine small {font-size:12px;font-weight:400}
+    #wizardContent fieldset {display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:0;border:0;padding:0;min-width:0}
+    #wizardContent legend,.guideLabel {font-weight:650;padding:0;margin:0 0 7px}
+    #wizardContent fieldset label {display:grid;align-content:start;gap:4px;border:1px solid var(--border-strong);
+      border-radius:10px;padding:12px;cursor:pointer;min-width:0}
+    #wizardContent input {accent-color:var(--accent);margin:0 0 5px;width:16px;height:16px}
+    #wizardContent fieldset label:has(:checked) {background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
+    #wizardContent label span,.guideHint {font-size:13px;color:var(--text-secondary)}
+    #setupWizard :is(button,select):focus-visible,#wizardContent fieldset label:has(:focus-visible) {outline:2px solid var(--accent);outline-offset:2px}
+    .guideLabel select {display:block;width:100%;margin-top:6px;padding:10px;color:var(--text);font:inherit;font-weight:500;
+      background:var(--bg-card);border:1px solid var(--border-strong);border-radius:8px}
+    .guideBox {border:1px solid var(--border);border-radius:12px;padding:16px;background:var(--bg-subtle)}
+    .guideBox strong {font-size:16px}
+    .guideBox dl {display:grid;grid-template-columns:1fr 1fr;margin:12px 0 0;gap:7px;font-size:13px;
+      border-top:1px solid var(--border);padding-top:12px}
+    .guideBox dt {color:var(--text-secondary)}
+    .guideBox dd {text-align:right;font-weight:600;margin:0;font-variant-numeric:tabular-nums}
+    #wizardContent blockquote code {display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+    #wizardContent blockquote {margin:0;padding:12px 16px;border-left:3px solid var(--accent);background:var(--accent-soft)}
+    #wizardContent > button {justify-content:center}
+    #wizardContent .guideDownload {margin:0;font-size:13px;color:var(--accent-text)}
+    #wizardContent progress {width:100%;accent-color:var(--accent)}
+    #setupWizard #wizardError {color:var(--danger)}
+    #setupWizard #wizardStatus {color:var(--accent-text)}
+    #setupWizard p:empty {display:none}
+    #setupWizard .guideHint {margin:0}
+    @media(max-width:560px) {
+      #setupWizard header,#setupWizard footer {padding:10px 14px}
+      #wizardSteps {padding:0 14px}
+      #wizardSteps li {text-align:center;font-size:11px;padding-bottom:6px}
+      #wizardSteps li::before {display:grid;margin:0 auto 4px}
+      #wizardBody {padding:16px}
+      #wizardContent fieldset {grid-template-columns:1fr}
+      #wizardContent fieldset label {grid-template-columns:auto 1fr;align-items:center;gap:0 10px;padding:10px}
+      #wizardContent fieldset label span {grid-column:2}
+      #wizardContent input {grid-row:1/3;margin:0}
+    }
+    @media(max-height:760px){.sidebar-dock {max-height:62dvh;overflow:auto;flex-shrink:0}}
   </style>
 </head>
 <body>
@@ -1734,12 +1834,27 @@
           </span>
         </button>
 
+        <button type="button" class="nav-link" id="nav-setup" onclick="openSetupWizard()">
+          <span class="nav-link-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="m8 10 3 3 5-5M8 21h8m-4-4v4"/></svg>
+            Setup wizard
+          </span>
+        </button>
         <button class="nav-link" id="nav-optimize" onclick="switchView('optimize')">
           <span class="nav-link-left">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 18a10 10 0 1 1 18 0M12 14l5-6M6 13H4m16 0h-2M12 6V4"/><circle cx="12" cy="14" r="1.5"/></svg>
             Optimize My PC
           </span>
+          <span id="optBusy" class="badge accent" hidden>Running</span>
         </button>
+        <button class="nav-link" id="nav-models" onclick="switchView('models')">
+          <span class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span>Models</span>
+          </span>
+          <span class="badge" id="localModelsCountBadge" style="font-size:10px;padding:1px 5px;">0 local</span>
+        </button>
+
         <button class="nav-link" id="nav-projects" onclick="openProjects()">
           <span class="nav-link-left">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h7l2 3h9v11H3zM3 10h18"/></svg>
@@ -1753,14 +1868,6 @@
           </span>
           <span id="workflowBadge" class="badge accent" hidden></span>
         </button>
-        <button class="nav-link" id="nav-models" onclick="switchView('models')">
-          <span class="nav-link-left">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-            <span>Models</span>
-          </span>
-          <span class="badge" id="localModelsCountBadge" style="font-size:10px;padding:1px 5px;">0 local</span>
-        </button>
-
         <button class="nav-link" id="nav-finder" onclick="switchView('finder')">
           <span class="nav-link-left">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
@@ -1991,20 +2098,19 @@
           <div id="welcomeHero" class="welcome-hero" data-start="tasks">
             <img src="/logo.svg" alt="BenchLM" class="welcome-logo" />
             <h1 class="welcome-title">What would you like to do?</h1>
-            <p class="welcome-sub">Ask a question below, start with a task, or explore a sample project.</p>
+            <p class="welcome-sub">Start with a local model, compare settings on your PC, or ask about your files.</p>
 
             <section id="localSetup" class="setup-card" aria-labelledby="setupTitle">
               <div role="status">
                 <h2 id="setupTitle">Checking local setup…</h2>
                 <p id="setupDetail"></p>
                 <p id="setupConfig" class="setup-config" hidden></p>
-                <p id="setupBenchmarkEvidence" hidden>
-                  <a class="source-link" href="https://github.com/bryanbans/BenchLM/blob/main/docs/benchmarks/8-12-gib.md"
-                     target="_blank" rel="noopener noreferrer">See the 8–12 GiB benchmarks</a>
-                </p>
               </div>
               <button class="btn primary hidden" id="setupNext" type="button"></button>
-              <button class="setup-alt-link" type="button" onclick="openGgufDialog()">Already have a .gguf model? Open it from disk</button>
+              <div class="setupTools">
+                <button class="btn" type="button" onclick="switchView('optimize')">Optimize My PC</button>
+                <button class="setup-alt-link" type="button" onclick="openGgufDialog()">Open a GGUF file</button>
+              </div>
             </section>
 
             <div class="start-switch" role="group" aria-label="Choose a starting point">
@@ -2156,7 +2262,8 @@
           <div class="page-inner">
             <div class="page-header">
               <div>
-                <h2 class="page-title">Local AI Models</h2>
+                <h2 class="page-title">Choose a local model</h2>
+                <p class="page-desc">Fit estimates use your current settings. Optimize an installed model to measure it here.</p>
                 <p class="page-desc" id="modelsStorageDesc">Download verified models once and run them offline anytime. All files are SHA-256 verified.</p>
               </div>
               <div style="display:flex;gap:8px;" id="engineInstallHeaderBox">
@@ -2186,13 +2293,16 @@
         <section id="view-optimize" class="page-view hidden" aria-labelledby="optTitle">
           <div class="page-inner">
             <div>
-              <h2 id="optTitle">Find your best local setup</h2>
-              <p id="optMachine"></p>
+              <div class="optHeading">
+                <h2 id="optTitle">Tune your local model</h2>
+                <button class="btn" onclick="switchView('finder')">Hardware benchmarks <span aria-hidden="true">→</span></button>
+              </div>
+              <div id="optMachine" aria-label="Available hardware"></div>
             </div>
             <div class="stat-card" id="optControls">
               <div class="optFields">
                 <label>Workload<select id="optTask" onchange="tuning.open()"><option value="chat">Everyday chat</option><option value="coding">Coding</option></select></label>
-                <label>Installed models<select id="optModels" onchange="tuning.describe()"></select></label>
+                <label>Installed models<select id="optModels" onchange="tuning.selection()"></select></label>
                 <button class="btn primary" id="optRun" onclick="tuning.run()">Run comparison</button>
               </div>
               <p id="optHint"></p>
@@ -2213,12 +2323,12 @@
           <div class="page-inner">
             <div class="page-header">
               <div>
-                <h2 class="page-title">Can My PC Run It?</h2>
+                <h2 class="page-title">Hardware benchmarks</h2>
                 <p class="page-desc">Compare real measured speeds on your PC against memory estimates, or simulate another machine.</p>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button id="calBtn" class="btn primary" onclick="runCalibration()">Measure Selected Model Speed</button>
-                <button id="evalBtn" class="btn" onclick="runCodingEvalUI()">Run Coding Benchmark</button>
+                <button id="calBtn" class="btn primary" onclick="runCalibration()">Measure selected model</button>
+                <button id="evalBtn" class="btn" onclick="runCodingEvalUI()">Run coding benchmark</button>
               </div>
             </div>
 
@@ -2686,11 +2796,24 @@
     <p role="status" id="guideStatus"></p>
   </dialog>
   <dialog class="setup-dialog" id="setupWizard" aria-labelledby="wizardTitle">
-    <small id="wizardStep"></small><h2 id="wizardTitle"></h2><p id="wizardIntro"></p>
-    <div id="wizardSetup"></div><div id="wizardNotice"></div>
-    <div id="wizardExamples" class="hidden starter-grid"></div>
-    <p id="wizardError" role="alert"></p>
-    <div class="wizard-actions"><button class="btn" onclick="byId('setupWizard').close()">Set up later</button><button class="btn primary" id="wizardContinue"></button></div>
+    <header>
+      <strong>BenchLM setup</strong>
+      <button class="btn" type="button" onclick="byId('setupWizard').close()">Exit setup</button>
+    </header>
+    <ol id="wizardSteps" aria-label="Setup progress">
+      <li>Your PC</li><li>Engine</li><li>Model</li><li>Test</li><li>Finish</li>
+    </ol>
+    <div id="wizardBody">
+      <h2 id="wizardTitle" tabindex="-1"></h2>
+      <p id="wizardIntro"></p>
+      <div id="wizardContent"></div>
+      <p id="wizardStatus" role="status"></p>
+      <p id="wizardError" role="alert"></p>
+    </div>
+    <footer>
+      <button class="btn" type="button" id="wizardBack">Back</button>
+      <button class="btn primary" type="button" id="wizardContinue">Continue</button>
+    </footer>
   </dialog>
   <dialog id="caseDialog" aria-labelledby="caseHeading"><form id="caseForm" class="case-form">
     <h2 id="caseHeading">Make a personal benchmark</h2>
@@ -2740,6 +2863,7 @@
   </dialog>
   <script src="/documents.js"></script>
   <script src="/optimize.js"></script>
+  <script src="/setup.js"></script>
   <script src="/memory.js"></script>
   <script src="/knowledge.js"></script>
   <script src="/workflows.js"></script>
@@ -2768,7 +2892,6 @@
       max_speed: {name: 'Max Speed', kv: 'q4_0', description: '4-bit cache saves the most memory. Check coding accuracy and tool calls before relying on it.'},
     };
     let autoTuningModel = null;
-    let wizardModelId = null;
     let setupInProgress = false;
     let launchInProgress = false;
     let requestedDownload = null;
@@ -2838,7 +2961,7 @@
       byId('projectDialog').querySelector('iframe').contentWindow.postMessage('mode-change',location.origin);
       byId('tuneToggle').setAttribute('aria-label', advanced ? 'Model settings' : 'Settings');
       closeAllMenus();
-      if (!advanced && ['finder','monitor','connect'].includes(currentView)) switchView('chat');
+      if (!advanced && ['monitor','connect'].includes(currentView)) switchView('chat');
     }
 
     async function savePlacementCheck(input) {
@@ -2940,8 +3063,8 @@
 
       await loadModels();
       const installed = allModels.map(row => row.model).filter(model => model.local_path);
-      selectedModelId = status.active_model?.id || installed.find(model => model.id === recommendedId)?.id
-        || installed.find(model => model.id === cfg.default_model)?.id || installed[0]?.id || recommendedId;
+      selectedModelId = status.active_model?.id || (cfg.setup_complete && installed.find(model => model.id === cfg.default_model)?.id)
+        || installed.find(model => model.id === recommendedId)?.id || installed[0]?.id || recommendedId;
 
       renderHardware(hw, cfg);
       renderModelSelectors();
@@ -3192,9 +3315,12 @@
         const card = document.createElement('div');
         card.className = 'model-card' + (isActive ? ' active-card' : m.id === recommendedId ? ' recommended' : '');
 
-        const perfBadge = (meas && meas.status === 'passed' && meas.warm_tok_per_sec)
+        const tuned = m.id === recommendedId && chatRecommendation?.measurement;
+        const perfBadge = tuned
+          ? '<span class="badge accent">Chat · ' + tuned.speed.toFixed(1) + ' tok/s measured</span>'
+          : (meas && meas.status === 'passed' && meas.warm_tok_per_sec)
           ? `<span class="badge accent">${meas.warm_tok_per_sec} tok/s measured</span>`
-          : `<span class="badge">Est. ${escapeHtml(p.estimated_speed)}</span>`;
+          : `<span class="badge">Est. ${Number(p.total_required_gb).toFixed(1)} GiB total</span>`;
 
         let actionBtns = '';
         if (m.source === 'imported') {
@@ -3220,6 +3346,10 @@
           `;
         }
 
+        if (m.local_path && (!m.mmproj_filename || m.local_mmproj_path) &&
+            m.capabilities.some(cap => ['chat','coding'].includes(cap))) {
+          actionBtns = '<button class="btn" data-action="optimize">Optimize</button>' + actionBtns;
+        }
         card.innerHTML = `
           <div style="display:flex;flex-direction:column;gap:8px;">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
@@ -3227,7 +3357,7 @@
                 <div style="font-size:14px;font-weight:700;">${escapeHtml(m.name)}${m.source === 'imported' ? ' <span class="badge">Your file</span>' : ''}</div>
                 <div class="modelSpecs" style="font-size:11.5px;color:var(--muted);margin-top:2px;">${escapeHtml(m.parameters)} · ${escapeHtml(m.quantization)} · ${escapeHtml(m.capabilities.join(' · '))}</div>
               </div>
-              ${m.id === recommendedId ? '<span class="badge accent">Recommended</span>' : ''}
+              ${m.id === recommendedId ? '<span class="badge accent">Chat pick</span>' : ''}
             </div>
             <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.45;">${escapeHtml(m.description)}</div>
           </div>
@@ -3238,14 +3368,15 @@
               <div class="tier-ram" style="width:${(p.ram_allocated_gb / total) * 100}%"></div>
               <div class="tier-ssd" style="width:${(p.ssd_mmap_gb / total) * 100}%"></div>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);">
+            <div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-secondary);">
               <span>${escapeHtml(p.fit_label)}</span>
               <span class="modelSpeed">${perfBadge}</span>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:4px;">${actionBtns}</div>
+            <div class="modelActions">${actionBtns}</div>
           </div>
         `;
         const actions = {
+          optimize: () => tuning.forModel(m, task),
           start: () => selectAndLaunchModel(m.id),
           demo: () => selectAndLaunchModel(m.id, true),
           delete: () => deleteModelById(m.id),
@@ -3425,7 +3556,6 @@
 
     function openGgufDialog(report = null, path = '', projector = '') {
       closeAllMenus();
-      if (byId('setupWizard').open) byId('setupWizard').close();
       const native = Boolean(window.pywebview?.api?.pick_gguf);
       byId('ggufBrowse').classList.toggle('hidden', !native);
       byId('ggufBrowseProjector').classList.toggle('hidden', !native);
@@ -3528,7 +3658,7 @@
     async function runGgufAction(action) {
       if (action.kind === 'setup_engine') { byId('ggufDialog').close(); await setupEngine(); return; }
       if (action.kind === 'open_path') { byId('ggufPath').value = action.path; await checkGguf(); return; }
-      if (action.kind === 'choose_model') { byId('ggufDialog').close(); switchView('models'); return; }
+      if (action.kind === 'choose_model') { byId('ggufDialog').close(); openRecoveryModels(); return; }
       if (window.pywebview?.api?.pick_gguf) { await browseGguf('model'); return; }
       byId('ggufPath').value = '';
       byId('ggufPath').focus();
@@ -3546,6 +3676,10 @@
         renderModelSelectors();
         if (currentView === 'models') renderModelsCatalog();
         byId('ggufDialog').close();
+        if (byId('setupWizard').open) {
+          setupGuide.imported(result.model, start);
+          return;
+        }
         if (start) await selectAndLaunchModel(result.model.id, false, true);
         else showActionBanner(`${result.model.name} was added to your models.`, 'Start it now', () => selectAndLaunchModel(result.model.id, false, true), true);
       } catch (error) {
@@ -3658,7 +3792,6 @@
       if (failed) return;
       const job = setupDownloadJob;
       const rec = chatRecommendation;
-      const inWizard = byId('setupWizard').open && wizardPage === 2;
       let title, detail, label, action;
       const ready = st.backend_mode === 'llama-server' && st.lifecycle === 'ready';
       const setupModel = ready ? st.active_model : rec?.can_start ? rec.model : null;
@@ -3683,8 +3816,7 @@
         title = 'Ready for local chat';
         detail = st.active_model?.name + ' is running on this computer.'
           + (st.placement?.phase === 'done' && st.placement.summary ? ' ' + st.placement.summary : '');
-        label = inWizard ? 'Continue' : null;
-        action = inWizard ? () => showWizardPage(3) : null;
+
       } else if (!hwInfo?.llama_server_path) {
         title = 'Set up local AI';
         detail = rec?.can_start
@@ -3709,15 +3841,13 @@
         action = async () => {
           if (launchInProgress || activeAbort || preparingSources) return;
           launchInProgress = true;
-          if (inWizard) wizardModelId = rec.model.id;
           renderLocalSetup();
           try {
             await tuning.launch({task:'chat', model_id:rec.model.id,
               recommendation:measured, reserve_gb:reserveValue()});
           } catch (error) {
             await refreshSetupRecommendation();
-            if (inWizard) byId('wizardError').textContent = error.message;
-            else showActionBanner(error.message, 'Review settings', () => switchView('optimize'));
+            showActionBanner(error.message, 'Review settings', () => switchView('optimize'));
           } finally {
             launchInProgress = false;
             renderLocalSetup();
@@ -3728,7 +3858,6 @@
         detail = rec.model.name + (rec.installed ? ' · Already downloaded' : ` · ${rec.download_gb} GB download`);
         label = rec.installed ? 'Start model' : 'Download model';
         action = rec.installed ? () => {
-          if (inWizard) wizardModelId = rec.model.id;
           return selectAndLaunchModel(rec.model.id, false, true);
         } : () => pullModelById(rec.model.id);
       } else {
@@ -3743,17 +3872,12 @@
       const setupConfig = byId('setupConfig');
       if (setupConfig.textContent !== (configText || '')) setupConfig.textContent = configText || '';
       setupConfig.hidden = !configText;
-      const vram = Number(hwInfo?.gpu_vram_gb);
-      byId('setupBenchmarkEvidence').hidden =
-        !(inWizard && !rec?.measurement && configText && hwInfo?.gpu_backend === 'cuda' && vram >= 7.75 && vram <= 12.25);
       const button = byId('setupNext');
       if (byId('setupTitle').textContent !== title) byId('setupTitle').textContent = title;
       if (byId('setupDetail').textContent !== detail) byId('setupDetail').textContent = detail;
       if (button.textContent !== (label || '')) button.textContent = label || '';
       button.classList.toggle('hidden', !action);
       button.onclick = action || null;
-      if (inWizard && wizardModelId && wizardModelId === st.active_model?.id &&
-          st.backend_mode === 'llama-server' && st.lifecycle === 'ready') showWizardPage(3);
     }
 
     async function setupEngine(backend = 'auto') {
@@ -5441,12 +5565,10 @@
       }
     });
 
-    let wizardPage = 1;
-    const cardHome = document.createComment('setup card');
-    const noticeHome = document.createComment('setup notice');
-    byId('localSetup').before(cardHome);
-    byId('engineRecovery').before(noticeHome);
-    const wizard = byId('setupWizard');
+    function openSetupWizard() {
+      closeAllMenus();
+      setupGuide.open();
+    }
 
     async function resetPreferences(button) {
       button.disabled = true;
@@ -5457,74 +5579,6 @@
         location.reload();
       } catch (error) { byId('resetError').textContent = error.message; button.disabled = false; }
     }
-
-    async function finishWizard(starter) {
-      try {
-        await localRequest('/api/settings/finish-setup', {model_id: wizardModelId});
-        wizard.close();
-        switchView('chat');
-        if (starter) starter.click();
-        else byId('promptInput').focus();
-      } catch (error) { byId('wizardError').textContent = error.message; }
-    }
-
-    function showWizardPage(page) {
-      wizardPage = page;
-      byId('wizardStep').textContent = 'Step ' + page + ' of 3';
-      byId('wizardTitle').textContent = [
-        'Set up local AI on this computer',
-        'Set up once. Run locally anytime.',
-        'Tune your PC or start working'
-      ][page - 1];
-      byId('wizardIntro').textContent = [
-        'Check what your computer can run. You’ll choose a model and see its download size before installing it. Local chat needs no account.',
-        'BenchLM recommends a model and settings for this computer. Once the engine and model are installed, you can work offline.',
-        'Compare local settings for chat or coding, or choose a task to try first.'
-      ][page - 1];
-      byId('wizardSetup').hidden = page !== 2;
-      byId('wizardExamples').classList.toggle('hidden', page !== 3);
-      const next = byId('wizardContinue');
-      next.hidden = page === 2;
-      next.textContent = page === 1 ? 'Check setup' : 'Open chat';
-      next.onclick = page === 1 ? () => {
-        showWizardPage(2);
-        renderLocalSetup();
-        refreshSetupRecommendation();
-      } : () => finishWizard();
-      if (page === 2) byId(latestStatus?.lifecycle === 'error' ? 'retryEngineBtn' : 'setupNext').focus();
-      if (page === 3) byId('wizardExamples').querySelector('button').focus();
-    }
-
-    function openSetupWizard() {
-      byId('wizardSetup').append(byId('localSetup'));
-      byId('wizardNotice').append(byId('engineRecovery'), byId('statusBanner'));
-      const examples = byId('wizardExamples');
-      const tune = document.createElement('button');
-      tune.type = 'button';
-      tune.className = 'starter-card';
-      tune.style.gridColumn = '1 / -1';
-      tune.innerHTML = '<span class="starter-card-title">Optimize My PC</span><span class="starter-card-desc">Compare speed, memory and answer checks on this computer.</span>';
-      tune.onclick = () => finishWizard(byId('nav-optimize'));
-      examples.replaceChildren(tune);
-      for (const starter of byId('welcomeHero').querySelectorAll('.starter-grid > .starter-card')) {
-        if (document.documentElement.dataset.workspace === 'basic' &&
-            ![0,3,4,5].includes([...starter.parentElement.children].indexOf(starter))) continue;
-        const choice = starter.cloneNode(true);
-        choice.removeAttribute('onclick');
-        choice.onclick = () => finishWizard(starter);
-        examples.append(choice);
-      }
-      byId('wizardError').textContent = '';
-      wizardModelId = null;
-      showWizardPage(1);
-      wizard.showModal();
-      byId('wizardContinue').focus();
-    }
-
-    wizard.onclose = () => {
-      cardHome.after(byId('localSetup'));
-      noticeHome.after(byId('engineRecovery'), byId('statusBanner'));
-    };
 
     init().catch(() => {
       byId('setupTitle').textContent = 'Could not connect to BenchLM';
