@@ -447,6 +447,8 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             print(message, file=sys.stderr, flush=True)
 
     try:
+        if args.batch_study and not args.native_study:
+            raise ValueError("--batch-study requires --native-study.")
         if args.native_study is not None and (not args.paired or args.candidate not in ("balanced", "quality", "max_speed")):
             raise ValueError("--native-study requires --paired and a saved preset via --candidate.")
         if not args.paired and any(x is not None for x in (args.candidate, args.paired_task, args.order_seed, args.runtime_sha256)):
@@ -467,7 +469,7 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             if args.native_study:
                 from benchlm.native_study import run_study
                 options = dict(model_id=args.model_id, context=2048, cache="f16", task=args.paired_task or "chat",
-                               candidate=args.candidate, expected_runtime=args.runtime_sha256)
+                               candidate=args.candidate, expected_runtime=args.runtime_sha256, batch_study=args.batch_study)
                 study = run_study(options, args.native_study, args.order_seed, args.export, progress)
                 if args.json:
                     print(json.dumps(study, indent=2))
@@ -475,10 +477,22 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
                     result = study["summary"]
                     print(result["conclusion"])
                     print("Native threads", study["native"]["threads"], "| Sessions", result["completed"])
+                    if args.batch_study:
+                        print("Native batch / microbatch", study["native"]["batch"] or "inherited")
+                        selection = result.get("selection")
+                        if selection:
+                            print(f"Native search | {selection['eligible']} eligible settings | "
+                                  f"{selection['gap_ms']} ms between the two lowest medians")
+                            if selection["ranges_overlap"]:
+                                print("Their timing ranges overlap. The fastest setting remains uncertain.")
                     for arm, label in (("stock", "Tuned native"), ("candidate", "BenchLM")):
                         if arm in result:
                             row = result[arm]
                             print(f"{label} | {row['median_ms']:.2f} ms | {row['passed']}/{row['total']} checks")
+                            if "prefill" in row and "first_ms" in row:
+                                print(f"  Median prefill {row['prefill']} tok/s | First token {row['first_ms']} ms")
+                            for miss in row.get("misses", []):
+                                print(f"  {miss['check']} | {miss['reason']} in {miss['count']} sessions")
                     print("Native minus BenchLM session medians (ms)", result["session_ms"])
                     if result["timing_interval_ms"]:
                         lo, hi = result["timing_interval_ms"]
@@ -1089,6 +1103,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.set_defaults(func=_cmd_bench)
 
     p_hw_bench = sub.add_parser("bench-hardware", help="Compare BenchLM and pinned llama.cpp on coding, tools, and context")
+    p_hw_bench.add_argument("--batch-study", action="store_true", help="Include native batch tuning and long prompts")
     p_hw_bench.add_argument("--native-study", type=int, choices=range(6, 31), metavar="SESSIONS",
                             help="Tune native threads then run 6 to 30 fresh five-pair sessions against a saved preset")
     p_hw_bench.add_argument("--candidate", choices=["default", "plan", "balanced", "quality", "max_speed"])

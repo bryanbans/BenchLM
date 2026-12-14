@@ -284,22 +284,38 @@ python benchlm.py bench-hardware qwen2.5-coder-7b --paired --candidate balanced 
 
 Choose 6 to 30 sessions before starting. Six sessions require 60 confirmation launches plus native tuning. The seed determines the tuning order and each successive seed determines one session's paired order. Use --runtime-sha256 with the previous report's native.identity.runtime to require the same runtime. A fresh search can select a different winner.
 
-**What changes.** Native llama.cpp uses auto-fit and tests half the physical cores (rounded down, at least one), all physical cores, all logical CPUs and the preset thread count, skipping duplicates. The fastest eligible median of three warm replies wins, with ties favoring fewer threads. Each setting must pass both tuning checks, retain at least 1.5 GiB of sampled available RAM and finish three 80-token replies at the cap. BenchLM uses its existing saved plan. The model, context, cache and requested reserve stay fixed. This search covers CPU threads only. It cannot establish the fastest possible native configuration.
+**Thread-only study.** Native llama.cpp uses auto-fit and tests half the physical cores (rounded down, at least one), all physical cores, all logical CPUs and the preset thread count, skipping duplicates. The fastest eligible median of three warm replies wins, with ties favoring fewer threads. Each setting must pass both tuning checks, retain at least 1.5 GiB of sampled available RAM and finish three 80-token replies at the cap. BenchLM uses its existing saved plan. The model, context, cache and requested reserve stay fixed. This search covers CPU threads only. It cannot establish the fastest possible native configuration.
 
-**What stays separate.** The winning thread count is frozen before confirmation. Each session starts in a fresh process, verifies the same model, runtime, hardware fingerprint and preset, then runs five randomized pairs. Both sides use a new timed prompt held out of tuning. The ten checks per side repeat across sessions. A six-session score of 54/60 can represent the same missed question six times. Review the individual check names. The local JSON checkpoints completed sessions and excludes the private hardware fingerprint. A failed or interrupted study cannot qualify.
+**Batch study.** To test longer inputs with a preset of at least 2,048 tokens, add --batch-study. For example, run
+
+~~~powershell
+python benchlm.py bench-hardware qwen2.5-coder-7b --paired --candidate balanced --paired-task coding --native-study 6 --batch-study --order-seed 240 --export batch-study.json
+~~~
+
+Each thread count is tested with the inherited launch flags and two explicit batch / microbatch pairs, 512 / 128 and 1024 / 512. The batch limits tokens processed together. The microbatch limits how many of those tokens run in one physical step. Missing flags mean llama.cpp resolves its own defaults. Selection minimizes median warm completion time over three replies, including prompt processing. With three thread counts, allow for nine search launches plus ten launches per confirmation session. The preset keeps its own batch settings. The report shows the gap between the two lowest eligible medians and whether their three-reply ranges overlap. This flags selection uncertainty. It is separate from the confirmation interval.
+
+Both phases use 83 synthetic records and require more than 1,024 input tokens. The confirmation records and timed request differ from the tuning request. Compare total time alongside first-token latency and prefill rate. The latter two are descriptive medians over all timed confirmation replies. The candidate and native settings can differ in placement, threads and batching, so this comparison cannot isolate the effect of any one setting. Keep short and long prompt studies separate.
+
+Coding batch studies retain the ten Python output questions and add five covering aliasing, stable sort, negative slicing, iterator consumption and a default argument. Only the exact case-sensitive answer after trimming surrounding whitespace passes with a normal stop. The report distinguishes wrappers, case differences, extra text, mismatches and incomplete replies. A matching fragment does not prove semantic correctness. BenchLM never executes these answers. The timed generation measures latency only. Neither it nor these short checks establishes real repository editing ability.
+
+**What stays separate.** The winning configuration is frozen before confirmation. Each session starts in a fresh process, verifies the same model, runtime, hardware fingerprint and preset, then runs five randomized pairs. Both sides use a new timed prompt held out of tuning. The same checks per side repeat across sessions (15 for batch coding, ten otherwise). A six-session score of 54/60 can represent the same missed question six times. Review the individual check names. The local JSON checkpoints completed sessions and excludes the private hardware fingerprint. A failed or interrupted study cannot qualify.
 
 **Reading the result.** Within each pair, subtract BenchLM warm milliseconds from tuned native milliseconds. Positive values favor BenchLM. Each process contributes one median of five differences to the distribution-free 95% interval. The median of paired differences can differ from subtracting the two reported arm medians. Mismatched launches or token work invalidate timing. An accuracy miss on either side keeps the timing estimate for diagnosis and withholds the accuracy-qualified interval. An interval spanning zero leaves the direction unresolved. Consecutive processes can share temperature, disk cache and background load. Repeat on separate days and machines before generalizing.
 
-To recompute the summary offline from a completed export, run this Python snippet in the checkout. It reads the stored events and launches no models.
+To recompute the summary offline from a completed export, set the filename below to your export and run this Python snippet in the checkout. It reads the stored events and launches no models.
 
 ~~~python
 import json
 from pathlib import Path
-from benchlm.native_study import summarize
+from benchlm.native_study import review_batch, summarize
 
 study = json.loads(Path("coding-study.json").read_text(encoding="utf8"))
-assert study["schema"] == "native-threads-v1" and study["outcome"] == "complete"
-result = summarize(study["sessions"], study["planned"], study["native"]["identity"]["task"])
+assert study["outcome"] == "complete"
+if study["schema"] == "native-batch-v2":
+    result = review_batch(study)
+else:
+    assert study["schema"] == "native-threads-v1"
+    result = summarize(study["sessions"], study["planned"], study["native"]["identity"]["task"])
 assert result == study["summary"]
 print(result)
 ~~~

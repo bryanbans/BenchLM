@@ -25,7 +25,7 @@ from benchlm.hardware import HardwareProfile, detect_hardware, engine_hardware, 
 from benchlm.models import ModelSpec, get_model, load_catalog, model_from_gguf
 from benchlm.placement import (
     BENCHLM, NATIVE_FIT, choose_winner, forget_result, load_results, measure_upstream,
-    native_fit_command, new_result, placement_eligible, placement_key, save_result, summarize,
+    NATIVE_BATCHES, native_fit_command, new_result, placement_eligible, placement_key, save_result, summarize,
 )
 from benchlm.planner import ExecutionPlan, plan_automatic, plan_execution, plan_with_profile
 from benchlm.runtime_profiles import RUNTIME_PROFILES, profile_for_cache
@@ -292,6 +292,7 @@ class BenchEngine:
         reuse: bool = False,
         _routed: bool = False,
         _threads: int | None = None,
+        _native_batch: tuple[int, int] | None = None,
     ) -> dict[str, Any]:
         """Launch a model with llama-server (with readiness polling & automatic OOM step-down) or Demo Runtime.
 
@@ -338,7 +339,7 @@ class BenchEngine:
         # fallback launches must still start with a fresh process.
         key_inputs = (model.id, context_length, self.config.default_context, kv_quant,
                       gpu_offload, reserve_gb, automatic, profile, placement,
-                      _gpu_layers_override, _force_full_moe_cpu, _oom_retries, _threads)
+                      _gpu_layers_override, _force_full_moe_cpu, _oom_retries, _threads, _native_batch)
         def identity():
             binary = self.hardware.llama_server_path
             try:
@@ -395,6 +396,15 @@ class BenchEngine:
             else:
                 plan = plan_with_profile(model, effective_hw, profile, **settings)
 
+        if _native_batch is not None:
+            if placement != "stock" or _native_batch not in NATIVE_BATCHES:
+                raise ValueError("Unsupported native study batch.")
+            args = plan.llama_server_args
+            for flag, value in zip(("-b", "-ub"), _native_batch):
+                if flag in args:
+                    args[args.index(flag) + 1] = str(value)
+                else:
+                    args.extend([flag, str(value)])
         if _threads is not None:
             if not 1 <= _threads <= self.hardware.cpu_cores:
                 raise ValueError("Invalid CPU thread count.")

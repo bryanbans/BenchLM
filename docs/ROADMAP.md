@@ -46,9 +46,27 @@ Implementation commit [d2173fe](https://github.com/bryanbans/BenchLM/commit/d217
 | --- | --- | --- |
 | 1A | Implemented for Studio chat history and local paired screening. Versioned launch and stream events separate reasoning onset, visible text and completion. Legacy records retain unknown fields. | Extend failed-start and retry traces to all benchmark paths. |
 | 2A | Implemented for screening. Studio and CLI share final process flags. Logged offload can be unavailable. Older quality presets map to Context & Precision. | Verify backend-resolved defaults, Vulkan fallback and retry presentation in normal chat. |
-| 1B | Screened dense and routed weights on one Windows CUDA desktop. See measurements below. Deterministic tests cover ties, losses, missing metrics, mismatches, interruptions and a faster candidate that fails correctness. | Extend independent native tuning beyond threads, collect qualifying sessions across days and measure paging and responsiveness. |
+| 1B | Screened dense and routed weights on one Windows CUDA desktop. See measurements below. Deterministic tests cover ties, losses, missing metrics, mismatches, interruptions and a faster candidate that fails correctness. | Repeat independent batch searches across days, verify backend-resolved defaults and measure paging and responsiveness. |
 | 1C | Historical 7B record lacks final text and stop reason. Synthetic replay separates a summary miss from a protocol error. Current 7B Anthropic SSE passed with tool_use then end_turn at 16,384 context. OpenAI made two calls and edited the file, but isolated grading did not pass. | Replay b13041 with a working isolated grader. Root cause remains open. |
 | 2B | Validated a narrow restore path. Applied passing 7B coding presets with 0 and 0.5 GiB reserves. Reopened Studio and restored 0 through history. Checked responsive results and raw timing disclosure in Edge. | Test interrupted writes, automatic recovery after failed launches, projector models and a clean packaged setup. |
+
+**1B and 2A · Independent batch tuning and coding validation (source)**
+
+The [batch study](GUIDE.md#independently-tuned-native-comparisons) searches native threads, logical batch and physical microbatch with longer inputs. A local audit rechecks the selected trial and confirmation flags. The coding screen retains all ten original questions and adds five Python checks. Responses must match case and output format. Generated text is never executed.
+
+Windows 11, Ryzen 7 7800X3D, 64 GiB RAM, RTX 5070 Ti 16 GiB, b13171, Qwen2.5 Coder 7B Q4_K_M, Balanced coding preset, 8192 context, FP16 cache and 0.5 GiB requested reserve. Seed 240 tested three replies at each setting on a 1,406-token input. Warm medians in milliseconds follow.
+
+| Native threads | Inherited batch | 512 / 128 | 1024 / 512 |
+|---:|---:|---:|---:|
+| 4 | 734.7 | 784.3 | 729.8 |
+| 8 | 753.0 | 772.8 | 737.0 |
+| 16 | 738.1 | 782.9 | 732.8 |
+
+All nine trials qualified. The two fastest ranges overlapped. The four-thread selection with 1024 / 512 was frozen before comparing it to the eight-thread preset with omitted batch flags. These results cannot isolate the effect of batching alone.
+
+Six consecutive fresh sessions (seeds 241–246, five pairs each) used a held-out 1,412-token input and 80 generated tokens. Median session times were 736.15 ms native and 743.25 ms BenchLM. The median paired difference (native minus BenchLM) was −1.85 ms, MAD 5.8 ms. The nominal 95% interval [−15.0, +8.4] ms includes zero. Both sides passed 66/90, with the same four mismatches in all sessions (Shared list, Stable sort, Negative index, Replace once). No accuracy-qualified recommendation. Development activity continued during these runs. The final CLI summary and launch audit were replayed against the recorded events.
+
+Next, repeat the full search on separate days and add independent, executable coding tasks with verified isolation. Preserve these cases for regression checks. Physical CPU-only and smaller GPU results remain open.
 
 **1B · Independent native thread tuning and six-session confirmation (source)**
 
@@ -56,7 +74,7 @@ The [CLI study](GUIDE.md#independently-tuned-native-comparisons) separates selec
 
 Six consecutive fresh processes (seeds 181–186) each ran five randomized pairs on a held-out 80-token queue prompt. The session medians of native minus BenchLM milliseconds were −1.7, +8.6, +3.0, +0.8, −6.8 and −5.8. The median was **−0.45 ms**, MAD 4.4 ms. The nominal two-sided 95% timing interval **[−6.8, +8.6] ms** includes zero. Both sides scored 54/60, missing Replace once every session. No accuracy-qualified interval or speed recommendation. Repeated questions and shared desktop conditions limit inference. A separate runtime-pin rejection check ran during the fifth session. No sessions were dropped.
 
-Next, fix the sample size before collecting runs across days and hardware, broaden native tuning to supported batch settings, and verify additional unseen tasks while retaining the original misses.
+The follow-up batch study above retained the original misses and added five unseen questions. Cross-day testing remains open.
 
 **1B and 2A · Replayable placement comparisons (source)**
 

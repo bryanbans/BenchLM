@@ -9,8 +9,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from benchlm import cli
-from benchlm.native_study import stage, summarize
-from benchlm.screening import decision, scenarios
+from benchlm.native_study import review_batch, stage, summarize
+from benchlm.screening import coding_result, decision, scenarios, study_fixtures
 
 
 def session(index, delta):
@@ -33,6 +33,48 @@ def session(index, delta):
 class TestNativeStudy(unittest.TestCase):
     def setUp(self):
         self.runs = [session(i, i+1) for i in range(6)]
+
+    def test_case_sensitive_code_diagnostics_and_reference_outputs(self):
+        self.assertEqual(coding_result("AbAb\n", "AbAb", "stop"), "pass")
+        self.assertEqual(coding_result("abab", "AbAb", "stop"), "case_mismatch")
+        self.assertEqual(coding_result("'AbAb'", "AbAb", "stop"), "wrapped")
+        self.assertEqual(coding_result("not AbAb", "AbAb", "stop"), "extra_text")
+        self.assertEqual(coding_result("12", "2", "stop"), "mismatch")
+        self.assertEqual(coding_result("AbAb", "AbAb", "length"), "truncated")
+        fixtures = study_fixtures("coding")
+        self.assertEqual(tuple(pair[:2] for pair in fixtures), scenarios("coding"))
+        a = [1]
+        b = a
+        b.append(2)
+        it = iter([2, 4, 8])
+        next(it)
+        answers = [len(a), sorted(["Z", "Alpha", "B"], key=len)[1], "BenchLM"[-3:], sum(it), "Ab"*2]
+        self.assertEqual([pair[-1][1][1] for pair in fixtures], list(map(str, answers)))
+        self.assertEqual(study_fixtures("chat"), scenarios("chat"))
+
+    def test_batch_confirmation_requires_frozen_flags_and_all_fifteen_checks(self):
+        for run in self.runs:
+            run["protocol"].update(study="native-batch-v2", native_batch=[1024, 512])
+            for pair, fixtures in zip(run["pairs"], study_fixtures("coding")):
+                pair["stock"]["launch"].update(batch="1024", microbatch="512", fit="on")
+                for row in pair.values():
+                    reply = row["events"][-1]
+                    reply.update(prompt_tokens=1400, first_ms=130, prefill=10100)
+                    row["events"] = [dict(check=label, passed=True, result="pass", finish="stop",
+                                          prompt_tokens=25) for label, _ in fixtures] + [reply]
+                    row["checks"] = 3
+        result = summarize(self.runs, 6, "coding")
+        self.assertEqual(result["qualified_interval_ms"], [1, 6])
+        self.assertEqual(result["stock"]["total"], 90)
+        row = self.runs[0]["pairs"][0]["candidate"]
+        row["events"][2].update(result="wrapped", passed=False)
+        row["checks"] = 2
+        result = summarize(self.runs, 6, "coding")
+        self.assertIsNone(result["qualified_interval_ms"])
+        self.assertEqual(result["candidate"]["misses"], [dict(check="Shared list", reason="wrapped", count=1)])
+        for run in self.runs:
+            run["protocol"]["native_batch"] = [512, 128]
+        self.assertIsNone(summarize(self.runs, 6, "coding")["timing_interval_ms"])
 
     def test_session_unit_and_thread_exception(self):
         self.assertEqual(decision(self.runs[0]["pairs"]), "Unmatched launch settings")
@@ -91,6 +133,48 @@ class TestNativeStudy(unittest.TestCase):
             self.assertEqual(measure.call_count, 3)
         with self.assertRaisesRegex(ValueError, "inputs changed"):
             stage(*args, dict(result, identity={}))
+
+    @patch("benchlm.optimize.fingerprint", return_value="stamp")
+    @patch("benchlm.optimize.measure")
+    def test_batch_grid_and_tuning_prompt(self, measure, fingerprint):
+        worker = Mock()
+        worker.all_models.return_value = [SimpleNamespace(id="m")]
+        hw = SimpleNamespace(llama_server_path=None, cpu_cores=16, cpu_physical_cores=8)
+        settings = dict(model_id="m", _threads=8, context_length=4096, kv_quant="f16")
+        preset = SimpleNamespace(measurement={}, plan={"llama_server_args": ["-b", "2048", "-ub", "2048"]})
+
+        def trial(worker, options, task, cancel, repeats, fixtures, timed_prompt, strict_output):
+            self.assertTrue(strict_output)
+            t = options["_threads"]
+            batch, micro = options.get("_native_batch", (2048, 2048))
+            launch = dict(threads=str(t), context="4096", fit="on", cache_k="f16", cache_v="f16",
+                          batch=str(batch), microbatch=str(micro), retries=0)
+            event = dict(prompt_tokens=1300, limit=80, generated=80, finish="length", total_ms=batch+t)
+            checks = [dict(passed=True, finish="stop") for _ in fixtures]
+            return dict(launch=launch, checks=2, ram=5, min_available_gib=3, events=checks+[event]*3)
+
+        measure.side_effect = trial
+        args = (worker, settings, "digest", hw, print, "coding", "balanced", 42, preset, None)
+        result = stage(*args, {}, True)
+        self.assertEqual(len(result["trials"]), 9)
+        self.assertEqual((result["threads"], result["batch"]), (4, (512, 128)))
+        with patch("benchlm.native_study.compare") as compare:
+            stage(*args, result, True)
+            self.assertEqual(compare.call_args.kwargs["native_batch"], (512, 128))
+            self.assertNotEqual(compare.call_args.kwargs["timed_prompt"], measure.call_args.kwargs["timed_prompt"])
+
+        report = dict(schema="native-batch-v2", outcome="complete", native=result, planned=6, sessions=[], seed=42)
+        review = review_batch(report)
+        self.assertEqual(review["conclusion"], "Incomplete study")
+        self.assertEqual(review["selection"]["gap_ms"], 4)
+        self.assertFalse(review["selection"]["ranges_overlap"])
+        with self.assertRaisesRegex(ValueError, "winner differs"):
+            review_batch(dict(report, native=dict(result, threads=8)))
+        with self.assertRaisesRegex(ValueError, "Incomplete native"):
+            review_batch(dict(report, native=dict(result, trials=result["trials"][:-1])))
+        result["trials"][0]["median_ms"] = 0
+        with self.assertRaisesRegex(ValueError, "Invalid native"):
+            review_batch(report)
 
     @patch("benchlm.native_study.fresh")
     def test_cli_redaction_and_failure_retention(self, fresh):

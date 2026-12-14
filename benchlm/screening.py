@@ -71,6 +71,38 @@ def scenarios(task="chat"):
     )
 
 
+def coding_result(response, expected, finish):
+    """Require literal output. Diagnose wrappers without executing or retaining text."""
+    if finish != "stop":
+        return "truncated" if finish == "length" else "incomplete"
+    text = response.strip()
+    if text == expected:
+        return "pass"
+    if text in (repr(expected), '"' + expected + '"', chr(96) + expected + chr(96),
+                chr(96)*3 + "\n" + expected + "\n" + chr(96)*3):
+        return "wrapped"
+    if text.casefold() == expected.casefold():
+        return "case_mismatch"
+    if re.search(r"(?<![\w.-])" + re.escape(expected) + r"(?![\w.-])", text):
+        return "extra_text"
+    return "mismatch"
+
+
+def study_fixtures(task):
+    base = scenarios(task)
+    if task != "coding":
+        return base
+    extra = (
+        ("Shared list", "a = [1]; b = a; b.append(2); print(len(a))", "2"),
+        ("Stable sort", "print(sorted(['Z', 'Alpha', 'B'], key=len)[1])", "B"),
+        ("Negative index", "print('BenchLM'[-3:])", "hLM"),
+        ("Iterator state", "it = iter([2, 4, 8]); next(it); print(sum(it))", "12"),
+        ("Default argument", "def f(x, n=3):\n    return x * n\nprint(f('Ab', 2))", "AbAb"),
+    )
+    return tuple(pair + ((name, ("Python 3. Return only the printed output.\n" + code, answer)),)
+                 for pair, (name, code, answer) in zip(base, extra))
+
+
 def check_result(response, expected, finish):
     """Diagnose format misses without accepting a substring as a correct answer."""
     if finish == "length":
@@ -98,7 +130,7 @@ def launch_view(state):
             "jinja": "--jinja" in args, "retries": state.oom_retries}
 
 
-def _paired_deltas(pairs, *, tuned=False, timing_only=False):
+def _paired_deltas(pairs, *, tuned=False, timing_only=False, batch=False, count=2):
     if len(pairs) != 5 or any(set(pair) != {"stock", "candidate"} for pair in pairs):
         return "Incomplete screening"
     differences = []
@@ -106,12 +138,14 @@ def _paired_deltas(pairs, *, tuned=False, timing_only=False):
     common = ("context", "threads", "cache_k", "cache_v", "jinja", "attention", "batch", "microbatch")
     if tuned:
         common = tuple(k for k in common if k != "threads")
+    if batch:
+        common = tuple(k for k in common if k not in ("batch", "microbatch"))
     for pair in pairs:
         a, b = pair["stock"], pair["candidate"]
         for arm, row in pair.items():
-            if row.get("failed") or len(row.get("events", [])) != 3:
+            if row.get("failed") or len(row.get("events", [])) != count + 1:
                 return "Incomplete screening"
-            if not timing_only and row.get("checks") != 2:
+            if not timing_only and row.get("checks") != count:
                 return "Accuracy check missed"
             if not row.get("ram") or not row.get("launch") or row["launch"].get("retries") != 0:
                 return "Unverified launch or memory"
@@ -123,7 +157,7 @@ def _paired_deltas(pairs, *, tuned=False, timing_only=False):
                 return "Placement changed between pairs"
         if any(a["launch"].get(k) != b["launch"].get(k) for k in common):
             return "Unmatched launch settings"
-        for x, y in zip(a["events"][:2], b["events"][:2]):
+        for x, y in zip(a["events"][:-1], b["events"][:-1]):
             if x.get("check") != y.get("check") or x.get("prompt_tokens") != y.get("prompt_tokens"):
                 return "Unmatched checks"
         x, y = a["events"][-1], b["events"][-1]
@@ -135,8 +169,8 @@ def _paired_deltas(pairs, *, tuned=False, timing_only=False):
     return differences
 
 
-def decision(pairs, *, tuned=False):
-    differences = _paired_deltas(pairs, tuned=tuned)
+def decision(pairs, *, tuned=False, batch=False, count=2):
+    differences = _paired_deltas(pairs, tuned=tuned, batch=batch, count=count)
     if isinstance(differences, str):
         return differences
     if min(differences) > 0:
@@ -199,11 +233,12 @@ def session_summary(latest, records):
 
 
 def compare(worker, settings, digest, hw, cancel, progress, report, *, task="chat",
-            candidate="default", seed=None, preset=None, expected_runtime=None, native_threads=None, timed_prompt=None):
+            candidate="default", seed=None, preset=None, expected_runtime=None, native_threads=None, timed_prompt=None,
+            batch_study=False, native_batch=None):
     from benchlm.optimize import measure, PROMPTS
-    from benchlm.placement import load_results
+    from benchlm.placement import batch_flags, load_results
 
-    fixtures_by_pair = scenarios(task)
+    fixtures_by_pair = study_fixtures(task) if batch_study else scenarios(task)
     seed = random.SystemRandom().getrandbits(32) if seed is None else seed
     runtime = runtime_digest(hw.llama_server_path)
     if expected_runtime is not None and runtime != expected_runtime:
@@ -211,6 +246,8 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
     fixture_bytes = json.dumps([fixtures_by_pair, timed_prompt or PROMPTS[task], 32, 80]).encode()
     protocol = dict(candidate=candidate, runtime_sha256=runtime,
                     fixtures_sha256=hashlib.sha256(fixture_bytes).hexdigest())
+    if batch_study:
+        protocol.update(study="native-batch-v2", native_batch=native_batch)
     if native_threads:
         protocol["native_threads"] = native_threads
     if preset:
@@ -236,7 +273,11 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
                     options = dict(settings, placement=mode)
                     if native_threads and arm == "stock":
                         options["_threads"] = native_threads
+                        if native_batch:
+                            options["_native_batch"] = native_batch
                     extra = dict(timed_prompt=timed_prompt) if timed_prompt else {}
+                    if batch_study and task == "coding":
+                        extra["strict_output"] = True
                     row = measure(worker, options, task, cancel, repeats=1, fixtures=fixtures, **extra)
                 except Exception:
                     pair[arm] = dict(elapsed_s=round(time.monotonic() - start, 3), failed=True)
@@ -247,6 +288,8 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
                 launch = row["launch"] or {}
                 expected = dict(context=str(settings["context_length"]), threads=str(options["_threads"]),
                                 cache_k=settings["kv_quant"], cache_v=settings["kv_quant"])
+                if batch_study:
+                    expected.update(batch_flags(preset.plan["llama_server_args"], options.get("_native_batch")))
                 if preset and arm == "candidate":
                     args = preset.plan["llama_server_args"]
                     expected.update(layers=str(args[args.index("-ngl") + 1]),
@@ -256,8 +299,9 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
                     raise ValueError("Launch changed during screening. Check memory and retry.")
         if cancel.is_set():
             raise InterruptedError()
-        report["verdict"] = decision(pairs, tuned=bool(native_threads))
-        deltas = _paired_deltas(pairs, tuned=bool(native_threads))
+        rules = dict(tuned=bool(native_threads), batch=batch_study, count=len(fixtures_by_pair[0]))
+        report["verdict"] = decision(pairs, **rules)
+        deltas = _paired_deltas(pairs, **rules)
         if isinstance(deltas, list):
             center = median(deltas)
             report["stock_minus_candidate_ms"] = dict(values=deltas, median=center,
@@ -267,7 +311,7 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
             times = [r["events"][-1]["total_ms"] for r in rows]
             replies = [r["events"][-1] for r in rows]
             visible = [r["visible_ms"] for r in replies]
-            checks = [event for row in rows for event in row["events"][:2]]
+            checks = [event for row in rows for event in row["events"][:-1]]
             correct = [e["total_ms"] for e in checks if e["passed"]]
             available = [r["min_available_gib"] for r in rows]
             report[arm] = dict(missed=[e["check"] for e in checks if not e["passed"]],

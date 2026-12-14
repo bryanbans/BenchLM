@@ -19,6 +19,19 @@ from typing import Any
 from benchlm.planner import ExecutionPlan
 from benchlm.storage import benchlm_home
 
+NATIVE_BATCHES = ((512, 128), (1024, 512))
+
+
+def batch_flags(args, override=None):
+    """Expected logical and physical batches. None preserves an omitted flag."""
+    if override is not None:
+        if override not in NATIVE_BATCHES:
+            raise ValueError("Unsupported native study batch.")
+        return dict(batch=str(override[0]), microbatch=str(override[1]))
+    return {key: args[args.index(flag) + 1] if flag in args else None
+            for key, flag in (("batch", "-b"), ("microbatch", "-ub"))}
+
+
 BENCHLM = "benchlm"
 NATIVE_FIT = "llama_cpp_fit"
 POLICY_LABELS = {BENCHLM: "BenchLM placement", NATIVE_FIT: "llama.cpp fit"}

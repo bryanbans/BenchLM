@@ -89,7 +89,7 @@ def choose(rows, task):
         ("Fastest", rate), ("Balanced", balance), ("Context & Precision", quality))}
 
 
-def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration_s=0, fixtures=None, timed_prompt=None):
+def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration_s=0, fixtures=None, timed_prompt=None, strict_output=False):
     sampler = ResourceSampler()
     if duration_s:
         sampler.timeline = []
@@ -128,7 +128,11 @@ def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration
                 if fixtures:
                     from benchlm.screening import check_result
                     event = events[-1]
-                    result = check_result(response, answer, event["finish"])
+                    if strict_output:
+                        from benchlm.screening import coding_result
+                        result = coding_result(response, answer, event["finish"])
+                    else:
+                        result = check_result(response, answer, event["finish"])
                     outcomes[label] = result == "pass"
                     event.update(check=label, result=result, passed=outcomes[label])
                 else:
