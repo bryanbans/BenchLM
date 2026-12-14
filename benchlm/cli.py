@@ -447,6 +447,8 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             print(message, file=sys.stderr, flush=True)
 
     try:
+        if args.native_study is not None and (not args.paired or args.candidate not in ("balanced", "quality", "max_speed")):
+            raise ValueError("--native-study requires --paired and a saved preset via --candidate.")
         if not args.paired and any(x is not None for x in (args.candidate, args.paired_task, args.order_seed, args.runtime_sha256)):
             raise ValueError("Comparison settings require --paired.")
         if args.candidate in ("quality", "balanced", "max_speed") and (args.context is not None or args.kv_quant):
@@ -462,6 +464,35 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
                 raise ValueError("--export runs on this PC. Remove matched comparison options.")
             if args.export.exists():
                 raise ValueError("Export already exists. Choose a new file name.")
+            if args.native_study:
+                from benchlm.native_study import run_study
+                options = dict(model_id=args.model_id, context=2048, cache="f16", task=args.paired_task or "chat",
+                               candidate=args.candidate, expected_runtime=args.runtime_sha256)
+                study = run_study(options, args.native_study, args.order_seed, args.export, progress)
+                if args.json:
+                    print(json.dumps(study, indent=2))
+                else:
+                    result = study["summary"]
+                    print(result["conclusion"])
+                    print("Native threads", study["native"]["threads"], "| Sessions", result["completed"])
+                    for arm, label in (("stock", "Tuned native"), ("candidate", "BenchLM")):
+                        if arm in result:
+                            row = result[arm]
+                            print(f"{label} | {row['median_ms']:.2f} ms | {row['passed']}/{row['total']} checks")
+                    print("Native minus BenchLM session medians (ms)", result["session_ms"])
+                    if result["timing_interval_ms"]:
+                        lo, hi = result["timing_interval_ms"]
+                        print(f"Paired median {result['median_ms']:+.2f} ms | MAD {result['mad_ms']:.2f} ms")
+                        print(f"95% timing interval {lo:+.2f} to {hi:+.2f} ms | Positive favors BenchLM")
+                        if lo <= 0 <= hi:
+                            print("Includes zero. Neither side has a clear timing advantage.")
+                        if not result["qualified_interval_ms"]:
+                            print(f"Accuracy-qualified interval withheld | {result['accuracy_failures']} sessions with misses")
+                        else:
+                            print("Both sides passed every check. Timing interval qualifies on this workload.")
+                    print("Consecutive sessions may share background load and temperature.")
+                    print("Saved locally", args.export)
+                return 0
             started = last_update = 0.0
 
             def show_progress(count, phase):
@@ -1058,6 +1089,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.set_defaults(func=_cmd_bench)
 
     p_hw_bench = sub.add_parser("bench-hardware", help="Compare BenchLM and pinned llama.cpp on coding, tools, and context")
+    p_hw_bench.add_argument("--native-study", type=int, choices=range(6, 31), metavar="SESSIONS",
+                            help="Tune native threads then run 6 to 30 fresh five-pair sessions against a saved preset")
     p_hw_bench.add_argument("--candidate", choices=["default", "plan", "balanced", "quality", "max_speed"])
     p_hw_bench.add_argument("--paired-task", choices=["chat", "coding"])
     p_hw_bench.add_argument("--order-seed", type=int, help="Replay the five-pair launch order")

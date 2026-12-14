@@ -46,9 +46,17 @@ Implementation commit [d2173fe](https://github.com/bryanbans/BenchLM/commit/d217
 | --- | --- | --- |
 | 1A | Implemented for Studio chat history and local paired screening. Versioned launch and stream events separate reasoning onset, visible text and completion. Legacy records retain unknown fields. | Extend failed-start and retry traces to all benchmark paths. |
 | 2A | Implemented for screening. Studio and CLI share final process flags. Logged offload can be unavailable. Older quality presets map to Context & Precision. | Verify backend-resolved defaults, Vulkan fallback and retry presentation in normal chat. |
-| 1B | Screened dense and routed weights on one Windows CUDA desktop. See measurements below. Deterministic tests cover ties, losses, missing metrics, mismatches, interruptions and a faster candidate that fails correctness. | Collect qualifying independent sessions, add independently tuned native controls and measure paging and responsiveness. |
+| 1B | Screened dense and routed weights on one Windows CUDA desktop. See measurements below. Deterministic tests cover ties, losses, missing metrics, mismatches, interruptions and a faster candidate that fails correctness. | Extend independent native tuning beyond threads, collect qualifying sessions across days and measure paging and responsiveness. |
 | 1C | Historical 7B record lacks final text and stop reason. Synthetic replay separates a summary miss from a protocol error. Current 7B Anthropic SSE passed with tool_use then end_turn at 16,384 context. OpenAI made two calls and edited the file, but isolated grading did not pass. | Replay b13041 with a working isolated grader. Root cause remains open. |
 | 2B | Validated a narrow restore path. Applied passing 7B coding presets with 0 and 0.5 GiB reserves. Reopened Studio and restored 0 through history. Checked responsive results and raw timing disclosure in Edge. | Test interrupted writes, automatic recovery after failed launches, projector models and a clean packaged setup. |
+
+**1B · Independent native thread tuning and six-session confirmation (source)**
+
+The [CLI study](GUIDE.md#independently-tuned-native-comparisons) separates selection from confirmation. A development harness ran the study worker on Windows 11, Ryzen 7 7800X3D, 64 GiB RAM, RTX 5070 Ti 16 GiB, llama-server b13171. Qwen2.5 Coder 7B Q4_K_M used the Balanced coding preset, 8192 context, FP16 cache and 0.5 GiB requested reserve. Seed 180 selected the native test order. Native auto-fit warm medians over three replies were 541.0 ms at eight threads, 554.9 at sixteen and 553.4 at four. All qualified. Native retained eight threads for confirmation, matching the saved preset.
+
+Six consecutive fresh processes (seeds 181–186) each ran five randomized pairs on a held-out 80-token queue prompt. The session medians of native minus BenchLM milliseconds were −1.7, +8.6, +3.0, +0.8, −6.8 and −5.8. The median was **−0.45 ms**, MAD 4.4 ms. The nominal two-sided 95% timing interval **[−6.8, +8.6] ms** includes zero. Both sides scored 54/60, missing Replace once every session. No accuracy-qualified interval or speed recommendation. Repeated questions and shared desktop conditions limit inference. A separate runtime-pin rejection check ran during the fifth session. No sessions were dropped.
+
+Next, fix the sample size before collecting runs across days and hardware, broaden native tuning to supported batch settings, and verify additional unseen tasks while retaining the original misses.
 
 **1B and 2A · Replayable placement comparisons (source)**
 
@@ -61,7 +69,7 @@ Development runs on one Windows RTX 5070 Ti 16 GiB desktop with b13171, Q4_K_M, 
 | Qwen2.5 Coder 7B, coding, 8192 tokens | Saved Balanced, 0.5 GiB reserve | 567.5 (4.6) ms | 546.4 (0.3) ms | 9/10, both missed Replace once |
 | Qwen3 30B A3B, chat, 2048 tokens | Fixed planner | 933.6 (14.4) ms | 897.7 (7.5) ms | 6/10, both missed Arithmetic, Spare seats, Elapsed time and Parcel filter |
 
-The 7B preset had passed both tuning checks. The ten new Python questions exposed a miss. A second 7B Balanced screen in Studio (seed 3771113627) repeated the same miss on both sides and reversed the timing order. Native median was 547.7 ms (MAD 2.7), BenchLM 558.9 ms (MAD 5.1). None of these runs qualifies for a speed claim. These runs isolate placement under shared settings. Independent native tuning and physical testing on other hardware remain open.
+The 7B preset had passed both tuning checks. The ten new Python questions exposed a miss. A second 7B Balanced screen in Studio (seed 3771113627) repeated the same miss on both sides and reversed the timing order. Native median was 547.7 ms (MAD 2.7), BenchLM 558.9 ms (MAD 5.1). None of these runs qualifies for a speed claim. These runs isolate placement under shared settings. The follow-up study adds native thread tuning. Physical testing on other hardware remains open.
 
 **Measured screening** · RTX 5070 Ti 16 GiB, installed llama-server b13171, Q4_K_M weights, 2,048 context, FP16 KV, eight threads. Each row gives median warm 80-token reply time over five randomized pairs. Checks count two short answers per launch. Times exclude startup. These development runs overlap other desktop work and are excluded from the public matched dataset.
 

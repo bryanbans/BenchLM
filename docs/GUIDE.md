@@ -270,9 +270,39 @@ Each of five randomized pairs starts both policies separately. Two exact-answer 
 
 Studio retains up to 100 paired screens separately from 100 ordinary runs in local SQLite. The latest complete screen for each model reopens with Quick. Failed and cancelled pairs do not replace it. Check timestamps and builds before interpreting older results. A missing available-RAM reading for a launch or a sampled minimum below the planner's 1.5 GiB desktop reserve prevents a timing conclusion. Sampling can miss short pressure spikes and does not detect paging.
 
-Studio separates protocol fingerprints, including preset evidence, and groups screens by workload, model digest, local hardware and file fingerprint, engine build, backend, request, sampling and launch settings. It takes the median of five paired warm time differences (stock minus BenchLM), then the median of those runs within each Studio session. Repeating in one session gives one observation. With at least six qualifying sessions, Studio reports a two-sided distribution-free 95% interval for the median using binomial order statistics. At six sessions the interval spans the sample extremes. Zero inside the interval leaves direction uncertain. Matching failed, cancelled or invalid runs in retained history block the interval. Only the Studio archive supplies session grouping. CLI exports describe one run.
+Studio separates protocol fingerprints, including preset evidence, and groups screens by workload, model digest, local hardware and file fingerprint, engine build, backend, request, sampling and launch settings. It takes the median of five paired warm time differences (stock minus BenchLM), then the median of those runs within each Studio session. Repeating in one session gives one observation. With at least six qualifying sessions, Studio reports a two-sided distribution-free 95% interval for the median using binomial order statistics. At six sessions the interval spans the sample extremes. Zero inside the interval leaves direction uncertain. Matching failed, cancelled or invalid runs in retained history block the interval. Ordinary CLI exports describe one run. The opt-in CLI study below keeps its sessions in a separate file.
 
 The interval assumes independent, comparable sessions and a fixed sample size. Restarting alone cannot establish independence. Avoid repeated testing until a favorable result appears. These screens cannot establish general answer quality, sustained performance or desktop responsiveness.
+
+### Independently tuned native comparisons
+
+After saving a coding preset in Optimize My PC, run the following from the source checkout. Keep other model servers idle and use a new file for each study.
+
+~~~powershell
+python benchlm.py bench-hardware qwen2.5-coder-7b --paired --candidate balanced --paired-task coding --native-study 6 --order-seed 180 --export coding-study.json
+~~~
+
+Choose 6 to 30 sessions before starting. Six sessions require 60 confirmation launches plus native tuning. The seed determines the tuning order and each successive seed determines one session's paired order. Use --runtime-sha256 with the previous report's native.identity.runtime to require the same runtime. A fresh search can select a different winner.
+
+**What changes.** Native llama.cpp uses auto-fit and tests half the physical cores (rounded down, at least one), all physical cores, all logical CPUs and the preset thread count, skipping duplicates. The fastest eligible median of three warm replies wins, with ties favoring fewer threads. Each setting must pass both tuning checks, retain at least 1.5 GiB of sampled available RAM and finish three 80-token replies at the cap. BenchLM uses its existing saved plan. The model, context, cache and requested reserve stay fixed. This search covers CPU threads only. It cannot establish the fastest possible native configuration.
+
+**What stays separate.** The winning thread count is frozen before confirmation. Each session starts in a fresh process, verifies the same model, runtime, hardware fingerprint and preset, then runs five randomized pairs. Both sides use a new timed prompt held out of tuning. The ten checks per side repeat across sessions. A six-session score of 54/60 can represent the same missed question six times. Review the individual check names. The local JSON checkpoints completed sessions and excludes the private hardware fingerprint. A failed or interrupted study cannot qualify.
+
+**Reading the result.** Within each pair, subtract BenchLM warm milliseconds from tuned native milliseconds. Positive values favor BenchLM. Each process contributes one median of five differences to the distribution-free 95% interval. The median of paired differences can differ from subtracting the two reported arm medians. Mismatched launches or token work invalidate timing. An accuracy miss on either side keeps the timing estimate for diagnosis and withholds the accuracy-qualified interval. An interval spanning zero leaves the direction unresolved. Consecutive processes can share temperature, disk cache and background load. Repeat on separate days and machines before generalizing.
+
+To recompute the summary offline from a completed export, run this Python snippet in the checkout. It reads the stored events and launches no models.
+
+~~~python
+import json
+from pathlib import Path
+from benchlm.native_study import summarize
+
+study = json.loads(Path("coding-study.json").read_text(encoding="utf8"))
+assert study["schema"] == "native-threads-v1" and study["outcome"] == "complete"
+result = summarize(study["sessions"], study["planned"], study["native"]["identity"]["task"])
+assert result == study["summary"]
+print(result)
+~~~
 
 ## Matched hardware benchmarks
 

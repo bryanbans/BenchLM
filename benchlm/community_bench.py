@@ -15,7 +15,7 @@ from benchlm.stability import duration_seconds
 
 def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel=None, on_step=None,
               preset=None, duration_s=0, comparison=None, evidence=None, candidate="default",
-              task="chat", seed=None, expected_runtime=None):
+              task="chat", seed=None, expected_runtime=None, study=None):
     duration_seconds(duration_s)
     if preset:
         context = preset.plan["recommended_context"]
@@ -59,6 +59,10 @@ def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel
     if comparison is not None:
         from benchlm.screening import compare
         try:
+            if study is not None:
+                from benchlm.native_study import stage
+                return stage(worker, settings, spec.sha256, hw, progress, task, candidate, seed,
+                             preset, expected_runtime, study)
             return compare(worker, settings, spec.sha256, hw, cancel or threading.Event(), progress, comparison,
                            candidate=candidate, task=task, seed=seed, preset=preset, expected_runtime=expected_runtime)
         finally:

@@ -98,18 +98,20 @@ def launch_view(state):
             "jinja": "--jinja" in args, "retries": state.oom_retries}
 
 
-def _paired_deltas(pairs):
+def _paired_deltas(pairs, *, tuned=False, timing_only=False):
     if len(pairs) != 5 or any(set(pair) != {"stock", "candidate"} for pair in pairs):
         return "Incomplete screening"
     differences = []
     reference = {}
     common = ("context", "threads", "cache_k", "cache_v", "jinja", "attention", "batch", "microbatch")
+    if tuned:
+        common = tuple(k for k in common if k != "threads")
     for pair in pairs:
         a, b = pair["stock"], pair["candidate"]
         for arm, row in pair.items():
             if row.get("failed") or len(row.get("events", [])) != 3:
                 return "Incomplete screening"
-            if row.get("checks") != 2:
+            if not timing_only and row.get("checks") != 2:
                 return "Accuracy check missed"
             if not row.get("ram") or not row.get("launch") or row["launch"].get("retries") != 0:
                 return "Unverified launch or memory"
@@ -133,8 +135,8 @@ def _paired_deltas(pairs):
     return differences
 
 
-def decision(pairs):
-    differences = _paired_deltas(pairs)
+def decision(pairs, *, tuned=False):
+    differences = _paired_deltas(pairs, tuned=tuned)
     if isinstance(differences, str):
         return differences
     if min(differences) > 0:
@@ -197,7 +199,7 @@ def session_summary(latest, records):
 
 
 def compare(worker, settings, digest, hw, cancel, progress, report, *, task="chat",
-            candidate="default", seed=None, preset=None, expected_runtime=None):
+            candidate="default", seed=None, preset=None, expected_runtime=None, native_threads=None, timed_prompt=None):
     from benchlm.optimize import measure, PROMPTS
     from benchlm.placement import load_results
 
@@ -206,8 +208,11 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
     runtime = runtime_digest(hw.llama_server_path)
     if expected_runtime is not None and runtime != expected_runtime:
         raise ValueError("Runtime SHA-256 mismatch. Check the installed llama.cpp build.")
+    fixture_bytes = json.dumps([fixtures_by_pair, timed_prompt or PROMPTS[task], 32, 80]).encode()
     protocol = dict(candidate=candidate, runtime_sha256=runtime,
-                    fixtures_sha256=hashlib.sha256(json.dumps([fixtures_by_pair, PROMPTS[task], 32, 80]).encode()).hexdigest())
+                    fixtures_sha256=hashlib.sha256(fixture_bytes).hexdigest())
+    if native_threads:
+        protocol["native_threads"] = native_threads
     if preset:
         protocol["tuning"] = preset.measurement.copy()
     worker.screen_placements = load_results()
@@ -228,7 +233,11 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
                 progress(f"Pair {i+1} of 5 · {arm} ({mode})")
                 start = time.monotonic()
                 try:
-                    row = measure(worker, dict(settings, placement=mode), task, cancel, repeats=1, fixtures=fixtures)
+                    options = dict(settings, placement=mode)
+                    if native_threads and arm == "stock":
+                        options["_threads"] = native_threads
+                    extra = dict(timed_prompt=timed_prompt) if timed_prompt else {}
+                    row = measure(worker, options, task, cancel, repeats=1, fixtures=fixtures, **extra)
                 except Exception:
                     pair[arm] = dict(elapsed_s=round(time.monotonic() - start, 3), failed=True)
                     raise
@@ -236,7 +245,7 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
                 pair[arm]["mode"] = mode
                 pair[arm]["min_available_gib"] = row["min_available_gib"]
                 launch = row["launch"] or {}
-                expected = dict(context=str(settings["context_length"]), threads=str(settings["_threads"]),
+                expected = dict(context=str(settings["context_length"]), threads=str(options["_threads"]),
                                 cache_k=settings["kv_quant"], cache_v=settings["kv_quant"])
                 if preset and arm == "candidate":
                     args = preset.plan["llama_server_args"]
@@ -247,8 +256,8 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
                     raise ValueError("Launch changed during screening. Check memory and retry.")
         if cancel.is_set():
             raise InterruptedError()
-        report["verdict"] = decision(pairs)
-        deltas = _paired_deltas(pairs)
+        report["verdict"] = decision(pairs, tuned=bool(native_threads))
+        deltas = _paired_deltas(pairs, tuned=bool(native_threads))
         if isinstance(deltas, list):
             center = median(deltas)
             report["stock_minus_candidate_ms"] = dict(values=deltas, median=center,

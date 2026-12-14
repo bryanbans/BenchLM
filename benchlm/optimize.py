@@ -89,7 +89,7 @@ def choose(rows, task):
         ("Fastest", rate), ("Balanced", balance), ("Context & Precision", quality))}
 
 
-def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration_s=0, fixtures=None):
+def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration_s=0, fixtures=None, timed_prompt=None):
     sampler = ResourceSampler()
     if duration_s:
         sampler.timeline = []
@@ -149,7 +149,7 @@ def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration
         else:
             samples = []
             for _ in range(repeats):
-                answer, first, speed, _, _ = turn(PROMPTS[task], 80)
+                answer, first, speed, _, _ = turn(timed_prompt or PROMPTS[task], 80)
                 if not answer.strip() or not all(x and math.isfinite(x) and x > 0 for x in (speed, first)):
                     raise ValueError("No usable output or engine token timings.")
                 samples.append((first, speed))
