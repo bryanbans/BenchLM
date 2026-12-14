@@ -27,6 +27,7 @@ class ResourceSampler:
         self.interval_s = interval_s
         self.peak_vram_gb: float | None = None
         self.peak_ram_used_gb: float = 0.0
+        self.min_available_gib: float | None = None
         self.timeline = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -52,6 +53,8 @@ class ResourceSampler:
             except (OSError, ValueError):
                 total_ram = avail_ram = 0.0
             used = round(max(0.0, total_ram - avail_ram), 2)
+            if total_ram and (self.min_available_gib is None or avail_ram < self.min_available_gib):
+                self.min_available_gib = avail_ram
             if used > self.peak_ram_used_gb:
                 self.peak_ram_used_gb = used
             if self.timeline is not None:

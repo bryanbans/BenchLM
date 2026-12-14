@@ -73,10 +73,17 @@ def latest_screen(home, model_id):
     with closing(_open(home)) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='screens'").fetchone():
             return None
-        for (data,) in db.execute("SELECT data FROM screens ORDER BY id DESC"):
-            screen = json.loads(data)
+        from benchlm.screening import session_summary
+
+        records = [json.loads(data) for (data,) in db.execute("SELECT data FROM screens ORDER BY id DESC")]
+        for screen in records:
             if (screen.get("schema") == 1 and screen.get("outcome") == "complete"
                     and screen["requested"]["model_id"] == model_id):
+                summary = session_summary(screen, records)
+                if summary:
+                    screen["history"] = summary
+                screen.pop("stamp", None)
+                screen.pop("session", None)
                 return screen
     return None
 

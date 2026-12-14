@@ -526,21 +526,67 @@ const nativeBench = (() => {
     el('Screen').hidden = !screen;
     el('Arms').replaceChildren();
     el('Trace').textContent = '';
+    el('Answers').replaceChildren();
+    el('Tasks').open = false;
+    el('Confidence').textContent = '';
     if (!screen) return;
     const when = screen.recorded ? new Date(screen.recorded*1000).toLocaleString()+' · ' : '';
-    el('Verdict').textContent = when + screen.verdict + '. Warm reply median and range across five pairs. One session cannot establish a speed gain.';
+    const current = screen.workload === 'chat-placement-v2';
+    el('Verdict').textContent = when + screen.verdict + (current ? '. Five pairs · ten distinct checks per policy.' : '. Earlier protocol · two checks repeated five times.');
+    el('Tasks').hidden = !current;
+    if (current) {
+      for (const pair of screen.pairs) {
+        for (const i of [0,1]) {
+          const tr = el('Answers').insertRow(), label = document.createElement('th');
+          label.scope = 'row';
+          label.textContent = pair.stock.events[i].check;
+          tr.append(label);
+          for (const arm of ['stock','candidate']) {
+            const e = pair[arm].events[i];
+            const result = {pass:'Pass',truncated:'Token limit',incomplete:'Incomplete',extra_text:'Extra text',mismatch:'Mismatch'};
+            const cell = tr.insertCell();
+            cell.textContent = (result[e.result] || (e.passed ? 'Pass' : e.finish === 'stop' ? 'Miss' : 'Incomplete'))+' · '+fmt(e.total_ms)+' ms';
+            cell.toggleAttribute('data-missed',!e.passed);
+          }
+        }
+      }
+    }
+    const h = screen.history;
+    let confidence = 'Screening only. One session cannot establish a speed gain.';
+    if (h?.invalid || h?.incomplete) {
+      confidence = 'No speed conclusion. '+[
+        h.invalid ? h.invalid+' '+(h.invalid===1?'run':'runs')+' missed screening requirements' : '',
+        h.incomplete ? h.incomplete+' interrupted or failed' : ''
+      ].filter(Boolean).join(' · ')+'.';
+    } else if (h?.interval_ms) {
+      const [lo,hi] = h.interval_ms;
+      confidence = h.sessions+' sessions · 95% interval for warm time saved per reply: '+fmt(lo)+' to '+fmt(hi)+' ms. '+
+        (lo<=0 && hi>=0 ? 'Includes zero. Direction uncertain.' : 'Positive values favor BenchLM. Screening only.');
+    } else if (h) {
+      confidence = h.sessions+' of 6 qualifying sessions. Repeat after restarting Studio under comparable conditions to estimate a timing interval.';
+    }
+    el('Confidence').textContent = confidence;
     for (const [label,row] of [['Stock auto-fit',screen.stock],['BenchLM default',screen.candidate]]) {
       const card = document.createElement('section'), title = document.createElement('b');
       const arm = row === screen.stock ? 'stock' : 'candidate';
       const a = screen.pairs[screen.pairs.length-1][arm].launch;
       const policy = a.fit === 'on' ? 'Auto-fit' : a.experts ? 'CPU expert split' : 'Planner';
       title.textContent = label;
-      card.append(title);
+      const score = document.createElement('p');
+      score.className = 'checkResult';
+      score.toggleAttribute('data-missed',row.passed<10);
+      score.textContent = row.passed+'/10 checks passed'+(row.missed?.length?' · Missed '+row.missed.join(', '):'');
+      card.append(title,score);
       for (const line of [
+        ...(current ? [
+          (row.correct_ms == null ? 'No correct answers' : fmt(row.correct_ms)+' ms median for correct answers')+
+            (row.failed_ms ? ' · '+fmt(row.failed_ms)+' ms total on misses' : ''),
+          row.min_available_gib == null ? 'Available RAM unknown' : fmt(row.min_available_gib)+' GiB minimum available RAM'+
+            (row.min_available_gib<1.5 ? ' · Below desktop reserve' : '')
+        ] : []),
         policy+' · '+a.context+' tokens · '+a.threads+' threads · K/V '+a.cache_k+'/'+a.cache_v,
-        fmt(row.median_ms)+' ms · '+fmt(row.low_ms)+'–'+fmt(row.high_ms)+' ms',
+        'Warm median '+fmt(row.median_ms)+' ms · range '+fmt(row.low_ms)+'–'+fmt(row.high_ms)+' ms',
         fmt(row.visible_ms)+' ms to visible text · '+fmt(row.decode)+' tok/s',
-        row.passed+'/10 screening checks',
         'Peak system use · '+(row.ram == null ? 'RAM unknown' : fmt(row.ram)+' GiB RAM')+
           ' · '+(row.vram == null ? 'VRAM unknown' : fmt(row.vram)+' GiB VRAM')
       ]) {

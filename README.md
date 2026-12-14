@@ -93,7 +93,7 @@ Initial downloads need an internet connection. Once the engine and model are ins
 
 **See if it lasts.** Run a one- or five-minute sustained test. Compare the first, middle, and final stretches, then use **Benchmark history** to revisit up to 100 local runs and restore compatible settings that passed.
 
-> **New in the source build** · [Compare stock auto-fit with BenchLM](docs/GUIDE.md#local-placement-screening-source-build) over five pairs on the same model. Inspect launch settings and raw timings, or [restore a previously verified preset](docs/guide/models.md#compare-placement-and-restore-a-preset-source-build) after restarting Studio.
+> **New in the source build** · [Compare stock auto-fit with BenchLM](docs/GUIDE.md#local-placement-screening-source-build) over five pairs on the same model. Review ten distinct checks, available RAM, launch settings, and raw timings, or [restore a previously verified preset](docs/guide/models.md#compare-placement-and-restore-a-preset-source-build) after restarting Studio.
 
 ![Benchmark history compares quick runs across builds with separate timings, memory readings, and checks.](docs/images/benchmark-history.png)
 

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from benchlm.calibrate import _stream_timed_turn
-from benchlm.screening import compare, decision, launch_view
+from benchlm.screening import check_result, compare, decision, launch_view, median_interval, scenarios, session_summary, WORKLOAD
 from benchlm.verify_tools import _read_anthropic_sse, verify_external_coding_workflows
 
 
@@ -25,6 +25,49 @@ class ScreeningTests(unittest.TestCase):
         self.assertIn("Candidate finished", decision(self.pairs))
         self.pairs[-1]["candidate"]["checks"] = 1
         self.assertIn("missed", decision(self.pairs))
+
+    def test_distinct_checks_and_session_interval(self):
+        labels = [name for group in scenarios() for name, _ in group]
+        self.assertEqual(len(set(labels)), 10)
+        self.assertEqual(labels[:2], ["Fact lookup", "Arithmetic"])
+        self.assertIsNone(median_interval(range(5)))
+        self.assertEqual(median_interval(range(6)), [0, 5])
+        self.assertEqual(median_interval(range(10)), [1, 8])
+        for i, pair in enumerate(self.pairs):
+            for arm, row in pair.items():
+                row.update(mode=arm, min_available_gib=8)
+                for j, event in enumerate(row["events"][:2]):
+                    event.update(check=labels[i*2+j], passed=True, finish="stop", prompt_tokens=20)
+        current = dict(workload=WORKLOAD, schema=1, build="b1", backend="cpu", sha256="file", stamp="pc",
+                       pairs=self.pairs, session="s", requested={"threads": 4}, sampling={"seed": 7}, outcome="complete")
+        runs = [dict(current, session=str(i)) for i in range(6)]
+        runs.extend([current | {"session": "0"}, current | {"build": "old"}, current | {"stamp": "different"}])
+        summary = session_summary(current, runs)
+        self.assertEqual(summary["sessions"], 6)
+        self.assertEqual(summary["interval_ms"], [20, 20])
+        runs.append(dict(current, outcome="cancelled"))
+        self.assertIsNone(session_summary(current, runs)["interval_ms"])
+        runs.pop()
+        self.pairs[0]["candidate"]["events"][0]["passed"] = False
+        self.assertIsNone(session_summary(current, runs)["interval_ms"])
+
+    def test_diagnostics_do_not_relax_scoring(self):
+        self.assertEqual(check_result("7.", "7", "stop"), "pass")
+        self.assertEqual(check_result("17", "7", "stop"), "mismatch")
+        self.assertEqual(check_result("24 - 17 = 7", "7", "stop"), "extra_text")
+        self.assertEqual(check_result("Not blue", "blue", "stop"), "extra_text")
+        self.assertEqual(check_result("**Answer: Blue**.", "blue", "stop"), "extra_text")
+        self.assertEqual(check_result("7", "7", "length"), "truncated")
+        self.assertEqual(check_result("7", "7", None), "incomplete")
+
+    def test_memory_and_task_mismatch(self):
+        row = self.pairs[0]["candidate"]
+        for remaining in (None, 1.49):
+            row["min_available_gib"] = remaining
+            self.assertIn("RAM", decision(self.pairs))
+        row["min_available_gib"] = 1.5
+        row["events"][0]["check"] = "different"
+        self.assertIn("Unmatched checks", decision(self.pairs))
 
     def test_tie_loss_and_sparse(self):
         self.assertIn("Incomplete", decision(self.pairs[:-1]))
@@ -64,10 +107,12 @@ class ScreeningTests(unittest.TestCase):
         worker = Mock()
         worker.placement_mode.return_value = "fastest"
 
-        def run(worker, options, task, cancel, repeats):
+        def run(worker, options, task, cancel, repeats, fixtures):
             stock = options["placement"] == "stock"
             row = trial(100 if stock else 80)
-            row.update(load_s=2, outcomes={}, vram=None)
+            row.update(load_s=2, outcomes={label: True for label, _ in fixtures}, vram=None, min_available_gib=4)
+            for event, (label, _) in zip(row["events"], fixtures):
+                event.update(total_ms=50, finish="stop", check=label, passed=True, prompt_tokens=30)
             row["launch"].update(threads="4", cache_k="f16", cache_v="f16", fit="on" if stock else None)
             row["events"][-1].update(visible_ms=15, decode=24)
             return row

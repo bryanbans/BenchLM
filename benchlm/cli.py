@@ -486,6 +486,10 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
                     print(f"{arm}: {summary['median_ms']} ms ({summary['low_ms']}–{summary['high_ms']} ms), "
                           f"{summary['decode']:.2f} tok/s, {summary['passed']}/10 checks, "
                           f"{_fmt_vram(summary['ram'])} RAM, {_fmt_vram(summary['vram'])} VRAM")
+                    correct = "unavailable" if summary["correct_ms"] is None else f"{summary['correct_ms']} ms"
+                    print(f"Correct checks median {correct} | "
+                          f"Missed {', '.join(summary['missed']) or 'none'} ({summary['failed_ms']} ms) | "
+                          f"Minimum available RAM {_fmt_vram(summary['min_available_gib'])}")
                     print("Last launch", report["pairs"][-1][arm]["launch"])
             else:
                 print(f"{report['placement']} | {report['load_s']} s startup | "

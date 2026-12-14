@@ -35,6 +35,18 @@ class CommunityBenchmarkTests(unittest.TestCase):
             vram=None, load_s=2, first_ms=120, speed=5, checks=1, response="private",
             outcomes={"Fact lookup": True, "Arithmetic": False, "private": True})))
 
+    @patch("benchlm.screening.compare")
+    def test_paired_cli_reports_misses_and_missing_headroom(self, compare):
+        arm = dict(median_ms=81, low_ms=79, high_ms=88, decode=20, passed=9, ram=4, vram=None,
+                   missed=["Arithmetic"], correct_ms=100, failed_ms=60, min_available_gib=None)
+        row = dict(launch={"threads": "4"})
+        compare.return_value = dict(stock=arm, candidate=arm, pairs=[dict(stock=row, candidate=row)],
+                                    build=None, backend="cpu", requested={}, verdict="Accuracy check missed")
+        self.assertEqual(cli.main(self.args + ["--paired"]), 0)
+        self.assertIn("Missed Arithmetic", self.stdout.getvalue())
+        self.assertIn("Minimum available RAM unmeasured", self.stdout.getvalue())
+        self.assertNotIn("private", self.path.read_text())
+
     def test_cpu_export(self):
         self.assertEqual(cli.main(self.args + ["--json"]), 0)
         data = self.path.read_text()

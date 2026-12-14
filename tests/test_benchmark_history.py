@@ -50,6 +50,11 @@ class HistoryTests(unittest.TestCase):
         self.assertIsNone(archive.latest_screen(self.home, "other"))
         self.assertFalse(archive.entries(self.home))
 
+    def test_session_and_machine_keys_stay_local(self):
+        archive.save_screen(self.home, dict(schema=1, requested=dict(model_id=self.model.id),
+                                            outcome="complete", session="private", stamp="private"))
+        self.assertNotIn("private", json.dumps(archive.latest_screen(self.home, self.model.id)))
+
     def test_verified_plan_rotation(self):
         for threads in (1, 2, 3, 3):
             plans = archive.verified_plans(self.home, dict(row=dict(settings=dict(_threads=threads))))

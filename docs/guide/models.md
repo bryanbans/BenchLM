@@ -18,7 +18,11 @@
 
 ### Compare placement and restore a preset (source build)
 
-With **Quick screening** selected and no preset attached, choose **Compare stock and BenchLM**. Allow time for ten launches. The order varies in each pair. The results show the median and range for five warm replies per side, plus ten exact-answer checks per side. Open **Launch settings and raw timings** for the command settings and individual measurements. A lower time with a missed check is a reason to investigate. This screen never applies a winner.
+With **Quick screening** selected and no preset attached, choose **Compare stock and BenchLM**. Allow time for ten launches. The order varies in each pair. The results show the median and range for five warm replies per side, plus ten distinct exact-answer checks per side. Open **Review all ten checks** to see whether a reply missed the answer, added text or hit the token limit. The time for correct answers excludes misses. Compare the pass lists before comparing times. Earlier screens repeated two questions and are labeled separately.
+
+Studio shows the lowest available system RAM it sampled. If it falls below 1.5 GiB, close heavy apps or choose a smaller model. A timing interval requires six or more comparable Studio sessions and passing checks. Repeating a run without restarting counts toward the same session.
+
+Open **Launch settings and raw timings** for the command settings and individual measurements. A lower time with a missed check is a reason to investigate. This screen never applies a winner.
 
 Start a passing catalog text preset in **Optimize My PC**. After the model starts, BenchLM checks the launch against the measured settings. Open **Benchmark history → Verified launches** to restart the latest or restore the previous distinct preset, even after reopening Studio. Check the model, task, precision and GPU reserve before switching. Private sessions do not add entries. Older runs without launch evidence retain the original compatibility checks.
 

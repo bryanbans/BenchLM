@@ -5,6 +5,7 @@ import math
 import sqlite3
 import threading
 import time
+import uuid
 from statistics import median
 
 from benchlm import benchmark_history
@@ -88,7 +89,7 @@ def choose(rows, task):
         ("Fastest", rate), ("Balanced", balance), ("Context & Precision", quality))}
 
 
-def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration_s=0):
+def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration_s=0, fixtures=None):
     sampler = ResourceSampler()
     if duration_s:
         sampler.timeline = []
@@ -120,11 +121,18 @@ def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration
 
         def check_answers():
             outcomes = {}
-            for label, (prompt, answer) in zip(CHECK_NAMES[task], CHECKS[task]):
+            for label, (prompt, answer) in fixtures or zip(CHECK_NAMES[task], CHECKS[task]):
                 response, _, rate, _, _ = turn(prompt, 32)
                 if duration_s and (not response.strip() or not rate or not math.isfinite(rate) or rate <= 0):
                     raise ValueError("The engine did not complete an accuracy check. No stability result saved.")
-                outcomes[label] = response.strip(" \n\t.'\"" + chr(96)).lower() == answer
+                if fixtures:
+                    from benchlm.screening import check_result
+                    event = events[-1]
+                    result = check_result(response, answer, event["finish"])
+                    outcomes[label] = result == "pass"
+                    event.update(check=label, result=result, passed=outcomes[label])
+                else:
+                    outcomes[label] = response.strip(" \n\t.'\"" + chr(96)).lower() == answer
                 if on_step and not duration_s:
                     on_step(len(outcomes), label)
             return outcomes
@@ -152,7 +160,7 @@ def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration
         from benchlm.screening import launch_view
         return dict(events=events, launch=launch_view(state), speed=round(speed, 2), first_ms=first, load_s=load, samples=samples,
                     checks=checks, outcomes=outcomes, **stability, ram=sampler.peak_ram_used_gb or None,
-                    vram=sampler.peak_vram_gb,
+                    min_available_gib=sampler.min_available_gib, vram=sampler.peak_vram_gb,
                     layers=plan.gpu_layers, tier=plan.tier_mode, experts=plan.moe_offload_pattern)
     finally:
         sampler.stop()
@@ -232,6 +240,7 @@ class Optimizer:
         self.state = {"running": False}
         self.native_history = {}
         self.screens = {}
+        self.screen_session = uuid.uuid4().hex
         self.native_findings = {}
         self.baseline_stamps = {}
         self.native_status = {}
@@ -518,7 +527,9 @@ class Optimizer:
                 finally:
                     if screen and not private and not AIRLOCK.ephemeral_mode:
                         try:
-                            benchmark_history.save_screen(benchlm_home(), screen)
+                            home = benchlm_home()
+                            benchmark_history.save_screen(home, dict(screen, stamp=stamp, session=self.screen_session))
+                            self.screens[model_id, False] = benchmark_history.latest_screen(home, model_id)
                         except (OSError, sqlite3.Error, ValueError):
                             message = "Screening complete. Could not save local history."
                 return

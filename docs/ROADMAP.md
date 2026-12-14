@@ -40,7 +40,7 @@ Deliver one complete before-and-after comparison through the existing Benchmark 
 
 ### December 14 · First iteration evidence (source, unreleased)
 
-Implementation commit **Screen paired placements and verify reversible Studio presets**. The scope below is narrower than the stage exit criteria.
+Implementation commit [d2173fe](https://github.com/bryanbans/BenchLM/commit/d2173fe). The scope below is narrower than the stage exit criteria.
 
 | Item | Status and evidence | Next validation |
 | --- | --- | --- |
@@ -62,6 +62,22 @@ Implementation commit **Screen paired placements and verify reversible Studio pr
 Both policies missed arithmetic. No winner qualifies. CPU-only laptops, integrated graphics and physical 4, 6, 8, 10 and 12 GiB GPUs remain untested in this iteration. See the [screening protocol](GUIDE.md#local-placement-screening-source-build).
 
 **Windows source tests** · 214 discovered, 209 passed, two skipped, two failures and one error. The three unsuccessful cases also failed on unchanged faf84df in the same environment. AppContainer could not start its source-mode grading worker. Isolation requirements remain unchanged.
+
+### December 14 · Distinct checks and session evidence (source, unreleased)
+
+**1B and 2A · Implemented** in **Measure ten distinct placement checks and bound session comparisons**. Workload `chat-placement-v2` retains both tuning controls and adds eight held-out checks. Studio separates warm reply latency from time to correct completion, shows time spent on misses and flags low sampled RAM. Per-check results identify extra text, truncation and mismatches without retaining replies. Legacy v1 screens remain separate. The [interval protocol](GUIDE.md#local-placement-screening-source-build) counts repeated runs within a session once.
+
+**Measured** on the same RTX 5070 Ti desktop with b13171, 2,048 context, FP16 KV and eight threads. Medians are milliseconds. Each cell lists stock then BenchLM. These exploratory runs overlap desktop activity.
+
+| Run | Warm reply | Correct checks only | Passed | Minimum available RAM (GiB) |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen2.5 Coder 7B CLI | 562.2 / 549.9 | 100.4 / 101.0 | 9/10 each | 45.3 / 45.3 |
+| Qwen2.5 Coder 7B Studio | 555.6 / 558.1 | 99.6 / 101.0 | 9/10 each | 44.8 / 44.7 |
+| Qwen3 30B A3B CLI | 944.6 / 950.6 | 660.0 / 663.55 | 6/10 each | 33.0 / 33.0 |
+
+No qualifying winner. Both 7B policies missed arithmetic. In a separate 30B replay, arithmetic, spare seats and parcel filtering ended with the expected result plus extra text. Elapsed time hit the 32-token limit. Exact-answer requirements remain unchanged. The new scores use different questions from v1 and cannot demonstrate a quality gain.
+
+**Validation** · 219 Windows source tests, 214 passed, two skipped and the same three source AppContainer issues as the first iteration. Edge desktop and narrow layouts exercised with a live 7B run. The session interval has deterministic test coverage only. No physical session series qualifies yet. Next, separate semantic correctness from output-format compliance on held-out tasks and measure paging and UI delay. Physical budget hardware coverage, independent tuning, fixed planner controls and the historical tool failure remain open.
 
 ## Stage 1. Verified performance
 
