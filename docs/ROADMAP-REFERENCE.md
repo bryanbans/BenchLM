@@ -11,7 +11,7 @@
 **README release check** · For each major user-facing feature, explain the benefit near the top of the [README](../README.md), link to a concrete walkthrough, and show how to try it. Verify examples against the build, state relevant limitations and check the rendered links. See [hardware-aware intelligent routing](../README.md#model-routing).
 
 **Canonical local clone:** `C:\Users\User\software-development\BenchLM` (tool-neutral location, moved December 8, 2026). The previous clone at `C:\Users\User\.gemini\antigravity\scratch\BenchLM` is retained untouched as a backup and is no longer used.<br>
-**Current build:** **[v0.16.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.16.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
+**Archived build** **[v0.16.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.16.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
 **Platform previews:** The Apple Silicon DMG and Ubuntu 24.04 amd64 Debian package are built and smoke-tested by the **Cross-platform packages** CI workflow on main. They remain previews. [Build results](https://github.com/bryanbans/BenchLM/actions/workflows/platform-packages.yml)
 **Automated tests:** 200 tests (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
 **Brand positioning:** *"Benchmark and tune local AI models for the PC you already own."*

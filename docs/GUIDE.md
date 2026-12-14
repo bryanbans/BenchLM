@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.16.0 is unsigned.
+1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.17.0 is unsigned.
 2. Open **BenchLM.exe**. Follow the setup guide to install the local engine and download a model.
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -250,7 +250,7 @@ python benchlm.py case export night-signals-v1/saturday festival.json
 python benchlm.py case import festival.json
 ```
 
-## Local placement screening (source build)
+## Local placement screening
 
 ```powershell
 benchlm bench-hardware qwen2.5-coder-7b --paired --export dense.json
@@ -276,10 +276,10 @@ The interval assumes independent, comparable sessions and a fixed sample size. R
 
 ### Independently tuned native comparisons
 
-After saving a coding preset in Optimize My PC, run the following from the source checkout. Keep other model servers idle and use a new file for each study.
+After saving a coding preset in Optimize My PC, run the following from the extracted Windows folder. For a Python installation, replace .\benchlm-cli.exe with benchlm. Keep other model servers idle and use a new file for each study.
 
 ~~~powershell
-python benchlm.py bench-hardware qwen2.5-coder-7b --paired --candidate balanced --paired-task coding --native-study 6 --order-seed 180 --export coding-study.json
+.\benchlm-cli.exe bench-hardware qwen2.5-coder-7b --paired --candidate balanced --paired-task coding --native-study 6 --order-seed 180 --export coding-study.json
 ~~~
 
 Choose 6 to 30 sessions before starting. Six sessions require 60 confirmation launches plus native tuning. The seed determines the tuning order and each successive seed determines one session's paired order. Use --runtime-sha256 with the previous report's native.identity.runtime to require the same runtime. A fresh search can select a different winner.
@@ -289,7 +289,7 @@ Choose 6 to 30 sessions before starting. Six sessions require 60 confirmation la
 **Batch study.** To test longer inputs with a preset of at least 2,048 tokens, add --batch-study. For example, run
 
 ~~~powershell
-python benchlm.py bench-hardware qwen2.5-coder-7b --paired --candidate balanced --paired-task coding --native-study 6 --batch-study --order-seed 240 --export batch-study.json
+.\benchlm-cli.exe bench-hardware qwen2.5-coder-7b --paired --candidate balanced --paired-task coding --native-study 6 --batch-study --order-seed 240 --export batch-study.json
 ~~~
 
 Each thread count is tested with the inherited launch flags and two explicit batch / microbatch pairs, 512 / 128 and 1024 / 512. The batch limits tokens processed together. The microbatch limits how many of those tokens run in one physical step. Missing flags mean llama.cpp resolves its own defaults. Selection minimizes median warm completion time over three replies, including prompt processing. With three thread counts, allow for nine search launches plus ten launches per confirmation session. The preset keeps its own batch settings. The report shows the gap between the two lowest eligible medians and whether their three-reply ranges overlap. This flags selection uncertainty. It is separate from the confirmation interval.

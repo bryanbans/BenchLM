@@ -1,6 +1,6 @@
 # BenchLM roadmap
 
-**December 14, 2026 · [v0.16.0 baseline](https://github.com/bryanbans/BenchLM/releases/tag/v0.16.0) · Next iteration — stages 1 and 2**
+**December 14, 2026 · [v0.17.0 baseline](https://github.com/bryanbans/BenchLM/releases/tag/v0.17.0) · Next iteration — stages 1 and 2**
 
 Help people run the most capable local model their PC can sustain. Start with CPU-only laptops, integrated graphics and 4–8 GB gaming GPUs. Make larger models useful on 8–12 GB cards without sacrificing the rest of the desktop.
 
@@ -38,7 +38,7 @@ Deliver one complete before-and-after comparison through the existing Benchmark 
 
 **Exit evidence** — A new user completes setup, sees a real comparison and can reproduce or undo it after restart. Include a case where the faster option loses on correctness. Record physical hardware still outstanding. This first slice does not certify general answer quality.
 
-### December 14 · First iteration evidence (source, unreleased)
+### December 14 · First iteration evidence (v0.17.0)
 
 Implementation commit [d2173fe](https://github.com/bryanbans/BenchLM/commit/d2173fe). The scope below is narrower than the stage exit criteria.
 
@@ -78,7 +78,7 @@ The follow-up batch study above retained the original misses and added five unse
 
 **1B and 2A · Replayable placement comparisons (source)**
 
-The CLI can compare native llama.cpp auto-fit with a fixed plan, configured placement or a saved recommendation. Studio can check a saved preset directly. The [protocol](GUIDE.md#local-placement-screening-source-build) records fixture and runtime hashes, balanced launch order, timing dispersion and tuning provenance. Matched preset cards show the latest check results. Misses block speed conclusions.
+The CLI can compare native llama.cpp auto-fit with a fixed plan, configured placement or a saved recommendation. Studio can check a saved preset directly. The [protocol](GUIDE.md#local-placement-screening) records fixture and runtime hashes, balanced launch order, timing dispersion and tuning provenance. Matched preset cards show the latest check results. Misses block speed conclusions.
 
 Development runs on one Windows RTX 5070 Ti 16 GiB desktop with b13171, Q4_K_M, eight threads, FP16 KV and order seed 42. Each row covers five pairs. Warm times exclude loading. MAD denotes median absolute deviation. Background activity varied.
 
@@ -98,13 +98,13 @@ The 7B preset had passed both tuning checks. The ten new Python questions expose
 | Qwen2.5 Coder 7B, Studio repeat | 563.3 ms | 555.4 ms | 5/10 |
 | Qwen3 30B A3B, initial | 958.3 ms | 980.5 ms | 5/10 |
 
-Both policies missed arithmetic. No winner qualifies. CPU-only laptops, integrated graphics and physical 4, 6, 8, 10 and 12 GiB GPUs remain untested in this iteration. See the [screening protocol](GUIDE.md#local-placement-screening-source-build).
+Both policies missed arithmetic. No winner qualifies. CPU-only laptops, integrated graphics and physical 4, 6, 8, 10 and 12 GiB GPUs remain untested in this iteration. See the [screening protocol](GUIDE.md#local-placement-screening).
 
 **Windows source tests** · 214 discovered, 209 passed, two skipped, two failures and one error. The three unsuccessful cases also failed on unchanged faf84df in the same environment. AppContainer could not start its source-mode grading worker. Isolation requirements remain unchanged.
 
-### December 14 · Distinct checks and session evidence (source, unreleased)
+### December 14 · Distinct checks and session evidence (v0.17.0)
 
-**1B and 2A · Implemented** in **Measure ten distinct placement checks and bound session comparisons**. Workload `chat-placement-v2` retains both tuning controls and adds eight held-out checks. Studio separates warm reply latency from time to correct completion, shows time spent on misses and flags low sampled RAM. Per-check results identify extra text, truncation and mismatches without retaining replies. Legacy v1 screens remain separate. The [interval protocol](GUIDE.md#local-placement-screening-source-build) counts repeated runs within a session once.
+**1B and 2A · Implemented** in **Measure ten distinct placement checks and bound session comparisons**. Workload `chat-placement-v2` retains both tuning controls and adds eight held-out checks. Studio separates warm reply latency from time to correct completion, shows time spent on misses and flags low sampled RAM. Per-check results identify extra text, truncation and mismatches without retaining replies. Legacy v1 screens remain separate. The [interval protocol](GUIDE.md#local-placement-screening) counts repeated runs within a session once.
 
 **Measured** on the same RTX 5070 Ti desktop with b13171, 2,048 context, FP16 KV and eight threads. Medians are milliseconds. Each cell lists stock then BenchLM. These exploratory runs overlap desktop activity.
 
@@ -118,7 +118,7 @@ No qualifying winner. Both 7B policies missed arithmetic. In a separate 30B repl
 
 **Validation** · 219 Windows source tests, 214 passed, two skipped and the same three source AppContainer issues as the first iteration. Edge desktop and narrow layouts exercised with a live 7B run. The session interval has deterministic test coverage only. No physical session series qualifies yet. Next, separate semantic correctness from output-format compliance on held-out tasks and measure paging and UI delay. Physical budget hardware coverage, independent tuning, fixed planner controls and the historical tool failure remain open.
 
-### December 14 · Source isolation and test coverage (unreleased)
+### December 14 · Source isolation and test coverage (v0.17.0)
 
 **1C follow-up · Windows source validated** in **Launch AppContainer workers directly from Windows virtual environments and run full source CI**. On this Windows 11 desktop the base Python 3.12 interpreter passed the isolation probe while the virtual environment launcher failed to start its child. Starting the base interpreter directly inside the same single-process job restored live grading. The worker no longer needs a read grant on the virtual environment. The packaged worker path is unchanged.
 
@@ -204,7 +204,13 @@ These are targets, not measured results. Use the confidence bound on the unfavor
 
 **Decision to enable** — Can a first-time user install, tune and use BenchLM on this class of PC?
 
-### Windows release evidence · December 14
+### Windows release evidence · v0.17.0
+
+The extracted Windows x64 ZIP passed the dependency and license audit, archive integrity check and SHA-256 comparison. Both executables are unsigned. The packaged CLI reported 0.17.0, verified AppContainer network and user-file isolation and rejected an incorrect runtime digest in a separate study worker. The desktop executable installed the b13269 CPU engine in a temporary home and generated “OK” with the checksum-verified Qwen2.5 0.5B model and zero GPU layers.
+
+Studio served by the extracted CLI completed the five-pair Balanced coding comparison on Qwen2.5 Coder 7B and restored the previous verified preset. Both arms scored 9/10 and Studio withheld a speed conclusion. All 237 local tests passed. These checks used an existing Windows 11 development PC. Clean-machine onboarding and physical budget hardware remain open.
+
+### Windows release evidence · v0.16.0
 
 **Validated for a narrow scope** in **Verify Windows release onboarding and clarify hardware coverage**. The local [v0.16.0 Windows ZIP](https://github.com/bryanbans/BenchLM/releases/tag/v0.16.0) matched both the release asset digest and [published checksum](https://github.com/bryanbans/BenchLM/releases/download/v0.16.0/windows-SHA256SUMS.txt). Authenticode reported both executables unsigned. The packaged CLI passed `sandbox-check`, including network and user-file isolation.
 
@@ -216,7 +222,7 @@ From the source checkout, run `packaging/smoke_first_inference.py` with the extr
 
 **Before promoting a new download**
 
-- [ ] Match the tag, release notes, checksum, Quick Start, preset labels and screenshots to the downloadable build. Test screening and restore from that package. Keep source-only features explicitly labeled until then.
+- [x] Match the tag, release notes, checksum, Quick Start, preset labels and screenshots to the downloadable build. Test screening and restore from that package. Keep source-only features explicitly labeled until then.
 - [ ] Repeat first launch from a browser download on clean Windows. Record publisher prompts, install prerequisites, wizard completion, first reply and offline restart. Publish signing status and checksum instructions with the release.
 - [ ] Include a physical everyday PC result before making a performance claim for that class. Keep software budgets separate and invite [reviewed physical reports](guide/models.md#share-a-physical-pc-result) for uncovered devices.
 - [ ] Check actual assets and preview limitations for every platform. Demonstrate one reproducible workflow on the released build and include failures alongside successes.

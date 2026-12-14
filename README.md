@@ -36,7 +36,7 @@
 ![Optimize My PC compares local model settings, generation speed, first-token delay, and short accuracy checks.](docs/images/optimize-my-pc.png)
 
 <p align="center">
-  <em>Source build on an RTX 5070 Ti. The 0.16.0 download calls Context &amp; Precision “Best Quality.” Two short checks screen for mistakes and cannot rank overall quality.</em>
+  <em>Measured on an RTX 5070 Ti. Context &amp; Precision favors longer context and higher cache precision. Two short checks screen for mistakes and cannot rank overall quality.</em>
 </p>
 
 ---
@@ -68,17 +68,17 @@ BenchLM lets you run that kind of comparison on the computer you use every day. 
 
 ## Get your first local reply
 
-**Windows x64** is the standalone release. The 0.16.0 executables are unsigned, so Windows may show a publisher warning. [Check the ZIP against the published SHA-256](docs/guide/start.md#verify-the-windows-download) before opening it.
+**Windows x64** is the standalone release. The 0.17.0 executables are unsigned, so Windows may show a publisher warning. [Check the ZIP against the published SHA-256](docs/guide/start.md#verify-the-windows-download) before opening it.
 
-**Apple Silicon and Ubuntu** packages are [CI previews](docs/PLATFORM-VALIDATION.md) with no isolated Python execution. The 0.16.0 release includes Python packages and the Windows ZIP.
+**Apple Silicon and Ubuntu** packages are [CI previews](docs/PLATFORM-VALIDATION.md) with no isolated Python execution. The 0.17.0 release includes Python packages and the Windows ZIP.
 
-1. **[Download BenchLM 0.16.0 for Windows x64](https://github.com/bryanbans/BenchLM/releases/download/v0.16.0/BenchLM-0.16.0-windows-x64.zip)**. Extract the entire ZIP and open `BenchLM.exe`. Python is included.
+1. **[Download BenchLM 0.17.0 for Windows x64](https://github.com/bryanbans/BenchLM/releases/download/v0.17.0/BenchLM-0.17.0-windows-x64.zip)**. Extract the entire ZIP and open `BenchLM.exe`. Python is included.
 2. **Choose a task in the Setup wizard.** Pick Everyday chat, Coding, or Images. Review the suggested model and download size, then install the engine and model. Already have a GGUF? [Open a compatible local file](docs/GUIDE.md#open-your-own-gguf).
 3. **Send a test prompt.** Choose **Save and open chat** to get started. With an eligible catalog text model, choose **Save and benchmark** to see how quickly your PC responds.
 
 Initial downloads need an internet connection. Once the engine and model are installed, you can disconnect and keep working. Reopen **Setup wizard** from the sidebar anytime.
 
-[Installation guide](docs/guide/start.md) · [Release notes and Python packages](https://github.com/bryanbans/BenchLM/releases/tag/v0.16.0) · [Apple Silicon and Ubuntu previews](docs/PLATFORM-VALIDATION.md)
+[Installation guide](docs/guide/start.md) · [Release notes and Python packages](https://github.com/bryanbans/BenchLM/releases/tag/v0.17.0) · [Apple Silicon and Ubuntu previews](docs/PLATFORM-VALIDATION.md)
 
 ---
 
@@ -99,7 +99,7 @@ Initial downloads need an internet connection. Once the engine and model are ins
 
 **See if it lasts.** Run a one- or five-minute sustained test. Compare the first, middle, and final stretches, then use **Benchmark history** to revisit up to 100 local runs and restore compatible settings that passed.
 
-> **Source build only · unavailable in the 0.16.0 ZIP** · [Compare stock auto-fit with BenchLM](docs/GUIDE.md#local-placement-screening-source-build) over five pairs on the same model, using default placement, a fixed plan or a saved optimization preset. The CLI can also [tune native threads and batch sizes across fresh sessions](docs/GUIDE.md#independently-tuned-native-comparisons). Review up to fifteen distinct checks, available RAM, launch settings, and raw timings, or [restore a previously verified preset](docs/guide/models.md#compare-placement-and-restore-a-preset-source-build) after restarting Studio.
+> **New in 0.17.0** · [Compare stock auto-fit with BenchLM](docs/GUIDE.md#local-placement-screening) over five pairs on the same model, using default placement, a fixed plan or a saved optimization preset. The CLI can also [tune native threads and batch sizes across fresh sessions](docs/GUIDE.md#independently-tuned-native-comparisons). Review up to fifteen distinct checks, available RAM, launch settings, and raw timings, or [restore a previously verified preset](docs/guide/models.md#compare-placement-and-restore-a-preset) after restarting Studio.
 
 ![Benchmark history compares quick runs across builds with separate timings, memory readings, and checks.](docs/images/benchmark-history.png)
 

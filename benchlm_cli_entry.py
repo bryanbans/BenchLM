@@ -9,6 +9,11 @@ if len(sys.argv) >= 2 and sys.argv[1] == "--sandbox-worker":
 
     raise SystemExit(sandbox_worker_main(sys.argv[2:]))
 
+# Frozen process pools re-enter this executable for native study workers.
+if __name__ == "__main__":
+    from multiprocessing import freeze_support
+    freeze_support()
+
 from benchlm.cli import main
 
 if __name__ == "__main__":

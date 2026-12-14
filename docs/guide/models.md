@@ -11,14 +11,14 @@
 1. Open **Setup wizard** in the sidebar. For CPU-only laptops and shared graphics, start with Qwen 2.5 Coder 1.5B for chat or code. Try 3B if memory allows. For images, Qwen 2.5 VL 3B also needs a projector. Use a verified text model for the baseline test.
 2. Choose **Save and benchmark**, or open **Benchmark My PC** in Basic or Power. Select the model, choose **Quick** and press **Run baseline**. This unloads the active model. Check the speed, delay before the first token, system memory use and both short answers.
 3. Open **Optimize My PC**. Choose **Everyday chat** or **Coding** and press **Run comparison**. Each trial changes settings such as CPU threads, context size and cache precision. Only trials passing both checks can win a preset. More context leaves room for longer inputs but uses memory.
-4. Select **Fastest**, **Balanced** or **Context & Precision** (**Best Quality** in 0.16.0), then **Compare with baseline**. Retest the preset using the same test length. This always runs the chat benchmark, even for a coding preset. A fast model can still miss an answer.
+4. Select **Fastest**, **Balanced** or **Context & Precision**, then **Compare with baseline**. Retest the preset using the same test length. The baseline retest uses chat. The five-pair comparison below follows the saved task. A fast model can still miss an answer.
 5. Start a passing preset from **Optimize My PC**. Use [a task benchmark](#compare-models-on-a-task) for a document or coding problem that matters to you.
 
-The source build below uses **Context & Precision** to describe a preference for context length and cache precision. The short checks cannot establish overall quality.
+BenchLM uses **Context & Precision** to describe a preference for context length and cache precision. The short checks cannot establish overall quality.
 
 ![Studio presents measured settings and the trials used to select a preset.](../images/optimize-my-pc.png)
 
-### Compare placement and restore a preset (source build)
+### Compare placement and restore a preset
 
 To check a saved recommendation, open **Optimize My PC**, choose the preset and select **Compare with baseline**. In **Quick screening**, choose the five-pair llama.cpp comparison directly. It supplies its own native reference. Coding uses ten new Python questions. Return to the preset to see how many checks each side passed when the latest screen matches those settings. A miss blocks a speed conclusion. Starting the preset remains your choice.
 
