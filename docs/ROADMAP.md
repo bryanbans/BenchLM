@@ -1,6 +1,6 @@
 # BenchLM Feature Inventory, Architecture Handoff & v1 Roadmap
 
-**Project status update:** December 12, 2026
+**Project status update:** December 13, 2026
 
 **Repository:** https://github.com/bryanbans/BenchLM · [main](https://github.com/bryanbans/BenchLM/tree/main) is the only branch. The merged `platform-setup`, `release-v0.8.2`, and `placement-check` branches were deleted on December 8, 2026.  
 **This document:** `docs/ROADMAP.md` in the repository. Update it in the same commit as the change it describes.  
@@ -9,14 +9,21 @@
 **README release check** · For each major user-facing feature, explain the benefit near the top of the [README](../README.md), link to a concrete walkthrough, and show how to try it. Verify examples against the build, state relevant limitations and check the rendered links. See [hardware-aware intelligent routing](../README.md#model-routing).
 
 **Canonical local clone:** `C:\Users\User\software-development\BenchLM` (tool-neutral location, moved December 8, 2026). The previous clone at `C:\Users\User\.gemini\antigravity\scratch\BenchLM` is retained untouched as a backup and is no longer used.  
-**Current build:** **[v0.15.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.15.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
+**Current build:** **[v0.16.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.16.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.
 **Platform previews:** The Apple Silicon DMG and Ubuntu 24.04 amd64 Debian package are built and smoke-tested by the **Cross-platform packages** CI workflow on main. They remain previews. [Build results](https://github.com/bryanbans/BenchLM/actions/workflows/platform-packages.yml)
-**Automated tests:** 156 tests in 17 suites (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
-**Brand positioning:** *"Your own personal, powerful AI on your PC. Chat, code, and work with images, media, and files locally. Smart, secure, safe."*
+**Automated tests:** 200 tests (`python -m unittest discover -s tests -t .`). Every test run uses a throwaway `BENCHLM_HOME`. Historical source sandbox failures are environment-dependent. Check the packaged sandbox separately.
+**Brand positioning:** *"Benchmark and tune local AI models for the PC you already own."*
 
 ---
 
-## v0.15.0 • Evidence-based answers
+## v0.16.0 • Benchmark and tune your PC
+
+- [Setup wizard](guide/start.md#setup-wizard) opens on first use and can be rerun. Finish with chat, a benchmark or a tuning comparison. The task guide and optimizer also link to the speed test.
+- [Benchmark My PC and Optimize My PC](guide/models.md#benchmark-and-tune-your-pc) cover quick and sustained tests, local diagnostics, measured recommendations, preset retests and versioned history. Basic and Power share the same workflow.
+- Small pinned text and vision models, Linux AMD and Intel detection, guarded Vulkan cache options and revised CPU/GPU placement estimates improve low-memory planning. Physical budget-device measurements remain a priority.
+- The Windows download includes the evidence modes developed for the earlier draft. The [release overview](../README.md) and user guide now show real Studio benchmark screens.
+
+### Evidence-based answers (v0.15.0 draft, included in v0.16.0)
 
 - [Chat response modes](guide/evidence.md) cover General, Grounded, Strict and Research. Studio records the mode and source count per answer.
 - The Strict selector in benchlm/ui/evidence.js accepts only valid passage IDs. Research and Grounded expose retrieved references for manual review.
@@ -102,7 +109,7 @@ Several AI tools contribute to this project. To avoid divergent copies:
   - Audited release ZIP + SHA-256 sums: `python packaging\package_windows_release.py`
   - Packaged sandbox verification: `dist\benchlm-cli.exe sandbox-check`
   - Matched hardware benchmark: `benchlm bench-hardware qwen3-30b-a3b --budget 12 --headroom-gib 4.2 --llama-server C:/Users/User/.benchlm/bin/llama-server.exe` with pinned build b13041 and an installed model.
-  - Wheel and sdist: `python -m build` (built in the cloud, not in `.build-venv`).
+  - Wheel and sdist: [Python release packages](../.github/workflows/python-packages.yml) builds from main and verifies the installed wheel outside the checkout. Keep release tooling out of `.build-venv`.
 
 ### Release procedure (Windows)
 
@@ -278,7 +285,7 @@ BenchLM will use measured performance on the owner’s computer to guide model c
 | --- | --- | --- | --- |
 | 1 | Model routing · shipped in v0.11.0 | Choose Automatic, Fastest, Highest Quality, or Manual. Route local requests by task, available memory, and this computer’s benchmarks. | Show the reason, distinguish measurements from estimates, preserve manual choices, and never download or call a provider automatically. |
 | 2 | Private memory · shipped in v0.12.0 | Approve, select and audit scoped notes. | Enforce isolation, expiration and Private Session exclusion. |
-| 2a | Document query mode · shipped in v0.15.0 | Request answers strictly from cited evidence. | Test unsupported questions and verify citations. |
+| 2a | Document query mode · shipped in v0.16.0 | Request answers strictly from cited evidence. | Test unsupported questions and verify citations. |
 | 3 | Semantic retrieval and document sync · shipped in v0.13.0 | Combine local embeddings with BM25. Watch selected folders and inspect changes. | Benchmark paraphrases and exact identifiers. Preserve page citations and clear deleted content from both indexes. |
 | 4 | Scheduled reports and workflow editor · shipped in v0.14.0 | Build a recurring report from changed files and review the run history. | Include a dry run, explicit permissions, resource limits, missed-run handling, and cancellation. |
 | 5 | Custom skills, tool selection, and voice | Select relevant tools from an approved set and dictate or hear responses locally. | Measure context savings and routing errors. Require confirmation for side effects and keep microphone use visible. |
@@ -314,7 +321,7 @@ Record a candidate's suggested phase, validation criteria, and decision. Use **P
 
 ---
 
-## Current Development Priorities (v0.15.0 → v1.0)
+## Current Development Priorities (v0.16.0 → v1.0)
 
 **Active development (December 13, 2026)**
 
@@ -334,7 +341,7 @@ BenchLM’s core mission is to benchmark local models and optimize them for ever
    - **Sustained performance tests implemented.** Studio and CLI can run continuous one- or five-minute decode tests. Compare first-token delay, generation speed and system memory in three time windows. Both accuracy checks run before and after the workload. History and preset retests compare matching durations. Community submissions remain on the quick protocol.
    - Next, validate the thresholds on physical low-end PCs and broaden task quality checks before using tuning results for automatic request routing.
 5. **Collect real physical low-end hardware benchmarks and enable community submissions.** Expand beyond the single RTX 5070 Ti software-budget runs with physical measurements on CPU-only 8–16 GB DDR4/DDR5, 4–8 GB NVIDIA/AMD gaming GPUs (e.g., RTX 3050/3060/4060, RX 6600), and Intel/AMD iGPUs. The redacted `bench-hardware MODEL_ID --export FILE` workflow and GitHub issue form are available. Version 1 records two chat checks and nine short timed replies on the local runtime.
-   - **Benchmark My PC in Studio implemented.** Basic and Advanced users can run the same local test, monitor progress, cancel, compare fixed baselines and review a redacted JSON report before saving or manually sharing it.
+   - **Benchmark My PC in Studio implemented.** Basic and Power users can run the same local test, monitor progress, cancel, compare fixed baselines and review a redacted JSON report before saving or manually sharing it.
    - **Preset retesting implemented.** Benchmark My PC carries the selected model into Optimize My PC. A saved chat or coding winner can rerun the chosen chat workload against a matching session baseline. Compare speed, latency, startup, system memory peaks and checks, then export the pair locally. Community submissions continue to use standalone baselines.
    - **Local performance diagnostics implemented.** Studio explains memory pressure, CPU and hybrid placement, shared graphics, slow replies, performance changes and missed checks. Users can review setup, compare settings or browse smaller chat models. The guidance thresholds are provisional. Validate them on physical budget PCs before using them for automatic decisions.
    - **Local benchmark history implemented.** Compare the latest 100 Studio runs across sessions, review trends and possible regressions for matching configurations, and start previously successful settings after revalidation. Private Session skips this archive. Use the same hardware and comparable load to investigate changes after updates.
@@ -344,7 +351,7 @@ BenchLM’s core mission is to benchmark local models and optimize them for ever
 
 ### Remaining v1.0 Stabilization & Distribution Gates
 
-*(Carried forward from December 9, 2026; priorities 1–2 from December 8—faster placement check and hybrid prefill speedup—shipped in [v0.8.4](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.4) and [v0.8.5](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.5), followed by Codex CLI, scanned-PDF OCR, desktop guides, terminal workspace, Projects, routing, memory, knowledge base, workflows, and evidence modes through [v0.15.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.15.0))*:
+*(Carried forward from December 9, 2026; priorities 1–2 from December 8—faster placement check and hybrid prefill speedup—shipped in [v0.8.4](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.4) and [v0.8.5](https://github.com/bryanbans/BenchLM/releases/tag/v0.8.5), followed by Codex CLI, scanned-PDF OCR, desktop guides, terminal workspace, Projects, routing, memory, knowledge base, workflows, and evidence modes through [v0.16.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.16.0))*:
 
 7. **Monitor CI and source-mode sandbox tests.** The last two v0.8.9 packaging runs passed. Reproduce historical failures before changing isolation. Previous plan follows. Fix the **Cross-platform packages** Ubuntu job timeout (slow apt installs) and make source-mode sandbox tests pass when Python lives under the user profile (for example, by copying the minimal runtime into `%TEMP%` the way the frozen build does). Doing this first keeps every subsequent PR and release fast and trustworthy.
 8. **Finish cross-platform packages and physical validation.** Complete macOS Developer ID signing/notarization, the POSIX packaged sandbox worker, and physical install-to-inference + recovery checks across Apple Silicon Metal, native Ubuntu (CPU/CUDA/Vulkan), and 8–12 GiB NVIDIA GPUs. See [docs/PLATFORM-VALIDATION.md](https://github.com/bryanbans/BenchLM/blob/main/docs/PLATFORM-VALIDATION.md).

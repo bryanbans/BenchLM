@@ -9,18 +9,9 @@
 <h1 align="center">Get the best local AI performance<br>from the PC you already own.</h1>
 
 <p align="center">
-  <strong>Find a model that fits. Benchmark it locally. Tune it for your hardware.</strong><br>
-  In the source build, open the <a href="docs/guide/start.md#setup-wizard"><strong>Setup wizard</strong></a>, then compare local settings with <a href="#benchmarks"><strong>Optimize My PC</strong></a>.<br>
-  <strong><a href="#evidence-based-answers">Evidence-based answers</a></strong> let you choose between everyday help, document-first answers, exact excerpts and source comparison.<br>
-  <strong><a href="#automated-ai-workflows">Automated AI workflows</a></strong> turn project documents into scheduled reports with review and resource controls.<br>
-  <strong><a href="#living-knowledge-base">Living knowledge base</a></strong> keeps a local folder searchable as documents change. Ask in plain language and inspect the cited passages.<br>
-  <strong><a href="#private-memory">Private memory</a></strong> lets you choose exactly which notes your local model sees, one message at a time.<br>
-  <strong><a href="#model-routing">Hardware-aware intelligent routing</a></strong> uses your local benchmarks and available memory to choose an installed model for each request in Studio Chat.
-</p>
-
-<p align="center">
-  <strong>Free. Open source. Local by default.</strong><br>
-  Local AI runs without an account, API key, or subscription.
+  <strong>Choose a model that fits. Measure it locally. See what tuning changes.</strong><br>
+  Built for CPU-only laptops, integrated graphics and 4–8 GB gaming GPUs, with room to scale up.<br>
+  Free and open source. Local inference needs no account, API key or subscription.
 </p>
 
 <p align="center">
@@ -34,18 +25,29 @@
   <strong><a href="https://github.com/bryanbans/BenchLM/releases/latest">Download for Windows x64</a></strong> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-benchlm-does">Features</a> ·
-  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#benchmark-your-own-pc">Benchmark your PC</a> ·
   <a href="docs/README.md">User guide</a> ·
   <a href="docs/ROADMAP.md">Roadmap</a>
 </p>
 
 <a id="see-it-in-action"></a>
 
-![BenchLM Studio shows local JavaScript beside an interactive meteor photography planner. Moving the exposure slider changes how many frames fit in ten minutes.](docs/images/nightshift-demo.gif)
+![Optimize My PC compares coding speed, delay and correctness across three settings for one installed model.](docs/images/optimize-my-pc.png)
 
-**Nightshift · How many photos fit in ten minutes?** Given a starter design and formula, Qwen 2.5 Coder 7B finished the JavaScript locally. In the live preview, shortening the exposure from 60 seconds to 10 increases the count from **9 shots to 50**.
+**What would you run?** On this RTX 5070 Ti, the 8,192-token setting passed both coding checks at 151.5 tokens/s. The 2,048-token setting passed one at 141.6 tokens/s. Cache precision and CPU threads also changed. [Run the comparison on your own hardware](#compare-a-tuning-preset-with-your-baseline).
 
-[Try the same prompt](examples/nightshift/README.md) · [Inspect the working HTML](examples/nightshift/index.html) · [Check the math in Projects](#projects)
+<a id="guided-workflows"></a>
+<a id="up-and-running-in-3-steps"></a>
+
+## Quick start
+
+1. [Download BenchLM 0.16.0 for Windows x64](https://github.com/bryanbans/BenchLM/releases/download/v0.16.0/BenchLM-0.16.0-windows-x64.zip), extract the ZIP and open `BenchLM.exe`. No Python installation required. [Verify the checksum](docs/guide/start.md).
+2. Follow the [Setup wizard](docs/guide/start.md#setup-wizard) to check your hardware, install the engine, choose a model and test a reply. On a basic laptop, try **Qwen 2.5 Coder 1.5B** first. BenchLM verifies catalog downloads against pinned SHA-256 hashes.
+3. Choose **Save and benchmark** for an eligible text model. Run a **Quick** baseline, open **Optimize My PC** and compare settings. Select **Compare with baseline** on a passing preset to retest it.
+
+Both tools are available in **Basic** and **Power**. Reopen **Setup wizard** from the sidebar whenever you want to change your setup. Once the engine and model are installed, you can work offline.
+
+**[Release notes and Python packages](https://github.com/bryanbans/BenchLM/releases/tag/v0.16.0)** · [User guide](docs/README.md) · [Troubleshooting](docs/guide/help.md) · [Apple Silicon and Ubuntu previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
 
 <a id="why-benchlm"></a>
 <a id="what-you-can-do"></a>
@@ -54,30 +56,100 @@
 
 | Start with a goal | What you can do |
 | --- | --- |
-| 🧭 **[Route each question](#model-routing)** | Let BenchLM select an installed model for chat, code, or scans. See why it chose that model or take control manually. |
-| 🧠 **[Find a model that fits](#model-fit)** | Check GPU memory, system RAM, and disk space. See how BenchLM plans to run a model before you download it. |
-| 📄 **[Check a claim](#document-analysis)** | Ask about files in a Private Space, open a cited page, and pin verified findings to a Working Brief. |
-| 💻 **[Build and test software](#build-and-test)** | Try an interactive web app beside the chat or run Python in the Windows sandbox. |
-| 🤝 **[Coordinate agents](#projects)** | Review a Git diff, queue follow-ups, or have two agents assess a change in parallel. External agents require approval. |
-| 🔌 **[Use your coding tools](#coding-tools)** | Connect Codex CLI, Claude Code, Continue, Cline, or Aider to a model running on your computer. |
-| 📊 **[Compare local models](#benchmarks)** | Score two models on the same document question or Python task. Compare correctness, time, and available memory metrics. |
-| 🔒 **[Work offline](#smart-secure-safe)** | Use installed models without a connection. Choose Private mode when you want to skip saving chat history. |
-| ⌨️ **[Stay in the terminal](#terminal-workspace)** | Start a model, stream replies, and inspect live activity and logs from the command line. |
+| **[Benchmark My PC](#benchmark-your-own-pc)** | Check speed, first-token delay, memory pressure and accuracy. Repeat for one or five minutes to detect slowdowns. |
+| **[Optimize My PC](#compare-a-tuning-preset-with-your-baseline)** | Compare cache precision, thread counts and context sizes. Retest a preset or [restore a passing setup](#track-performance-across-sessions). |
+| **[Work with evidence](#evidence-based-answers)** | Choose General, Grounded, Strict or Research. Review the passages supplied to the model. |
+| **[Automate local reports](#automated-ai-workflows)** | Schedule a workflow with approval and resource controls. |
+| **[Manage local context](#living-knowledge-base)** | Search synchronized files and control [private memory](#private-memory). |
+| **[Route each question](#model-routing)** | Let BenchLM select an installed model for chat, code, or scans. See why it chose that model or take control manually. |
+| **[Find a model that fits](#model-fit)** | Check GPU memory, system RAM, and disk space. See how BenchLM plans to run a model before you download it. |
+| **[Check a claim](#document-analysis)** | Ask about files in a Private Space, open a cited page, and pin verified findings to a Working Brief. |
+| **[Build and test software](#build-and-test)** | Try an interactive web app beside the chat or run Python in the Windows sandbox. |
+| **[Coordinate agents](#projects)** | Review a Git diff, queue follow-ups, or have two agents assess a change in parallel. External agents require approval. |
+| **[Use your coding tools](#coding-tools)** | Connect Codex CLI, Claude Code, Continue, Cline, or Aider to a model running on your computer. |
+| **[Compare local models](#benchmarks)** | Score two models on the same document question or Python task. Compare correctness, time, and available memory metrics. |
+| **[Work offline](#smart-secure-safe)** | Use installed models without a connection. Choose Private mode when you want to skip saving chat history. |
+| **[Stay in the terminal](#terminal-workspace)** | Start a model, stream replies, and inspect live activity and logs from the command line. |
 
-<a id="guided-workflows"></a>
-<a id="up-and-running-in-3-steps"></a>
+## Benchmark your own PC
 
-## Quick start
+In Studio, choose **Benchmark My PC** in the sidebar, select an installed text model and press **Run baseline**. If no eligible model is installed, open the setup guide from that screen. Starting a run unloads the active model. Close other heavy apps for more consistent results.
 
-1. Download the **Windows x64 ZIP** from [Releases](https://github.com/bryanbans/BenchLM/releases/latest), extract it and open `BenchLM.exe`. No Python installation required.
-2. Follow setup to download the engine and a recommended model. BenchLM checks catalog downloads against pinned SHA-256 hashes. Once the model is running, local chat and document analysis work offline.
-3. Start in **Basic**. Choose **Chat → Sample files** to try the example below, or open **Guides** for a walkthrough. Switch to **Power** for model tuning, Git and agent controls.
+### Test sustained performance
 
-**[Open the user guide](docs/README.md)** · [First chat](docs/guide/start.md) · [Files and citations](docs/guide/files.md) · [Model routing](docs/guide/models.md) · [Troubleshooting](docs/guide/help.md)
+Choose a **Test length** before starting a baseline or preset retest.
 
-**Release status** · [v0.15.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.15.0) adds four response modes in Studio Chat. Apple Silicon macOS and Ubuntu 24.04 amd64 are [CI-tested previews](docs/PLATFORM-VALIDATION.md). Packaged previews lack isolated Python execution.
+| Mode | Workload | When to use it |
+|---|---|---|
+| Quick (default) | Nine short replies | Compare settings quickly or prepare a community submission |
+| Sustained, 1 minute | Continuous short replies | Check whether response times change under load |
+| Sustained, 5 minutes | The same workload for longer | Check a promising configuration on a laptop or a slower PC |
 
-<a id="model-routing"></a>
+Keep power mode and background apps consistent. File verification, engine startup and the initial two checks happen before the timer. BenchLM repeats one deterministic prompt with prompt caching disabled and up to 80 generated tokens per reply. It finishes the last reply and repeats both checks after the timer. A check counts only if it passes both times. Stopping a test preserves earlier results.
+
+The report divides the timed interval into thirds. Replies count toward the third in which they started. Each column shows median speed, first-token delay and sampled system memory use. A missing measurement appears as **N/A**. Studio needs at least three replies in both the early and late windows to judge speed changes. It flags a speed drop of at least 20%, an increase in first-token time of at least 25% and 100 ms, or a rise of at least 0.5 GiB in median RAM or VRAM use. These are signals to repeat the test. They cannot establish overheating, a memory leak or stability on long documents.
+
+For a local command-line report, use an installed chat-capable catalog model and choose 60 or 300 seconds. In PowerShell from the extracted Windows folder, replace `benchlm` with `.\benchlm-cli.exe` in these commands.
+
+```sh
+benchlm bench-hardware qwen2.5-coder-1.5b --duration 60 --export sustained.json
+```
+
+### Track performance across sessions
+
+Open **Benchmark My PC / Benchmark history** to compare saved Studio runs. Choose a model to filter recent runs. Select a run to see its nearest earlier match or choose another reference of the same test length, including a different model. When three or more runs match, select a bar under **Speed over time** to change the reference.
+
+![Benchmark history compares quick runs across two BenchLM builds, with separate timings, memory readings and checks.](docs/images/benchmark-history.png)
+
+Studio flags a possible regression when a newer matching run loses at least 10% generation speed or passes fewer chat checks. Compare the BenchLM and engine versions, then repeat under similar load before attributing a change to an update.
+
+**Start selected settings** launches the model with the saved context, cache, threads and memory reserve for this session. Both checks must have passed. Studio checks the hardware, model and engine file identities and current placement first. Benchmark again after an engine or hardware change.
+
+Studio retains the latest 100 completed baseline and preset benchmark summaries in an unencrypted local database (`benchmark-history.sqlite3` in the BenchLM data folder). This includes timestamps, model IDs, settings, versions, file and hardware fingerprints and measurements. Prompts, replies and file paths are excluded. Private Session skips history recording and access. The separate JSON export remains optional.
+
+### Understand the results
+
+Studio highlights one finding first. Expand additional findings for other possible limits. Follow the suggested action to compare settings, browse chat models from smallest to largest or review engine setup. BenchLM never changes settings or installs a model based on a warning.
+
+- **Memory** guidance appears at 90% system RAM use or 95% dedicated VRAM use. Both peaks include other apps. The VRAM rule requires one dedicated CUDA GPU because the sampler totals NVIDIA usage across devices. Shared graphics use system RAM.
+- **Responsiveness** guidance appears below 5 tokens per second or at a median first-token delay of one second or more. Quick tests flag a speed drop of at least 20% from the first three replies to the last three. All modes flag a drop of at least 10% against a matching reference.
+- **Accuracy** guidance identifies missed checks. An answer with extra wording can fail exact matching even when the underlying answer is correct.
+
+These thresholds are starting points for investigation. Repeat the test under similar conditions before drawing conclusions. Guidance stays local and is excluded from the JSON report.
+
+### Compare a tuning preset with your baseline
+
+1. Review the baseline speed, first-token latency, startup time, memory peaks and two chat checks. Use **Save or share results** on a quick baseline for an optional community submission.
+2. Choose **Optimize My PC**. Studio carries your model selection over. Run a chat or coding comparison, choose a saved winner and select **Compare with baseline**.
+3. Press **Retest** for that preset. Studio temporarily uses its context, cache, thread count and memory reserve. Both runs use identical short chat tasks, even for a preset selected by coding tests. These results cannot establish coding quality or long-context performance.
+4. Review the changes side by side. Higher decode speed and more checks passed are desirable. Lower response times and memory use can help on constrained PCs. Use **Save both results** for a local JSON copy. To keep using the preset, start it from **Optimize My PC**.
+
+The live retest screen pairs runs within the current session. Benchmark history keeps summaries across sessions. Each test length has its own baseline. Repeated retests use the same baseline. **New baseline** replaces it after a successful run. If you start from a saved preset without a baseline, Studio guides you through the baseline first.
+
+For the baseline test from the command line, install the engine and a pinned text model in Setup, then run
+
+```sh
+benchlm bench-hardware qwen2.5-coder-1.5b --export result.json
+```
+
+Substitute your installed chat-capable catalog ID. BenchLM verifies the file, runs two exact-answer checks and times nine short replies at 2,048 context with f16 cache by default. Compare the first and last three median decode rates for early slowdowns. These short runs cannot establish long-term thermal stability. Peak memory includes other apps. Missing RAM and VRAM readings appear as `null`.
+
+The command creates a new file without uploading it. Review the OS family, core count, memory, model, placement, settings, check outcomes and timings before [submitting a public hardware report](https://github.com/bryanbans/BenchLM/issues/new?template=hardware-benchmark.yml). Add CPU and GPU models manually. The export omits device names, paths, prompts and replies. Hardware Lookup keeps these short chat measurements separate from its matched comparison dataset.
+
+<a id="model-fit"></a>
+
+## What can your computer run?
+
+Start with **Models** to see recommendations for your machine. A model needs room for both its weights and the conversation. If you work with long reports, compare context length and available memory before choosing a larger model.
+
+| For this task | Examples from the catalog |
+| --- | --- |
+| Short replies on a CPU-only laptop | Qwen 2.5 Coder 1.5B or 3B |
+| Writing and reviewing code | Qwen 2.5 Coder 3B, 7B or 32B |
+| Reading scans, charts, and screenshots | Qwen 2.5 VL 3B, 7B or Gemma 3 12B Vision |
+| Reasoning through a problem | DeepSeek-R1 Distill Qwen 14B or Qwen 3 30B-A3B |
+
+Already have a model? [Open a compatible GGUF](docs/GUIDE.md#open-your-own-gguf) to check its memory requirements and whether it needs a companion file for images. [Look up tested configurations](docs/GUIDE.md#look-up-tested-configurations).
 
 ## Evidence-based answers
 
@@ -128,6 +200,8 @@ Keep preferences, workspace conventions and project decisions on this computer. 
 
 Personal notes stay in ordinary chats. Each Private Space has separate workspace notes. Each project has its own decisions for single-agent local tasks. The local database is unencrypted and replies may repeat details in history. [Walk through scopes, retention, and deletion](docs/guide/privacy.md#private-memory).
 
+<a id="model-routing"></a>
+
 ## Hardware-aware intelligent routing
 
 **Keep working in one chat as the task changes.** Leave **Model → Automatic** selected beside the message box in Basic or Power. Here’s what happened on our test PC with three models installed.
@@ -150,83 +224,6 @@ Personal notes stay in ordinary chats. Each Private Space has separate workspace
 | **Manual** | Keeps the model you choose in the header. Select a vision model yourself for scans. |
 
 Switching models takes time. The router only uses installed models. Projects, benchmarks, and connected clients keep their existing controls. [How routing works and how to calibrate it](docs/GUIDE.md#model-routing).
-
-<a id="model-fit"></a>
-
-## Benchmark your own PC
-
-In Studio, choose **Benchmark My PC** in the sidebar, select an installed text model and press **Run baseline**. If no eligible model is installed, open the setup guide from that screen. Starting a run unloads the active model. Close other heavy apps for more consistent results.
-
-### Test sustained performance
-
-Choose a **Test length** before starting a baseline or preset retest.
-
-| Mode | Workload | When to use it |
-|---|---|---|
-| Quick (default) | Nine short replies | Compare settings quickly or prepare a community submission |
-| Sustained, 1 minute | Continuous short replies | Check whether response times change under load |
-| Sustained, 5 minutes | The same workload for longer | Check a promising configuration on a laptop or a slower PC |
-
-Keep power mode and background apps consistent. File verification, engine startup and the initial two checks happen before the timer. BenchLM repeats one deterministic prompt with prompt caching disabled and up to 80 generated tokens per reply. It finishes the last reply and repeats both checks after the timer. A check counts only if it passes both times. Stopping a test preserves earlier results.
-
-The report divides the timed interval into thirds. Replies count toward the third in which they started. Each column shows median speed, first-token delay and sampled system memory use. A missing measurement appears as **N/A**. Studio needs at least three replies in both the early and late windows to judge speed changes. It flags a speed drop of at least 20%, an increase in first-token time of at least 25% and 100 ms, or a rise of at least 0.5 GiB in median RAM or VRAM use. These are signals to repeat the test. They cannot establish overheating, a memory leak or stability on long documents.
-
-For a local command-line report, use an installed chat-capable catalog model and choose 60 or 300 seconds.
-
-```sh
-benchlm bench-hardware qwen2.5-coder-1.5b --duration 60 --export sustained.json
-```
-
-### Track performance across sessions
-
-Open **Benchmark My PC / Benchmark history** to compare saved Studio runs. Choose a model to filter recent runs. Select a run to see its nearest earlier match or choose another reference of the same test length, including a different model. When three or more runs match, select a bar under **Speed over time** to change the reference.
-
-Studio flags a possible regression when a newer matching run loses at least 10% generation speed or passes fewer chat checks. Compare the BenchLM and engine versions, then repeat under similar load before attributing a change to an update.
-
-**Start selected settings** launches the model with the saved context, cache, threads and memory reserve for this session. Both checks must have passed. Studio checks the hardware, model and engine file identities and current placement first. Benchmark again after an engine or hardware change.
-
-Studio retains the latest 100 completed baseline and preset benchmark summaries in an unencrypted local database (`benchmark-history.sqlite3` in the BenchLM data folder). This includes timestamps, model IDs, settings, versions, file and hardware fingerprints and measurements. Prompts, replies and file paths are excluded. Private Session skips history recording and access. The separate JSON export remains optional.
-
-### Understand the results
-
-Studio highlights one finding first. Expand additional findings for other possible limits. Follow the suggested action to compare settings, browse chat models from smallest to largest or review engine setup. BenchLM never changes settings or installs a model based on a warning.
-
-- **Memory** guidance appears at 90% system RAM use or 95% dedicated VRAM use. Both peaks include other apps. The VRAM rule requires one dedicated CUDA GPU because the sampler totals NVIDIA usage across devices. Shared graphics use system RAM.
-- **Responsiveness** guidance appears below 5 tokens per second or at a median first-token delay of one second or more. Quick tests flag a speed drop of at least 20% from the first three replies to the last three. All modes flag a drop of at least 10% against a matching reference.
-- **Accuracy** guidance identifies missed checks. An answer with extra wording can fail exact matching even when the underlying answer is correct.
-
-These thresholds are starting points for investigation. Repeat the test under similar conditions before drawing conclusions. Guidance stays local and is excluded from the JSON report.
-
-### Compare a tuning preset with your baseline
-
-1. Review the baseline speed, first-token latency, startup time, memory peaks and two chat checks. Use **Save or share results** on a quick baseline for an optional community submission.
-2. Choose **Optimize My PC**. Studio carries your model selection over. Run a chat or coding comparison, choose a saved winner and select **Compare with baseline**.
-3. Press **Retest** for that preset. Studio temporarily uses its context, cache, thread count and memory reserve. Both runs use identical short chat tasks, even for a preset selected by coding tests. These results cannot establish coding quality or long-context performance.
-4. Review the changes side by side. Higher decode speed and more checks passed are desirable. Lower response times and memory use can help on constrained PCs. Use **Save both results** for a local JSON copy. To keep using the preset, start it from **Optimize My PC**.
-
-The live retest screen pairs runs within the current session. Benchmark history keeps summaries across sessions. Each test length has its own baseline. Repeated retests use the same baseline. **New baseline** replaces it after a successful run. If you start from a saved preset without a baseline, Studio guides you through the baseline first.
-
-For the baseline test from the command line, install the engine and a pinned text model in Setup, then run
-
-```sh
-benchlm bench-hardware qwen2.5-coder-1.5b --export result.json
-```
-
-Substitute your installed chat-capable catalog ID. BenchLM verifies the file, runs two exact-answer checks and times nine short replies at 2,048 context with f16 cache by default. Compare the first and last three median decode rates for early slowdowns. These short runs cannot establish long-term thermal stability. Peak memory includes other apps. Missing RAM and VRAM readings appear as `null`.
-
-The command creates a new file without uploading it. Review the OS family, core count, memory, model, placement, settings, check outcomes and timings before [submitting a public hardware report](https://github.com/bryanbans/BenchLM/issues/new?template=hardware-benchmark.yml). Add CPU and GPU models manually. The export omits device names, paths, prompts and replies. Hardware Lookup keeps these short chat measurements separate from its matched comparison dataset.
-
-## What can your computer run?
-
-Start with **Models** to see recommendations for your machine. A model needs room for both its weights and the conversation. If you work with long reports, compare context length and available memory before choosing a larger model.
-
-| For this task | Examples from the catalog |
-| --- | --- |
-| Writing and reviewing code | Qwen 2.5 Coder 7B or 32B |
-| Reading scans, charts, and screenshots | Qwen 2.5 VL 7B or Gemma 3 12B Vision |
-| Reasoning through a problem | DeepSeek-R1 Distill Qwen 14B or Qwen 3 30B-A3B |
-
-Already have a model? [Open a compatible GGUF](docs/GUIDE.md#open-your-own-gguf) to check its memory requirements and whether it needs a companion file for images. [Look up tested configurations](docs/GUIDE.md#look-up-tested-configurations).
 
 <a id="chat-with-your-documents-completely-offline"></a>
 <a id="document-analysis"></a>
@@ -259,6 +256,12 @@ A local vision model can read up to eight scanned pages per import. Check names,
 <a id="build-and-test"></a>
 
 ## Build an app and test the code
+
+![BenchLM Studio shows local JavaScript beside an interactive meteor photography planner. Moving the exposure slider changes how many frames fit in ten minutes.](docs/images/nightshift-demo.gif)
+
+**Nightshift · How many photos fit in ten minutes?** Given a starter design and formula, Qwen 2.5 Coder 7B finished the JavaScript locally. In the live preview, shortening the exposure from 60 seconds to 10 increases the count from **9 shots to 50**.
+
+[Try the same prompt](examples/nightshift/README.md) · [Inspect the working HTML](examples/nightshift/index.html) · [Check the math in Projects](#projects)
 
 **Preview it in Chat.** Ask for a self-contained HTML page with CSS and JavaScript, then choose **Preview**. Try the controls beside the generated code. For [Nightshift](examples/nightshift/README.md), move the slider to 30 seconds. With two seconds of readout per shot, the planner should show **18 complete frames**.
 
@@ -349,7 +352,7 @@ Verified with Codex CLI reading a Python file, editing it, and running its unit 
 
 ## Which model earns its place on your PC?
 
-**Optimize My PC** is available on the development branch in both Basic and Power modes. Install the local engine and at least one model, choose Everyday chat or Coding, then run the comparison. BenchLM unloads the active model, tests up to two installed models and leaves the engine idle until you choose a preset. Finish active tasks before starting.
+Open **Optimize My PC** in either Basic or Power. Install the local engine and at least one model, choose Everyday chat or Coding, then run the comparison. BenchLM unloads the active model, tests up to two installed models and leaves the engine idle until you choose a preset. Finish active tasks before starting.
 
 Each trial checks two short answers and measures three replies. Compare median generation speed, first-token delay, startup and sampled system memory. **Fastest** favors throughput, **Balanced** favors interactive response time with room for context, and **Best Quality** favors context and precision among passing configurations. These are short probes. Check important work with your own tasks.
 

@@ -204,6 +204,9 @@ const setupGuide = (() => {
       ['Free space required',rec.total_disk_needed_gb+' GB'],['Available storage',fmt(hw.disk_free_gb)+' GiB'],
       ['GPU / system RAM',fmt(plan.vram_allocated_gb)+' / '+fmt(plan.ram_allocated_gb)+' GiB'],
       ['Context',fmt(plan.recommended_context)+' tokens']]);
+    if (task !== 'vision' && (!model.sha256 || model.mmproj_filename)) {
+      add(body,'p','For Benchmark My PC, choose a verified text model such as Qwen 2.5 Coder 1.5B. You can still tune this selection in Optimize My PC.','guideHint');
+    }
     if (rec.installed && rec.can_start) {
       primary('Continue to test',() => show(4));
     } else if (!rec.can_start) {
@@ -329,7 +332,7 @@ const setupGuide = (() => {
     if (!ready(st)) return show(4);
     const box = panel(model.name,tested ? 'Model loaded and test reply received.' : 'Model loaded. Prompt test skipped.');
     facts(box,[['Task',{chat:'Everyday chat',coding:'Coding',vision:'Images'}[task]],['Placement',st.active_plan.fit_label],['Cache',st.active_plan.kv_quant.toUpperCase()]]);
-    const save = async optimize => {
+    const save = async destination => {
       const chosen = model;
       await localRequest('/api/settings/finish-setup',{model_id:chosen.id,require_ready:true});
       if (!current(id)) return;
@@ -339,16 +342,22 @@ const setupGuide = (() => {
       setRoutingMode('manual');
       renderModelSelectors();
       updateStatusUI(st);
-      if (optimize) tuning.forModel(chosen,task);
+      if (destination === 'benchmark') nativeBench.forModel(chosen.id);
+      else if (destination === 'optimize') tuning.forModel(chosen,task);
       else {switchView('chat');byId('promptInput').focus();}
     };
     if (task === 'vision') {
       add(body,'p','In chat, use the attachment button to add a screenshot, then ask a question about it.','guideHint');
     } else {
-      add(body,'p','Next, compare speed, memory and short answer checks. Opening the comparison does not start a benchmark.','guideHint');
-      extra(body,'Save and optimize',() => save(true));
+      const eligible = model.sha256 && !model.mmproj_filename && model.capabilities.includes('chat');
+      add(body,'p',eligible
+        ? 'Measure a baseline before tuning, or compare settings now. You choose when to start each test.'
+        : 'Compare settings for this model. You choose when to start the test.','guideHint');
+      const actions = add(body,'div',null,'wizard-actions');
+      if (eligible) extra(actions,'Save and benchmark',() => save('benchmark'));
+      extra(actions,'Save and optimize',() => save('optimize'));
     }
-    primary('Save and open chat',() => save(false));
+    primary('Save and open chat',() => save('chat'));
   }
   function open() {
     if (dialog.open) return;

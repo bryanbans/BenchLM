@@ -8,13 +8,13 @@ Start in **Basic** on Windows x64. You need a connection for the initial engine 
 
 ## Setup wizard
 
-The development build opens the wizard on first use. Choose **Setup wizard** in the sidebar at any time in Basic or Power. On a narrow screen, open the sidebar first. Repeating setup keeps your chats and installed models. **Exit setup** leaves the default unchanged. Downloads already started can continue in the background.
+Studio opens the wizard on first use. Choose **Setup wizard** in the sidebar at any time in Basic or Power. On a narrow screen, open the sidebar first. Repeating setup keeps your chats and installed models. **Exit setup** leaves the default unchanged. Downloads already started can continue in the background.
 
 1. **Your PC** shows processor, graphics, available memory and disk space. Pick Everyday chat, Coding or Images. Integrated graphics may share system RAM.
 2. **Engine** reuses an existing installation. On a new PC, check the download size, then install the engine. Automatic uses detected hardware. CPU only is available when installing without GPU acceleration. The size covers compressed archives, including the CUDA runtime when needed. Allow extra space for unpacking.
 3. **Model** shows a suggestion and its estimated memory needs. Choose a different model from the list or open your own GGUF file. Download, pause or resume as needed. Keep Offline Lock on if you already have everything locally. Otherwise, exit setup and turn it off before downloading.
 4. **Test** starts your selection. Starting another model replaces the running one. Send the optional test prompt to confirm a local text reply, or skip it after the model loads. This basic check does not test image recognition or measure generation speed.
-5. **Finish** saves the running model as your default. Choose **Save and open chat** or, for chat and coding models, **Save and optimize**. Review the settings before starting the timed comparison.
+5. **Finish** saves the running model as your default. Choose **Save and open chat** to start work. For an eligible catalog text model, choose **Save and benchmark** to [measure your baseline](models.md#benchmark-and-tune-your-pc). **Save and optimize** opens a settings comparison for chat or coding. Neither option starts timing until you press the run button.
 
 ## Set up Studio
 
@@ -29,7 +29,7 @@ The development build opens the wizard on first use. Choose **Setup wizard** in 
 Download `windows-SHA256SUMS.txt` from the same release. In PowerShell, open the download folder and run this command using the ZIP filename you downloaded.
 
 ```powershell
-Get-FileHash .\BenchLM-0.15.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\BenchLM-0.16.0-windows-x64.zip -Algorithm SHA256
 ```
 
 Compare the entire hash with the line for that filename. If they differ, stop and download the matching files again.
@@ -54,9 +54,11 @@ Now ask *“What if I shorten each exposure to 10 seconds?”* in the same chat.
 | Reuse a set of files | **Private Spaces → + New** |
 | Organize tasks in threads | **Projects** |
 | Download or start a model | **Models** |
+| Measure performance over time | **Benchmark My PC** and **Benchmark history** |
+| Compare settings and retest | **Optimize My PC** and **Compare with baseline** |
 | Repeat initial setup | **Setup wizard** in the sidebar, or **Settings → Setup guide** |
 
-Switch **Basic** to **Power** in the header for model tuning, Git, external agents and diagnostics. You can use automatic routing in either workspace.
+Switch **Basic** to **Power** in the header for manual controls, Git, external agents and diagnostics. Automatic routing, benchmarking and guided tuning work in either mode.
 
 [Setup stuck?](help.md#setup-and-launch) · [Build a live preview of the photo calculator](code.md#preview-a-small-app)
 

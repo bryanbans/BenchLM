@@ -6,6 +6,24 @@
 
 **Automatic** is the default for local Studio Chat. With one model installed, you can start working immediately. With several, BenchLM can switch models as the task changes. It only chooses installed models.
 
+## Benchmark and tune your PC
+
+1. Open **Setup wizard** in the sidebar. For CPU-only laptops and shared graphics, start with Qwen 2.5 Coder 1.5B for chat or code. Try 3B if memory allows. For images, Qwen 2.5 VL 3B also needs a projector. Use a verified text model for the baseline test.
+2. Choose **Save and benchmark**, or open **Benchmark My PC** in Basic or Power. Select the model, choose **Quick** and press **Run baseline**. This unloads the active model. Check the speed, delay before the first token, system memory use and both short answers.
+3. Open **Optimize My PC**. Choose **Everyday chat** or **Coding** and press **Run comparison**. Each trial changes settings such as CPU threads, context size and cache precision. Only trials passing both checks can win a preset. More context leaves room for longer inputs but uses memory.
+4. Select **Fastest**, **Balanced** or **Best Quality**, then **Compare with baseline**. Retest the preset using the same test length. This always runs the chat benchmark, even for a coding preset. A fast model can still miss an answer.
+5. Start a passing preset from **Optimize My PC**. Use [a task benchmark](#compare-models-on-a-task) for a document or coding problem that matters to you.
+
+![Studio presents measured settings and the trials used to select a preset.](../images/optimize-my-pc.png)
+
+## Sustained tests and history
+
+Choose **Sustained** for one or five minutes to measure repeated replies. Compare speed, first-token time and system memory in the early, middle and late windows. Keep power mode and background apps consistent. The final reply and repeated accuracy checks can finish after the timer. If results look worse, repeat under the same conditions before changing settings.
+
+Open **Benchmark history** to compare saved runs of the same length. Select a bar to change the reference when at least three matching runs are available. **Start selected settings** requires passing checks and a compatible engine, model, hardware and placement. If a file changed, run a new benchmark.
+
+Studio retains up to 100 completed summaries in a local, unencrypted database. Private Session skips history. [Review the measurements, time windows and export rules](../../README.md#benchmark-your-own-pc).
+
 ## Choose a priority
 
 Use **Model** beside the message box in Basic or Power. Studio remembers the setting in this browser.

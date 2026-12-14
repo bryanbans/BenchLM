@@ -1,0 +1,47 @@
+name: Python release packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['pyproject.toml', '.github/workflows/python-packages.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build source distribution and wheel
+        run: |
+          python -m pip install build
+          python -m build
+      - name: Verify installed package outside the checkout
+        run: |
+          python -m pip install dist/*.whl
+          expected=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          cd "$RUNNER_TEMP"
+          python - "$expected" <<'PY'
+          import sys
+          from importlib.metadata import version
+          from importlib.resources import files
+          import benchlm
+          from benchlm import benchmark_history, community_bench, stability
+          assert version("benchlm") == benchlm.__version__ == sys.argv[1]
+          for name in ("ui/index.html", "ui/optimize.js", "ui/setup.js", "ui/evidence.js", "manifest.json"):
+              assert files("benchlm").joinpath(name).is_file(), name
+          PY
+          benchlm --version
+          benchlm bench-hardware --help | grep -- --duration
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BenchLM-python-${{ github.sha }}
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error

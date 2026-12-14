@@ -4,12 +4,14 @@
 
 [Start](guide/start.md) · [Evidence](guide/evidence.md) · [Files](guide/files.md) · [Workflows](guide/workflows.md) · [Models](guide/models.md) · [Projects](guide/code.md) · [Tools](guide/tools.md) · [Privacy](guide/privacy.md) · [Help](guide/help.md)
 
-**New to BenchLM?** [Install Studio and get your first answer](guide/start.md). You’ll plan a meteor photography session, check the math and change the plan in a follow-up question.
+**New to BenchLM?** [Set up a local model](guide/start.md#setup-wizard), [measure it on your PC](guide/models.md#benchmark-and-tune-your-pc) and compare settings. These tools work in Basic and Power.
 
 ## Choose a task
 
 | I want to… | Open this walkthrough |
 | --- | --- |
+| Find a model for a laptop or entry-level GPU | [Choose a starting size and check memory](guide/models.md#benchmark-and-tune-your-pc) |
+| Check slowdowns and compare previous settings | [Sustained tests and benchmark history](guide/models.md#sustained-tests-and-history) |
 | Check a claim or compare conflicting documents | [Choose a response mode and inspect evidence](guide/evidence.md) |
 | Prepare a weekly executive summary | [Automate a Friday review and inspect the evidence](guide/workflows.md) |
 | Keep a business folder searchable | [Sync a folder and verify an answer](guide/files.md#living-knowledge-base) |
@@ -39,4 +41,4 @@
 - [Projects reference](PROJECTS.md) covers permissions, worktrees, agent workflows and stored history.
 - [Sample files and prompts](../examples/README.md) let you try workflows without sharing your own data.
 
-Written for [BenchLM 0.15.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.15.0). Demos show earlier releases with shortened waits. Labels can differ and model answers vary.
+Written for [BenchLM 0.16.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.16.0). Demos show earlier releases with shortened waits. Labels can differ and model answers vary.

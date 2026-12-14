@@ -336,7 +336,13 @@ const nativeBench = (() => {
   const el = key => document.getElementById('bench' + key);
   const fmt = n => n == null ? 'Unknown' : n.toLocaleString(undefined,{maximumFractionDigits:1});
   let timer, generation = 0, busy = false, ready = false, retry = false, stopping = false;
-  let target = null, retest = false;
+  let target = null, retest = false, requestedModel = null;
+  function forModel(modelId) {
+    target = null;
+    requestedModel = modelId || null;
+    el('Duration').value = '0';
+    switchView('benchmark');
+  }
   function forPreset(settings,task,choice,timestamp) {
     target = {settings,task,choice,timestamp};
     switchView('benchmark');
@@ -464,11 +470,12 @@ const nativeBench = (() => {
     if (!r) return;
     comparison(r,previous);
     advice(findings);
-    el('Heading').textContent = r.preset ? r.preset+' ('+r.tuning_task+') vs baseline' : 'Baseline result';
+    el('Heading').textContent = r.preset ? r.preset+' ('+r.tuning_task+') vs baseline'
+      : r.duration_s ? (r.duration_s/60)+'-minute baseline' : 'Quick baseline';
     const change = previous && (r.decode_tok_s / previous.decode_tok_s - 1) * 100;
     el('Delta').textContent = previous
       ? (change > 0 ? '+' : '') + fmt(change) + '% speed vs '+(r.preset?'baseline':'previous run')+' (' + fmt(previous.decode_tok_s) + ' tok/s)'
-      : 'Ready to tune';
+      : r.chat_checks_passed === 2 ? 'Both checks passed' : 'Review missed checks';
     el('Metrics').hidden = !!previous;
     el('Metrics').replaceChildren();
     for (const [label,value] of [
@@ -582,10 +589,15 @@ const nativeBench = (() => {
       ready = !!hw.llama_server_path;
       tuning.machine(el('Machine'),hw);
       const models = allModels.map(r=>r.model).filter(m=>m.local_path && m.sha256 && !m.mmproj_filename && m.capabilities.includes('chat'));
-      const last = target?.settings.model_id || el('Model').value;
+      const last = requestedModel || target?.settings.model_id || el('Model').value;
+      requestedModel = null;
       el('Model').replaceChildren(...(models.length ? models.map(m=>new Option(m.name,m.id)) : [new Option('No eligible models','')]));
-      if (models.some(m=>m.id===last)) el('Model').value = last;
+      const found = models.some(m=>m.id===last);
+      if (found) el('Model').value = last;
       await refresh();
+      if (id+1===generation && !busy && last && !found && models.length) {
+        el('Note').textContent = 'That model is unavailable for this test. Choose an installed catalog text model above.';
+      }
     } catch(e) {
       stopping = false;
       retry = true;
@@ -606,7 +618,7 @@ const nativeBench = (() => {
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
-  return {open,reset,tune,forPreset,run,save,metricsTable,phases,refresh};
+  return {open,reset,tune,forPreset,forModel,run,save,metricsTable,phases,refresh};
 })();
 
 const benchHistory = (() => {
@@ -618,7 +630,7 @@ const benchHistory = (() => {
   const label = r => (r.duration_s ? r.duration_s/60+' min ' : 'Quick ')+(r.preset ? r.preset+' ('+r.tuning_task+')' : 'baseline');
   const option = r => new Option('#'+r.id+' · '+r.model_id+' · '+label(r)+' · '+date(r),r.id);
   const current = name => runs.find(r=>r.id===Number(el(name).value));
-  const config = r => r.context_length.toLocaleString()+' tokens · '+r.kv_quant+' · '+r.threads+' threads · '+
+  const config = r => (r.duration_s ? r.duration_s/60+' min' : 'Quick')+' / '+r.context_length.toLocaleString()+' tokens · '+r.kv_quant+' · '+r.threads+' threads · '+
     (r.reserve_gib || 0)+' GiB reserved · '+r.planned_backend+' · '+r.gpu_layers+' GPU layers · BenchLM '+r.app+' · '+(r.build || 'Engine build unknown');
   const matches = (a,b) => (a.duration_s||0)===(b.duration_s||0) && ['version','model_id','sha256','machine','planned_backend','context_length','kv_quant',
     'threads','gpu_layers','placement'].every(k=>a[k]===b[k]) && (a.reserve_gib||0)===(b.reserve_gib||0);

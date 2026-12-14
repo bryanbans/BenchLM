@@ -1639,6 +1639,7 @@
     .setup-card > .setupTools {display:flex;align-items:center;gap:12px;flex:1 1 100%;border-top:1px solid var(--border);padding-top:10px;flex-wrap:wrap}
     .setupTools .setup-alt-link {margin:0}
     #optBusy[hidden]{display:none}
+    #view-benchmark .page-title {font-size:clamp(22px,3vw,30px);letter-spacing:-.035em;margin:0}
     #view-benchmark {font-size:14px;line-height:1.5}
     #view-benchmark [hidden],#benchBusy[hidden] {display:none!important}
     #view-benchmark .stat-card {padding:20px;gap:12px}
@@ -2148,7 +2149,7 @@
           <span class="tune-toggle-label">Brief</span>
         </button>
 
-        <select id="workspaceMode" aria-label="Workspace mode" title="Basic for everyday work · Power for model tuning, agents and Git" onchange="saveWorkspaceMode(this)">
+        <select id="workspaceMode" aria-label="Workspace mode" title="Benchmark and optimize in either mode. Power adds manual controls, agents and Git." onchange="saveWorkspaceMode(this)">
           <option value="basic">Basic</option><option value="advanced">Power</option>
         </select>
         <button class="badge" id="topbarVramPill" title="Real-time GPU VRAM and System RAM headroom" style="cursor:pointer;" onclick="switchView('monitor')">VRAM — · RAM —</button>
@@ -2185,6 +2186,7 @@
               </div>
               <button class="btn primary hidden" id="setupNext" type="button"></button>
               <div class="setupTools">
+                <button class="btn" type="button" onclick="switchView('benchmark')">Benchmark My PC</button>
                 <button class="btn" type="button" onclick="switchView('optimize')">Optimize My PC</button>
                 <button class="setup-alt-link" type="button" onclick="openGgufDialog()">Open a GGUF file</button>
               </div>
@@ -2214,7 +2216,7 @@
               </button>
               <button type="button" class="starter-card" onclick="openTaskGuide('benchmark')">
                 <span class="starter-card-title">Run a benchmark</span>
-                <span class="starter-card-desc">Check a model on a real task or compare two on this PC.</span>
+                <span class="starter-card-desc">Measure speed and memory or compare answers on a task.</span>
               </button>
               <button type="button" class="starter-card" onclick="byId('presetSelect').value='questions'; applyPreset(); useStarterPrompt('Help me turn the attached paperwork into clear questions, key figures, and clauses to clarify: ')">
                 <span class="starter-card-title">Prepare for a meeting</span>
@@ -2404,18 +2406,19 @@
           <div class="page-inner" id="benchLive">
             <div>
               <div class="optHeading">
-                <h2 id="benchTitle" class="page-title">How fast is your model?</h2>
+                <h2 id="benchTitle" class="page-title">Measure local performance</h2>
                 <div class="optHeading">
                   <button class="btn" id="benchHistoryBtn" onclick="benchHistory.open()">Benchmark history</button>
                   <button class="btn" onclick="nativeBench.tune()">Optimize My PC &rarr;</button>
                 </div>
               </div>
+              <p>Run a baseline, compare settings in Optimize My PC, then retest a saved preset.</p>
               <div id="benchMachine" class="wizardMachine"></div>
             </div>
             <div class="stat-card">
               <div class="benchPick">
                 <label>Installed text model<select id="benchModel" onchange="nativeBench.reset()"></select></label>
-                <label>Test length<select id="benchDuration" onchange="nativeBench.refresh()">
+                <label>Test length<select id="benchDuration" aria-describedby="benchHint" onchange="nativeBench.refresh()">
                   <option value="0">Quick &middot; 9 replies</option>
                   <option value="60">Sustained &middot; 1 minute</option>
                   <option value="300">Sustained &middot; 5 minutes</option>
@@ -2467,7 +2470,10 @@
             <div>
               <div class="optHeading">
                 <h2 id="optTitle">Tune your local model</h2>
-                <button class="btn" onclick="switchView('finder')">Hardware benchmarks <span aria-hidden="true">→</span></button>
+                <div class="optHeading">
+                  <button class="btn" onclick="nativeBench.forModel(byId('optModels').value)">Benchmark My PC</button>
+                  <button class="btn" onclick="switchView('finder')">Hardware lookup &rarr;</button>
+                </div>
               </div>
               <div id="optMachine" aria-label="Available hardware"></div>
             </div>
@@ -2952,6 +2958,11 @@
       </div>
     </section>
     <section id="guideBenchmark" hidden>
+      <div class="optHeading">
+        <p>Measure speed, memory and stability on this PC.</p>
+        <button class="btn" type="button" onclick="openGuideAdvanced('benchmark')">Benchmark My PC</button>
+      </div>
+      <h3>Compare answers on a task</h3>
       <div class="case-form">
         <label>Case<select id="guideCase" onchange="renderGuideBenchmark()"></select></label>
         <label>Local model<select id="guideBenchModel" onchange="renderGuideBenchmark()"></select></label>
