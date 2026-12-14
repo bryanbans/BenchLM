@@ -11,10 +11,16 @@
 1. Open **Setup wizard** in the sidebar. For CPU-only laptops and shared graphics, start with Qwen 2.5 Coder 1.5B for chat or code. Try 3B if memory allows. For images, Qwen 2.5 VL 3B also needs a projector. Use a verified text model for the baseline test.
 2. Choose **Save and benchmark**, or open **Benchmark My PC** in Basic or Power. Select the model, choose **Quick** and press **Run baseline**. This unloads the active model. Check the speed, delay before the first token, system memory use and both short answers.
 3. Open **Optimize My PC**. Choose **Everyday chat** or **Coding** and press **Run comparison**. Each trial changes settings such as CPU threads, context size and cache precision. Only trials passing both checks can win a preset. More context leaves room for longer inputs but uses memory.
-4. Select **Fastest**, **Balanced** or **Best Quality**, then **Compare with baseline**. Retest the preset using the same test length. This always runs the chat benchmark, even for a coding preset. A fast model can still miss an answer.
+4. Select **Fastest**, **Balanced** or **Context & Precision**, then **Compare with baseline**. Retest the preset using the same test length. This always runs the chat benchmark, even for a coding preset. A fast model can still miss an answer.
 5. Start a passing preset from **Optimize My PC**. Use [a task benchmark](#compare-models-on-a-task) for a document or coding problem that matters to you.
 
 ![Studio presents measured settings and the trials used to select a preset.](../images/optimize-my-pc.png)
+
+### Compare placement and restore a preset (source build)
+
+With **Quick screening** selected and no preset attached, choose **Compare stock and BenchLM**. Allow time for ten launches. The order varies in each pair. The results show the median and range for five warm replies per side, plus ten exact-answer checks per side. Open **Launch settings and raw timings** for the command settings and individual measurements. A lower time with a missed check is a reason to investigate. This screen never applies a winner.
+
+Start a passing catalog text preset in **Optimize My PC**. After the model starts, BenchLM checks the launch against the measured settings. Open **Benchmark history → Verified launches** to restart the latest or restore the previous distinct preset, even after reopening Studio. Check the model, task, precision and GPU reserve before switching. Private sessions do not add entries. Older runs without launch evidence retain the original compatibility checks.
 
 ## Sustained tests and history
 

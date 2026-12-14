@@ -250,6 +250,19 @@ python benchlm.py case export night-signals-v1/saturday festival.json
 python benchlm.py case import festival.json
 ```
 
+## Local placement screening (source build)
+
+```powershell
+benchlm bench-hardware qwen2.5-coder-7b --paired --export dense.json
+benchlm bench-hardware qwen3-30b-a3b --paired --export experts.json
+```
+
+Use a new output path for each run. Both arms use the installed engine and the same SHA-256 checked catalog GGUF. Stock uses native auto-fit with a 1024 MiB target margin. The candidate follows the configured placement check, including existing placement measurements. New placement choices stay in the screening worker. These exploratory runs are separate from pinned coding comparisons and community submissions.
+
+Each of five randomized pairs starts both policies separately. Two exact-answer requests precede an 80-token warm reply cap. Screening uses temperature zero, seed 7, thinking disabled and prompt caching requested off. The schema 1 JSON separates requested settings, final process arguments, observed offload where logged, load seconds, first generated and visible content latency, total stream milliseconds, token counts, finish reason, runtime rates and sampled system peaks in GiB. A layer argument of 999 requests maximum offload. Only observed layers indicate the logged count. Null means unavailable.
+
+Studio retains up to 100 paired screens separately from 100 ordinary runs in local SQLite. The latest complete screen for each model reopens with Quick. Failed and cancelled pairs do not replace it. Check timestamps and builds before interpreting older results. Median and range describe these samples only. No confidence bound, paging measurement or sustained-load guarantee is implied.
+
 ## Matched hardware benchmarks
 
 BenchLM's [8–12 GiB benchmark results](benchmarks/8-12-gib.md) pair runtime-reported coding decode speed, the longest successful context probe, peak VRAM and system RAM, coding success, and OpenAI and Anthropic tool-call checks. Each comparison uses the same model file and pinned llama.cpp build in both arms. The benchmark varies placement policy.

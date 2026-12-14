@@ -73,7 +73,7 @@ def _read_anthropic_sse(url: str, payload: dict[str, Any], headers: dict[str, st
                     if cb.get("type") == "tool_use":
                         if ttft_ms is None:
                             ttft_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-                        tool_uses[idx] = {"id": cb.get("id"), "name": cb.get("name"), "json_parts": []}
+                        tool_uses[idx] = {"id": cb.get("id"), "name": cb.get("name"), "initial": cb.get("input", {}), "json_parts": []}
                 elif cur_event == "content_block_delta":
                     idx = int(data.get("index", 0))
                     delta = data.get("delta") or {}
@@ -91,7 +91,7 @@ def _read_anthropic_sse(url: str, payload: dict[str, Any], headers: dict[str, st
         tu = tool_uses[idx]
         raw_j = "".join(tu["json_parts"]).strip()
         try:
-            inp = json.loads(raw_j) if raw_j else {}
+            inp = json.loads(raw_j) if raw_j else tu["initial"]
         except ValueError:
             inp = None
         parsed_tools.append({"id": tu["id"], "name": tu["name"], "input": inp if isinstance(inp, dict) else None})
@@ -248,6 +248,7 @@ def verify_external_coding_workflows(
                 "tool_calls_executed": tool_calls_executed,
                 "file_edited": file_edited,
                 "unit_assertion_passed": math_ok,
+                "isolation_available": iso.available,
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1),
             }
         )
@@ -349,6 +350,12 @@ def verify_external_coding_workflows(
             "turn1_stop_reason": turn1_sse["stop_reason"],
             "tool_called": tool.get("name"),
             "tool_input_valid": tool_ok,
+            "tool_id_present": bool(tool.get("id")),
+            "events": [turn1_sse["events"], turn2_sse["events"] if turn2_sse else []],
+            "failure_stage": ("token_count" if not tok_resp.get("input_tokens") else
+                              "tool_request" if not tool_ok else "stream_completion" if
+                              "message_stop" not in turn2_sse["events"] or turn2_sse["stop_reason"] != "end_turn"
+                              else "summary_check" if not summary_ok else None),
             "turn2_ttft_ms": turn2_sse["ttft_ms"] if turn2_sse else None,
             "turn2_stop_reason": turn2_sse["stop_reason"] if turn2_sse else None,
             "summary_passed": summary_ok,

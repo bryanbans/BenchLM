@@ -85,7 +85,7 @@ def choose(rows, task):
                 / (r["first_ms"] / 1000 + 80 / rate(i)))
 
     return {name: max(passed, key=score) for name, score in (
-        ("Fastest", rate), ("Balanced", balance), ("Best Quality", quality))}
+        ("Fastest", rate), ("Balanced", balance), ("Context & Precision", quality))}
 
 
 def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration_s=0):
@@ -109,11 +109,13 @@ def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration
         if plan.kv_quant != settings["kv_quant"] or plan.ssd_mmap_gb:
             raise ValueError("Memory availability changed. Skipped this configuration.")
 
+        events = []
+
         def turn(prompt, tokens):
             if cancel.is_set():
                 raise InterruptedError()
             return _stream_timed_turn(worker, settings["model_id"], [{"role": "user", "content": prompt}],
-                                      tokens, cancel=cancel,
+                                      tokens, cancel=cancel, events=events,
                                       request_options={"temperature": 0, "seed": 7, "cache_prompt": False})
 
         def check_answers():
@@ -147,7 +149,8 @@ def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration
                     on_step(len(outcomes) + len(samples), f"Reply {len(samples)} of {repeats} at {speed:.1f} tok/s")
         checks = sum(outcomes.values())
         first, speed = map(median, zip(*samples))
-        return dict(speed=round(speed, 2), first_ms=first, load_s=load, samples=samples,
+        from benchlm.screening import launch_view
+        return dict(events=events, launch=launch_view(state), speed=round(speed, 2), first_ms=first, load_s=load, samples=samples,
                     checks=checks, outcomes=outcomes, **stability, ram=sampler.peak_ram_used_gb or None,
                     vram=sampler.peak_vram_gb,
                     layers=plan.gpu_layers, tier=plan.tier_mode, experts=plan.moe_offload_pattern)
@@ -156,7 +159,7 @@ def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration
         worker.stop()
 
 
-PRESETS = {"quality": "Best Quality", "balanced": "Balanced", "max_speed": "Fastest"}
+PRESETS = {"quality": "Context & Precision", "balanced": "Balanced", "max_speed": "Fastest"}
 
 
 def recommendation(engine, task, kv_quant=None, reserve_gb=0.0):
@@ -172,9 +175,17 @@ def recommendation(engine, task, kv_quant=None, reserve_gb=0.0):
                                   reserve_gb=reserve_gb)
 
 
-def _measured(hw, models, task, choice, reserve):
+def _read_presets(path):
+    data = json.loads(path.read_text("utf8"))
+    winners = data["winners"]
+    if "Best Quality" in winners:
+        winners.setdefault("Context & Precision", winners.pop("Best Quality"))
+    return data
+
+
+def _measured(hw, models, task, choice, reserve, report=None):
     try:
-        report = json.loads((benchlm_home() / f"optimization-{task}.json").read_text("utf8"))
+        report = report or _read_presets(benchlm_home() / f"optimization-{task}.json")
         index = report["winners"][choice]
         if type(index) is not int or index < 0:
             return None
@@ -220,6 +231,7 @@ class Optimizer:
         self.cancel = threading.Event()
         self.state = {"running": False}
         self.native_history = {}
+        self.screens = {}
         self.native_findings = {}
         self.baseline_stamps = {}
         self.native_status = {}
@@ -230,7 +242,7 @@ class Optimizer:
 
     def saved(self, task):
         try:
-            data = json.loads(self.path(task).read_text("utf8"))
+            data = _read_presets(self.path(task))
             models = {m.id: m for m in self.engine.all_models() if m.local_path}
             for i in data["winners"].values():
                 row = data["rows"][i]
@@ -240,6 +252,47 @@ class Optimizer:
             return data
         except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
             return None
+
+    def start_preset(self, hw, report, choice):
+        from pathlib import Path
+        from benchlm.downloader import verify_sha256
+        from benchlm.models import get_model
+
+        task = report["task"]
+        models = self.engine.all_models()
+        rec = _measured(engine_hardware(hw), models, task, choice, 0, report)
+        if not rec:
+            raise ValueError("Recheck memory and passing settings in Optimize My PC.")
+        row = report["rows"][report["winners"][choice]]
+        settings = row["settings"]
+        spec = get_model(settings["model_id"])
+        verified = row.get("launch") and spec and spec.sha256 and not spec.mmproj_filename
+        if verified and row.get("outcomes") != dict.fromkeys(CHECK_NAMES[task], True):
+            raise ValueError("Missing screening checks. Run Optimize My PC again.")
+        if verified and not verify_sha256(Path(rec.model["local_path"]), spec.sha256):
+            raise ValueError("Model checksum changed. Reinstall the catalog file.")
+        status = self.engine.launch(**{k: settings[k] for k in (
+            "model_id", "context_length", "kv_quant", "reserve_gb", "_threads")})
+        if not verified:
+            return status
+        status = self.check_launch(spec.id, row["launch"])
+        if not AIRLOCK.ephemeral_mode:
+            snapshot = {k: row[k] for k in ("settings", "stamp", "speed", "first_ms", "tier", "layers",
+                                             "experts", "checks", "outcomes", "launch")}
+            benchmark_history.verified_plans(benchlm_home(), dict(task=task, choice=choice, row=snapshot))
+        return status
+
+    def check_launch(self, model_id, expected):
+        from benchlm.screening import launch_view
+
+        deadline = time.monotonic() + 180
+        while self.engine.state.lifecycle == "loading" and time.monotonic() < deadline:
+            time.sleep(.2)
+        status = self.engine.status()
+        state = self.engine.state
+        if (state.lifecycle != "ready" or state.active_model.id != model_id or launch_view(state) != expected):
+            raise ValueError("Launch did not match this run. Check active settings or restore another run.")
+        return status
 
     def restore_run(self, run_id, hardware):
         from benchlm.models import get_model
@@ -273,8 +326,17 @@ class Optimizer:
                 or plan.gpu_layers != run["gpu_layers"] or plan.kv_quant != cache
                 or hw.gpu_backend != run["planned_backend"]):
             raise ValueError("Memory or model placement changed. Free memory or run a new benchmark.")
-        return self.engine.launch(model.id, context_length=context, kv_quant=cache,
-                                  reserve_gb=reserve, _threads=threads)
+        evidence = run.get("evidence")
+        if evidence:
+            if evidence.get("schema") != 1 or evidence.get("outcome") != "passed" or not evidence.get("launch"):
+                raise ValueError("Invalid launch evidence. Run the benchmark again.")
+            from pathlib import Path
+            from benchlm.downloader import verify_sha256
+            if not verify_sha256(Path(model.local_path), spec.sha256):
+                raise ValueError("Model checksum changed. Reinstall the catalog file.")
+        status = self.engine.launch(model.id, context_length=context, kv_quant=cache,
+                                    reserve_gb=reserve, _threads=threads)
+        return self.check_launch(model.id, evidence["launch"]) if evidence else status
 
     def action(self, payload):
         task = payload.get("task", "chat")
@@ -284,7 +346,10 @@ class Optimizer:
         if action == "history":
             if AIRLOCK.ephemeral_mode:
                 return dict(private=True, runs=[])
-            return dict(private=False, runs=benchmark_history.entries(benchlm_home()))
+            plans = benchmark_history.verified_plans(benchlm_home())
+            return dict(private=False, runs=benchmark_history.entries(benchlm_home()),
+                        plans=[dict(id=p["id"], choice=p["choice"], task=p["task"],
+                                    settings=p["row"]["settings"]) for p in plans])
         duration = duration_seconds(payload.get("duration_s", 0))
         if action == "native_status":
             state = self.state
@@ -296,10 +361,14 @@ class Optimizer:
                 duration = state["duration_s"]
             key = (model_id, duration)
             status = state if active else self.native_status
+            screen_key = (model_id, AIRLOCK.ephemeral_mode)
+            if not active and not duration and screen_key not in self.screens and not AIRLOCK.ephemeral_mode:
+                self.screens[screen_key] = benchmark_history.latest_screen(benchlm_home(), model_id)
             elapsed = int(time.monotonic() - state["timed_start"]) if active and "timed_start" in state else 0
             return dict(running=bool(active), tuning=state["running"] and not active,
                         model_id=model_id, duration_s=duration, elapsed_s=elapsed,
                         phase=status.get("phase") if status.get("key") == key else None,
+                        screen=self.screens.get(screen_key) if not active and not duration else None,
                         findings=self.native_findings.get(key, []),
                         completed=status.get("completed", 0), history=self.native_history.get(key, []))
         if action == "native_cancel":
@@ -326,6 +395,15 @@ class Optimizer:
             if self.engine.api_activity.active or self.engine._ocr_lock.locked():
                 raise ValueError("Finish the current request before tuning.")
             hw = self.engine.refresh_hardware()
+            if action == "restore_preset":
+                if AIRLOCK.ephemeral_mode:
+                    raise ValueError("History is off in Private Session.")
+                plans = benchmark_history.verified_plans(benchlm_home())
+                prior = next((p for p in plans if p["id"] == payload.get("plan_id")), None)
+                if not prior:
+                    raise ValueError("Refresh history and choose a saved preset.")
+                report = dict(task=prior["task"], timestamp=0, rows=[prior["row"]], winners={prior["choice"]: 0})
+                return self.start_preset(hw, report, prior["choice"])
             if action == "apply" and "run_id" in payload:
                 return self.restore_run(payload["run_id"], hw)
             if action == "native":
@@ -339,9 +417,12 @@ class Optimizer:
                     raise ValueError("Set up the local engine first.")
                 key = (model_id, duration)
                 target = payload.get("preset")
+                paired = payload.get("paired") is True
+                if paired and (target or duration):
+                    raise ValueError("Use a quick test without a preset for placement screening.")
                 if target is not None:
                     if not isinstance(target, dict) or target.get("task") not in ("chat", "coding") or (
-                            target.get("choice") not in ("Balanced", "Fastest", "Best Quality")):
+                            target.get("choice") not in ("Balanced", "Fastest", "Context & Precision")):
                         raise ValueError("Choose a measured preset from Optimize My PC.")
                     saved = self.saved(target["task"])
                     winner = saved and saved["winners"].get(target["choice"])
@@ -354,7 +435,7 @@ class Optimizer:
                 self.cancel.clear()
                 self.state = dict(native=True, running=True, task="chat", rows=[], model_id=model_id,
                                   phase="Preparing this PC", completed=0, duration_s=duration, key=key)
-                threading.Thread(target=self.run_native, args=(model_id, target, AIRLOCK.ephemeral_mode, duration), daemon=True).start()
+                threading.Thread(target=self.run_native, args=(model_id, target, AIRLOCK.ephemeral_mode, duration, paired), daemon=True).start()
                 started = True
                 return self.action({**payload, "action": "native_status"})
             if action == "apply" and "recommendation" in payload:
@@ -362,6 +443,9 @@ class Optimizer:
                 if (not rec.measurement or rec.measurement != payload["recommendation"]
                         or rec.model["id"] != payload.get("model_id")):
                     raise ValueError("The measured setup has changed. Check the refreshed recommendation.")
+                saved = self.saved(task)
+                if saved and saved["rows"][saved["winners"][rec.measurement["preset"]]].get("launch"):
+                    return self.start_preset(hw, saved, rec.measurement["preset"])
                 return self.engine.launch(rec.model["id"], context_length=rec.plan["recommended_context"],
                                           kv_quant=rec.plan["kv_quant"], reserve_gb=rec.plan["reserve_gb"],
                                           _threads=rec.measurement["threads"])
@@ -370,10 +454,7 @@ class Optimizer:
                 choice = str(payload.get("choice"))
                 if not saved or choice not in saved["winners"]:
                     raise ValueError("Hardware, model or engine changed. Run the comparison again.")
-                row = saved["rows"][saved["winners"][choice]]
-                settings = row["settings"]
-                return self.engine.launch(**{k: settings[k] for k in (
-                    "model_id", "context_length", "kv_quant", "reserve_gb", "_threads")})
+                return self.start_preset(hw, saved, choice)
             if action != "start" or not hw.llama_server_path:
                 raise ValueError("Install the local llama.cpp engine first.")
             reserve = float(payload.get("reserve_gb", 0))
@@ -397,7 +478,7 @@ class Optimizer:
             if not started:
                 self.lock.release()
 
-    def run_native(self, model_id, target, private, duration):
+    def run_native(self, model_id, target, private, duration, paired=False):
         key = (model_id, duration)
         from benchlm.community_bench import benchmark
 
@@ -427,8 +508,24 @@ class Optimizer:
                 if (not preset or preset.measurement["timestamp"] != target["timestamp"]
                         or stamp != self.baseline_stamps.get(key)):
                     raise ValueError("Preset or placement changed. Run Optimize My PC again.")
+            if paired:
+                screen = {}
+                try:
+                    benchmark(self.engine.config, model_id, 2048, "f16", progress,
+                              worker=self.worker, cancel=self.cancel, comparison=screen)
+                    self.screens[model_id, private or AIRLOCK.ephemeral_mode] = screen
+                    message = "Placement screening complete. No preset applied."
+                finally:
+                    if screen and not private and not AIRLOCK.ephemeral_mode:
+                        try:
+                            benchmark_history.save_screen(benchlm_home(), screen)
+                        except (OSError, sqlite3.Error, ValueError):
+                            message = "Screening complete. Could not save local history."
+                return
+            evidence = {}
             report = benchmark(self.engine.config, model_id, 2048, "f16", progress,
-                               worker=self.worker, cancel=self.cancel, on_step=step, preset=preset, duration_s=duration)
+                               worker=self.worker, cancel=self.cancel, on_step=step, preset=preset,
+                               duration_s=duration, evidence=evidence)
             if self.cancel.is_set():
                 raise InterruptedError()
             history = self.native_history.get(key, [])
@@ -445,7 +542,7 @@ class Optimizer:
                 message = "Benchmark complete. Private runs stay out of history."
             else:
                 try:
-                    benchmark_history.record(benchlm_home(), report, stamp, hw)
+                    benchmark_history.record(benchlm_home(), dict(report, evidence=evidence) if evidence else report, stamp, hw)
                 except (OSError, sqlite3.Error, ValueError):
                     message = "Benchmark complete. Could not save history. Save a JSON copy before closing."
         except InterruptedError:

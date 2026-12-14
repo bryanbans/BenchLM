@@ -2376,6 +2376,12 @@
               <button class="btn" onclick="benchHistory.close()">Back to benchmark</button>
             </div>
             <p id="historyStatus" role="status"></p>
+            <section class="stat-card" id="historyPlans" hidden>
+              <h3>Verified launches</h3>
+              <p>Restart a passing preset. BenchLM checks the model file and available memory, then compares launch settings after startup.</p>
+              <div class="benchSteps" id="historyChoices"></div>
+              <p id="historyFeedback" role="status"></p>
+            </section>
             <div class="stat-card" id="historySelection" hidden>
               <div class="optHeading">
                 <h3>Compare performance</h3>
@@ -2419,7 +2425,7 @@
               <div class="benchPick">
                 <label>Installed text model<select id="benchModel" onchange="nativeBench.reset()"></select></label>
                 <label>Test length<select id="benchDuration" aria-describedby="benchHint" onchange="nativeBench.refresh()">
-                  <option value="0">Quick &middot; 9 replies</option>
+                  <option value="0">Quick screening &middot; 9 replies</option>
                   <option value="60">Sustained &middot; 1 minute</option>
                   <option value="300">Sustained &middot; 5 minutes</option>
                 </select></label>
@@ -2430,9 +2436,18 @@
                 <button class="btn" onclick="nativeBench.reset()">Clear preset</button>
               </div>
               <p id="benchHint">Close heavy apps first. Starting unloads the active model. Tests run locally at 2,048 context with f16 cache.</p>
+              <button class="btn" id="benchPair" onclick="nativeBench.refresh('paired')" disabled>Compare stock and BenchLM · 5 pairs</button>
               <progress id="benchProgress" max="11" aria-label="Completed checks and replies" hidden></progress>
               <div id="benchNote" role="status"></div>
             </div>
+            <section class="stat-card" id="benchScreen" aria-live="polite" hidden>
+              <h3>Placement screening</h3>
+              <p id="benchVerdict"></p>
+              <div class="benchSteps" id="benchArms"></div>
+              <details><summary>Launch settings and raw timings</summary>
+                <pre id="benchTrace" style="max-height:300px;overflow:auto" tabindex="0"></pre>
+              </details>
+            </section>
             <div class="stat-card" id="benchGuide">
               <h3>What the test measures</h3>
               <div class="benchSteps">
@@ -2491,7 +2506,7 @@
             <div id="optResult"></div>
             <details class="optHelp"><summary>How BenchLM compares settings</summary>
               <p>Each trial starts a real local model, checks two short answers, then times three replies of up to 80 tokens. Results show the median speed and first-token delay. BenchLM varies context, CPU threads and cache precision. When extra GPU headroom changes placement, it tests that split too.</p>
-              <p>Only trials passing both checks qualify. Fastest favors decode speed. Balanced favors short waits for an 80-token reply with room for 4K context. Best Quality favors longer context, full-precision cache and larger weights. These checks cannot establish overall answer quality.</p>
+              <p>Only trials passing both checks qualify. Fastest favors decode speed. Balanced favors short waits for an 80-token reply with room for 4K context. Context & Precision favors longer context, full-precision cache and larger weights. These checks cannot establish overall answer quality.</p>
               <p>Presets stay on this computer. Starting one replaces the active model for this session. Start a model from Models to use manual settings again.</p>
             </details>
           </div>

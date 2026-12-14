@@ -15,7 +15,7 @@ FIELDS = (
     "kv_quant", "gpu_layers", "placement", "load_s", "first_token_ms", "decode_tok_s",
     "peak_system_ram_gib", "peak_system_vram_gib", "chat_checks_passed", "chat_checks_total",
     "preset", "reserve_gib", "tuning_task", "duration_s", "elapsed_s", "replies", "phases",
-    "initial_checks", "final_checks",
+    "initial_checks", "final_checks", "evidence",
 )
 
 
@@ -46,10 +46,50 @@ def record(home, report, stamp, hw):
         db.execute("DELETE FROM runs WHERE id NOT IN (SELECT id FROM runs ORDER BY id DESC LIMIT ?)", (LIMIT,))
 
 
+def verified_plans(home, plan=None):
+    """Keep the two most recent distinct, successfully started presets across restarts."""
+    with closing(_open(home)) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS verified (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL)")
+        if plan is not None:
+            data = json.dumps(plan, sort_keys=True, allow_nan=False)
+            for key, previous in db.execute("SELECT id,data FROM verified").fetchall():
+                if json.loads(previous)["row"]["settings"] == plan["row"]["settings"]:
+                    db.execute("DELETE FROM verified WHERE id=?", (key,))
+            db.execute("INSERT INTO verified(data) VALUES (?)", (data,))
+            db.execute("DELETE FROM verified WHERE id NOT IN (SELECT id FROM verified ORDER BY id DESC LIMIT 2)")
+        return [dict(json.loads(data), id=i) for i, data in db.execute("SELECT id,data FROM verified ORDER BY id DESC")]
+
+
+def save_screen(home, screen):
+    with closing(_open(home)) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS screens (id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
+        db.execute("INSERT INTO screens(data) VALUES (?)", (json.dumps(screen, allow_nan=False),))
+        db.execute("DELETE FROM screens WHERE id NOT IN (SELECT id FROM screens ORDER BY id DESC LIMIT ?)", (LIMIT,))
+
+
+def latest_screen(home, model_id):
+    if not (home / "benchmark-history.sqlite3").exists():
+        return None
+    with closing(_open(home)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='screens'").fetchone():
+            return None
+        for (data,) in db.execute("SELECT data FROM screens ORDER BY id DESC"):
+            screen = json.loads(data)
+            if (screen.get("schema") == 1 and screen.get("outcome") == "complete"
+                    and screen["requested"]["model_id"] == model_id):
+                return screen
+    return None
+
+
 def entries(home):
     with closing(_open(home)) as db:
-        return [dict(json.loads(data), id=run_id) for run_id, data in
-                db.execute("SELECT id,data FROM runs ORDER BY id DESC LIMIT ?", (LIMIT,))]
+        runs = []
+        for run_id, data in db.execute("SELECT id,data FROM runs ORDER BY id DESC LIMIT ?", (LIMIT,)):
+            run = dict(json.loads(data), id=run_id)
+            if "evidence" in run:
+                run["evidence"].pop("events", None)
+            runs.append(run)
+        return runs
 
 
 def get_entry(home, run_id):

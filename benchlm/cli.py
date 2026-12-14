@@ -447,6 +447,8 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             print(message, file=sys.stderr, flush=True)
 
     try:
+        if args.paired and (not args.export or args.duration):
+            raise ValueError("--paired requires --export without --duration.")
         if args.duration and not args.export:
             raise ValueError("--duration requires --export FILE.")
         if args.export:
@@ -469,13 +471,22 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
                     last_update = now
 
             report = benchmark(load_config(), args.model_id, args.context if args.context is not None else 2048,
-                               args.kv_quant, progress, duration_s=args.duration,
+                               args.kv_quant, progress, duration_s=args.duration, comparison={} if args.paired else None,
                                on_step=show_progress if args.duration and not args.json else None)
             payload = json.dumps(report, indent=2, allow_nan=False)
             with args.export.open("x", encoding="utf8") as output:
                 output.write(payload + "\n")
             if args.json:
                 print(payload)
+            elif args.paired:
+                print(report["verdict"], "| Screening only", report["build"], report["backend"])
+                print("Requested", report["requested"])
+                for arm in ("stock", "candidate"):
+                    summary = report[arm]
+                    print(f"{arm}: {summary['median_ms']} ms ({summary['low_ms']}–{summary['high_ms']} ms), "
+                          f"{summary['decode']:.2f} tok/s, {summary['passed']}/10 checks, "
+                          f"{_fmt_vram(summary['ram'])} RAM, {_fmt_vram(summary['vram'])} VRAM")
+                    print("Last launch", report["pairs"][-1][arm]["launch"])
             else:
                 print(f"{report['placement']} | {report['load_s']} s startup | "
                       f"{report['first_token_ms']:.0f} ms first token | Chat checks {report['chat_checks_passed']}/2")
@@ -1035,6 +1046,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.set_defaults(func=_cmd_bench)
 
     p_hw_bench = sub.add_parser("bench-hardware", help="Compare BenchLM and pinned llama.cpp on coding, tools, and context")
+    p_hw_bench.add_argument("--paired", action="store_true", help="Screen stock auto-fit against default placement with --export")
     p_hw_bench.add_argument("model_id", help="Installed text model ID or GGUF path")
     p_hw_bench.add_argument("--budget", choices=[8, 12], type=int, action="append", help="VRAM budget in GiB, repeat for both. Default: 8 and 12")
     p_hw_bench.add_argument("--duration", type=int, choices=(60, 300), default=0,

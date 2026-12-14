@@ -42,6 +42,35 @@ class HistoryTests(unittest.TestCase):
     def record(self, **updates):
         archive.record(self.home, dict(self.report, **updates), self.stamp, self.hw)
 
+    def test_reopen_last_complete_screen_after_cancellation(self):
+        screen = dict(schema=1, outcome="complete", requested=dict(model_id=self.model.id))
+        archive.save_screen(self.home, screen)
+        archive.save_screen(self.home, dict(screen, outcome="cancelled"))
+        self.assertEqual(archive.latest_screen(self.home, self.model.id), screen)
+        self.assertIsNone(archive.latest_screen(self.home, "other"))
+        self.assertFalse(archive.entries(self.home))
+
+    def test_verified_plan_rotation(self):
+        for threads in (1, 2, 3, 3):
+            plans = archive.verified_plans(self.home, dict(row=dict(settings=dict(_threads=threads))))
+        self.assertEqual([p["row"]["settings"]["_threads"] for p in plans], [3, 2])
+        self.assertEqual(plans, archive.verified_plans(self.home))
+
+    @patch("benchlm.downloader.verify_sha256")
+    def test_history_hash_and_post_start_mismatch(self, verify):
+        self.record(evidence=dict(schema=1, outcome="passed", launch=dict(context="4096")))
+        job = Optimizer(self.engine, threading.Lock())
+        verify.return_value = False
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            job.action(dict(action="apply", run_id=1))
+        self.engine.launch.assert_not_called()
+        verify.return_value = True
+        self.engine.state.lifecycle = "ready"
+        self.engine.state.active_model = self.model
+        with self.assertRaisesRegex(ValueError, "did not match"):
+            job.action(dict(action="apply", run_id=1))
+        self.assertFalse(archive.verified_plans(self.home))
+
     def test_persistence_retention_and_engine_label(self):
         receipt = self.home / "benchlm-engine.json"
         receipt.write_text('{"version":"version: 1.1.1-dev (build 13171, commit 123)"}')

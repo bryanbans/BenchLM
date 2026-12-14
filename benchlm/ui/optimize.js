@@ -95,7 +95,7 @@ const tuning = (() => {
     }
   }
   async function launch(options) {
-    const st = await request('apply',options);
+    const st = await request(options.plan_id ? 'restore_preset' : 'apply',options);
     if (st.lifecycle === 'error') throw new Error(st.last_error);
     setRoutingMode('manual');
     selectedModelId = autoTuningModel = st.active_model.id;
@@ -146,7 +146,7 @@ const tuning = (() => {
       const r = rows[winners[choice]];
       const card = document.createElement('div');
       card.className = 'optWinner';
-      const copy = {Fastest:'Highest measured decode speed',Balanced:'Quick replies with room for context','Best Quality':'Favors context and precision'};
+      const copy = {Fastest:'Highest measured decode speed',Balanced:'Quick replies with room for context','Context & Precision':'Favors context and precision'};
       card.innerHTML = '<div><strong>' + escapeHtml(r.name) + '</strong><p>' + copy[choice] +
         '</p><p>' + escapeHtml(settings(r.settings)) + '</p></div>';
       card.firstElementChild.append(metrics([['Generation',fmt(r.speed)+' tok/s'],['First token',fmt(r.first_ms)+' ms'],
@@ -156,6 +156,7 @@ const tuning = (() => {
       start.textContent = 'Start ' + choice;
       start.onclick = async () => {
         start.disabled = true;
+        start.textContent = 'Checking settings…';
         try {
           const measured = recommendation?.measurement;
           if (measured?.preset === choice && measured.timestamp === result.timestamp) {
@@ -164,7 +165,7 @@ const tuning = (() => {
             await launch({choice});
           }
         } catch(e) { note(e.message); }
-        finally { start.disabled = false; }
+        finally { start.disabled = false; start.textContent = 'Start ' + choice; }
       };
       if (recommendation?.measurement?.preset === choice && recommendation.measurement.timestamp === result.timestamp) {
         const matched = document.createElement('p');
@@ -217,6 +218,12 @@ const tuning = (() => {
       }
       p.textContent = r.failure || [r.quant, r.experts ? 'Hybrid experts' : r.tier.replaceAll('_',' '),
         'Decode samples ' + r.samples.map(pair => fmt(pair[1])).join(', ') + ' tok/s'].join(' · ');
+      if (r.launch) {
+        const actual = document.createElement('p'), a = r.launch;
+        actual.textContent = 'Launched · '+a.context+' tokens · '+a.threads+' threads · K/V '+a.cache_k+'/'+a.cache_v+
+          ' · layers '+a.layers+' · attention '+(a.attention || 'runtime default')+' · '+a.retries+' retries';
+        d.append(actual);
+      }
       if (r.outcomes) {
         const checks = document.createElement('p');
         checks.textContent = Object.entries(r.outcomes)
@@ -515,9 +522,41 @@ const nativeBench = (() => {
       : 'Review before sharing. Device names, paths and conversations are excluded. GitHub submissions are public.';
     el('JSON').textContent = JSON.stringify(r.preset ? {baseline:previous,tuned:r} : r,null,2);
   }
+  function screening(screen) {
+    el('Screen').hidden = !screen;
+    el('Arms').replaceChildren();
+    el('Trace').textContent = '';
+    if (!screen) return;
+    const when = screen.recorded ? new Date(screen.recorded*1000).toLocaleString()+' · ' : '';
+    el('Verdict').textContent = when + screen.verdict + '. Warm reply median and range across five pairs. One session cannot establish a speed gain.';
+    for (const [label,row] of [['Stock auto-fit',screen.stock],['BenchLM default',screen.candidate]]) {
+      const card = document.createElement('section'), title = document.createElement('b');
+      const arm = row === screen.stock ? 'stock' : 'candidate';
+      const a = screen.pairs[screen.pairs.length-1][arm].launch;
+      const policy = a.fit === 'on' ? 'Auto-fit' : a.experts ? 'CPU expert split' : 'Planner';
+      title.textContent = label;
+      card.append(title);
+      for (const line of [
+        policy+' · '+a.context+' tokens · '+a.threads+' threads · K/V '+a.cache_k+'/'+a.cache_v,
+        fmt(row.median_ms)+' ms · '+fmt(row.low_ms)+'–'+fmt(row.high_ms)+' ms',
+        fmt(row.visible_ms)+' ms to visible text · '+fmt(row.decode)+' tok/s',
+        row.passed+'/10 screening checks',
+        'Peak system use · '+(row.ram == null ? 'RAM unknown' : fmt(row.ram)+' GiB RAM')+
+          ' · '+(row.vram == null ? 'VRAM unknown' : fmt(row.vram)+' GiB VRAM')
+      ]) {
+        const p = document.createElement('p');
+        p.textContent = line;
+        card.append(p);
+      }
+      el('Arms').append(card);
+    }
+    el('Trace').textContent = JSON.stringify(screen,null,2);
+  }
   async function refresh(action='native_status') {
     clearTimeout(timer);
     const id = ++generation;
+    el('Pair').disabled = true;
+    screening(null);
     if (action === 'native_cancel') stopping = true;
     if (!busy || stopping) el('Run').disabled = true;
     el('Duration').disabled = el('Model').disabled = true;
@@ -526,7 +565,7 @@ const nativeBench = (() => {
     try {
       const preset = action === 'native' && retest && target
         ? {task:target.task,choice:target.choice,timestamp:target.timestamp} : undefined;
-      const data = await localRequest('/api/optimize',{action,model_id:el('Model').value,preset,duration_s:Number(el('Duration').value)});
+      const data = await localRequest('/api/optimize',{action:action==='paired'?'native':action,paired:action==='paired',model_id:el('Model').value,preset,duration_s:Number(el('Duration').value)});
       if (id !== generation) return;
       retry = false;
       busy = data.running;
@@ -547,6 +586,9 @@ const nativeBench = (() => {
       const setup = !ready || !el('Model').value;
       el('Run').disabled = data.tuning || stopping;
       if (target && target.settings.model_id !== el('Model').value) target = null;
+      el('Pair').hidden = !!seconds || !!target;
+      el('Pair').disabled = busy || setup || data.tuning;
+      if (!busy && !seconds && !target) screening(data.screen);
       retest = !!target && !!data.history.length;
       el('Plan').hidden = !target || busy;
       if (target) {
@@ -651,12 +693,33 @@ const benchHistory = (() => {
     view.setAttribute('aria-labelledby','historyTitle');
     view.scrollTop = 0;
     el('Title').focus();
+    el('Plans').hidden = true;
+    el('Choices').replaceChildren();
+    el('Feedback').textContent = '';
     el('Status').textContent = 'Loading local runs…';
     el('Archive').hidden = el('Selection').hidden = true;
     try {
       const data = await localRequest('/api/optimize',{action:'history'});
       if (generation !== id) return;
       runs = data.runs;
+      el('Plans').hidden = !data.plans?.length;
+      for (const [i,plan] of (data.plans || []).entries()) {
+        const section = document.createElement('section'), label = document.createElement('p');
+        const button = document.createElement('button'), s = plan.settings;
+        label.textContent = plan.choice+' · '+plan.task+' · '+s.model_id+' · '+s.context_length+' tokens · '+s.kv_quant+' · '+s._threads+' threads · '+s.reserve_gb+' GiB reserve';
+        button.className = 'btn';
+        button.textContent = i ? 'Restore previous preset' : 'Restart last preset';
+        button.onclick = async () => {
+          const buttons = el('Choices').querySelectorAll('button');
+          buttons.forEach(b=>b.disabled=true);
+          el('Feedback').textContent = 'Verifying the file and starting the model…';
+          try { await tuning.launch({plan_id:plan.id}); }
+          catch(e) { el('Feedback').textContent = e.message; }
+          finally { buttons.forEach(b=>b.disabled=false); }
+        };
+        section.append(label,button);
+        el('Choices').append(section);
+      }
       el('Status').textContent = data.private ? 'History is off in Private Session.' : !runs.length
         ? 'No saved runs yet. Run a baseline to start tracking performance on this PC.'
         : runs.length+' of 100 local runs · Choose a run to see its closest earlier match. Private runs are excluded.';
@@ -746,7 +809,10 @@ const benchHistory = (() => {
     const r = current('Selected'), ref = current('Reference');
     for (const bar of el('Bars').children) bar.setAttribute('aria-pressed',String(Number(bar.dataset.id)===ref?.id));
     el('Before').textContent = ref ? config(ref) : '';
-    el('After').textContent = config(r);
+    const a = r.evidence?.launch;
+    el('After').textContent = config(r) + (a
+      ? ' · Launched '+a.threads+' threads · K/V '+a.cache_k+'/'+a.cache_v+' · GPU layers observed '+(a.observed_layers ?? 'unknown')
+      : ' · Launch details unavailable');
     const table = el('Compare'), insight = el('Insight');
     table.hidden = !ref;
     insight.removeAttribute('data-alert');
@@ -774,7 +840,7 @@ const benchHistory = (() => {
     finally {if (current('Selected')===r) el('Restore').disabled = r.chat_checks_passed!==2;}
   }
   function privateMode() {
-    if (!dashboard.hidden && runs.length) close(false);
+    if (!dashboard.hidden) close(false);
   }
   return {open,close,choose,compare,filter,restore,privateMode};
 })();

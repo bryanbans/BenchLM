@@ -38,6 +38,31 @@ Deliver one complete before-and-after comparison through the existing Benchmark 
 
 **Exit evidence** — A new user completes setup, sees a real comparison and can reproduce or undo it after restart. Include a case where the faster option loses on correctness. Record physical hardware still outstanding. This first slice does not certify general answer quality.
 
+### December 14 · First iteration evidence (source, unreleased)
+
+Implementation commit **Screen paired placements and verify reversible Studio presets**. The scope below is narrower than the stage exit criteria.
+
+| Item | Status and evidence | Next validation |
+| --- | --- | --- |
+| 1A | Implemented for Studio chat history and local paired screening. Versioned launch and stream events separate reasoning onset, visible text and completion. Legacy records retain unknown fields. | Extend failed-start and retry traces to all benchmark paths. |
+| 2A | Implemented for screening. Studio and CLI share final process flags. Logged offload can be unavailable. Older quality presets map to Context & Precision. | Verify backend-resolved defaults, Vulkan fallback and retry presentation in normal chat. |
+| 1B | Screened dense and routed weights on one Windows CUDA desktop. See measurements below. Deterministic tests cover ties, losses, missing metrics, mismatches, interruptions and a faster candidate that fails correctness. | Add cross-session bounds, independently tuned and fixed planner controls, paging and responsiveness. |
+| 1C | Historical 7B record lacks final text and stop reason. Synthetic replay separates a summary miss from a protocol error. Current 7B Anthropic SSE passed with tool_use then end_turn at 16,384 context. OpenAI made two calls and edited the file, but isolated grading did not pass. | Replay b13041 with a working isolated grader. Root cause remains open. |
+| 2B | Validated a narrow restore path. Applied passing 7B coding presets with 0 and 0.5 GiB reserves. Reopened Studio and restored 0 through history. Checked responsive results and raw timing disclosure in Edge. | Test interrupted writes, automatic recovery after failed launches, projector models and a clean packaged setup. |
+
+**Measured screening** · RTX 5070 Ti 16 GiB, installed llama-server b13171, Q4_K_M weights, 2,048 context, FP16 KV, eight threads. Each row gives median warm 80-token reply time over five randomized pairs. Checks count two short answers per launch. Times exclude startup. These development runs overlap other desktop work and are excluded from the public matched dataset.
+
+| Run | Stock auto-fit | BenchLM default | Checks per arm |
+| --- | ---: | ---: | ---: |
+| Qwen2.5 Coder 7B, initial | 562.1 ms | 553.2 ms | 5/10 |
+| Qwen2.5 Coder 7B, CLI repeat | 549.6 ms | 553.1 ms | 5/10 |
+| Qwen2.5 Coder 7B, Studio repeat | 563.3 ms | 555.4 ms | 5/10 |
+| Qwen3 30B A3B, initial | 958.3 ms | 980.5 ms | 5/10 |
+
+Both policies missed arithmetic. No winner qualifies. CPU-only laptops, integrated graphics and physical 4, 6, 8, 10 and 12 GiB GPUs remain untested in this iteration. See the [screening protocol](GUIDE.md#local-placement-screening-source-build).
+
+**Windows source tests** · 214 discovered, 209 passed, two skipped, two failures and one error. The three unsuccessful cases also failed on unchanged faf84df in the same environment. AppContainer could not start its source-mode grading worker. Isolation requirements remain unchanged.
+
 ## Stage 1. Verified performance
 
 **Decision to enable** — Which configuration finishes this workload correctly and consistently on this PC?

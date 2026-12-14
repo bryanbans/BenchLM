@@ -14,7 +14,7 @@ from benchlm.stability import duration_seconds
 
 
 def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel=None, on_step=None,
-              preset=None, duration_s=0):
+              preset=None, duration_s=0, comparison=None, evidence=None):
     duration_seconds(duration_s)
     if preset:
         context = preset.plan["recommended_context"]
@@ -49,9 +49,19 @@ def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel
     if preset:
         threads = preset.measurement["threads"]
         settings.update(_threads=threads, reserve_gb=reserve)
+    if comparison is not None:
+        from benchlm.screening import compare
+        try:
+            return compare(worker, settings, spec.sha256, hw, cancel or threading.Event(), progress, comparison)
+        finally:
+            worker.screen_placements = None
     workload = f"{duration_s}s of repeated replies with checks before and after" if duration_s else "two chat checks and nine timed replies"
     progress(f"Running {workload} on {hw.gpu_backend}...")
     result = measure(worker, settings, "chat", cancel or threading.Event(), repeats=9, on_step=on_step, duration_s=duration_s)
+    if evidence is not None and result.get("launch"):
+        from uuid import uuid4
+        evidence.update(schema=1, run_id=uuid4().hex, workload="chat-v1", requested=settings,
+                        launch=result["launch"], events=result["events"], outcome="passed" if result["checks"] == 2 else "missed")
     if preset and (result["layers"] != plan.gpu_layers or result["tier"] != plan.tier_mode
                    or result["experts"] != plan.moe_offload_pattern):
         raise ValueError("Model placement changed. Run Optimize My PC again.")

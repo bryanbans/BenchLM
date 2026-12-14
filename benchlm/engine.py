@@ -96,6 +96,8 @@ class BenchEngine:
         self.downloads = DownloadManager(Path(self.config.models_dir))
         self._logs: collections.deque[str] = collections.deque(maxlen=250)
         self._log_lock = threading.Lock()
+        # Screening workers keep placement decisions local to the experiment.
+        self.screen_placements = None
         self._stop_health = threading.Event()
         self._lifecycle_lock = threading.RLock()
         self._launch_key = None
@@ -295,10 +297,11 @@ class BenchEngine:
 
         placement="fastest" starts with whichever of BenchLM's plan and llama.cpp's native fit was
         measured faster for this model and these settings, and measures both the first time.
+        placement="stock" uses native auto-fit for controlled placement screening.
         placement="plan" always uses BenchLM's plan, which benchmarks rely on.
         """
-        if placement not in ("plan", "fastest"):
-            raise ValueError("Placement must be 'plan' or 'fastest'.")
+        if placement not in ("plan", "fastest", "stock"):
+            raise ValueError("Placement must be 'plan', 'fastest' or 'stock'.")
         profile = runtime_profile or (profile_for_cache(kv_quant) if kv_quant else self.config.runtime_profile)
         if profile not in RUNTIME_PROFILES:
             raise ValueError("Choose Quality, Balanced, or Max Speed.")
@@ -423,6 +426,9 @@ class BenchEngine:
             cmd = self._launch_command(llama_bin, plan, resolved_gguf, resolved_mmproj)
             benchlm_cmd = list(cmd)
             policy, key, race, placement_info = BENCHLM, None, False, None
+            if placement == "stock":
+                policy = NATIVE_FIT
+                placement_info = {"policy": policy, "phase": "stock"}
             if placement == "fastest":
                 eligible, why = placement_eligible(plan, effective_hw.gpu_backend)
                 if _gpu_layers_override is not None or _force_full_moe_cpu or _oom_retries:
@@ -435,7 +441,7 @@ class BenchEngine:
                         binary=llama_bin, command=cmd,
                         gpus=[{"name": g.name, "vram_gb": round(g.vram_total_gb, 1)} for g in self.hardware.gpus],
                     )
-                    saved = load_results().get(key)
+                    saved = (load_results() if self.screen_placements is None else self.screen_placements).get(key)
                     if saved:
                         policy = saved["winner"]
                         placement_info = {**saved, "policy": policy, "phase": "saved", "summary": summarize(saved)}
@@ -547,6 +553,9 @@ class BenchEngine:
         for line in proc.stdout:
             clean = line.strip()
             if clean:
+                match = re.search(r"offloaded (\d+)/(\d+) layers to GPU", clean)
+                if match:
+                    proc.observed_layers = int(match.group(1))
                 if is_oom_log([clean]):
                     oom.set()
                 self._log(f"[llama-server] {clean}")
@@ -561,6 +570,10 @@ class BenchEngine:
                     return
                 if launch_ctx.get("placement_policy") == NATIVE_FIT and launch_ctx.get("placement_key"):
                     # A saved native fit no longer starts (for example, less VRAM is free). Use the plan.
+                    if self.screen_placements is not None:
+                        self.state.lifecycle = "error"
+                        self.state.last_error = "Saved auto-fit failed. Screening stopped before fallback."
+                        return
                     forget_result(launch_ctx["placement_key"])
                     self._log("The saved llama.cpp fit placement did not start; starting with BenchLM placement.")
                     self.launch(
@@ -799,7 +812,10 @@ class BenchEngine:
             "context_length": ctx["context_length"], "kv_quant": ctx["kv_quant"],
             "gpu": ", ".join(g.name for g in self.hardware.gpus),
         })
-        save_result(key, result)
+        if self.screen_placements is None:
+            save_result(key, result)
+        else:
+            self.screen_placements[key] = result
         info = {**result, "policy": winner, "phase": "done", "summary": summarize(result)}
 
         if winner == NATIVE_FIT and proc_b is not None:

@@ -90,7 +90,7 @@ class TestOptimizer(unittest.TestCase):
             return dict(settings=dict(context_length=ctx, kv_quant="f16"),
                         speed=speed, checks=checks, first_ms=100, size=3)
         rows = [row(2048, 30, 2), row(4096, 25, 2), row(8192, 12, 2), row(8192, 99, 1)]
-        self.assertEqual(choose(rows, "coding"), {"Fastest": 0, "Balanced": 1, "Best Quality": 2})
+        self.assertEqual(choose(rows, "coding"), {"Fastest": 0, "Balanced": 1, "Context & Precision": 2})
         self.assertEqual(choose([rows[-1], {"failure": "OOM"}], "chat"), {})
 
     @patch("benchlm.optimize.ResourceSampler")
@@ -135,10 +135,14 @@ class TestOptimizer(unittest.TestCase):
             engine.all_models.return_value = [model]
             engine.api_activity.active = engine._ocr_lock.locked.return_value = False
             job = Optimizer(engine, threading.Lock())
-            row = dict(settings=self.settings, stamp=fingerprint(self.hw, model))
+            plan = plan_execution(model, self.hw, context_length=self.settings["context_length"],
+                                  kv_quant=self.settings["kv_quant"])
+            row = dict(settings=self.settings, stamp=fingerprint(self.hw, model), checks=2,
+                       speed=20, first_ms=50, tier=plan.tier_mode, layers=plan.gpu_layers,
+                       experts=plan.moe_offload_pattern)
             request = {"action": "apply", "choice": "Balanced"}
             with patch("benchlm.optimize.benchlm_home", return_value=Path(td)):
-                job.path("chat").write_text(json.dumps(dict(rows=[row], winners={"Balanced": 0})))
+                job.path("chat").write_text(json.dumps(dict(task="chat", timestamp=1, rows=[row], winners={"Balanced": 0})))
                 job.action(request)
                 engine.launch.assert_called_once_with(**self.settings)
                 file.write_bytes(b"changed model")
@@ -197,7 +201,7 @@ class MeasuredRecommendationTests(unittest.TestCase):
         self.settings.update(kv_quant="q8_0", reserve_gb=0.5)
         self.save()
         request = dict(action="native", model_id=self.model.id)
-        target = dict(task="coding", choice="Best Quality", timestamp=1234)
+        target = dict(task="coding", choice="Context & Precision", timestamp=1234)
         measure_chat.return_value = dict(samples=[(25, 20)] * 9, speed=20, first_ms=25,
                                          layers=self.model.layers, tier="gpu_only", experts=None,
                                          ram=7, vram=4, load_s=2, checks=1,
@@ -227,7 +231,7 @@ class MeasuredRecommendationTests(unittest.TestCase):
             tuned, original = run(preset=target)["history"]
             self.assertEqual(original, baseline)
             self.assertEqual(tuned["kind"], "tuned_chat_benchmark")
-            self.assertEqual(tuned["preset"], "Best Quality")
+            self.assertEqual(tuned["preset"], "Context & Precision")
             self.assertEqual(measure_chat.call_args.args[1], self.settings)
             self.assertEqual(measure_chat.call_args.args[2], "chat")
         measure_chat.return_value["layers"] = 0
@@ -238,6 +242,31 @@ class MeasuredRecommendationTests(unittest.TestCase):
         self.model_file.write_bytes(b"replacement")
         with self.assertRaisesRegex(ValueError, "Preset changed"):
             run(preset=target)
+
+    @patch("benchlm.downloader.verify_sha256", return_value=True)
+    def test_restart_restores_previous_passing_plan(self, verify):
+        from benchlm.screening import launch_view
+        self.engine.refresh_hardware.return_value = self.hw
+        self.engine.state.lifecycle = "ready"
+        self.engine.state.active_model = self.model
+        self.engine.state.oom_retries = 0
+        self.row["outcomes"] = {"Python range": True, "String slicing": True}
+        for threads in (2, 3):
+            self.settings["_threads"] = threads
+            self.engine.state.process.args = ["server", "-t", str(threads)]
+            self.row["launch"] = launch_view(self.engine.state)
+            self.save()
+            self.job.action(dict(action="apply", task="coding", choice="Context & Precision"))
+        restarted = Optimizer(self.engine, threading.Lock())
+        latest, previous = restarted.action(dict(action="history"))["plans"]
+        request = dict(action="restore_preset", plan_id=previous["id"])
+        with self.assertRaisesRegex(ValueError, "did not match"):
+            restarted.action(request)
+        self.assertEqual(restarted.action(dict(action="history"))["plans"][0], latest)
+        self.engine.state.process.args = ["server", "-t", "2"]
+        restarted.action(request)
+        self.assertEqual(self.engine.launch.call_args.kwargs["_threads"], 2)
+        self.assertEqual(restarted.action(dict(action="history"))["plans"][0]["settings"]["_threads"], 2)
 
     def test_winner_beats_size_heuristic_and_launches_with_measured_threads(self):
         rec = recommendation(self.engine, "coding")
