@@ -6,12 +6,13 @@
   </picture>
 </p>
 
-<h1 align="center">Which AI runs best on your PC?</h1>
+<h1 align="center">Your PC can already run its own AI.</h1>
 
 <p align="center">
-  BenchLM helps you choose a model that fits your PC and tune it for faster replies.<br>
-  Give two models the same invoice or coding problem. See which gets it right and how fast.<br>
-  <strong>Works offline after setup. No account or subscription required.</strong>
+  BenchLM checks your computer, picks a model that fits, and sets it up in a few clicks.<br>
+  Then chat, ask about your files, or get help with code, even offline.<br>
+  <strong>For power users:</strong> measured benchmarks, precision tuning, and a local API for Claude Code and Codex CLI.<br>
+  Free. Open source. No account needed.
 </p>
 
 <p align="center">
