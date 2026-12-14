@@ -10,8 +10,8 @@
 
 <p align="center">
   <strong>Thought your PC couldn't run local AI? Think again.</strong><br>
-  BenchLM unlocks smooth local models on everyday laptops—and gives power users deep<br>
-  benchmarking, tuning, cited PDFs, sandboxed apps, and local APIs for Claude Code &amp; Codex CLI.<br>
+  BenchLM unlocks smooth local models on everyday laptops, and gives power users deep<br>
+  benchmarking, precision tuning, sandboxed coding, and local APIs for Claude Code &amp; Codex CLI.<br>
   <strong>Smart. Safe. Secure. Completely yours.</strong>
 </p>
 
@@ -36,7 +36,7 @@
 ![BenchLM Studio showing Optimize My PC comparing local speed, latency, and accuracy across settings alongside Private Spaces, Projects, Workflows, and Coding APIs.](docs/images/optimize-my-pc.png)
 
 <p align="center">
-  <em>One app for desktop and terminal. No Python, no Docker, no cloud, no subscription. Every speedup is proved on your own hardware—with accuracy verified.</em>
+  <em>One app for desktop and terminal. No Python, no Docker, no cloud, no subscription. Every speedup is proved on your own hardware, with accuracy verified.</em>
 </p>
 
 ---
@@ -47,7 +47,7 @@
 
 ## Why BenchLM?
 
-Whether you assumed your laptop couldn't run local AI at all—or you're a power user looking to benchmark, tune, and push a dedicated GPU rig to its limit—BenchLM delivers the **fastest trustworthy local AI experience your hardware can sustain**, wrapped in a studio you'll actually use every day.
+Whether you assumed your laptop couldn't run local AI at all, or you're a power user looking to benchmark, tune, and push a dedicated GPU rig to its limit, BenchLM delivers the **fastest trustworthy local AI experience your hardware can sustain**, wrapped in a studio you'll actually use every day.
 
 | Pillar | What you get out of the box |
 | --- | --- |
@@ -64,7 +64,7 @@ Whether you assumed your laptop couldn't run local AI at all—or you're a power
 
 ## Up and running in 60 seconds
 
-1. **[Download BenchLM 0.16.0 for Windows x64](https://github.com/bryanbans/BenchLM/releases/download/v0.16.0/BenchLM-0.16.0-windows-x64.zip)**, unzip, and launch `BenchLM.exe`—no Python or CUDA toolkit required. ([Verify checksum](docs/guide/start.md))
+1. **[Download BenchLM 0.16.0 for Windows x64](https://github.com/bryanbans/BenchLM/releases/download/v0.16.0/BenchLM-0.16.0-windows-x64.zip)**, unzip, and launch `BenchLM.exe`. No Python or CUDA toolkit required. ([Verify checksum](docs/guide/start.md))
 2. **Run the Setup Wizard** to detect your hardware, install the local `llama.cpp` engine, pick a model sized for your PC (or open any GGUF you already own), and verify your first reply.
 3. **Benchmark, optimize, and start working.** Run a local baseline, compare tuning presets in **Optimize My PC**, and jump straight into Chat, Private Spaces, Projects, or your favorite coding CLI.
 
@@ -83,7 +83,7 @@ Whether you assumed your laptop couldn't run local AI at all—or you're a power
 
 ## 1. Benchmark & optimize for *your* PC
 
-Speed means nothing if a faster setting silently breaks answers or starves the rest of your desktop. BenchLM pairs **generation speed, first-token delay, startup time, and peak RAM/VRAM** with **pass/fail accuracy checks**—so you can see every trade-off before applying a change.
+Speed means nothing if a faster setting silently breaks answers or starves the rest of your desktop. BenchLM pairs **generation speed, first-token delay, startup time, and peak RAM/VRAM** with **pass/fail accuracy checks**, so you can see every trade-off before applying a change.
 
 - **Benchmark My PC:** Run a **Quick** baseline (9 replies) or a **1-minute / 5-minute Sustained** test to catch thermal throttling, latency drift, or memory pressure. BenchLM highlights bottlenecks first and tracks up to 100 runs locally in **Benchmark History** so you can compare across builds and restore passing settings in one click.
 - **Placement screening (source build)** runs five pairs with the same installed model. Compare stock auto-fit and BenchLM startup settings, warm reply times, exact-answer checks, and system memory peaks. A missed check rules out a speed win.
@@ -132,7 +132,7 @@ benchlm bench-hardware qwen2.5-coder-1.5b --duration 60 --export sustained.json
 
 ## 2. Hardware-aware automatic routing
 
-Keep working in **one conversation** as your task shifts. With **Model → Automatic**, BenchLM inspects your question, your attached files, your local coding scores, and live free VRAM/RAM—and picks the right installed model automatically.
+Keep working in **one conversation** as your task shifts. With **Model → Automatic**, BenchLM inspects your question, your attached files, your local coding scores, and live free VRAM/RAM, then picks the right installed model automatically.
 
 | What you ask | What BenchLM picked | Why |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ Keep working in **one conversation** as your task shifts. With **Model → Autom
 | A follow-up Python coding task | **Qwen 3 30B-A3B** | Scored higher on local coding checks on this PC (2/3 vs. 1/3). |
 | *"When do doors open?"* on a scanned PDF | **Qwen 2.5 VL 7B** | Detected no selectable text and routed to an installed vision model + projector. |
 
-Choose **Automatic**, **Fastest**, **Highest Quality**, or **Manual** beside the message box—and expand the model badge anytime to see *why* a model was chosen and how it was placed in memory. [How routing works](docs/GUIDE.md#model-routing)
+Choose **Automatic**, **Fastest**, **Highest Quality**, or **Manual** beside the message box, and expand the model badge anytime to see *why* a model was chosen and how it was placed in memory. [How routing works](docs/GUIDE.md#model-routing)
 
 ---
 
@@ -153,14 +153,14 @@ Choose **Automatic**, **Fastest**, **Highest Quality**, or **Manual** beside the
 
 ## 3. Ask your files, verify every citation & automate reports
 
-Turn PDFs, Word docs, Excel workbooks, CSVs, emails, Markdown, and code into a searchable **Private Space**—with clickable `[Source: file, p. X]` citations that jump straight to the original page.
+Turn PDFs, Word docs, Excel workbooks, CSVs, emails, Markdown, and code into a searchable **Private Space** with clickable `[Source: file, p. X]` citations that jump straight to the original page.
 
 ![Basic mode opens the Ridgeway Builders sample, calculates the crew standby overrun, opens the cited sheet and pins the answer to a Working Brief.](docs/images/standby-demo.gif)
 
 - **Evidence-based response modes:** Switch between **General**, **Grounded** (prioritizes your files), **Strict** (returns only quoted passages with page links, or declines), and **Research** (flags contradictions and missing details across sources). [Evidence guide](docs/guide/evidence.md)
 - **Living Knowledge Base:** Link any local folder to a Private Space for incremental sync, instant keyword search, and optional local CPU embeddings for paraphrase search. [Folder sync guide](docs/guide/files.md#living-knowledge-base) · [2,003-file retrieval check](docs/benchmarks/knowledge.md)
 - **Offline Scanned-PDF OCR:** Attach image-only scans and let a local vision model extract text with original page previews and citations.
-- **Explicit Private Memory &amp; Working Briefs:** Pin verified findings to a **Working Brief** with 1-click local PII masking, or save preferences and project decisions in **Private Memory**—every note requires your explicit approval before it is ever used. [Privacy &amp; memory guide](docs/guide/privacy.md#private-memory)
+- **Explicit Private Memory &amp; Working Briefs:** Pin verified findings to a **Working Brief** with 1-click local PII masking, or save preferences and project decisions in **Private Memory**. Every note requires your explicit approval before it is ever used. [Privacy &amp; memory guide](docs/guide/privacy.md#private-memory)
 - **Automated AI Workflows:** Schedule recurring local reports (like a Friday executive review or daily risk briefing) over a Private Space with dry-run previews, approval gates, change tracking, and Markdown export. [Workflows guide](docs/guide/workflows.md)
 
 <details>
@@ -185,14 +185,14 @@ Turn PDFs, Word docs, Excel workbooks, CSVs, emails, Markdown, and code into a s
 
 ## 4. Build apps, sandbox Python & review code with agent teams
 
-BenchLM isn't just for chatting about code—it gives you a safe local workbench to **preview, execute, compare, and review** software.
+BenchLM isn't just for chatting about code. It gives you a safe local workbench to **preview, execute, compare, and review** software.
 
 ![BenchLM Studio shows local JavaScript beside an interactive meteor photography planner. Moving the exposure slider changes how many frames fit in ten minutes.](docs/images/nightshift-demo.gif)
 
 - **Live HTML/CSS/JS Split Preview:** Render interactive apps, charts, and SVG tools right beside chat in a CSP-locked split pane. [Try the Nightshift example](examples/nightshift/README.md)
 - **Windows AppContainer Python Sandbox:** Run AI-generated Python in one click inside a zero-capability OS AppContainer with **zero network access**, **zero user-folder access**, and bounded memory. [Check sandbox isolation](docs/GUIDE.md#check-the-code-sandbox)
 - **1-Click Second Opinion:** Cross-check any reply inline against a second installed local model on the same prompt and sources.
-- **Multi-Agent Projects (Power mode):** Open a trusted Git repository, inspect live diffs, queue follow-ups, fork threads, or run **Single**, **Auto Review**, or parallel **Swarm** assessments—locally with Offline Lock, or optionally with approved external Codex / Claude Code CLIs in managed Git worktrees. [Projects guide](docs/PROJECTS.md)
+- **Multi-Agent Projects (Power mode):** Open a trusted Git repository, inspect live diffs, queue follow-ups, fork threads, or run **Single**, **Auto Review**, or parallel **Swarm** assessments locally with Offline Lock, or optionally with approved external Codex / Claude Code CLIs in managed Git worktrees. [Projects guide](docs/PROJECTS.md)
 
 <details>
 <summary><strong>See Multi-Agent Projects reviewing a Git diff locally</strong></summary>
@@ -262,7 +262,7 @@ Verified with Codex CLI reading a Python file, editing it, and passing its unit 
 
 ## What can your computer run?
 
-BenchLM inspects your GPU VRAM, system RAM, and disk space before you download a single byte—and lets you **bring your own GGUF** with pre-launch checks for split files, templates, and vision projectors.
+BenchLM inspects your GPU VRAM, system RAM, and disk space before you download a single byte, and lets you **bring your own GGUF** with pre-launch checks for split files, templates, and vision projectors.
 
 | Your PC / task | Great starting models from the verified catalog |
 | --- | --- |
@@ -305,7 +305,7 @@ Local inference needs no account, API key, or cloud relay. Once your engine and 
 
 ## Prefer the terminal?
 
-Launch the full keyboard-driven workspace—**Chat**, **Models**, **Activity**, **Logs**, and **Connect**—or attach to a running Studio engine with `--attach`:
+Launch the full keyboard-driven workspace (**Chat**, **Models**, **Activity**, **Logs**, and **Connect**) or attach to a running Studio engine with `--attach`:
 
 ```powershell
 .\benchlm-cli.exe terminal
