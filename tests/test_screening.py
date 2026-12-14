@@ -42,6 +42,7 @@ class ScreeningTests(unittest.TestCase):
                        pairs=self.pairs, session="s", requested={"threads": 4}, sampling={"seed": 7}, outcome="complete")
         runs = [dict(current, session=str(i)) for i in range(6)]
         runs.extend([current | {"session": "0"}, current | {"build": "old"}, current | {"stamp": "different"}])
+        runs.append(dict(current, protocol={"candidate": "plan"}, session="different"))
         summary = session_summary(current, runs)
         self.assertEqual(summary["sessions"], 6)
         self.assertEqual(summary["interval_ms"], [20, 20])
@@ -125,6 +126,37 @@ class ScreeningTests(unittest.TestCase):
         self.assertEqual(screen["stock"]["passed"], 10)
         self.assertEqual(screen["outcome"], "complete")
         self.assertIn("Candidate finished", screen["verdict"])
+
+        self.assertEqual(screen["stock_minus_candidate_ms"], dict(values=[20]*5, median=20, mad=0))
+        self.assertEqual(screen["candidate"]["mad_ms"], 0)
+
+    def test_order_and_coding_holdout(self):
+        from benchlm.optimize import CHECKS
+        from benchlm.screening import run_order
+        for seed in range(20):
+            order = run_order(seed)
+            self.assertEqual(order, run_order(seed))
+            self.assertIn(sum(pair[0] == "stock" for pair in order), (2, 3))
+            self.assertTrue(all(set(pair) == {"candidate", "stock"} for pair in order))
+        checks = [value for pair in scenarios("coding") for _, value in pair]
+        self.assertEqual(len(set(checks)), 10)
+        self.assertFalse(set(checks).intersection(CHECKS["coding"]))
+
+    def test_pin_detects_library_change_before_launch(self):
+        import tempfile
+        from benchlm.screening import runtime_digest
+        with tempfile.TemporaryDirectory() as folder:
+            binary = Path(folder) / "server"
+            binary.write_bytes(b"unchanged")
+            dll = Path(folder) / "ggml-base.dll"
+            dll.write_bytes(b"one")
+            pin = runtime_digest(binary)
+            dll.write_bytes(b"two")
+            worker = Mock()
+            with self.assertRaisesRegex(ValueError, "Runtime SHA-256"):
+                compare(worker, {}, "digest", SimpleNamespace(llama_server_path=binary),
+                        threading.Event(), print, {}, expected_runtime=pin)
+            worker.launch.assert_not_called()
 
     def test_redacted_launch_and_retry(self):
         process = SimpleNamespace(args=["server", "-m", "private", "-ngl", "auto", "--fit", "on"])

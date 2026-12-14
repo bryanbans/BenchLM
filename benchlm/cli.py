@@ -447,6 +447,10 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             print(message, file=sys.stderr, flush=True)
 
     try:
+        if not args.paired and any(x is not None for x in (args.candidate, args.paired_task, args.order_seed, args.runtime_sha256)):
+            raise ValueError("Comparison settings require --paired.")
+        if args.candidate in ("quality", "balanced", "max_speed") and (args.context is not None or args.kv_quant):
+            raise ValueError("Measured presets supply their own context and cache.")
         if args.paired and (not args.export or args.duration):
             raise ValueError("--paired requires --export without --duration.")
         if args.duration and not args.export:
@@ -471,7 +475,9 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
                     last_update = now
 
             report = benchmark(load_config(), args.model_id, args.context if args.context is not None else 2048,
-                               args.kv_quant, progress, duration_s=args.duration, comparison={} if args.paired else None,
+                               args.kv_quant or "f16", progress, duration_s=args.duration,
+                               candidate=args.candidate or "default", task=args.paired_task or "chat",
+                               seed=args.order_seed, expected_runtime=args.runtime_sha256, comparison={} if args.paired else None,
                                on_step=show_progress if args.duration and not args.json else None)
             payload = json.dumps(report, indent=2, allow_nan=False)
             with args.export.open("x", encoding="utf8") as output:
@@ -481,6 +487,8 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             elif args.paired:
                 print(report["verdict"], "| Screening only", report["build"], report["backend"])
                 print("Requested", report["requested"])
+                print(report["workload"], report["protocol"]["candidate"], "order seed", report["order_seed"])
+                print("Runtime SHA-256", report["protocol"]["runtime_sha256"])
                 for arm in ("stock", "candidate"):
                     summary = report[arm]
                     print(f"{arm}: {summary['median_ms']} ms ({summary['low_ms']}–{summary['high_ms']} ms), "
@@ -509,7 +517,7 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             return 0
         report, saved = compare_hardware(
             load_config(), args.model_id, budgets=tuple(args.budget or (8, 12)),
-            context_length=args.context if args.context is not None else 16384, kv_quant=args.kv_quant,
+            context_length=args.context if args.context is not None else 16384, kv_quant=args.kv_quant or "f16",
             headroom_gib=args.headroom_gib if args.headroom_gib is not None else 1.2,
             binary=args.llama_server, evals_root=args.output_dir, on_progress=progress,
         )
@@ -1050,14 +1058,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.set_defaults(func=_cmd_bench)
 
     p_hw_bench = sub.add_parser("bench-hardware", help="Compare BenchLM and pinned llama.cpp on coding, tools, and context")
-    p_hw_bench.add_argument("--paired", action="store_true", help="Screen stock auto-fit against default placement with --export")
+    p_hw_bench.add_argument("--candidate", choices=["default", "plan", "balanced", "quality", "max_speed"])
+    p_hw_bench.add_argument("--paired-task", choices=["chat", "coding"])
+    p_hw_bench.add_argument("--order-seed", type=int, help="Replay the five-pair launch order")
+    p_hw_bench.add_argument("--runtime-sha256", help="Require a matching paired runtime digest")
+    p_hw_bench.add_argument("--paired", action="store_true", help="Screen native auto-fit against the selected candidate with --export")
     p_hw_bench.add_argument("model_id", help="Installed text model ID or GGUF path")
     p_hw_bench.add_argument("--budget", choices=[8, 12], type=int, action="append", help="VRAM budget in GiB, repeat for both. Default: 8 and 12")
     p_hw_bench.add_argument("--duration", type=int, choices=(60, 300), default=0,
                             help="Seconds of sustained inference with --export (default: nine replies)")
     p_hw_bench.add_argument("--export", type=Path, metavar="FILE", help="Run a native chat benchmark on an installed catalog ID and save redacted JSON locally")
     p_hw_bench.add_argument("--context", type=int, help="Tokens (default 2048 for export, 16384 for comparison)")
-    p_hw_bench.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="f16")
+    p_hw_bench.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"])
     p_hw_bench.add_argument("--headroom-gib", type=float, help="Leave additional room inside the nominal VRAM budget")
     p_hw_bench.add_argument("--llama-server", type=Path, help="Path to pinned build b13041. Default: installed engine")
     p_hw_bench.add_argument("--output-dir", type=Path, help="Directory for benchmark reports")

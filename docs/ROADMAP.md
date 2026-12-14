@@ -46,9 +46,22 @@ Implementation commit [d2173fe](https://github.com/bryanbans/BenchLM/commit/d217
 | --- | --- | --- |
 | 1A | Implemented for Studio chat history and local paired screening. Versioned launch and stream events separate reasoning onset, visible text and completion. Legacy records retain unknown fields. | Extend failed-start and retry traces to all benchmark paths. |
 | 2A | Implemented for screening. Studio and CLI share final process flags. Logged offload can be unavailable. Older quality presets map to Context & Precision. | Verify backend-resolved defaults, Vulkan fallback and retry presentation in normal chat. |
-| 1B | Screened dense and routed weights on one Windows CUDA desktop. See measurements below. Deterministic tests cover ties, losses, missing metrics, mismatches, interruptions and a faster candidate that fails correctness. | Add cross-session bounds, independently tuned and fixed planner controls, paging and responsiveness. |
+| 1B | Screened dense and routed weights on one Windows CUDA desktop. See measurements below. Deterministic tests cover ties, losses, missing metrics, mismatches, interruptions and a faster candidate that fails correctness. | Collect qualifying independent sessions, add independently tuned native controls and measure paging and responsiveness. |
 | 1C | Historical 7B record lacks final text and stop reason. Synthetic replay separates a summary miss from a protocol error. Current 7B Anthropic SSE passed with tool_use then end_turn at 16,384 context. OpenAI made two calls and edited the file, but isolated grading did not pass. | Replay b13041 with a working isolated grader. Root cause remains open. |
 | 2B | Validated a narrow restore path. Applied passing 7B coding presets with 0 and 0.5 GiB reserves. Reopened Studio and restored 0 through history. Checked responsive results and raw timing disclosure in Edge. | Test interrupted writes, automatic recovery after failed launches, projector models and a clean packaged setup. |
+
+**1B and 2A · Replayable placement comparisons (source)**
+
+The CLI can compare native llama.cpp auto-fit with a fixed plan, configured placement or a saved recommendation. Studio can check a saved preset directly. The [protocol](GUIDE.md#local-placement-screening-source-build) records fixture and runtime hashes, balanced launch order, timing dispersion and tuning provenance. Matched preset cards show the latest check results. Misses block speed conclusions.
+
+Development runs on one Windows RTX 5070 Ti 16 GiB desktop with b13171, Q4_K_M, eight threads, FP16 KV and order seed 42. Each row covers five pairs. Warm times exclude loading. MAD denotes median absolute deviation. Background activity varied.
+
+| Model and task | Candidate | Native median (MAD) | BenchLM median (MAD) | Exact checks per side |
+|---|---|---:|---:|---|
+| Qwen2.5 Coder 7B, coding, 8192 tokens | Saved Balanced, 0.5 GiB reserve | 567.5 (4.6) ms | 546.4 (0.3) ms | 9/10, both missed Replace once |
+| Qwen3 30B A3B, chat, 2048 tokens | Fixed planner | 933.6 (14.4) ms | 897.7 (7.5) ms | 6/10, both missed Arithmetic, Spare seats, Elapsed time and Parcel filter |
+
+The 7B preset had passed both tuning checks. The ten new Python questions exposed a miss. A second 7B Balanced screen in Studio (seed 3771113627) repeated the same miss on both sides and reversed the timing order. Native median was 547.7 ms (MAD 2.7), BenchLM 558.9 ms (MAD 5.1). None of these runs qualifies for a speed claim. These runs isolate placement under shared settings. Independent native tuning and physical testing on other hardware remain open.
 
 **Measured screening** · RTX 5070 Ti 16 GiB, installed llama-server b13171, Q4_K_M weights, 2,048 context, FP16 KV, eight threads. Each row gives median warm 80-token reply time over five randomized pairs. Checks count two short answers per launch. Times exclude startup. These development runs overlap other desktop work and are excluded from the public matched dataset.
 

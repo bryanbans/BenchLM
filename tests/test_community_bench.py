@@ -35,12 +35,33 @@ class CommunityBenchmarkTests(unittest.TestCase):
             vram=None, load_s=2, first_ms=120, speed=5, checks=1, response="private",
             outcomes={"Fact lookup": True, "Arithmetic": False, "private": True})))
 
+    @patch("benchlm.optimize._measured")
+    @patch("benchlm.screening.compare")
+    def test_paired_saved_preset(self, compare, measured):
+        args = self.args + ["--paired", "--candidate", "balanced", "--paired-task", "coding", "--order-seed", "42"]
+        measured.return_value = None
+        self.assertNotEqual(cli.main(args), 0)
+        self.assertFalse(self.path.exists())
+        measured.return_value = SimpleNamespace(plan=dict(recommended_context=8192, kv_quant="f16", reserve_gb=.5),
+                                                measurement=dict(threads=3))
+        self.assertNotEqual(cli.main(args + ["--kv-quant", "f16"]), 0)
+        compare.assert_not_called()
+        compare.return_value = {}
+        self.assertEqual(cli.main(args + ["--json"]), 0)
+        settings = compare.call_args.args[1]
+        self.assertEqual((settings["context_length"], settings["_threads"], settings["reserve_gb"]), (8192, 3, .5))
+        self.assertEqual(compare.call_args.kwargs["seed"], 42)
+        self.assertEqual(compare.call_args.kwargs["task"], "coding")
+        self.assertIs(compare.call_args.kwargs["preset"], measured.return_value)
+
     @patch("benchlm.screening.compare")
     def test_paired_cli_reports_misses_and_missing_headroom(self, compare):
         arm = dict(median_ms=81, low_ms=79, high_ms=88, decode=20, passed=9, ram=4, vram=None,
                    missed=["Arithmetic"], correct_ms=100, failed_ms=60, min_available_gib=None)
         row = dict(launch={"threads": "4"})
         compare.return_value = dict(stock=arm, candidate=arm, pairs=[dict(stock=row, candidate=row)],
+                                    workload="chat-placement-v2", order_seed=7,
+                                    protocol=dict(candidate="default", runtime_sha256="digest"),
                                     build=None, backend="cpu", requested={}, verdict="Accuracy check missed")
         self.assertEqual(cli.main(self.args + ["--paired"]), 0)
         self.assertIn("Missed Arithmetic", self.stdout.getvalue())

@@ -14,7 +14,8 @@ from benchlm.stability import duration_seconds
 
 
 def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel=None, on_step=None,
-              preset=None, duration_s=0, comparison=None, evidence=None):
+              preset=None, duration_s=0, comparison=None, evidence=None, candidate="default",
+              task="chat", seed=None, expected_runtime=None):
     duration_seconds(duration_s)
     if preset:
         context = preset.plan["recommended_context"]
@@ -31,6 +32,12 @@ def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel
     hw = engine_hardware(worker.hardware)
     if not hw.llama_server_path:
         raise ValueError("Install the llama-server engine first.")
+    if comparison is not None and candidate not in ("default", "plan") and not preset:
+        from benchlm.optimize import PRESETS, _measured
+        preset = _measured(hw, [model], task, PRESETS[candidate], 0)
+        if not preset:
+            raise ValueError("No matching measured preset. Run Optimize My PC for this task and model first.")
+        context, cache = preset.plan["recommended_context"], preset.plan["kv_quant"]
     reserve = preset.plan["reserve_gb"] if preset else 0
     plan = plan_execution(model, hw, context_length=context, kv_quant=cache, reserve_gb=reserve)
     if plan.tier_mode == "insufficient" or plan.ssd_mmap_gb:
@@ -52,7 +59,8 @@ def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel
     if comparison is not None:
         from benchlm.screening import compare
         try:
-            return compare(worker, settings, spec.sha256, hw, cancel or threading.Event(), progress, comparison)
+            return compare(worker, settings, spec.sha256, hw, cancel or threading.Event(), progress, comparison,
+                           candidate=candidate, task=task, seed=seed, preset=preset, expected_runtime=expected_runtime)
         finally:
             worker.screen_placements = None
     workload = f"{duration_s}s of repeated replies with checks before and after" if duration_s else "two chat checks and nine timed replies"

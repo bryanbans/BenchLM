@@ -1,4 +1,7 @@
 """Local paired placement screening. Never persist prompts, paths or model output."""
+import hashlib
+import json
+from pathlib import Path
 import math
 import random
 import re
@@ -12,10 +15,49 @@ from benchlm.benchmark_history import engine_build
 WORKLOAD = "chat-placement-v2"
 
 
-def scenarios():
+CODING = "coding-placement-v1"
+
+
+def runtime_digest(binary):
+    """Fingerprint the server and adjacent llama/ggml libraries without exporting paths."""
+    if not binary:
+        return None
+    path = Path(binary)
+    files = sorted(p for p in path.parent.iterdir() if p.is_file()
+                   and p.name.startswith(("llama", "ggml", "libllama", "libggml"))
+                   and (p.suffix in (".dll", ".dylib", ".so") or ".so." in p.name))
+    digest = hashlib.sha256()
+    for entry in [path, *files]:
+        content = hashlib.sha256()
+        with entry.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                content.update(block)
+        digest.update(entry.name.encode() + b"\0" + content.digest())
+    return digest.hexdigest()
+
+
+def run_order(seed):
+    rng = random.Random(seed)
+    first = ["stock", "candidate"] * 2 + [rng.choice(("stock", "candidate"))]
+    rng.shuffle(first)
+    return [[a, "candidate" if a == "stock" else "stock"] for a in first]
+
+
+def scenarios(task="chat"):
     """Keep the original controls together. The remaining pairs are held out from tuning."""
     from benchlm.optimize import CHECK_NAMES, CHECKS
 
+    if task == "coding":
+        def check(name, expression, answer):
+            return name, (f"Python 3: print({expression}). Return only the printed output.", answer)
+
+        return (
+            (check("Floor division", "-7 // 3", "-3"), check("Remainder", "17 % 5", "2")),
+            (check("Set size", "len(set([4, 4, 2]))", "2"), check("Last item", "[7, 3, 9][-1]", "9")),
+            (check("Dictionary fallback", "{}.get('x', 42)", "42"), check("Bit shift", "3 << 2", "12")),
+            (check("Replace once", "'aba'.replace('a', 'x', 1)", "xba"), check("Count", "'banana'.count('an')", "2")),
+            (check("Sort", "sorted([8, 1, 5])[1]", "5"), check("Precedence", "2 + 3 ** 2", "11")),
+        )
     return (
         tuple(zip(CHECK_NAMES["chat"], CHECKS["chat"])),
         (("Ferry manifest", ("Ferry A carries 6 bikes. Ferry B carries 9. Which carries more? Reply only A or B.", "b")),
@@ -117,15 +159,16 @@ def median_interval(values):
 def session_summary(latest, records):
     """Use one median per Studio session. Never pool different placement settings."""
     fields = ("schema", "workload", "sha256", "requested", "build", "backend", "sampling", "stamp")
-    if latest.get("workload") != WORKLOAD or not all(latest.get(k) for k in fields):
+    if latest.get("workload") not in (WORKLOAD, CODING) or not all(latest.get(k) for k in fields):
         return None
     groups = {}
     incomplete = invalid = 0
     arms = ("stock", "candidate")
     first = latest["pairs"][0]
-    expected = [name for pair in scenarios() for name, _ in pair]
+    expected = [name for pair in scenarios("coding" if latest["workload"] == CODING else "chat") for name, _ in pair]
     for run in records:
-        if any(run.get(k) != latest[k] for k in fields) or not run.get("session"):
+        if (run.get("protocol") != latest.get("protocol") or any(run.get(k) != latest[k] for k in fields)
+                or not run.get("session")):
             continue
         if run.get("outcome") != "complete":
             incomplete += 1
@@ -153,30 +196,39 @@ def session_summary(latest, records):
                 interval_ms=None if invalid or incomplete else median_interval(values))
 
 
-def compare(worker, settings, digest, hw, cancel, progress, report):
-    from benchlm.optimize import measure
+def compare(worker, settings, digest, hw, cancel, progress, report, *, task="chat",
+            candidate="default", seed=None, preset=None, expected_runtime=None):
+    from benchlm.optimize import measure, PROMPTS
     from benchlm.placement import load_results
 
+    fixtures_by_pair = scenarios(task)
+    seed = random.SystemRandom().getrandbits(32) if seed is None else seed
+    runtime = runtime_digest(hw.llama_server_path)
+    if expected_runtime is not None and runtime != expected_runtime:
+        raise ValueError("Runtime SHA-256 mismatch. Check the installed llama.cpp build.")
+    protocol = dict(candidate=candidate, runtime_sha256=runtime,
+                    fixtures_sha256=hashlib.sha256(json.dumps([fixtures_by_pair, PROMPTS[task], 32, 80]).encode()).hexdigest())
+    if preset:
+        protocol["tuning"] = preset.measurement.copy()
     worker.screen_placements = load_results()
     pairs = []
-    report.update(schema=1, recorded=int(time.time()), run_id=uuid.uuid4().hex, workload=WORKLOAD, sha256=digest,
+    report.update(schema=1, recorded=int(time.time()), run_id=uuid.uuid4().hex, workload=CODING if task == "coding" else WORKLOAD,
+                  sha256=digest, protocol=protocol, order_seed=seed, order=run_order(seed),
                   requested=settings.copy(), build=engine_build(hw.llama_server_path), backend=hw.gpu_backend,
                   sampling=dict(temperature=0, seed=7, enable_thinking=False, cache_prompt=False),
                   pairs=pairs, outcome="failed")
     try:
-        for i, fixtures in enumerate(scenarios()):
+        for i, fixtures in enumerate(fixtures_by_pair):
             pair = {}
             pairs.append(pair)
-            order = ["stock", "candidate"]
-            random.SystemRandom().shuffle(order)
-            for arm in order:
+            for arm in report["order"][i]:
                 if cancel.is_set():
                     raise InterruptedError()
-                mode = "stock" if arm == "stock" else worker.placement_mode()
+                mode = "stock" if arm == "stock" else (worker.placement_mode() if candidate == "default" else "plan")
                 progress(f"Pair {i+1} of 5 · {arm} ({mode})")
                 start = time.monotonic()
                 try:
-                    row = measure(worker, dict(settings, placement=mode), "chat", cancel, repeats=1, fixtures=fixtures)
+                    row = measure(worker, dict(settings, placement=mode), task, cancel, repeats=1, fixtures=fixtures)
                 except Exception:
                     pair[arm] = dict(elapsed_s=round(time.monotonic() - start, 3), failed=True)
                     raise
@@ -186,12 +238,21 @@ def compare(worker, settings, digest, hw, cancel, progress, report):
                 launch = row["launch"] or {}
                 expected = dict(context=str(settings["context_length"]), threads=str(settings["_threads"]),
                                 cache_k=settings["kv_quant"], cache_v=settings["kv_quant"])
+                if preset and arm == "candidate":
+                    args = preset.plan["llama_server_args"]
+                    expected.update(layers=str(args[args.index("-ngl") + 1]),
+                                    experts=args[args.index("-ot") + 1] if "-ot" in args else None)
                 if any(launch.get(k) != v for k, v in expected.items()) or (
                         arm == "stock" and launch.get("fit") != "on"):
                     raise ValueError("Launch changed during screening. Check memory and retry.")
         if cancel.is_set():
             raise InterruptedError()
         report["verdict"] = decision(pairs)
+        deltas = _paired_deltas(pairs)
+        if isinstance(deltas, list):
+            center = median(deltas)
+            report["stock_minus_candidate_ms"] = dict(values=deltas, median=center,
+                                                       mad=median(abs(d - center) for d in deltas))
         for arm in ("stock", "candidate"):
             rows = [p[arm] for p in pairs]
             times = [r["events"][-1]["total_ms"] for r in rows]
@@ -206,6 +267,7 @@ def compare(worker, settings, digest, hw, cancel, progress, report):
                                min_available_gib=min(available) if None not in available else None,
                                visible_ms=median(visible) if all(visible) else None,
                                decode=median(r["decode"] for r in replies),
+                               mad_ms=round(median(abs(t - median(times)) for t in times), 3),
                                median_ms=median(times), low_ms=min(times), high_ms=max(times),
                                passed=sum(r["checks"] for r in rows),
                                ram=max((r["ram"] for r in rows if r["ram"]), default=None),

@@ -262,6 +262,27 @@ class Optimizer:
         except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
             return None
 
+    def reviewed_presets(self, task):
+        saved = self.saved(task)
+        if not saved:
+            return None
+        from benchlm.screening import CODING, WORKLOAD
+
+        for i in set(saved["winners"].values()):
+            row = saved["rows"][i]
+            model_id = row["settings"]["model_id"]
+            key = model_id, AIRLOCK.ephemeral_mode
+            if key not in self.screens and not key[1]:
+                self.screens[key] = benchmark_history.latest_screen(benchlm_home(), model_id)
+            screen = self.screens.get(key) or {}
+            tuning = screen.get("protocol", {}).get("tuning")
+            if (tuning and tuning["timestamp"] == saved["timestamp"]
+                    and screen["workload"] == (CODING if task == "coding" else WORKLOAD)
+                    and screen["requested"] == row["settings"]):
+                row["validation"] = dict(passed=screen["candidate"]["passed"], stock=screen["stock"]["passed"],
+                                         missed=screen["candidate"]["missed"], recorded=screen["recorded"])
+        return saved
+
     def start_preset(self, hw, report, choice):
         from pathlib import Path
         from benchlm.downloader import verify_sha256
@@ -387,12 +408,12 @@ class Optimizer:
         if action == "status":
             if self.state["running"]:
                 return self.state
-            saved = self.saved(task)
+            saved = self.reviewed_presets(task)
             if self.state.get("task") == task and not self.state.get("winners"):
                 return {**self.state, "previous": bool(saved)}
             return saved or {"running": False}
         if action == "previous":
-            return self.saved(task) or {"running": False}
+            return self.reviewed_presets(task) or {"running": False}
         if action == "cancel":
             if not self.state.get("native"):
                 self.cancel.set()
@@ -427,8 +448,8 @@ class Optimizer:
                 key = (model_id, duration)
                 target = payload.get("preset")
                 paired = payload.get("paired") is True
-                if paired and (target or duration):
-                    raise ValueError("Use a quick test without a preset for placement screening.")
+                if paired and duration:
+                    raise ValueError("Use a quick test for placement screening.")
                 if target is not None:
                     if not isinstance(target, dict) or target.get("task") not in ("chat", "coding") or (
                             target.get("choice") not in ("Balanced", "Fastest", "Context & Precision")):
@@ -439,7 +460,7 @@ class Optimizer:
                             or target.get("timestamp") != saved["timestamp"]
                             or saved["rows"][winner]["settings"]["model_id"] != model_id):
                         raise ValueError("Preset changed. Select it again in Optimize My PC.")
-                    if saved["rows"][winner]["stamp"] != self.baseline_stamps.get(key):
+                    if not paired and saved["rows"][winner]["stamp"] != self.baseline_stamps.get(key):
                         raise ValueError("Run a new baseline on this PC first.")
                 self.cancel.clear()
                 self.state = dict(native=True, running=True, task="chat", rows=[], model_id=model_id,
@@ -515,13 +536,15 @@ class Optimizer:
             if target:
                 preset = _measured(hw, [model], target["task"], target["choice"], 0)
                 if (not preset or preset.measurement["timestamp"] != target["timestamp"]
-                        or stamp != self.baseline_stamps.get(key)):
+                        or (not paired and stamp != self.baseline_stamps.get(key))):
                     raise ValueError("Preset or placement changed. Run Optimize My PC again.")
             if paired:
                 screen = {}
                 try:
                     benchmark(self.engine.config, model_id, 2048, "f16", progress,
-                              worker=self.worker, cancel=self.cancel, comparison=screen)
+                              worker=self.worker, cancel=self.cancel, comparison=screen, preset=preset,
+                              task=target["task"] if target else "chat",
+                              candidate=next(k for k, v in PRESETS.items() if v == target["choice"]) if target else "default")
                     self.screens[model_id, private or AIRLOCK.ephemeral_mode] = screen
                     message = "Placement screening complete. No preset applied."
                 finally:

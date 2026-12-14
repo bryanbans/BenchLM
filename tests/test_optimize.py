@@ -19,6 +19,24 @@ class TestOptimizer(unittest.TestCase):
         self.model = get_model("qwen2.5-coder-3b")
         self.settings = next(candidates(self.hw, self.model, 0))
 
+    @patch("benchlm.optimize.AIRLOCK")
+    def test_validation_requires_matching_preset_task_and_privacy(self, lock):
+        from benchlm.screening import CODING
+        opt = Optimizer(Mock(), threading.Lock())
+        lock.ephemeral_mode = False
+        opt.saved = Mock(side_effect=lambda task: dict(timestamp=42, winners={"Balanced": 0},
+                                                       rows=[dict(settings=self.settings)]))
+        screen = dict(protocol=dict(tuning=dict(timestamp=42)), requested=self.settings, workload=CODING,
+                      recorded=55, candidate=dict(passed=9, missed=["Replace once"]), stock=dict(passed=9))
+        opt.screens[self.model.id, False] = screen
+        self.assertEqual(opt.reviewed_presets("coding")["rows"][0]["validation"]["passed"], 9)
+        self.assertNotIn("validation", opt.reviewed_presets("chat")["rows"][0])
+        lock.ephemeral_mode = True
+        self.assertNotIn("validation", opt.reviewed_presets("coding")["rows"][0])
+        lock.ephemeral_mode = False
+        screen["protocol"]["tuning"]["timestamp"] = 41
+        self.assertNotIn("validation", opt.reviewed_presets("coding")["rows"][0])
+
     @patch("benchlm.optimize.BenchEngine")
     @patch("benchlm.community_bench.benchmark")
     def test_native_history_lock_and_cancellation(self, benchmark, worker):

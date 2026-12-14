@@ -151,6 +151,14 @@ const tuning = (() => {
         '</p><p>' + escapeHtml(settings(r.settings)) + '</p></div>';
       card.firstElementChild.append(metrics([['Generation',fmt(r.speed)+' tok/s'],['First token',fmt(r.first_ms)+' ms'],
         ['Startup',fmt(r.load_s)+' s'],['Screening checks',r.checks+' of 2']]));
+      if (r.validation) {
+        const v = r.validation, evidence = document.createElement('p');
+        evidence.className = 'checkResult';
+        evidence.textContent = 'Latest placement check · '+v.passed+'/10 with these settings · '+v.stock+'/10 with llama.cpp auto-fit.'+
+          (v.missed.length ? ' Missed '+v.missed.join(', ')+'.' : '')+
+          (v.passed < 10 || v.stock < 10 ? ' No speed conclusion.' : ' Screening only.');
+        card.firstElementChild.append(evidence);
+      }
       const start = document.createElement('button');
       start.className = 'btn primary';
       start.textContent = 'Start ' + choice;
@@ -531,8 +539,12 @@ const nativeBench = (() => {
     el('Confidence').textContent = '';
     if (!screen) return;
     const when = screen.recorded ? new Date(screen.recorded*1000).toLocaleString()+' · ' : '';
-    const current = screen.workload === 'chat-placement-v2';
+    const coding = screen.workload === 'coding-placement-v1';
+    const current = coding || screen.workload === 'chat-placement-v2';
+    const tuning = screen.protocol?.tuning;
+    const candidate = tuning ? tuning.preset+' / '+(coding?'Coding':'Chat') : 'BenchLM default';
     el('Verdict').textContent = when + screen.verdict + (current ? '. Five pairs · ten distinct checks per policy.' : '. Earlier protocol · two checks repeated five times.');
+    if (tuning) el('Verdict').textContent += coding ? ' All ten Python checks were held out of tuning.' : ' Eight checks were held out of tuning.';
     el('Tasks').hidden = !current;
     if (current) {
       for (const pair of screen.pairs) {
@@ -566,7 +578,7 @@ const nativeBench = (() => {
       confidence = h.sessions+' of 6 qualifying sessions. Repeat after restarting Studio under comparable conditions to estimate a timing interval.';
     }
     el('Confidence').textContent = confidence;
-    for (const [label,row] of [['Stock auto-fit',screen.stock],['BenchLM default',screen.candidate]]) {
+    for (const [label,row] of [['Stock auto-fit',screen.stock],[candidate,screen.candidate]]) {
       const card = document.createElement('section'), title = document.createElement('b');
       const arm = row === screen.stock ? 'stock' : 'candidate';
       const a = screen.pairs[screen.pairs.length-1][arm].launch;
@@ -585,7 +597,7 @@ const nativeBench = (() => {
             (row.min_available_gib<1.5 ? ' · Below desktop reserve' : '')
         ] : []),
         policy+' · '+a.context+' tokens · '+a.threads+' threads · K/V '+a.cache_k+'/'+a.cache_v,
-        'Warm median '+fmt(row.median_ms)+' ms · range '+fmt(row.low_ms)+'–'+fmt(row.high_ms)+' ms',
+        'Warm median '+fmt(row.median_ms)+' ms · range '+fmt(row.low_ms)+'–'+fmt(row.high_ms)+' ms'+(row.mad_ms == null ? '' : ' · MAD '+fmt(row.mad_ms)+' ms'),
         fmt(row.visible_ms)+' ms to visible text · '+fmt(row.decode)+' tok/s',
         'Peak system use · '+(row.ram == null ? 'RAM unknown' : fmt(row.ram)+' GiB RAM')+
           ' · '+(row.vram == null ? 'VRAM unknown' : fmt(row.vram)+' GiB VRAM')
@@ -609,7 +621,7 @@ const nativeBench = (() => {
     el('Review').open = false;
     results([]);
     try {
-      const preset = action === 'native' && retest && target
+      const preset = target && (action === 'paired' || (action === 'native' && retest))
         ? {task:target.task,choice:target.choice,timestamp:target.timestamp} : undefined;
       const data = await localRequest('/api/optimize',{action:action==='paired'?'native':action,paired:action==='paired',model_id:el('Model').value,preset,duration_s:Number(el('Duration').value)});
       if (id !== generation) return;
@@ -632,9 +644,15 @@ const nativeBench = (() => {
       const setup = !ready || !el('Model').value;
       el('Run').disabled = data.tuning || stopping;
       if (target && target.settings.model_id !== el('Model').value) target = null;
-      el('Pair').hidden = !!seconds || !!target;
+      el('Pair').hidden = !!seconds;
+      el('Pair').textContent = target ? 'Compare '+target.choice+' with llama.cpp · 5 pairs' : 'Compare stock and BenchLM · 5 pairs';
       el('Pair').disabled = busy || setup || data.tuning;
-      if (!busy && !seconds && !target) screening(data.screen);
+      if (!busy && !seconds) {
+        const tuning = data.screen?.protocol?.tuning;
+        const matches = !target || (tuning?.timestamp === target.timestamp && tuning.preset === target.choice &&
+          data.screen.workload === (target.task === 'coding' ? 'coding-placement-v1' : 'chat-placement-v2'));
+        screening(matches ? data.screen : null);
+      }
       retest = !!target && !!data.history.length;
       el('Plan').hidden = !target || busy;
       if (target) {
@@ -644,7 +662,7 @@ const nativeBench = (() => {
       }
       el('Hint').textContent = (seconds ? 'Timing starts after setup and initial checks. The last reply can finish after the timer.' : '')+
         ' '+(retest ? 'Retest the preset against the same length baseline.'
-        : target ? 'First measure a baseline at 2,048 tokens with f16 cache. Then retest the selected preset.'
+        : target ? 'Run a baseline to retest the preset. For a direct llama.cpp comparison, choose five pairs. Both sides use the preset settings.'
         : 'Baseline uses 2,048 tokens and f16 cache.')+' Starting unloads the active model. Close heavy apps first.';
       el('Run').textContent = busy ? 'Stop benchmark' : setup ? 'Open setup guide'
         : retest ? 'Retest '+target.choice : data.history.length ? 'New baseline' : 'Run baseline';
