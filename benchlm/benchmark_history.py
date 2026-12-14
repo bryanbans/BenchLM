@@ -14,7 +14,8 @@ FIELDS = (
     "kind", "version", "model_id", "sha256", "planned_backend", "threads", "context_length",
     "kv_quant", "gpu_layers", "placement", "load_s", "first_token_ms", "decode_tok_s",
     "peak_system_ram_gib", "peak_system_vram_gib", "chat_checks_passed", "chat_checks_total",
-    "preset", "reserve_gib", "tuning_task",
+    "preset", "reserve_gib", "tuning_task", "duration_s", "elapsed_s", "replies", "phases",
+    "initial_checks", "final_checks",
 )
 
 

@@ -10,10 +10,12 @@ from benchlm.hardware import engine_hardware
 from benchlm.models import get_model
 from benchlm.optimize import CHECK_NAMES, measure
 from benchlm.planner import plan_execution
+from benchlm.stability import duration_seconds
 
 
 def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel=None, on_step=None,
-              preset=None):
+              preset=None, duration_s=0):
+    duration_seconds(duration_s)
     if preset:
         context = preset.plan["recommended_context"]
         cache = preset.plan["kv_quant"]
@@ -47,12 +49,12 @@ def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel
     if preset:
         threads = preset.measurement["threads"]
         settings.update(_threads=threads, reserve_gb=reserve)
-    progress(f"Running two chat checks and nine timed replies on {hw.gpu_backend}...")
-    result = measure(worker, settings, "chat", cancel or threading.Event(), repeats=9, on_step=on_step)
+    workload = f"{duration_s}s of repeated replies with checks before and after" if duration_s else "two chat checks and nine timed replies"
+    progress(f"Running {workload} on {hw.gpu_backend}...")
+    result = measure(worker, settings, "chat", cancel or threading.Event(), repeats=9, on_step=on_step, duration_s=duration_s)
     if preset and (result["layers"] != plan.gpu_layers or result["tier"] != plan.tier_mode
                    or result["experts"] != plan.moe_offload_pattern):
         raise ValueError("Model placement changed. Run Optimize My PC again.")
-    speeds = [speed for _, speed in result["samples"]]
     # Build from an allowlist. Never serialize a profile, engine state or generated text.
     report = dict(
         kind="native_chat_benchmark", version=1, model_id=spec.id, sha256=spec.sha256,
@@ -61,9 +63,7 @@ def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel
         threads=threads, context_length=context, kv_quant=cache,
         gpu_layers=result["layers"], placement=result["tier"],
         load_s=result["load_s"], first_token_ms=result["first_ms"],
-        decode_tok_s=result["speed"], first_three_tok_s=round(median(speeds[:3]), 2),
-        last_three_tok_s=round(median(speeds[-3:]), 2),
-        samples=[dict(first_token_ms=t, decode_tok_s=round(s, 2)) for t, s in result["samples"]],
+        decode_tok_s=result["speed"],
         peak_system_ram_gib=result["ram"], peak_system_vram_gib=result["vram"],
         checks={name: result["outcomes"][name] for name in CHECK_NAMES["chat"]},
         chat_checks_passed=result["checks"], chat_checks_total=2,
@@ -71,4 +71,16 @@ def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel
     if preset:
         report.update(kind="tuned_chat_benchmark", preset=preset.measurement["preset"],
                       tuning_task=preset.workload, reserve_gib=reserve)
+    if duration_s:
+        fields = ("replies", "decode_tok_s", "first_token_ms", "system_ram_gib", "system_vram_gib")
+        report.update(kind="sustained_chat_benchmark", duration_s=duration_s,
+                      elapsed_s=result["elapsed_s"], replies=result["replies"],
+                      phases=[{k: phase[k] for k in fields} for phase in result["phases"]])
+        for field in ("initial_checks", "final_checks"):
+            report[field] = {name: result[field][name] for name in CHECK_NAMES["chat"]}
+    else:
+        speeds = [speed for _, speed in result["samples"]]
+        report.update(first_three_tok_s=round(median(speeds[:3]), 2),
+                      last_three_tok_s=round(median(speeds[-3:]), 2),
+                      samples=[dict(first_token_ms=t, decode_tok_s=round(s, 2)) for t, s in result["samples"]])
     return report

@@ -50,6 +50,28 @@ class CommunityBenchmarkTests(unittest.TestCase):
         self.assertEqual(self.path.read_text(), data)
         self.measure.assert_called_once()
 
+    def test_stability_export_only_contains_window_summaries_and_known_checks(self):
+        result = self.measure.return_value
+        phase = dict(replies=3, first_token_ms=120, decode_tok_s=5, system_ram_gib=5,
+                     system_vram_gib=None, prompt="private")
+        result.update(phases=[phase] * 3, initial_checks=result["outcomes"],
+                      final_checks=result["outcomes"], elapsed_s=61.2, replies=9)
+        self.assertEqual(cli.main(self.args + ["--duration", "60", "--json"]), 0)
+        data = self.path.read_text()
+        self.assertNotIn("private", data)
+        report = json.loads(data)
+        self.assertEqual(report["kind"], "sustained_chat_benchmark")
+        self.assertEqual(report["duration_s"], 60)
+        self.assertEqual(len(report["phases"]), 3)
+        self.assertNotIn("samples", report)
+        self.assertNotIn("first_three_tok_s", report)
+        self.assertEqual(report, json.loads(self.stdout.getvalue()))
+        self.assertEqual(self.measure.call_args.kwargs["duration_s"], 60)
+
+    def test_duration_requires_export(self):
+        self.assertEqual(cli.main(["bench-hardware", self.model, "--duration", "300"]), 1)
+        self.measure.assert_not_called()
+
     def test_disk_spill_explained_before_hash_or_launch(self):
         with patch.object(bench, "plan_execution", return_value=SimpleNamespace(
                 tier_mode="tiered_gpu_ram_ssd", ssd_mmap_gb=1.25)):

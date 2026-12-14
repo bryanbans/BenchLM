@@ -27,6 +27,7 @@ class ResourceSampler:
         self.interval_s = interval_s
         self.peak_vram_gb: float | None = None
         self.peak_ram_used_gb: float = 0.0
+        self.timeline = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -53,6 +54,8 @@ class ResourceSampler:
             used = round(max(0.0, total_ram - avail_ram), 2)
             if used > self.peak_ram_used_gb:
                 self.peak_ram_used_gb = used
+            if self.timeline is not None:
+                self.timeline.append((time.monotonic(), used if total_ram else None, vram))
             self._stop.wait(self.interval_s)
 
 
@@ -63,6 +66,7 @@ def _stream_timed_turn(
     max_tokens: int = 96,
     *,
     request_options: dict[str, Any] | None = None,
+    cancel: threading.Event | None = None,
 ) -> tuple[str, float | None, float | None, float | None, int | None]:
     """Measure first visible token latency and capture runtime timing counters."""
     t0 = time.perf_counter()
@@ -81,6 +85,8 @@ def _stream_timed_turn(
             **(request_options or {}),
         }
     ):
+        if cancel is not None and cancel.is_set():
+            raise InterruptedError()
         line = raw.decode("utf-8", errors="ignore").strip()
         if not line.startswith("data:") or line == "data: [DONE]":
             continue

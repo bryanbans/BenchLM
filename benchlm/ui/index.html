@@ -1648,6 +1648,7 @@
     #benchNote,#benchDelta,#view-benchmark a,.benchSteps b {color:var(--accent-text);overflow-wrap:anywhere}
     #benchProgress {width:100%;accent-color:var(--accent)}
     .benchPick,.benchSteps {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end}
+    .benchPick {grid-template-columns:minmax(0,1fr) minmax(162px, .57fr) auto}
     .benchPick label {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-weight:600;min-width:0}
     .benchPick select,.benchPick button {min-width:0;width:100%;height:42px;font-size:14px}
     .benchSteps {grid-template-columns:repeat(3,1fr);align-items:start}
@@ -1656,11 +1657,13 @@
     #benchPlot div {display:flex;flex-direction:column;justify-content:end;gap:4px;align-items:center}
     #benchPlot i {width:80%;background:var(--accent);border-radius:4px 4px 0 0}
     #benchPlot small {color:var(--text-secondary)}
-    :is(#benchCompare,#historyCompare) {width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
-    :is(#benchCompare,#historyCompare) :is(th,td) {padding:7px 3px;text-align:right;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
-    :is(#benchCompare,#historyCompare) th:first-child {width:31%;text-align:left;font-weight:500}
-    :is(#benchCompare,#historyCompare) thead {color:var(--text-secondary)}
+    :is(#benchCompare,#historyCompare,.phaseTable) {width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+    :is(#benchCompare,#historyCompare,.phaseTable) :is(th,td) {padding:7px 3px;text-align:right;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+    :is(#benchCompare,#historyCompare,.phaseTable) th:first-child {width:31%;text-align:left;font-weight:500}
+    :is(#benchCompare,#historyCompare,.phaseTable) thead {color:var(--text-secondary)}
     :is(#benchCompare,#historyCompare) tr>:nth-child(3) {background:var(--accent-soft);font-weight:600}
+    .phaseTable tr>:last-child {font-weight:600;background:var(--accent-soft)}
+    .phaseTable {margin:6px 0}
     #benchDashboard {font-variant-numeric:tabular-nums}
     #benchDashboard select {min-width:0;width:100%;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-card);color:var(--text);padding:0 9px;height:40px;font:inherit}
     #benchDashboard label {display:grid;gap:5px;font-weight:600;min-width:0}
@@ -1702,7 +1705,7 @@
     #benchJSON {max-height:220px;overflow:auto;font-size:12px}
     @media(max-width:720px) {
       .benchSteps,.benchPick {grid-template-columns:minmax(0,1fr)}
-      :is(#benchCompare,#historyCompare) {font-size:11px}
+      :is(#benchCompare,#historyCompare,.phaseTable) {font-size:11px}
       #benchPlot {font-size:10px;gap:1px}
       #view-benchmark .stat-card {padding:14px}
     }
@@ -2383,6 +2386,7 @@
               </div>
               <div id="historyInsight" role="status"></div>
               <table id="historyCompare" aria-label="Saved benchmark comparison"></table>
+              <div id="historyPhases" hidden></div>
               <div id="historyTrend" hidden>
                 <strong>Speed over time</strong>
                 <p>Matching runs in tokens per second, oldest first. Select a bar to change the reference.</p>
@@ -2411,6 +2415,11 @@
             <div class="stat-card">
               <div class="benchPick">
                 <label>Installed text model<select id="benchModel" onchange="nativeBench.reset()"></select></label>
+                <label>Test length<select id="benchDuration" onchange="nativeBench.refresh()">
+                  <option value="0">Quick &middot; 9 replies</option>
+                  <option value="60">Sustained &middot; 1 minute</option>
+                  <option value="300">Sustained &middot; 5 minutes</option>
+                </select></label>
                 <button class="btn primary" id="benchRun" aria-describedby="benchHint" disabled onclick="nativeBench.run()">Start benchmark</button>
               </div>
               <div class="optHeading" id="benchPlan" hidden>
@@ -2426,7 +2435,7 @@
               <div class="benchSteps">
                 <section><b>01 &nbsp; Startup</b><p>Verify the model file and time how long it takes to load.</p></section>
                 <section><b>02 &nbsp; Accuracy</b><p>Check a fact and a calculation against exact answers.</p></section>
-                <section><b>03 &nbsp; Response speed</b><p>Time nine short replies and compare early and late speeds.</p></section>
+                <section><b>03 &nbsp; Response speed</b><p id="benchProtocol">Time nine short replies and compare early and late speeds.</p></section>
               </div>
             </div>
             <div class="stat-card" id="benchResults" hidden>
@@ -2435,6 +2444,7 @@
               <aside id="benchAdvice" aria-label="Performance findings for the displayed run" hidden></aside>
               <table id="benchCompare" aria-label="Performance comparison" hidden></table>
               <p id="benchContext"></p>
+              <div id="benchPhases" hidden></div>
               <div id="benchPlot" aria-label="Decode speed for each reply in tokens per second"></div>
               <p id="benchTrend"></p>
               <div id="benchQuality"></div>

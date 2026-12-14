@@ -18,6 +18,7 @@ from benchlm.models import load_manifest_raw
 from benchlm.benchmark_advice import explain_run
 from benchlm.planner import plan_execution, plan_with_profile
 from benchlm.storage import benchlm_home
+from benchlm.stability import duration_seconds, sustained
 
 CHECKS = {
     "chat": [
@@ -87,8 +88,10 @@ def choose(rows, task):
         ("Fastest", rate), ("Balanced", balance), ("Best Quality", quality))}
 
 
-def measure(worker, settings, task, cancel, *, repeats=3, on_step=None):
+def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration_s=0):
     sampler = ResourceSampler()
+    if duration_s:
+        sampler.timeline = []
     sampler.start()
     try:
         start = time.monotonic()
@@ -110,26 +113,42 @@ def measure(worker, settings, task, cancel, *, repeats=3, on_step=None):
             if cancel.is_set():
                 raise InterruptedError()
             return _stream_timed_turn(worker, settings["model_id"], [{"role": "user", "content": prompt}],
-                                      tokens, request_options={"temperature": 0, "seed": 7, "cache_prompt": False})
+                                      tokens, cancel=cancel,
+                                      request_options={"temperature": 0, "seed": 7, "cache_prompt": False})
 
-        outcomes = {}
-        for label, (prompt, answer) in zip(CHECK_NAMES[task], CHECKS[task]):
-            response = turn(prompt, 32)[0]
-            outcomes[label] = response.strip(" \n\t.'\"" + chr(96)).lower() == answer
+        def check_answers():
+            outcomes = {}
+            for label, (prompt, answer) in zip(CHECK_NAMES[task], CHECKS[task]):
+                response, _, rate, _, _ = turn(prompt, 32)
+                if duration_s and (not response.strip() or not rate or not math.isfinite(rate) or rate <= 0):
+                    raise ValueError("The engine did not complete an accuracy check. No stability result saved.")
+                outcomes[label] = response.strip(" \n\t.'\"" + chr(96)).lower() == answer
+                if on_step and not duration_s:
+                    on_step(len(outcomes), label)
+            return outcomes
+
+        outcomes = check_answers()
+        stability = {}
+        if duration_s:
+            samples, stability = sustained(turn, PROMPTS[task], duration_s, sampler, on_step)
             if on_step:
-                on_step(len(outcomes), label)
+                on_step(len(samples), "Repeating both checks")
+            final = check_answers()
+            stability.update(initial_checks=outcomes, final_checks=final)
+            outcomes = {key: ok and final[key] for key, ok in outcomes.items()}
+        else:
+            samples = []
+            for _ in range(repeats):
+                answer, first, speed, _, _ = turn(PROMPTS[task], 80)
+                if not answer.strip() or not all(x and math.isfinite(x) and x > 0 for x in (speed, first)):
+                    raise ValueError("No usable output or engine token timings.")
+                samples.append((first, speed))
+                if on_step:
+                    on_step(len(outcomes) + len(samples), f"Reply {len(samples)} of {repeats} at {speed:.1f} tok/s")
         checks = sum(outcomes.values())
-        samples = []
-        for _ in range(repeats):
-            answer, first, speed, _, _ = turn(PROMPTS[task], 80)
-            if not answer.strip() or not all(x and math.isfinite(x) and x > 0 for x in (speed, first)):
-                raise ValueError("No usable output or engine token timings.")
-            samples.append((first, speed))
-            if on_step:
-                on_step(len(outcomes) + len(samples), f"Reply {len(samples)} of {repeats} at {speed:.1f} tok/s")
         first, speed = map(median, zip(*samples))
         return dict(speed=round(speed, 2), first_ms=first, load_s=load, samples=samples,
-                    checks=checks, outcomes=outcomes, ram=sampler.peak_ram_used_gb or None,
+                    checks=checks, outcomes=outcomes, **stability, ram=sampler.peak_ram_used_gb or None,
                     vram=sampler.peak_vram_gb,
                     layers=plan.gpu_layers, tier=plan.tier_mode, experts=plan.moe_offload_pattern)
     finally:
@@ -236,7 +255,13 @@ class Optimizer:
             raise ValueError("The hardware, engine or model file changed. Benchmark this setup again.")
         context, threads, cache = run["context_length"], run["threads"], run["kv_quant"]
         reserve = run.get("reserve_gib", 0)
-        if (run["version"] != 1 or run["kind"] not in ("native_chat_benchmark", "tuned_chat_benchmark")
+        if run["kind"] == "sustained_chat_benchmark":
+            expected = dict.fromkeys(CHECK_NAMES["chat"], True)
+            if (not duration_seconds(run.get("duration_s")) or run.get("initial_checks") != expected
+                    or run.get("final_checks") != expected):
+                raise ValueError("Choose a sustained run that passed both checks at the start and end.")
+        kinds = ("native_chat_benchmark", "tuned_chat_benchmark", "sustained_chat_benchmark")
+        if (run["version"] != 1 or run["kind"] not in kinds
                 or run["chat_checks_passed"] != 2 or run["chat_checks_total"] != 2
                 or type(context) is not int or not 512 <= context <= model.context_length
                 or type(threads) is not int or not 1 <= threads <= hw.cpu_cores
@@ -260,17 +285,23 @@ class Optimizer:
             if AIRLOCK.ephemeral_mode:
                 return dict(private=True, runs=[])
             return dict(private=False, runs=benchmark_history.entries(benchlm_home()))
+        duration = duration_seconds(payload.get("duration_s", 0))
         if action == "native_status":
             state = self.state
             active = state.get("native") and state["running"]
             model_id = state["model_id"] if active else payload.get("model_id")
             if not isinstance(model_id, str):
                 raise ValueError("Choose a model.")
+            if active:
+                duration = state["duration_s"]
+            key = (model_id, duration)
             status = state if active else self.native_status
+            elapsed = int(time.monotonic() - state["timed_start"]) if active and "timed_start" in state else 0
             return dict(running=bool(active), tuning=state["running"] and not active,
-                        model_id=model_id, phase=status.get("phase") if status.get("model_id") == model_id else None,
-                        findings=self.native_findings.get(model_id, []),
-                        completed=status.get("completed", 0), history=self.native_history.get(model_id, []))
+                        model_id=model_id, duration_s=duration, elapsed_s=elapsed,
+                        phase=status.get("phase") if status.get("key") == key else None,
+                        findings=self.native_findings.get(key, []),
+                        completed=status.get("completed", 0), history=self.native_history.get(key, []))
         if action == "native_cancel":
             if self.state.get("native") and self.state["running"]:
                 self.cancel.set()
@@ -306,6 +337,7 @@ class Optimizer:
                     raise ValueError("Install a verified catalog text model first.")
                 if not hw.llama_server_path:
                     raise ValueError("Set up the local engine first.")
+                key = (model_id, duration)
                 target = payload.get("preset")
                 if target is not None:
                     if not isinstance(target, dict) or target.get("task") not in ("chat", "coding") or (
@@ -317,12 +349,12 @@ class Optimizer:
                             or target.get("timestamp") != saved["timestamp"]
                             or saved["rows"][winner]["settings"]["model_id"] != model_id):
                         raise ValueError("Preset changed. Select it again in Optimize My PC.")
-                    if saved["rows"][winner]["stamp"] != self.baseline_stamps.get(model_id):
+                    if saved["rows"][winner]["stamp"] != self.baseline_stamps.get(key):
                         raise ValueError("Run a new baseline on this PC first.")
                 self.cancel.clear()
                 self.state = dict(native=True, running=True, task="chat", rows=[], model_id=model_id,
-                                  phase="Preparing this PC", completed=0)
-                threading.Thread(target=self.run_native, args=(model_id, target, AIRLOCK.ephemeral_mode), daemon=True).start()
+                                  phase="Preparing this PC", completed=0, duration_s=duration, key=key)
+                threading.Thread(target=self.run_native, args=(model_id, target, AIRLOCK.ephemeral_mode, duration), daemon=True).start()
                 started = True
                 return self.action({**payload, "action": "native_status"})
             if action == "apply" and "recommendation" in payload:
@@ -365,7 +397,8 @@ class Optimizer:
             if not started:
                 self.lock.release()
 
-    def run_native(self, model_id, target, private):
+    def run_native(self, model_id, target, private, duration):
+        key = (model_id, duration)
         from benchlm.community_bench import benchmark
 
         def progress(phase):
@@ -375,6 +408,8 @@ class Optimizer:
 
         def step(count, phase):
             progress(phase)
+            if duration and count == 0:
+                self.state = {**self.state, "timed_start": time.monotonic()}
             self.state = {**self.state, "completed": count}
 
         message = "Benchmark interrupted."
@@ -390,21 +425,21 @@ class Optimizer:
             if target:
                 preset = _measured(hw, [model], target["task"], target["choice"], 0)
                 if (not preset or preset.measurement["timestamp"] != target["timestamp"]
-                        or stamp != self.baseline_stamps.get(model_id)):
+                        or stamp != self.baseline_stamps.get(key)):
                     raise ValueError("Preset or placement changed. Run Optimize My PC again.")
             report = benchmark(self.engine.config, model_id, 2048, "f16", progress,
-                               worker=self.worker, cancel=self.cancel, on_step=step, preset=preset)
+                               worker=self.worker, cancel=self.cancel, on_step=step, preset=preset, duration_s=duration)
             if self.cancel.is_set():
                 raise InterruptedError()
-            history = self.native_history.get(model_id, [])
-            if self.baseline_stamps.get(model_id) != stamp:
+            history = self.native_history.get(key, [])
+            if self.baseline_stamps.get(key) != stamp:
                 history = []
             # A retest always references the latest fixed baseline, even after several retests.
             baseline = history[-1:] if history and history[0].get("preset") else history[:1]
             findings = explain_run(report, self.worker.hardware, baseline[0] if baseline else None)
-            self.native_findings[model_id] = findings
-            self.native_history[model_id] = [report] + baseline
-            self.baseline_stamps[model_id] = stamp
+            self.native_findings[key] = findings
+            self.native_history[key] = [report] + baseline
+            self.baseline_stamps[key] = stamp
             message = "Benchmark complete. Saved to local history."
             if private or AIRLOCK.ephemeral_mode:
                 message = "Benchmark complete. Private runs stay out of history."
@@ -419,7 +454,7 @@ class Optimizer:
             message = str(exc) or "Benchmark failed. Check the engine and retry."
         finally:
             self.worker = None
-            self.native_status = dict(model_id=model_id, phase=message)
+            self.native_status = dict(key=key, phase=message)
             self.state = {"running": False}
             self.lock.release()
 

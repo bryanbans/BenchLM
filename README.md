@@ -157,9 +157,29 @@ Switching models takes time. The router only uses installed models. Projects, be
 
 In Studio, choose **Benchmark My PC** in the sidebar, select an installed text model and press **Run baseline**. If no eligible model is installed, open the setup guide from that screen. Starting a run unloads the active model. Close other heavy apps for more consistent results.
 
+### Test sustained performance
+
+Choose a **Test length** before starting a baseline or preset retest.
+
+| Mode | Workload | When to use it |
+|---|---|---|
+| Quick (default) | Nine short replies | Compare settings quickly or prepare a community submission |
+| Sustained, 1 minute | Continuous short replies | Check whether response times change under load |
+| Sustained, 5 minutes | The same workload for longer | Check a promising configuration on a laptop or a slower PC |
+
+Keep power mode and background apps consistent. File verification, engine startup and the initial two checks happen before the timer. BenchLM repeats one deterministic prompt with prompt caching disabled and up to 80 generated tokens per reply. It finishes the last reply and repeats both checks after the timer. A check counts only if it passes both times. Stopping a test preserves earlier results.
+
+The report divides the timed interval into thirds. Replies count toward the third in which they started. Each column shows median speed, first-token delay and sampled system memory use. A missing measurement appears as **N/A**. Studio needs at least three replies in both the early and late windows to judge speed changes. It flags a speed drop of at least 20%, an increase in first-token time of at least 25% and 100 ms, or a rise of at least 0.5 GiB in median RAM or VRAM use. These are signals to repeat the test. They cannot establish overheating, a memory leak or stability on long documents.
+
+For a local command-line report, use an installed chat-capable catalog model and choose 60 or 300 seconds.
+
+```sh
+benchlm bench-hardware qwen2.5-coder-1.5b --duration 60 --export sustained.json
+```
+
 ### Track performance across sessions
 
-Open **Benchmark My PC / Benchmark history** to compare saved Studio runs. Choose a model to filter recent runs. Select a run to see its nearest earlier match or choose any other reference, including another model. When three or more runs match, select a bar under **Speed over time** to change the reference.
+Open **Benchmark My PC / Benchmark history** to compare saved Studio runs. Choose a model to filter recent runs. Select a run to see its nearest earlier match or choose another reference of the same test length, including a different model. When three or more runs match, select a bar under **Speed over time** to change the reference.
 
 Studio flags a possible regression when a newer matching run loses at least 10% generation speed or passes fewer chat checks. Compare the BenchLM and engine versions, then repeat under similar load before attributing a change to an update.
 
@@ -172,19 +192,19 @@ Studio retains the latest 100 completed baseline and preset benchmark summaries 
 Studio highlights one finding first. Expand additional findings for other possible limits. Follow the suggested action to compare settings, browse chat models from smallest to largest or review engine setup. BenchLM never changes settings or installs a model based on a warning.
 
 - **Memory** guidance appears at 90% system RAM use or 95% dedicated VRAM use. Both peaks include other apps. The VRAM rule requires one dedicated CUDA GPU because the sampler totals NVIDIA usage across devices. Shared graphics use system RAM.
-- **Responsiveness** guidance appears below 5 tokens per second or at a median first-token delay of one second or more. Studio also flags a drop of at least 20% from the first three replies to the last three, or 10% against the comparison run.
+- **Responsiveness** guidance appears below 5 tokens per second or at a median first-token delay of one second or more. Quick tests flag a speed drop of at least 20% from the first three replies to the last three. All modes flag a drop of at least 10% against a matching reference.
 - **Accuracy** guidance identifies missed checks. An answer with extra wording can fail exact matching even when the underlying answer is correct.
 
 These thresholds are starting points for investigation. Repeat the test under similar conditions before drawing conclusions. Guidance stays local and is excluded from the JSON report.
 
 ### Compare a tuning preset with your baseline
 
-1. Review the baseline speed, first-token latency, startup time, memory peaks and two chat checks. Use **Save or share results** for an optional community submission.
+1. Review the baseline speed, first-token latency, startup time, memory peaks and two chat checks. Use **Save or share results** on a quick baseline for an optional community submission.
 2. Choose **Optimize My PC**. Studio carries your model selection over. Run a chat or coding comparison, choose a saved winner and select **Compare with baseline**.
 3. Press **Retest** for that preset. Studio temporarily uses its context, cache, thread count and memory reserve. Both runs use identical short chat tasks, even for a preset selected by coding tests. These results cannot establish coding quality or long-context performance.
 4. Review the changes side by side. Higher decode speed and more checks passed are desirable. Lower response times and memory use can help on constrained PCs. Use **Save both results** for a local JSON copy. To keep using the preset, start it from **Optimize My PC**.
 
-The live retest screen pairs runs within the current session. Benchmark history keeps summaries across sessions. Repeated retests use the same baseline. **New baseline** replaces it after a successful run. If you start from a saved preset without a baseline, Studio guides you through the baseline first.
+The live retest screen pairs runs within the current session. Benchmark history keeps summaries across sessions. Each test length has its own baseline. Repeated retests use the same baseline. **New baseline** replaces it after a successful run. If you start from a saved preset without a baseline, Studio guides you through the baseline first.
 
 For the baseline test from the command line, install the engine and a pinned text model in Setup, then run
 

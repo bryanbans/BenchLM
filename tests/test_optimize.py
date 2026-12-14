@@ -216,6 +216,11 @@ class MeasuredRecommendationTests(unittest.TestCase):
         self.assertIn("answer quality", initial["findings"][0]["title"])
         self.assertNotIn("findings", baseline)
         self.assertEqual(baseline["context_length"], 2048)
+        for seconds in (60, 300):
+            status = self.job.action(dict(request, action="native_status", duration_s=seconds))
+            self.assertFalse(status["history"])
+            with self.assertRaisesRegex(ValueError, "baseline"):
+                run(preset=target, duration_s=seconds)
         with self.assertRaisesRegex(ValueError, "Preset changed"):
             run(preset=dict(target, timestamp=1233))
         for _ in range(2):

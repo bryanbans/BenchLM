@@ -39,10 +39,29 @@ def explain_run(report, hardware, previous=None):
 
     first = report.get("first_three_tok_s")
     last = report.get("last_three_tok_s")
+    phases = report.get("phases")
+    if phases:
+        early, late = phases[0], phases[-1]
+        first, last = early["decode_tok_s"], late["decode_tok_s"]
+        if min(early["replies"], late["replies"]) < 3:
+            add("Few replies in the comparison windows",
+                "At least one end of this test had fewer than three replies.",
+                "Use a longer test or smaller model before judging a speed change.")
+            first = None
+        elif late["first_token_ms"] - early["first_token_ms"] >= max(100, .25 * early["first_token_ms"]):
+            add("Later replies took longer to start",
+                f"Median first-token delay rose from {early['first_token_ms']:g} to {late['first_token_ms']:g} ms.",
+                "Repeat with background work paused and check whether the delay returns.")
+        for name, field in (("RAM", "system_ram_gib"), ("VRAM", "system_vram_gib")):
+            a, b = early[field], late[field]
+            if a is not None and b is not None and b - a >= .5:
+                add(f"System {name} use rose",
+                    f"Median usage increased by {b-a:.2f} GiB from the first to the last third.",
+                    "Repeat with other apps closed. System-wide readings cannot identify a model memory leak.")
     if first and last is not None and last <= .8 * first:
         add("Later replies slowed down",
-            f"The median fell from {first:g} to {last:g} tok/s between the first and last three replies.",
-            "Repeat on the same power setting with background work paused. Nine replies cannot establish thermal throttling.")
+            f"The median fell from {first:g} to {last:g} tok/s from early to late replies.",
+            "Repeat on the same power setting with background work paused. Timing alone cannot establish thermal throttling.")
 
     speed = report.get("decode_tok_s")
     if speed and previous and previous.get("decode_tok_s") and speed <= .90 * previous["decode_tok_s"]:
@@ -80,7 +99,7 @@ def explain_run(report, hardware, previous=None):
             "Leave room for the desktop. Try a smaller context before increasing model size.", "tune")
 
     if not findings and speed:
-        add("No clear bottleneck in this short test",
+        add("No clear bottleneck in this test",
             f"Median generation was {speed:g} tok/s. Both exact-answer checks passed."
             if len(checks) == 2 else f"Median generation was {speed:g} tok/s.",
             "Try a typical prompt for your workload. Longer inputs can change response times and memory use.")

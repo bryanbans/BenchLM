@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -446,6 +447,8 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             print(message, file=sys.stderr, flush=True)
 
     try:
+        if args.duration and not args.export:
+            raise ValueError("--duration requires --export FILE.")
         if args.export:
             from benchlm.community_bench import benchmark
 
@@ -453,8 +456,21 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
                 raise ValueError("--export runs on this PC. Remove matched comparison options.")
             if args.export.exists():
                 raise ValueError("Export already exists. Choose a new file name.")
+            started = last_update = 0.0
+
+            def show_progress(count, phase):
+                nonlocal started, last_update
+                now = time.monotonic()
+                if count == 0:
+                    started = last_update = now
+                    progress(phase)
+                elif now - last_update >= 15:
+                    progress(f"{int(now - started)} / {args.duration} s | {phase}")
+                    last_update = now
+
             report = benchmark(load_config(), args.model_id, args.context if args.context is not None else 2048,
-                               args.kv_quant, progress)
+                               args.kv_quant, progress, duration_s=args.duration,
+                               on_step=show_progress if args.duration and not args.json else None)
             payload = json.dumps(report, indent=2, allow_nan=False)
             with args.export.open("x", encoding="utf8") as output:
                 output.write(payload + "\n")
@@ -463,8 +479,17 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             else:
                 print(f"{report['placement']} | {report['load_s']} s startup | "
                       f"{report['first_token_ms']:.0f} ms first token | Chat checks {report['chat_checks_passed']}/2")
-                print(f"Decode median {report['decode_tok_s']} tok/s | "
-                      f"First three {report['first_three_tok_s']} | Last three {report['last_three_tok_s']}")
+                if args.duration:
+                    print(f"{report['replies']} replies in {report['elapsed_s']} s | Median {report['decode_tok_s']} tok/s")
+                    print(f"Checks before {sum(report['initial_checks'].values())}/2 | "
+                          f"After {sum(report['final_checks'].values())}/2")
+                    for label, phase in zip(("Early", "Middle", "Late"), report["phases"]):
+                        print(f"{label}: {phase['replies']} replies | {phase['decode_tok_s'] or 'N/A'} tok/s | "
+                              f"{phase['first_token_ms'] or 'N/A'} ms first token | "
+                              f"{_fmt_vram(phase['system_ram_gib'])} RAM | {_fmt_vram(phase['system_vram_gib'])} VRAM")
+                else:
+                    print(f"Decode median {report['decode_tok_s']} tok/s | "
+                          f"First three {report['first_three_tok_s']} | Last three {report['last_three_tok_s']}")
                 print(f"Review before sharing: {args.export} (nothing uploaded)")
             return 0
         report, saved = compare_hardware(
@@ -1012,6 +1037,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_hw_bench = sub.add_parser("bench-hardware", help="Compare BenchLM and pinned llama.cpp on coding, tools, and context")
     p_hw_bench.add_argument("model_id", help="Installed text model ID or GGUF path")
     p_hw_bench.add_argument("--budget", choices=[8, 12], type=int, action="append", help="VRAM budget in GiB, repeat for both. Default: 8 and 12")
+    p_hw_bench.add_argument("--duration", type=int, choices=(60, 300), default=0,
+                            help="Seconds of sustained inference with --export (default: nine replies)")
     p_hw_bench.add_argument("--export", type=Path, metavar="FILE", help="Run a native chat benchmark on an installed catalog ID and save redacted JSON locally")
     p_hw_bench.add_argument("--context", type=int, help="Tokens (default 2048 for export, 16384 for comparison)")
     p_hw_bench.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="f16")

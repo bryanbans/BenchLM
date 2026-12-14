@@ -67,6 +67,23 @@ class HistoryTests(unittest.TestCase):
             job.action(dict(action="apply", run_id=1))
         self.engine.launch.assert_called_once()
 
+    def test_sustained_restore_requires_both_sets_of_checks(self):
+        job = Optimizer(self.engine, threading.Lock())
+        good = {"Arithmetic": True, "Fact lookup": True}
+        bad = dict(good, Arithmetic=False)
+        for before, after in ((bad, good), (good, bad), (good, good)):
+            self.record(kind="sustained_chat_benchmark", duration_s=60, initial_checks=before,
+                        final_checks=after, replies=99, elapsed_s=60.4)
+        for run_id in (1, 2):
+            with self.assertRaisesRegex(ValueError, "start and end"):
+                job.action(dict(action="apply", run_id=run_id))
+        self.engine.launch.assert_not_called()
+        job.action(dict(action="apply", run_id=3))
+        self.engine.launch.assert_called_once()
+        latest = job.action(dict(action="history"))["runs"][0]
+        self.assertEqual(latest["duration_s"], 60)
+        self.assertEqual(latest["replies"], 99)
+
     def test_reject_failed_checks_invalid_config_and_placement_drift(self):
         job = Optimizer(self.engine, threading.Lock())
         for i, changes in enumerate((dict(chat_checks_passed=1), dict(threads=0), dict(gpu_layers=0),

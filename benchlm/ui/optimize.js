@@ -420,6 +420,44 @@ const nativeBench = (() => {
     });
     if (findings.length > 1) panel.append(more);
   }
+  function phases(root,r) {
+    root.replaceChildren();
+    root.hidden = !r.phases;
+    if (!r.phases) return;
+    const title = document.createElement('strong'), table = document.createElement('table');
+    title.textContent = r.replies+' replies in '+fmt(r.elapsed_s)+' s of sustained generation';
+    table.className = 'phaseTable';
+    table.setAttribute('aria-label','Medians by third of the timed workload');
+    const head = table.createTHead().insertRow();
+    for (const name of ['Metric','Early','Middle','Late']) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = name;
+      head.append(th);
+    }
+    const body = table.createTBody();
+    for (const [name,key] of [['Replies','replies'],['Speed (tok/s)','decode_tok_s'],['First token (ms)','first_token_ms'],
+        ['RAM (GiB)','system_ram_gib'],['VRAM (GiB)','system_vram_gib']]) {
+      const row = body.insertRow(), label = document.createElement('th');
+      label.scope = 'row';
+      label.textContent = name;
+      row.append(label);
+      for (const phase of r.phases) row.insertCell().textContent = phase[key] ?? 'N/A';
+    }
+    const note = document.createElement('p');
+    const passed = checks => Object.values(checks).filter(Boolean).length;
+    note.textContent = 'Medians by third of the test. Memory includes other apps. Checks passed before '+
+      passed(r.initial_checks)+'/2 and after '+passed(r.final_checks)+'/2. Only checks passed both times count.';
+    const early = r.phases[0], late = r.phases[2];
+    const change = document.createElement('p');
+    if (Math.min(early.replies, late.replies) >= 3 && early.decode_tok_s) {
+      const speed = 100*(late.decode_tok_s/early.decode_tok_s-1);
+      const delay = late.first_token_ms-early.first_token_ms;
+      change.textContent = 'Late vs early speed '+(speed>0?'+':'')+speed.toFixed(1)+'%, first-token delay '+
+        (delay>0?'+':'')+fmt(delay)+' ms.';
+    } else change.textContent = 'Too few early or late replies to judge a speed change.';
+    root.append(title,change,table,note);
+  }
   function results([r, previous], findings=[]) {
     el('Results').hidden = !r;
     el('Guide').hidden = !!r;
@@ -442,9 +480,11 @@ const nativeBench = (() => {
       item.append(label,number);
       el('Metrics').append(item);
     }
-    const max = Math.max(...r.samples.map(s => s.decode_tok_s));
+    phases(el('Phases'),r);
+    el('Plot').hidden = el('Trend').hidden = !!r.phases;
+    const max = Math.max(0,...(r.samples||[]).map(s => s.decode_tok_s));
     el('Plot').replaceChildren();
-    r.samples.forEach((s,i) => {
+    (r.samples||[]).forEach((s,i) => {
       const col = document.createElement('div'), bar = document.createElement('i'), label = document.createElement('small');
       bar.style.height = (70*s.decode_tok_s/max)+'px';
       label.textContent = '#'+(i+1);
@@ -452,12 +492,18 @@ const nativeBench = (() => {
       el('Plot').append(col);
     });
     el('Trend').textContent = 'Median speed in tokens per second · First three '+fmt(r.first_three_tok_s)+' · Last three '+fmt(r.last_three_tok_s)+'. Short runs cannot establish long-term stability.';
-    el('Quality').textContent = Object.entries(r.checks).map(([k,v])=> k+(v?' passed':' missed')).join(' · ') + '. Two exact answers test only basic accuracy.';
+    el('Quality').textContent = Object.entries(r.checks).map(([k,v])=> {
+      if (!r.phases) return k+(v?' passed':' missed');
+      if (v) return k+' passed twice';
+      if (r.initial_checks[k]) return k+' missed at the end';
+      return k+(r.final_checks[k]?' missed at the start':' missed twice');
+    }).join(' · ') + '. Two exact answers test only basic accuracy.';
     el('Memory').textContent = 'System peaks including other apps · '+(r.peak_system_ram_gib == null ? 'RAM unavailable' : fmt(r.peak_system_ram_gib)+' GiB RAM')+' · '+
       (r.peak_system_vram_gib == null ? 'VRAM unavailable' : fmt(r.peak_system_vram_gib)+' GiB VRAM');
-    el('Form').hidden = !!r.preset;
-    el('Summary').textContent = r.preset ? 'Save both results' : 'Save or share results';
-    el('Privacy').textContent = r.preset
+    el('Form').hidden = !!r.preset || !!r.phases;
+    el('JSON').dataset.suffix = (r.duration_s ? '-'+r.duration_s+'s' : '')+(r.preset?'-comparison':'');
+    el('Summary').textContent = r.preset ? 'Save both results' : r.phases ? 'Save stability report' : 'Save or share results';
+    el('Privacy').textContent = r.phases ? 'Review the local report below. Community submissions use the quick baseline.' : r.preset
       ? 'Review the baseline and retest below. This comparison is for your own records. Only standalone baselines are accepted on the community form.'
       : 'Review before sharing. Device names, paths and conversations are excluded. GitHub submissions are public.';
     el('JSON').textContent = JSON.stringify(r.preset ? {baseline:previous,tuned:r} : r,null,2);
@@ -467,20 +513,28 @@ const nativeBench = (() => {
     const id = ++generation;
     if (action === 'native_cancel') stopping = true;
     if (!busy || stopping) el('Run').disabled = true;
-    el('Model').disabled = true;
+    el('Duration').disabled = el('Model').disabled = true;
     el('Review').open = false;
     results([]);
     try {
       const preset = action === 'native' && retest && target
         ? {task:target.task,choice:target.choice,timestamp:target.timestamp} : undefined;
-      const data = await localRequest('/api/optimize',{action,model_id:el('Model').value,preset});
+      const data = await localRequest('/api/optimize',{action,model_id:el('Model').value,preset,duration_s:Number(el('Duration').value)});
       if (id !== generation) return;
       retry = false;
       busy = data.running;
       if (!busy) stopping = false;
       if (busy) el('Model').value = data.model_id;
       el('Busy').hidden = el('Progress').hidden = !busy;
-      if (data.completed) el('Progress').value = data.completed;
+      const seconds = data.duration_s || 0;
+      el('Duration').value = String(seconds);
+      el('Duration').disabled = busy;
+      el('Protocol').textContent = seconds ? 'Repeat replies under continuous load and recheck accuracy at the end.' :
+        'Time nine short replies and compare early and late speeds.';
+      el('Progress').max = seconds || 11;
+      el('Progress').setAttribute('aria-label',seconds?'Seconds of sustained generation':'Completed checks and replies');
+      if (seconds && data.elapsed_s) el('Progress').value = Math.min(seconds,data.elapsed_s);
+      else if (!seconds && data.completed) el('Progress').value = data.completed;
       else el('Progress').removeAttribute('value');
       el('Model').disabled = busy || !el('Model').value;
       const setup = !ready || !el('Model').value;
@@ -493,14 +547,18 @@ const nativeBench = (() => {
         el('Target').textContent = target.choice+' ('+target.task+') / '+fmt(s.context_length)+' tokens / '+s.kv_quant+
           ' / '+s._threads+' threads / '+fmt(s.reserve_gb)+' GiB reserved';
       }
-      el('Hint').textContent = (retest ? 'Retest this preset on the same nine chat replies and two checks.'
+      el('Hint').textContent = (seconds ? 'Timing starts after setup and initial checks. The last reply can finish after the timer.' : '')+
+        ' '+(retest ? 'Retest the preset against the same length baseline.'
         : target ? 'First measure a baseline at 2,048 tokens with f16 cache. Then retest the selected preset.'
         : 'Baseline uses 2,048 tokens and f16 cache.')+' Starting unloads the active model. Close heavy apps first.';
       el('Run').textContent = busy ? 'Stop benchmark' : setup ? 'Open setup guide'
         : retest ? 'Retest '+target.choice : data.history.length ? 'New baseline' : 'Run baseline';
       el('Note').textContent = stopping ? 'Stopping after the current operation finishes...' : data.tuning ? 'Finish the tuning comparison before benchmarking.'
         : setup && !busy ? 'Set up the engine and install a chat-capable catalog text model.'
-        : data.phase || 'Ready for two checks and nine timed replies.';
+        : data.phase || (seconds ? 'Ready for '+seconds+' seconds of continuous generation.' : 'Ready for two checks and nine timed replies.');
+      if (busy && seconds && data.elapsed_s && !stopping) {
+        el('Note').textContent = Math.min(seconds,data.elapsed_s)+' / '+seconds+' s - '+data.phase;
+      }
       if (busy || data.tuning) timer = setTimeout(()=>refresh(),700);
       if (!busy) results(data.history,data.findings);
     } catch(e) {
@@ -508,7 +566,7 @@ const nativeBench = (() => {
       stopping = false;
       retry = true;
       el('Note').textContent = e.message;
-      el('Model').disabled = false;
+      el('Duration').disabled = el('Model').disabled = false;
       el('Run').disabled = false;
       el('Run').textContent = 'Refresh status';
     }
@@ -544,11 +602,11 @@ const nativeBench = (() => {
   function save() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([el('JSON').textContent],{type:'application/json'}));
-    a.download = 'benchlm-'+el('Model').value+(el('Form').hidden?'-comparison':'')+'.json';
+    a.download = 'benchlm-'+el('Model').value+el('JSON').dataset.suffix+'.json';
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
-  return {open,reset,tune,forPreset,run,save,metricsTable};
+  return {open,reset,tune,forPreset,run,save,metricsTable,phases,refresh};
 })();
 
 const benchHistory = (() => {
@@ -557,18 +615,18 @@ const benchHistory = (() => {
   const dashboard = document.getElementById('benchDashboard');
   const live = document.getElementById('benchLive');
   const date = r => new Date(r.recorded*1000).toLocaleString();
-  const label = r => r.preset ? r.preset+' ('+r.tuning_task+')' : 'Baseline';
+  const label = r => (r.duration_s ? r.duration_s/60+' min ' : 'Quick ')+(r.preset ? r.preset+' ('+r.tuning_task+')' : 'baseline');
   const option = r => new Option('#'+r.id+' · '+r.model_id+' · '+label(r)+' · '+date(r),r.id);
   const current = name => runs.find(r=>r.id===Number(el(name).value));
   const config = r => r.context_length.toLocaleString()+' tokens · '+r.kv_quant+' · '+r.threads+' threads · '+
     (r.reserve_gib || 0)+' GiB reserved · '+r.planned_backend+' · '+r.gpu_layers+' GPU layers · BenchLM '+r.app+' · '+(r.build || 'Engine build unknown');
-  const matches = (a,b) => ['version','model_id','sha256','machine','planned_backend','context_length','kv_quant',
+  const matches = (a,b) => (a.duration_s||0)===(b.duration_s||0) && ['version','model_id','sha256','machine','planned_backend','context_length','kv_quant',
     'threads','gpu_layers','placement'].every(k=>a[k]===b[k]) && (a.reserve_gib||0)===(b.reserve_gib||0);
   let runs = [], generation = 0;
   function close(focus=true) {
     generation++;
     runs = [];
-    for (const name of ['List','Selected','Reference','Compare','Filter','Before','After','Insight','Status','Note','Bars']) el(name).replaceChildren();
+    for (const name of ['List','Selected','Reference','Compare','Filter','Before','After','Insight','Status','Note','Bars','Phases']) el(name).replaceChildren();
     dashboard.hidden = true;
     live.hidden = false;
     view.setAttribute('aria-labelledby','benchTitle');
@@ -636,11 +694,12 @@ const benchHistory = (() => {
   function choose() {
     const r = current('Selected');
     for (const b of el('List').children) b.setAttribute('aria-pressed',String(Number(b.dataset.run)===r.id));
+    nativeBench.phases(el('Phases'),r);
     trend(r);
-    const others = runs.filter(x=>x.id!==r.id);
+    const others = runs.filter(x=>x.id!==r.id && (x.duration_s||0)===(r.duration_s||0));
     const best = others.find(x=>x.id<r.id && matches(x,r)) ||
       others.find(x=>x.id<r.id && x.model_id===r.model_id) || others[0];
-    el('Reference').replaceChildren(...(others.length ? others.map(option) : [new Option('No other runs','')]));
+    el('Reference').replaceChildren(...(others.length ? others.map(option) : [new Option('No matching test length','')]));
     el('Reference').disabled = !best;
     if (best) el('Reference').value = best.id;
     el('Restore').disabled = r.chat_checks_passed!==2;
@@ -680,7 +739,7 @@ const benchHistory = (() => {
     table.hidden = !ref;
     insight.removeAttribute('data-alert');
     if (!ref) {
-      insight.textContent = r.decode_tok_s+' tok/s · '+r.first_token_ms+' ms to first token · '+r.chat_checks_passed+'/2 checks. Complete another run for a comparison.';
+      insight.textContent = r.decode_tok_s+' tok/s · '+r.first_token_ms+' ms to first token · '+r.chat_checks_passed+'/2 checks. Repeat this test length for a comparison.';
       return;
     }
     nativeBench.metricsTable(table,r,ref,'Reference','Selected');
@@ -690,7 +749,7 @@ const benchHistory = (() => {
     insight.toggleAttribute('data-alert',regression);
     insight.textContent = (regression ? 'Possible regression. ' : '') +
       (delta>0?'+':'')+delta.toFixed(1)+'% generation speed compared with the reference. '+
-      (!same ? 'Model, hardware or settings differ. Treat this as a trade-off comparison.'
+      (!same ? 'Test length, model, hardware or settings differ. Treat this as a trade-off comparison.'
        : regression ? 'Repeat under similar load to check whether the drop persists.'
        : 'Same model, hardware profile and settings. Background load can still affect results.');
   }
