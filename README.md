@@ -9,8 +9,8 @@
 <h1 align="center">AI that lives on your PC.<br>Private, personal, powerful.</h1>
 
 <p align="center">
-  The right models for your hardware, from CPU-only laptops to gaming GPUs, with benchmarks to back it up.<br>
-  Local chat, private documents, sandboxed coding, and a local API for Claude Code and Codex CLI.<br>
+  The right models for your PC, from CPU-only laptops to gaming GPUs, with benchmarks to back it up.<br>
+  Local chat, your own documents, sandboxed coding, and a local API for Claude Code and Codex CLI.<br>
   <strong>Offline by design. No accounts. No subscriptions. Completely yours.</strong>
 </p>
 
