@@ -6,12 +6,12 @@
   </picture>
 </p>
 
-<h1 align="center">Find the fastest local AI<br>your PC can actually run.</h1>
+<h1 align="center">AI that lives on your PC.<br>Private, personal, powerful.</h1>
 
 <p align="center">
   The right models for your hardware, from CPU-only laptops to gaming GPUs, with benchmarks to back it up.<br>
   Local chat, private documents, sandboxed coding, and a local API for Claude Code and Codex CLI.<br>
-  <strong>Private and offline. No accounts. No subscriptions. Completely yours.</strong>
+  <strong>Offline by design. No accounts. No subscriptions. Completely yours.</strong>
 </p>
 
 <p align="center">
