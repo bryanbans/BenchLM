@@ -26,7 +26,8 @@ from benchlm.eval_coding import (
     run_coding_eval,
     summarize_coding_comparison,
 )
-from benchlm.sandbox import IsolationStatus, run_isolated_grading, verify_isolation_boundary
+from benchlm.sandbox import IsolationStatus, run_isolated_grading
+from tests.isolation import require_isolation
 from benchlm.server import create_server
 from benchlm.storage import BenchConfig
 from tests.test_benchlm import _mock_hw
@@ -34,10 +35,7 @@ from tests.test_benchlm import _mock_hw
 
 class TestCodingEvalV2(unittest.TestCase):
     def test_starter_fails_and_reference_passes_all_tasks(self) -> None:
-        iso = verify_isolation_boundary()
-        self.assertTrue(iso.available, f"Expected Windows AppContainer isolation to be available: {iso.detail}")
-        self.assertTrue(iso.network_blocked)
-        self.assertTrue(iso.user_files_blocked)
+        require_isolation(self)
 
         for spec in (*SUITE_TASKS, LEGACY_TASK_SPEC):
             starter_res = grade_task_submission(spec, {}, use_smoke_tests=False)
@@ -74,6 +72,7 @@ class TestCodingEvalV2(unittest.TestCase):
         self.assertEqual(set(files.keys()), {"venue_rules.py", "booking.py"})
 
     def test_sandbox_blocks_grade_tampering_and_bounds_timeout(self) -> None:
+        require_isolation(self)
         # 1. Untrusted code attempting to overwrite read-only grade/test_grading.py or exit(0) early cannot fake a pass
         tamper_code = '''from pathlib import Path
 import sys

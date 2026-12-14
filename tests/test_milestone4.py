@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 from unittest.mock import patch
 
 from benchlm.engine import BenchEngine
-from benchlm.sandbox import verify_isolation_boundary
+from tests.isolation import require_isolation
 from benchlm.server import create_server
 from benchlm.terminal import LocalAPI, Workspace
 from benchlm.verify_tools import _headers, _read_anthropic_sse, verify_external_coding_workflows
@@ -293,9 +293,7 @@ class MilestoneFourTests(unittest.TestCase):
             with self.assertRaises(HTTPError) as error:
                 self.request("/api/cases/validate", {**draft, "editable_files": invalid})
             self.assertEqual(error.exception.code, 400)
-        isolation = verify_isolation_boundary()
-        if not isolation.available:
-            self.skipTest(isolation.detail)
+        require_isolation(self)
         result = json.loads(self.request("/api/cases/dry-run", draft))
         self.assertEqual(result["status"], "completed")
         self.assertFalse(result["passed"])

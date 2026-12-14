@@ -23,7 +23,8 @@ from benchlm.engine import BenchEngine, EngineState
 from benchlm.models import get_model
 from benchlm.redactor import redact_sensitive_text
 from benchlm.sample_packs import build_clean_pdf, build_clean_docx, build_clean_xlsx, get_sample_packs_metadata
-from benchlm.sandbox import run_isolated_script, verify_isolation_boundary
+from benchlm.sandbox import run_isolated_script
+from tests.isolation import require_isolation
 from benchlm.server import create_server
 from benchlm.spaces import retrieve_relevant_pages
 from benchlm.storage import BenchConfig
@@ -206,9 +207,7 @@ class TestSpacesAirlockDocsAndSandbox(unittest.TestCase):
         self.assertIn(("Exam-Checklist.txt", 1), cited_pairs)
 
     def test_isolated_sandbox_script_executes_math_and_blocks_escape(self) -> None:
-        iso = verify_isolation_boundary()
-        if not iso.available:
-            self.skipTest(iso.detail)
+        require_isolation(self)
 
         res = run_isolated_script(
             code=(

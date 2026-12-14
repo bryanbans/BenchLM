@@ -22,6 +22,8 @@ from benchlm.eval_coding import run_personal_coding_case
 from benchlm.eval_vision import festival_case, score_answer
 from benchlm.storage import BenchConfig
 from tests.test_benchlm import _mock_hw
+from tests.isolation import require_isolation
+from benchlm.sandbox import IsolationStatus
 
 
 class CaseTests(unittest.TestCase):
@@ -110,6 +112,18 @@ class CaseTests(unittest.TestCase):
             self.assertIsNone(recommend(rows))
 
     def test_personal_coding_case_withholds_assertions_and_exchanges_safely(self):
+        unavailable = IsolationStatus(available=False, verified=False, mechanism="test-disabled",
+                                      network_blocked=False, user_files_blocked=False, detail="Unavailable")
+        with patch("benchlm.eval_coding.verify_isolation_boundary", return_value=unavailable), \
+             patch("benchlm.eval_coding.run_isolated_grading") as grade:
+            self._personal_coding_case(live=False)
+            grade.assert_not_called()
+
+    def test_personal_coding_case_grades_hidden_assertions(self):
+        require_isolation(self)
+        self._personal_coding_case(live=True)
+
+    def _personal_coding_case(self, live):
         # 1. AST & filename boundary checks
         for bad_case in (
             {"kind": "coding", "name": "bad file", "prompt": "fix", "editable_files": ["../evil.py"], "assertions": ["1 == 1"]},
@@ -184,16 +198,24 @@ class CaseTests(unittest.TestCase):
             self.assertNotIn("-10m", captured_prompts[0])
 
             self.assertTrue(p1.is_file() and p2.is_file())
-            self.assertTrue(rep_good["passed"])
-            self.assertEqual(sum(rep_good["checks"].values()), 3)
-            self.assertFalse(rep_part["passed"])
-            self.assertEqual(sum(rep_part["checks"].values()), 2)
-            self.assertFalse(rep_part["checks"]["raises ValueError: parse_duration('-10m')"])
+            if live:
+                self.assertTrue(rep_good["passed"])
+                self.assertEqual(sum(rep_good["checks"].values()), 3)
+                self.assertFalse(rep_part["passed"])
+                self.assertEqual(sum(rep_part["checks"].values()), 2)
+                self.assertFalse(rep_part["checks"]["raises ValueError: parse_duration('-10m')"])
 
-            comp = summarize_case_comparison(rep_good, rep_part)
-            self.assertIsNotNone(comp)
-            assert comp is not None
-            self.assertIn("Only Qwen 2.5 Coder 7B Instruct passed: raises ValueError: parse_duration('-10m')", comp["headline"])
+                comp = summarize_case_comparison(rep_good, rep_part)
+                self.assertIsNotNone(comp)
+                assert comp is not None
+                self.assertIn("Only Qwen 2.5 Coder 7B Instruct passed: raises ValueError: parse_duration('-10m')", comp["headline"])
+
+            else:
+                for report in (rep_good, rep_part):
+                    self.assertFalse(report["execution_available"])
+                    self.assertFalse(report["passed"])
+                    self.assertIn("duration.py", report["submitted_files"])
+                    self.assertIn("without executing", report["error"])
 
             # Default export redacts prompt, starter code, and assertions; include_sources=True verifies fingerprint
             redacted = export_bundle(key, [])

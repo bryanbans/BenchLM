@@ -543,12 +543,18 @@ def _prepare_worker_command(sid_str: str) -> list[str]:
             _RUNTIME_PREPARED_FOR_SID = sid_str
             return list(_PREPARED_CMD)
 
-        # Unfrozen Python interpreter
-        roots = {Path(sys.base_prefix).resolve(), Path(sys.prefix).resolve()}
-        prog_files = os.environ.get("ProgramFiles", r"C:\Program Files")
-        for r in roots:
-            if not str(r).lower().startswith(prog_files.lower()):
-                _grant_sid_acl(r, sid_str, perm="RX", recursive=True)
+        # The Windows venv redirector needs a child process. Start the base
+        # interpreter directly so the one-process Job limit stays in effect.
+        root = Path(sys.base_prefix).resolve()
+        interpreter = Path(sys.executable).resolve()
+        if sys.prefix != sys.base_prefix:
+            base = Path(getattr(sys, "_base_executable", None) or root / "python.exe").resolve()
+            if base.parent != root or not base.is_file():
+                raise RuntimeError("Cannot locate the base Python interpreter for AppContainer.")
+            interpreter = base
+        prog_files = Path(os.environ.get("ProgramFiles", r"C:\Program Files")).resolve()
+        if not root.is_relative_to(prog_files):
+            _grant_sid_acl(root, sid_str, perm="RX", recursive=True)
 
         boot_dir = Path(tempfile.gettempdir()) / "benchlm_sbx_boot"
         boot_dir.mkdir(parents=True, exist_ok=True)
@@ -557,7 +563,7 @@ def _prepare_worker_command(sid_str: str) -> list[str]:
             boot_script.write_text(_WORKER_SCRIPT, encoding="utf-8")
         _grant_sid_acl(boot_dir, sid_str, perm="RX", recursive=True)
 
-        _PREPARED_CMD = [str(Path(sys.executable).resolve()), "-I", "-B", str(boot_script)]
+        _PREPARED_CMD = [str(interpreter), "-I", "-B", str(boot_script)]
         _RUNTIME_PREPARED_FOR_SID = sid_str
         return list(_PREPARED_CMD)
 

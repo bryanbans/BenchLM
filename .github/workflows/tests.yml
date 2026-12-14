@@ -1,0 +1,36 @@
+name: Source tests
+on:
+  push:
+    branches: [main]
+    paths: ['benchlm/**', 'tests/**', 'packaging/**', '*.py', 'pyproject.toml', '.github/workflows/tests.yml']
+  pull_request:
+    paths: ['benchlm/**', 'tests/**', 'packaging/**', '*.py', 'pyproject.toml', '.github/workflows/tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install and run full discovery in a fresh virtual environment
+        shell: bash
+        run: |
+          python -m venv .test-venv
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            source .test-venv/Scripts/activate
+          else
+            source .test-venv/bin/activate
+          fi
+          python -m pip install .
+          python -m unittest discover -s tests -t . -v

@@ -135,7 +135,7 @@ Several AI tools contribute to this project. To avoid divergent copies:
 - **Desktop UI:** `benchlm/ui/index.html`, `benchlm/ui/documents.js`, `benchlm/ui/logo.svg`, `benchlm/ui/benchlm.ico`
 - **Packaging & CI:** `packaging/build_exe.ps1`, `packaging/package_windows_release.py`, `packaging/install_windows.ps1`, `packaging/build_macos_dmg.sh`, `packaging/build_linux_deb.sh`, `packaging/smoke_first_inference.py`, `packaging/collect_posix_licenses.py`, `packaging/exclude_system_runtime.py`, `.github/workflows/platform-packages.yml`
 - **Tests (9 suites, 97 tests):** `tests/test_benchlm.py`, `tests/test_benchmark_lookup.py`, `tests/test_cases.py`, `tests/test_eval_coding_v2.py`, `tests/test_gguf_import.py`, `tests/test_mcp_connector.py`, `tests/test_milestone4.py` (occasionally flaky), `tests/test_placement.py`, `tests/test_spaces_airlock_docs.py`. `tests/__init__.py` sets a throwaway `BENCHLM_HOME`.
-- **Docs & Visuals:** `README.md`, `docs/GUIDE.md`, `docs/LAUNCH-KIT.md`, `docs/PLATFORM-VALIDATION.md`, `docs/benchmarks/`, `docs/images/` (`workbench-showcase.png`, `social-preview.png`, `pillars-{dark,light}.svg`, `smart-secure-safe-{dark,light}.svg`, `logo-wordmark-{dark,light}.svg`, `guided-benchmark-demo.gif`, `codex-local-demo.gif`, `gguf-projector-demo.gif`, `offline-pdf-demo.gif`, `orbit-lab-demo.gif`, `terminal-activity.png`), `examples/`. The README highlights the desktop guides, paired coding-client quick starts, scanned-PDF OCR, and the current platform preview status. The Orbit Lab clip shows a locally generated spacecraft simulator responding to launch speed in Live Preview.
+- **Docs & Visuals:** `README.md`, `docs/GUIDE.md`, `docs/PLATFORM-VALIDATION.md`, `docs/benchmarks/`, `docs/images/` (`workbench-showcase.png`, `social-preview.png`, `pillars-{dark,light}.svg`, `smart-secure-safe-{dark,light}.svg`, `logo-wordmark-{dark,light}.svg`, `guided-benchmark-demo.gif`, `codex-local-demo.gif`, `gguf-projector-demo.gif`, `offline-pdf-demo.gif`, `orbit-lab-demo.gif`, `terminal-activity.png`), `examples/`. The README highlights the desktop guides, paired coding-client quick starts, scanned-PDF OCR, and the current platform preview status. The Orbit Lab clip shows a locally generated spacecraft simulator responding to launch speed in Live Preview.
 
 ### CLI commands (v0.8.9)
 
@@ -398,7 +398,7 @@ They are ordered into three build-forward waves so each capability delivers stan
 
 #### 1. Model Flexibility and Side-by-Side Execution
 
-**Goal:** Let users run *any* model—local GGUF (`llama-server`), other local OpenAI/Anthropic-compatible runtimes (e.g., Ollama, vLLM, LM Studio), or opt-in cloud providers (OpenAI, Anthropic, Google Gemini, OpenRouter, custom endpoints)—and execute multiple models or coding agents side by side within the same BenchLM harness.
+**Goal:** Let users run *any* model—local GGUF (`llama-server`), other local OpenAI/Anthropic-compatible runtimes, or opt-in cloud providers (OpenAI, Anthropic, Google Gemini, OpenRouter, custom endpoints)—and execute multiple models or coding agents side by side within the same BenchLM harness.
 
 - **Unified Provider & Model Registry:**
   - Extend the model catalog and selector so local GGUF models sit alongside user-configured remote/cloud endpoints behind BenchLM's existing OpenAI and Anthropic adapters.

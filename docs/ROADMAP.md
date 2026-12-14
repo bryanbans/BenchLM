@@ -79,6 +79,15 @@ No qualifying winner. Both 7B policies missed arithmetic. In a separate 30B repl
 
 **Validation** · 219 Windows source tests, 214 passed, two skipped and the same three source AppContainer issues as the first iteration. Edge desktop and narrow layouts exercised with a live 7B run. The session interval has deterministic test coverage only. No physical session series qualifies yet. Next, separate semantic correctness from output-format compliance on held-out tasks and measure paging and UI delay. Physical budget hardware coverage, independent tuning, fixed planner controls and the historical tool failure remain open.
 
+### December 14 · Source isolation and test coverage (unreleased)
+
+**1C follow-up · Windows source validated** in **Launch AppContainer workers directly from Windows virtual environments and run full source CI**. On this Windows 11 desktop the base Python 3.12 interpreter passed the isolation probe while the virtual environment launcher failed to start its child. Starting the base interpreter directly inside the same single-process job restored live grading. The worker no longer needs a read grant on the virtual environment. The packaged worker path is unchanged.
+
+- All 223 tests passed locally in the Windows build environment with zero skips. The isolation probe verified that network and user files were blocked. This supersedes the earlier source failures for this environment.
+- Both live tool checks passed with Qwen2.5 Coder 7B, 16,384 context, FP16 KV and b13171. OpenAI made two tool calls and passed the isolated edit assertion. Anthropic emitted tool_use then end_turn and passed the summary check. The earlier b13041 failure still needs a matched replay.
+- Full discovery now runs in a separate [source test matrix](https://github.com/bryanbans/BenchLM/actions/workflows/tests.yml). Windows requires verified isolation. On POSIX, unavailable live isolation is reported as a skip. Portable checks still exercise withheld assertions, archive redaction and refusal to execute. Preview package restrictions remain in force.
+- Keep same-model performance evidence separate from cross-model coding examples. The v2 screening results above still show no qualifying speed win. Next, repeat the native comparison on physical everyday hardware and separate semantic accuracy from format compliance.
+
 ## Stage 1. Verified performance
 
 **Decision to enable** — Which configuration finishes this workload correctly and consistently on this PC?

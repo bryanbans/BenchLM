@@ -403,8 +403,12 @@ BenchLM ships both a **windowed desktop executable** (native WebView2/WKWebView 
 ## Running Tests
 
 ```powershell
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests -t . -v
 ```
+
+Run from the repository root in a virtual environment with the project installed. The test package creates a temporary BenchLM home. Source CI runs discovery on Windows, Ubuntu and macOS with Python 3.12. The separate workspace performance job checks resource budgets.
+
+Windows tests require verified AppContainer isolation. On Linux and macOS, tests that execute generated Python skip when the OS isolation probe fails. Checks for hidden assertions, redacted exports and refusal to execute without isolation still run. A skipped test provides no evidence of sandbox support. The packaged Ubuntu and macOS previews keep isolated Python disabled.
 
 ## Workspace performance in 0.10.0
 
