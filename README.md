@@ -9,9 +9,9 @@
 <h1 align="center">Turn the PC you already own<br>into a private AI powerhouse.</h1>
 
 <p align="center">
-  <strong>Stop guessing which models fit. Stop settling for slow defaults.</strong><br>
-  From everyday laptops to high-end GPU rigs, BenchLM tunes local AI to your exact hardware,<br>
-  proves every speedup, and powers cited PDFs, sandboxed apps, Claude Code &amp; Codex CLI.<br>
+  <strong>Thought your PC couldn't run local AI? Think again.</strong><br>
+  BenchLM unlocks smooth local models on everyday laptops—and gives power users deep<br>
+  benchmarking, tuning, cited PDFs, sandboxed apps, and local APIs for Claude Code &amp; Codex CLI.<br>
   <strong>Smart. Safe. Secure. Completely yours.</strong>
 </p>
 
@@ -47,7 +47,7 @@
 
 ## Why BenchLM?
 
-Most local AI tools make you guess which model fits, hand you opaque defaults, and stop at a bare chat box. Whether you're running on an everyday laptop or pushing a dedicated GPU workstation, BenchLM is built to deliver the **fastest trustworthy local AI experience your hardware can sustain**—and the studio to actually use it every day.
+Whether you assumed your laptop couldn't run local AI at all—or you're a power user looking to benchmark, tune, and push a dedicated GPU rig to its limit—BenchLM delivers the **fastest trustworthy local AI experience your hardware can sustain**, wrapped in a studio you'll actually use every day.
 
 | Pillar | What you get out of the box |
 | --- | --- |
