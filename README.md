@@ -12,7 +12,7 @@
   BenchLM checks your computer, picks a model that fits, and sets it up in a few clicks.<br>
   Then chat, ask about your files, or get help with code, even offline.<br>
   <strong>For power users:</strong> measured benchmarks, precision tuning, and a local API for Claude Code and Codex CLI.<br>
-  <strong>Free. Smart. Safe. Secure. All on your own PC..</strong>
+  <strong>Free. No account. No subscription. Secure on your own hardware.</strong>
 </p>
 
 <p align="center">
