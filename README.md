@@ -6,13 +6,12 @@
   </picture>
 </p>
 
-<h1 align="center">Turn the PC you already own<br>into a private AI powerhouse.</h1>
+<h1 align="center">Find the fastest local AI<br>your PC can actually run.</h1>
 
 <p align="center">
-  <strong>Fast, private AI on everyday laptops and high-end rigs alike.</strong><br>
-  BenchLM recommends a model for your hardware. Tune it, time it, and check the answers.<br>
-  Chat with private files, build apps, or connect Claude Code and Codex CLI to a local model.<br>
-  <strong>No account. No subscription. Completely yours.</strong>
+  From CPU-only laptops to gaming GPUs, BenchLM picks models that fit and shows you the numbers.<br>
+  Power users get deep benchmarks, tuning, sandboxed coding, and local APIs for Claude Code &amp; Codex CLI.<br>
+  <strong>Private by default. Offline by design. Completely yours.</strong>
 </p>
 
 <p align="center">
@@ -61,12 +60,6 @@ BenchLM lets you run that kind of comparison on the computer you use every day. 
 | [Keep your coding tools](#coding-tools) | Point your editor or CLI at a local model and watch requests arrive in Studio. |
 
 [How local privacy works](#smart-secure-safe) · [Explore the demos](examples/README.md) · [Open the terminal workspace](#terminal-workspace)
-
---- | --- |
-| **1. Measured Performance, Not Guesswork** | Inspects your CPU, RAM, GPU, and VRAM, plans GPU/CPU layer placement, and benchmarks speed, first-token latency, sustained stability, memory peaks, and real checks on *your* PC. Compare settings side by side and restore any passing setup. |
-| **2. Private Document & Knowledge Studio** | Drop in PDFs, Word, Excel, CSV, email, or synced local folders. Get clickable page citations, offline scanned-PDF OCR, **Strict** &amp; **Research** evidence modes, explicit **Private Memory**, **Working Briefs**, and **Scheduled Workflows**. |
-| **3. Build, Sandbox & Connect Coding Agents** | Preview generated HTML/JS apps live beside chat, run Python inside a **Windows AppContainer sandbox**, coordinate **Multi-Agent Projects** with Git diffs and worktrees, and power **Claude Code, Codex CLI, Continue, Cline, and Aider** via local OpenAI + Anthropic APIs. |
-| **4. Offline-First & Verifiably Private** | Loopback-only (`127.0.0.1`) by default, socket-level **Offline Lock**, RAM-only **Private Sessions**, 1-click local PII redaction, and SHA-256 verified catalog downloads. |
 
 ---
 
