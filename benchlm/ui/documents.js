@@ -1437,7 +1437,8 @@ function renderAirlockBadge(snap) {
   if (netFact) {
     netFact.textContent = snap.device_offline
       ? 'No connection detected'
-      : (snap.airlock_locked ? 'Blocked inside BenchLM (Offline Lock ON)' : 'Connected');
+      : snap.airlock_locked ? 'Blocked inside BenchLM (Offline Lock ON)'
+      : snap.device_offline == null ? 'Network status unavailable' : 'Network address detected';
   }
   const bindFact = byId('airlockBindFact');
   if (bindFact) bindFact.textContent = snap.bound_host + (snap.loopback_only ? ' (this PC only)' : '');

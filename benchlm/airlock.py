@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import sys
 import threading
 from typing import Any
 
@@ -39,27 +40,35 @@ def is_loopback_target(host: Any) -> bool:
         return False
 
 
-def detect_device_offline() -> bool:
-    """Check whether this PC currently has active non-loopback network addresses without sending any packets."""
-    try:
-        hostname = socket.gethostname()
-        infos = socket.getaddrinfo(hostname, None)
-    except OSError:
-        return True
+def detect_device_offline() -> bool | None:
+    """Estimate interface availability. Unknown status is not evidence of disconnection."""
+    if sys.platform == "darwin":
+        # A Mac's .local hostname can block on the resolver even for a local request.
+        from benchlm.hardware import _run_quiet
 
-    for info in infos:
-        sockaddr = info[4]
-        if not sockaddr:
-            continue
-        raw_ip = str(sockaddr[0]).split("%", 1)[0]
+        output = _run_quiet(["/sbin/ifconfig", "-a"], timeout=1.0)
+        if not output:
+            return None
+        addresses = [parts[1] for line in output.splitlines()
+                     if len(parts := line.split()) >= 2 and parts[0] in ("inet", "inet6")]
+    else:
+        try:
+            addresses = [info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None) if info[4]]
+        except OSError:
+            return None
+
+    found = False
+    for address in addresses:
+        raw_ip = str(address).split("%", 1)[0]
         try:
             ip = ipaddress.ip_address(raw_ip)
         except ValueError:
             continue
+        found = True
         if ip.is_loopback or ip.is_link_local or ip.is_unspecified:
             continue
         return False
-    return True
+    return True if found else None
 
 
 class AirlockController:
@@ -136,12 +145,13 @@ class AirlockController:
             self._blocked_attempts = 0
 
     def snapshot(self, *, bound_host: str = "127.0.0.1", storage_dir: str = "") -> dict[str, Any]:
-        offline = detect_device_offline()
         loopback_only = is_loopback_target(bound_host)
         with self._lock:
             locked = self._locked
             ephemeral = self._ephemeral_mode
             blocked = self._blocked_attempts
+        # Enabling Offline Lock must not trigger a hostname lookup or wait for DNS.
+        offline = None if locked else detect_device_offline()
         if offline:
             headline = "Airplane Mode / Offline · 100% on this PC"
         elif locked:

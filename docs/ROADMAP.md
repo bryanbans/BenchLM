@@ -88,6 +88,8 @@ No qualifying winner. Both 7B policies missed arithmetic. In a separate 30B repl
 - Full discovery now runs in a separate [source test matrix](https://github.com/bryanbans/BenchLM/actions/workflows/tests.yml). Windows requires verified isolation. On POSIX, unavailable live isolation is reported as a skip. Portable checks still exercise withheld assertions, archive redaction and refusal to execute. Preview package restrictions remain in force.
 - Keep same-model performance evidence separate from cross-model coding examples. The v2 screening results above still show no qualifying speed win. Next, repeat the native comparison on physical everyday hardware and separate semantic accuracy from format compliance.
 
+**Portability follow-up · Keep Offline Lock independent of hostname resolution**. The first hosted Windows and Ubuntu source suites passed. On macOS, a request enabling Offline Lock and Private Session timed out. The locked snapshot now skips network detection entirely. Unlocked macOS checks local interface addresses with a one-second timeout. An unavailable reading stays unknown. All 225 Windows source tests passed locally, including the new no-lookup and interface tests. Toggling the lock in Studio was verified in Edge. The original timeout alone does not establish its root cause.
+
 ## Stage 1. Verified performance
 
 **Decision to enable** — Which configuration finishes this workload correctly and consistently on this PC?

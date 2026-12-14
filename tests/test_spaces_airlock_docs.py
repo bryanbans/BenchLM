@@ -17,7 +17,7 @@ from unittest.mock import Mock, patch
 
 from pypdf import PdfReader, PdfWriter
 
-from benchlm.airlock import AIRLOCK, AirlockBlockedError, is_loopback_target
+from benchlm.airlock import AIRLOCK, AirlockBlockedError, detect_device_offline, is_loopback_target
 from benchlm.documents import MAX_SCAN_PAGES, ScanNeedsVision, extract_document
 from benchlm.engine import BenchEngine, EngineState
 from benchlm.models import get_model
@@ -36,6 +36,27 @@ class TestSpacesAirlockDocsAndSandbox(unittest.TestCase):
         AIRLOCK.set_locked(False)
         AIRLOCK.set_ephemeral_mode(False)
         AIRLOCK.reset_counters()
+
+    def test_offline_lock_snapshot_never_resolves_hostname(self):
+        AIRLOCK.set_locked(True)
+        with patch("benchlm.airlock.detect_device_offline") as probe:
+            state = AIRLOCK.snapshot()
+        probe.assert_not_called()
+        self.assertTrue(state["airlock_locked"])
+        self.assertIsNone(state["device_offline"])
+        self.assertIn("Offline Lock ON", state["headline"])
+
+    @patch("benchlm.airlock.sys.platform", "darwin")
+    @patch("socket.getaddrinfo", side_effect=AssertionError("unexpected DNS lookup"))
+    @patch("benchlm.hardware._run_quiet")
+    def test_macos_interface_snapshot(self, run, resolver):
+        local = "lo0:\n inet 127.0.0.1 netmask 0xff000000\n inet6 fe80::1%lo0 prefixlen 64"
+        for output, expected in [(None, None), ("no addresses", None), (local, True),
+                                 (local + "\n inet 192.168.1.2 netmask 0xffffff00", False),
+                                 ("inet6 2001:db8::2 prefixlen 64", False)]:
+            run.return_value = output
+            self.assertIs(detect_device_offline(), expected)
+        run.assert_called_with(["/sbin/ifconfig", "-a"], timeout=1.0)
 
     def test_airlock_socket_guard_blocks_external_and_allows_loopback(self) -> None:
         self.assertTrue(is_loopback_target("127.0.0.1"))
