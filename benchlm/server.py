@@ -809,7 +809,7 @@ def _create_handler(
                         raise ValueError("Invalid request size.")
                     if path == "/api/optimize":
                         request = self._read_json()
-                        if request.get("action") in ("start", "apply") and (
+                        if request.get("action") in ("start", "apply", "native") and (
                                 coding_job["running"] or engine.state.lifecycle == "loading" or
                                 (projects and any(job["status"] != "paused" for job in projects.data["queue"]))):
                             raise ValueError("Wait for model loading or queued work to finish.")

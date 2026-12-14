@@ -227,6 +227,16 @@ const tuning = (() => {
     el('Task').disabled = el('Models').disabled = busy;
     el('Run').disabled = false;
     el('Progress').hidden = !busy;
+    if (data.native) {
+      el('Busy').hidden = el('Progress').hidden = true;
+      el('Preview').hidden = true;
+      el('Result').replaceChildren();
+      el('Run').textContent = 'View benchmark';
+      el('Hint').textContent = 'Tuning will be available when the benchmark finishes.';
+      note(data.phase);
+      timer = setTimeout(poll,1200);
+      return;
+    }
     if (busy) {
       if (el('Task').value !== data.task) {
         el('Task').value = data.task;
@@ -284,6 +294,7 @@ const tuning = (() => {
     } catch(e) {note(e.message);el('Run').disabled = false;}
   }
   async function run() {
+    if (result?.native) return switchView('benchmark');
     if (!busy && needsEngine) {
       el('Run').disabled = true;
       note('Setting up the local engine…');
@@ -311,4 +322,114 @@ const tuning = (() => {
     }
   }
   return {open,run,selection,launch,forModel,machine};
+})();
+
+const nativeBench = (() => {
+  const el = key => document.getElementById('bench' + key);
+  const fmt = n => n == null ? 'Unknown' : n.toLocaleString(undefined,{maximumFractionDigits:1});
+  let timer, generation = 0, busy = false, ready = false, retry = false, stopping = false;
+  function results([r, previous]) {
+    el('Results').hidden = !r;
+    el('Guide').hidden = !!r;
+    if (!r) return;
+    const change = previous && (r.decode_tok_s / previous.decode_tok_s - 1) * 100;
+    el('Delta').textContent = previous
+      ? (change > 0 ? '+' : '') + fmt(change) + '% speed vs previous run (' + fmt(previous.decode_tok_s) + ' tok/s)'
+      : 'Run again to compare speeds';
+    el('Metrics').replaceChildren();
+    for (const [label,value] of [
+      ['Median speed',fmt(r.decode_tok_s)+' tok/s'], ['First token',fmt(r.first_token_ms)+' ms'],
+      ['Model load',fmt(r.load_s)+' s'], ['Chat checks',r.chat_checks_passed+' / '+r.chat_checks_total]
+    ]) {
+      const item = document.createElement('span'), number = document.createElement('b');
+      number.textContent = value;
+      item.append(label,number);
+      el('Metrics').append(item);
+    }
+    const max = Math.max(...r.samples.map(s => s.decode_tok_s));
+    el('Plot').replaceChildren();
+    r.samples.forEach((s,i) => {
+      const col = document.createElement('div'), bar = document.createElement('i'), label = document.createElement('small');
+      bar.style.height = (70*s.decode_tok_s/max)+'px';
+      label.textContent = '#'+(i+1);
+      col.append(s.decode_tok_s >= 100 ? Math.round(s.decode_tok_s) : fmt(s.decode_tok_s),bar,label);
+      el('Plot').append(col);
+    });
+    el('Trend').textContent = 'Median speed in tokens per second · First three '+fmt(r.first_three_tok_s)+' · Last three '+fmt(r.last_three_tok_s)+'. Short runs cannot establish long-term stability.';
+    el('Quality').textContent = Object.entries(r.checks).map(([k,v])=> k+(v?' passed':' missed')).join(' · ') + '. Two exact answers test only basic accuracy.';
+    el('Memory').textContent = 'System peaks including other apps · '+fmt(r.peak_system_ram_gib)+' GiB RAM · '+
+      (r.peak_system_vram_gib == null ? 'VRAM unavailable' : fmt(r.peak_system_vram_gib)+' GiB VRAM');
+    el('JSON').textContent = JSON.stringify(r,null,2);
+  }
+  async function refresh(action='native_status') {
+    clearTimeout(timer);
+    const id = ++generation;
+    if (action === 'native_cancel') stopping = true;
+    if (!busy || stopping) el('Run').disabled = true;
+    el('Model').disabled = true;
+    el('Review').open = false;
+    results([]);
+    try {
+      const data = await localRequest('/api/optimize',{action,model_id:el('Model').value});
+      if (id !== generation) return;
+      retry = false;
+      busy = data.running;
+      if (!busy) stopping = false;
+      if (busy) el('Model').value = data.model_id;
+      el('Busy').hidden = el('Progress').hidden = !busy;
+      if (data.completed) el('Progress').value = data.completed;
+      else el('Progress').removeAttribute('value');
+      el('Model').disabled = busy || !el('Model').value;
+      const setup = !ready || !el('Model').value;
+      el('Run').disabled = data.tuning || stopping;
+      el('Run').textContent = busy ? 'Stop benchmark' : setup ? 'Open setup guide' : data.history.length ? 'Run again' : 'Start benchmark';
+      el('Note').textContent = stopping ? 'Stopping after the current operation finishes...' : data.tuning ? 'Finish the tuning comparison before benchmarking.'
+        : setup && !busy ? 'Set up the engine and install a chat-capable catalog text model.'
+        : data.phase || 'Ready for two checks and nine timed replies.';
+      if (busy || data.tuning) timer = setTimeout(()=>refresh(),700);
+      if (!busy) results(data.history);
+    } catch(e) {
+      if (id !== generation) return;
+      stopping = false;
+      retry = true;
+      el('Note').textContent = e.message;
+      el('Run').disabled = false;
+      el('Run').textContent = 'Refresh status';
+    }
+  }
+  async function open() {
+    clearTimeout(timer);
+    const id = ++generation;
+    el('Run').disabled = true;
+    try {
+      const hw = await localRequest('/api/hardware');
+      if (id !== generation) return;
+      ready = !!hw.llama_server_path;
+      tuning.machine(el('Machine'),hw);
+      const models = allModels.map(r=>r.model).filter(m=>m.local_path && m.sha256 && !m.mmproj_filename && m.capabilities.includes('chat'));
+      const last = el('Model').value;
+      el('Model').replaceChildren(...(models.length ? models.map(m=>new Option(m.name,m.id)) : [new Option('No eligible models','')]));
+      if (models.some(m=>m.id===last)) el('Model').value = last;
+      await refresh();
+    } catch(e) {
+      stopping = false;
+      retry = true;
+      el('Note').textContent = e.message;
+      el('Run').disabled = false;
+      el('Run').textContent = 'Retry';
+    }
+  }
+  function run() {
+    if (retry) return open();
+    if (!busy && (!ready || !el('Model').value)) return openSetupWizard();
+    return refresh(busy ? 'native_cancel' : 'native');
+  }
+  function save() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([el('JSON').textContent],{type:'application/json'}));
+    a.download = 'benchlm-'+el('Model').value+'.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }
+  return {open,refresh,run,save};
 })();

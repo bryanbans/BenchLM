@@ -1639,6 +1639,31 @@
     .setup-card > .setupTools {display:flex;align-items:center;gap:12px;flex:1 1 100%;border-top:1px solid var(--border);padding-top:10px;flex-wrap:wrap}
     .setupTools .setup-alt-link {margin:0}
     #optBusy[hidden]{display:none}
+    #view-benchmark {font-size:14px;line-height:1.5}
+    #view-benchmark [hidden],#benchBusy[hidden] {display:none!important}
+    #view-benchmark .stat-card {padding:20px;gap:12px}
+    #view-benchmark h3,#view-benchmark p {margin:0}
+    #view-benchmark p {font-size:13px;color:var(--text-secondary)}
+    #view-benchmark :focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+    #benchNote,#benchDelta,#view-benchmark a,.benchSteps b {color:var(--accent-text);overflow-wrap:anywhere}
+    #benchProgress {width:100%;accent-color:var(--accent)}
+    .benchPick,.benchSteps {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end}
+    .benchPick label {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-weight:600;min-width:0}
+    .benchPick select,.benchPick button {min-width:0;width:100%;height:42px;font-size:14px}
+    .benchSteps {grid-template-columns:repeat(3,1fr);align-items:start}
+    .benchSteps section {display:grid;gap:6px}
+    #benchPlot {display:grid;grid-template-columns:repeat(9,1fr);gap:5px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+    #benchPlot div {display:flex;flex-direction:column;justify-content:end;gap:4px;align-items:center}
+    #benchPlot i {width:80%;background:var(--accent);border-radius:4px 4px 0 0}
+    #benchPlot small {color:var(--text-secondary)}
+    #benchReview {border-top:1px solid var(--border);padding-top:12px}
+    #benchReview summary {cursor:pointer;font-weight:600;margin-bottom:6px}
+    #benchJSON {max-height:220px;overflow:auto;font-size:12px}
+    @media(max-width:720px) {
+      .benchSteps,.benchPick {grid-template-columns:minmax(0,1fr)}
+      #benchPlot {font-size:10px;gap:1px}
+      #view-benchmark .stat-card {padding:14px}
+    }
     #view-optimize {font-size:14px;line-height:1.55}
     #view-optimize h2 {font-size:clamp(22px,3vw,30px);letter-spacing:-.035em;margin:0}
     #view-optimize p {margin:4px 0;color:var(--text-secondary);font-size:13px}
@@ -1671,7 +1696,7 @@
     .optFields {display:grid;grid-template-columns:1fr 1.7fr auto;align-items:end;gap:14px}
     .optFields label {display:grid;gap:6px;font-weight:600;font-size:13px;min-width:0}
     .optFields select,#view-optimize button {height:40px;min-width:0;font-size:14px}
-    .optFields select {width:100%;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-card);color:var(--text);padding:0 9px}
+    .benchPick select,.optFields select {width:100%;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-card);color:var(--text);padding:0 9px}
     #optPreview {padding:14px 0 0;border-top:1px solid var(--border)}
     #optPreview strong {overflow-wrap:anywhere}
     #optProgress {accent-color:var(--accent);width:100%;height:10px}
@@ -1839,6 +1864,13 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="m8 10 3 3 5-5M8 21h8m-4-4v4"/></svg>
             Setup wizard
           </span>
+        </button>
+        <button class="nav-link" id="nav-benchmark" onclick="switchView('benchmark')">
+          <span class="nav-link-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 4v16h18M8 15v-4m5 4V5m5 10V8"/></svg>
+            Benchmark My PC
+          </span>
+          <span id="benchBusy" class="badge accent" hidden>Running</span>
         </button>
         <button class="nav-link" id="nav-optimize" onclick="switchView('optimize')">
           <span class="nav-link-left">
@@ -2290,6 +2322,52 @@
         <!-- ==================================================================
              VIEW 3: CAN MY PC RUN IT? (Hardware Finder, Calibration & Evals)
              ================================================================== -->
+        <section id="view-benchmark" class="page-view hidden" aria-labelledby="benchTitle">
+          <div class="page-inner">
+            <div>
+              <div class="optHeading">
+                <h2 id="benchTitle" class="page-title">How fast is your model?</h2>
+                <button class="btn" onclick="switchView('optimize')">Optimize My PC &rarr;</button>
+              </div>
+              <div id="benchMachine" class="wizardMachine"></div>
+            </div>
+            <div class="stat-card">
+              <div class="benchPick">
+                <label>Installed text model<select id="benchModel" onchange="nativeBench.refresh()"></select></label>
+                <button class="btn primary" id="benchRun" aria-describedby="benchHint" disabled onclick="nativeBench.run()">Start benchmark</button>
+              </div>
+              <p id="benchHint">Close heavy apps first. Starting unloads the active model. Tests run locally at 2,048 context with f16 cache.</p>
+              <progress id="benchProgress" max="11" aria-label="Completed checks and replies" hidden></progress>
+              <div id="benchNote" role="status"></div>
+            </div>
+            <div class="stat-card" id="benchGuide">
+              <h3>What the test measures</h3>
+              <div class="benchSteps">
+                <section><b>01 &nbsp; Startup</b><p>Verify the model file and time how long it takes to load.</p></section>
+                <section><b>02 &nbsp; Accuracy</b><p>Check a fact and a calculation against exact answers.</p></section>
+                <section><b>03 &nbsp; Response speed</b><p>Time nine short replies and compare early and late speeds.</p></section>
+              </div>
+            </div>
+            <div class="stat-card" id="benchResults" hidden>
+              <div class="optHeading"><h3>Latest result</h3><span id="benchDelta"></span></div>
+              <div class="optMetrics" id="benchMetrics"></div>
+              <div id="benchPlot" aria-label="Decode speed for each reply in tokens per second"></div>
+              <p id="benchTrend"></p>
+              <div id="benchQuality"></div>
+              <p id="benchMemory"></p>
+              <details id="benchReview">
+                <summary>Save or share results</summary>
+                <p>Review the report below. Device names, file paths and conversations are excluded. Saving creates a local copy. Posting to GitHub makes your submission public.</p>
+                <pre id="benchJSON" tabindex="0"></pre>
+                <div class="optHeading">
+                  <button class="btn" onclick="nativeBench.save()">Save JSON</button>
+                  <a href="https://github.com/bryanbans/BenchLM/issues/new?template=hardware-benchmark.yml" target="_blank" rel="noopener noreferrer">Open GitHub form &#8599;</a>
+                </div>
+              </details>
+            </div>
+          </div>
+        </section>
+
         <section id="view-optimize" class="page-view hidden" aria-labelledby="optTitle">
           <div class="page-inner">
             <div>
@@ -2993,7 +3071,7 @@
     function switchView(view) {
       if (narrowScreen.matches) fitSidebar();
       currentView = view;
-      for (const v of ['chat', 'optimize', 'models', 'finder', 'monitor', 'connect']) {
+      for (const v of ['chat', 'benchmark', 'optimize', 'models', 'finder', 'monitor', 'connect']) {
         document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
         const nav = document.getElementById(`nav-${v}`);
         if (nav) {
@@ -3007,6 +3085,7 @@
       const titles = {
         chat: getActiveChatTitle(),
         models: 'Local AI Models',
+        benchmark: 'Benchmark My PC',
         optimize: 'Optimize My PC',
         finder: 'Hardware & benchmarks',
         monitor: 'System Monitor & Logs',
@@ -3014,6 +3093,7 @@
       };
       document.getElementById('headerTitle').textContent = titles[view] || 'BenchLM';
 
+      if (view === 'benchmark') nativeBench.open();
       if (view === 'optimize') tuning.open();
       if (view === 'models') renderModelsCatalog();
       if (view === 'finder') { loadLookup(); loadFinder(); loadEvalHistory(); loadLibrary(); }

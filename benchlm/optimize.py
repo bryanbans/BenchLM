@@ -83,11 +83,13 @@ def choose(rows, task):
         ("Fastest", rate), ("Balanced", balance), ("Best Quality", quality))}
 
 
-def measure(worker, settings, task, cancel, *, repeats=3):
+def measure(worker, settings, task, cancel, *, repeats=3, on_step=None):
     sampler = ResourceSampler()
     sampler.start()
     try:
         start = time.monotonic()
+        if cancel.is_set():
+            raise InterruptedError()
         worker.launch(**settings)
         while worker.state.lifecycle == "loading" and time.monotonic() - start < 180:
             if cancel.wait(.2):
@@ -110,6 +112,8 @@ def measure(worker, settings, task, cancel, *, repeats=3):
         for label, (prompt, answer) in zip(CHECK_NAMES[task], CHECKS[task]):
             response = turn(prompt, 32)[0]
             outcomes[label] = response.strip(" \n\t.'\"" + chr(96)).lower() == answer
+            if on_step:
+                on_step(len(outcomes), label)
         checks = sum(outcomes.values())
         samples = []
         for _ in range(repeats):
@@ -117,6 +121,8 @@ def measure(worker, settings, task, cancel, *, repeats=3):
             if not answer.strip() or not all(x and math.isfinite(x) and x > 0 for x in (speed, first)):
                 raise ValueError("No usable output or engine token timings.")
             samples.append((first, speed))
+            if on_step:
+                on_step(len(outcomes) + len(samples), f"Reply {len(samples)} of {repeats} at {speed:.1f} tok/s")
         first, speed = map(median, zip(*samples))
         return dict(speed=round(speed, 2), first_ms=first, load_s=load, samples=samples,
                     checks=checks, outcomes=outcomes, ram=sampler.peak_ram_used_gb or None,
@@ -190,6 +196,8 @@ class Optimizer:
         self.lock = lock
         self.cancel = threading.Event()
         self.state = {"running": False}
+        self.native_history = {}
+        self.native_status = {}
         self.worker = None
 
     def path(self, task):
@@ -213,6 +221,20 @@ class Optimizer:
         if task not in ("chat", "coding"):
             raise ValueError("Choose chat or coding.")
         action = payload.get("action")
+        if action == "native_status":
+            state = self.state
+            active = state.get("native") and state["running"]
+            model_id = state["model_id"] if active else payload.get("model_id")
+            if not isinstance(model_id, str):
+                raise ValueError("Choose a model.")
+            status = state if active else self.native_status
+            return dict(running=bool(active), tuning=state["running"] and not active,
+                        model_id=model_id, phase=status.get("phase") if status.get("model_id") == model_id else None,
+                        completed=status.get("completed", 0), history=self.native_history.get(model_id, []))
+        if action == "native_cancel":
+            if self.state.get("native") and self.state["running"]:
+                self.cancel.set()
+            return self.action({**payload, "action": "native_status"})
         if action == "status":
             if self.state["running"]:
                 return self.state
@@ -223,7 +245,8 @@ class Optimizer:
         if action == "previous":
             return self.saved(task) or {"running": False}
         if action == "cancel":
-            self.cancel.set()
+            if not self.state.get("native"):
+                self.cancel.set()
             return self.state
         if not self.lock.acquire(False):
             raise ValueError("Another benchmark is running.")
@@ -232,6 +255,21 @@ class Optimizer:
             if self.engine.api_activity.active or self.engine._ocr_lock.locked():
                 raise ValueError("Finish the current request before tuning.")
             hw = self.engine.refresh_hardware()
+            if action == "native":
+                from benchlm.models import get_model
+                model_id = payload.get("model_id")
+                spec = get_model(model_id)
+                if (not spec or not spec.sha256 or spec.mmproj_filename or "chat" not in spec.capabilities
+                        or not any(m.id == model_id and m.local_path for m in self.engine.all_models())):
+                    raise ValueError("Install a verified catalog text model first.")
+                if not hw.llama_server_path:
+                    raise ValueError("Set up the local engine first.")
+                self.cancel.clear()
+                self.state = dict(native=True, running=True, task="chat", rows=[], model_id=model_id,
+                                  phase="Preparing this PC", completed=0)
+                threading.Thread(target=self.run_native, args=(model_id,), daemon=True).start()
+                started = True
+                return self.action({**payload, "action": "native_status"})
             if action == "apply" and "recommendation" in payload:
                 rec = recommendation(self.engine, task, reserve_gb=float(payload.get("reserve_gb", 0)))
                 if (not rec.measurement or rec.measurement != payload["recommendation"]
@@ -271,6 +309,40 @@ class Optimizer:
         finally:
             if not started:
                 self.lock.release()
+
+    def run_native(self, model_id):
+        from benchlm.community_bench import benchmark
+
+        def progress(phase):
+            if self.cancel.is_set():
+                raise InterruptedError()
+            self.state = {**self.state, "phase": phase}
+
+        def step(count, phase):
+            progress(phase)
+            self.state = {**self.state, "completed": count}
+
+        message = "Benchmark interrupted."
+        try:
+            if self.cancel.is_set():
+                raise InterruptedError()
+            self.engine.stop()
+            self.worker = BenchEngine(config=self.engine.config)
+            report = benchmark(self.engine.config, model_id, 2048, "f16", progress,
+                               worker=self.worker, cancel=self.cancel, on_step=step)
+            if self.cancel.is_set():
+                raise InterruptedError()
+            self.native_history[model_id] = [report] + self.native_history.get(model_id, [])[:1]
+            message = "Benchmark complete. Results stay in this session unless you save a copy."
+        except InterruptedError:
+            message = "Stopped. Previous results are unchanged."
+        except Exception as exc:
+            message = str(exc) or "Benchmark failed. Check the engine and retry."
+        finally:
+            self.worker = None
+            self.native_status = dict(model_id=model_id, phase=message)
+            self.state = {"running": False}
+            self.lock.release()
 
     def run(self, task, models, reserve):
         rows = []

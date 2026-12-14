@@ -19,6 +19,55 @@ class TestOptimizer(unittest.TestCase):
         self.model = get_model("qwen2.5-coder-3b")
         self.settings = next(candidates(self.hw, self.model, 0))
 
+    @patch("benchlm.optimize.BenchEngine")
+    @patch("benchlm.community_bench.benchmark")
+    def test_native_history_lock_and_cancellation(self, benchmark, worker):
+        engine = Mock()
+        engine.api_activity.active = engine._ocr_lock.locked.return_value = False
+        engine.refresh_hardware.return_value = replace(self.hw, llama_server_path="engine")
+        engine.all_models.return_value = [replace(self.model, local_path="installed")]
+        lock = threading.Lock()
+        opt = Optimizer(engine, lock)
+        request = dict(model_id=self.model.id)
+
+        def run():
+            opt.action(dict(request, action="native"))
+            self.assertTrue(lock.acquire(timeout=3))
+            lock.release()
+            return opt.action(dict(request, action="native_status"))
+
+        benchmark.side_effect = [{"speed": 1}, {"speed": 2}, {"speed": 3}, ValueError("No memory")]
+        for i in range(3):
+            self.assertEqual(run()["history"][0]["speed"], i + 1)
+        last = run()
+        self.assertEqual(last["phase"], "No memory")
+        self.assertEqual(last["history"], [{"speed": 3}, {"speed": 2}])
+        self.assertFalse(opt.action(dict(action="native_status", model_id="other"))["history"])
+
+        started, resume = threading.Event(), threading.Event()
+
+        def pause(*args, **kwargs):
+            kwargs["on_step"](3, "Reply 1")
+            started.set()
+            resume.wait(3)
+            return {"speed": 4}
+
+        benchmark.side_effect = pause
+        opt.action(dict(request, action="native"))
+        try:
+            self.assertTrue(started.wait(3))
+            self.assertEqual(opt.action(dict(request, action="native_status"))["completed"], 3)
+            with self.assertRaisesRegex(ValueError, "Another benchmark"):
+                opt.action(dict(action="start"))
+            opt.action(dict(action="cancel"))
+            self.assertFalse(opt.cancel.is_set())
+            opt.action(dict(request, action="native_cancel"))
+        finally:
+            resume.set()
+        self.assertTrue(lock.acquire(timeout=3))
+        lock.release()
+        self.assertEqual(opt.action(dict(request, action="native_status"))["history"], last["history"])
+
     def test_cpu_search_uses_realistic_cache_and_no_disk_spill(self):
         trials = list(candidates(_mock_hw(0, 5), self.model, 0))
         self.assertTrue(trials)

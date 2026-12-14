@@ -155,7 +155,11 @@ Switching models takes time. The router only uses installed models. Projects, be
 
 ## Benchmark your own PC
 
-Install the engine and a pinned text model in Setup. Close other heavy apps, then run
+In Studio, choose **Benchmark My PC** in the sidebar, select an installed text model and press **Start benchmark**. If no eligible model is installed, open the setup guide from that screen. Starting a run unloads the active model. Close other heavy apps for more consistent results.
+
+Watch the live progress, then review startup time, first-token latency, reply speeds, memory peaks and accuracy. **Run again** compares the same model with its previous run. Studio keeps the last two completed runs per model for this session. Use **Save or share results** to inspect and download a JSON copy before closing Studio. Sharing on GitHub is optional.
+
+For the same test from the command line, install the engine and a pinned text model in Setup, then run
 
 ```sh
 benchlm bench-hardware qwen2.5-coder-1.5b --export result.json

@@ -12,13 +12,13 @@ from benchlm.optimize import CHECK_NAMES, measure
 from benchlm.planner import plan_execution
 
 
-def benchmark(config, model_id, context, cache, progress):
+def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel=None, on_step=None):
     spec = get_model(model_id)
     if not spec or not spec.sha256 or spec.mmproj_filename or "chat" not in spec.capabilities:
         raise ValueError("Choose a pinned chat-capable text model from the catalog.")
     if not 512 <= context <= spec.context_length:
         raise ValueError(f"Choose a context between 512 and {spec.context_length} tokens.")
-    worker = BenchEngine(config=config)
+    worker = worker or BenchEngine(config=config)
     model = next((m for m in worker.all_models() if m.id == spec.id and m.local_path), None)
     if not model:
         raise ValueError(f"Install {spec.id} before benchmarking.")
@@ -36,7 +36,7 @@ def benchmark(config, model_id, context, cache, progress):
     threads = hw.cpu_physical_cores or hw.cpu_cores
     settings = dict(model_id=spec.id, context_length=context, kv_quant=cache, _threads=threads)
     progress(f"Running two chat checks and nine timed replies on {hw.gpu_backend}...")
-    result = measure(worker, settings, "chat", threading.Event(), repeats=9)
+    result = measure(worker, settings, "chat", cancel or threading.Event(), repeats=9, on_step=on_step)
     speeds = [speed for _, speed in result["samples"]]
     # Build from an allowlist. Never serialize a profile, engine state or generated text.
     return dict(
