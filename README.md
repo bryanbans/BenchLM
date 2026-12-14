@@ -9,9 +9,9 @@
 <h1 align="center">Turn the PC you already own<br>into a private AI powerhouse.</h1>
 
 <p align="center">
-  <strong>Thought your PC couldn't run local AI? Think again.</strong><br>
-  BenchLM unlocks smooth local models on everyday laptops, and gives power users deep<br>
-  benchmarking, precision tuning, sandboxed coding, and local APIs for Claude Code &amp; Codex CLI.<br>
+  <strong>Fast, private AI on everyday laptops and high-end rigs alike.</strong><br>
+  BenchLM finds the right models for your hardware, proves every speedup, and gives power users<br>
+  deep benchmarking, precision tuning, sandboxed coding, and local APIs for Claude Code &amp; Codex CLI.<br>
   <strong>Smart. Safe. Secure. Completely yours.</strong>
 </p>
 
