@@ -50,6 +50,28 @@ def model_path(source: Path | None, home: Path) -> tuple[Path, str]:
     return source, digest
 
 
+def stop_package(process: subprocess.Popen) -> None:
+    """Close the test process tree, including a Windows one-file launcher's child."""
+    if process.poll() is not None:
+        return
+    if platform.system() == "Windows":
+        # Target only this test's PID. Allow the desktop window to shut down first.
+        command = [str(Path(os.environ["SystemRoot"]) / "System32" / "taskkill.exe"),
+                   "/PID", str(process.pid), "/T"]
+        subprocess.run(command, capture_output=True, timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    else:
+        process.terminate()
+    try:
+        process.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        if platform.system() == "Windows":
+            subprocess.run([*command, "/F"], capture_output=True, timeout=15,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        else:
+            process.kill()
+        process.wait(timeout=10)
+
+
 def smoke(executable: Path, gguf: Path | None, backend: str, desktop: bool) -> dict:
     with TemporaryDirectory(prefix="benchlm-package-smoke-") as tmp:
         home = Path(tmp)
@@ -115,14 +137,10 @@ def smoke(executable: Path, gguf: Path | None, backend: str, desktop: bool) -> d
                 if process.poll() is None:
                     try:
                         request(root, "/api/stop", {}, timeout=10)
-                    except (URLError, TimeoutError):
+                    except (URLError, TimeoutError, RuntimeError):
                         pass
-                    process.terminate()
-                    try:
-                        process.wait(timeout=10)
-                    except subprocess.TimeoutExpired:
-                        process.kill()
-                        process.wait()
+                    finally:
+                        stop_package(process)
 
 
 if __name__ == "__main__":

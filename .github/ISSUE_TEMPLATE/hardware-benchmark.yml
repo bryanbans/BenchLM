@@ -5,8 +5,20 @@ body:
   - type: markdown
     attributes:
       value: |
-        Run `benchlm bench-hardware qwen2.5-coder-1.5b --export result.json` with an installed catalog text model.
+        In Benchmark My PC, run a standalone Quick baseline with an installed catalog text model.
+        Windows ZIP users can also run `.\benchlm-cli.exe bench-hardware qwen2.5-coder-1.5b --export result.json` in PowerShell.
+        For a setup failure, describe the first failing step below instead of attaching a report.
         Review the file before posting. This issue is public. Leave out serial numbers, usernames, paths and logs.
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Test environment
+      options:
+        - Physical PC using its normal hardware
+        - Physical PC with a software budget or forced CPU mode
+        - Virtual machine or hosted runner
+    validations:
+      required: true
   - type: input
     id: hardware
     attributes:
@@ -18,15 +30,14 @@ body:
   - type: input
     id: runtime
     attributes:
-      label: BenchLM version and llama.cpp build
+      label: OS, BenchLM version and llama.cpp build (if installed)
       description: Include power mode and any unusual background load if known.
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
-      label: Reviewed native chat benchmark JSON
-      description: Paste only the exported file contents. Results with failed chat checks are useful too.
-      render: json
+      label: Reviewed Quick JSON or setup failure
+      description: Paste the reviewed export or the failing step and redacted error. Include any software memory limits.
     validations:
       required: true

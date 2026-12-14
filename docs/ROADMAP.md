@@ -154,6 +154,25 @@ These are targets, not measured results. Use the confidence bound on the unfavor
 
 **Decision to enable** — Can a first-time user install, tune and use BenchLM on this class of PC?
 
+### Windows release evidence · December 14
+
+**Validated for a narrow scope** in **Verify Windows release onboarding and clarify hardware coverage**. The local [v0.16.0 Windows ZIP](https://github.com/bryanbans/BenchLM/releases/tag/v0.16.0) matched both the release asset digest and [published checksum](https://github.com/bryanbans/BenchLM/releases/download/v0.16.0/windows-SHA256SUMS.txt). Authenticode reported both executables unsigned. The packaged CLI passed `sandbox-check`, including network and user-file isolation.
+
+On a Windows 11 x64 Ryzen 7 7800X3D desktop with 64 GB RAM and RTX 5070 Ti, a fresh extraction and temporary data directory produced a live “OK” response from Qwen2.5 0.5B Q4_K_M with the b13265 CPU engine and zero offloaded layers. The test used the desktop app's local endpoints. It did not exercise browser download warnings, the wizard's individual controls or a clean OS. This desktop run qualifies no laptop or budget GPU. The smoke harness now closes the Windows launcher and its child. Repeat with the exact next release artifact.
+
+From the source checkout, run `packaging/smoke_first_inference.py` with the extracted desktop executable path and `--desktop --backend cpu`. Separately run `benchlm-cli.exe sandbox-check` in the extracted folder.
+
+**Source verification** · 222 tests discovered, 217 passed, two skipped and three previously reproduced source AppContainer issues. The packaged sandbox check is a separate result.
+
+**Before promoting a new download**
+
+- [ ] Match the tag, release notes, checksum, Quick Start, preset labels and screenshots to the downloadable build. Test screening and restore from that package. Keep source-only features explicitly labeled until then.
+- [ ] Repeat first launch from a browser download on clean Windows. Record publisher prompts, install prerequisites, wizard completion, first reply and offline restart. Publish signing status and checksum instructions with the release.
+- [ ] Include a physical everyday PC result before making a performance claim for that class. Keep software budgets separate and invite [reviewed physical reports](guide/models.md#share-a-physical-pc-result) for uncovered devices.
+- [ ] Check actual assets and preview limitations for every platform. Demonstrate one reproducible workflow on the released build and include failures alongside successes.
+
+### Physical qualification matrix
+
 Start with physical machines. The [8–12 GiB comparisons](benchmarks/8-12-gib.md) used software budgets on a larger card. Keep simulated budgets as regression fixtures in their own category. Every row below needs a recorded physical qualification run for this plan.
 
 | Order | Target hardware | Primary test |

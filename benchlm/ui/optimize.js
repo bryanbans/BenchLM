@@ -146,11 +146,11 @@ const tuning = (() => {
       const r = rows[winners[choice]];
       const card = document.createElement('div');
       card.className = 'optWinner';
-      const copy = {Fastest:'Highest measured decode speed',Balanced:'Quick replies with room for context','Context & Precision':'Favors context and precision'};
+      const copy = {Fastest:'Highest measured decode speed',Balanced:'Quick replies with room for context','Context & Precision':'Favors longer context and higher cache precision'};
       card.innerHTML = '<div><strong>' + escapeHtml(r.name) + '</strong><p>' + copy[choice] +
         '</p><p>' + escapeHtml(settings(r.settings)) + '</p></div>';
       card.firstElementChild.append(metrics([['Generation',fmt(r.speed)+' tok/s'],['First token',fmt(r.first_ms)+' ms'],
-        ['Startup',fmt(r.load_s)+' s'],['Checks',r.checks+' of 2']]));
+        ['Startup',fmt(r.load_s)+' s'],['Screening checks',r.checks+' of 2']]));
       const start = document.createElement('button');
       start.className = 'btn primary';
       start.textContent = 'Start ' + choice;
@@ -174,7 +174,7 @@ const tuning = (() => {
       }
       if (shared.length > 1) {
         const same = document.createElement('p');
-        same.textContent = shared.length === 3 ? 'One setup won all three presets.' :
+        same.textContent = shared.length === 3 ? 'All three presets selected these settings.' :
           'Also selected for ' + shared.find(key => key !== choice) + '.';
         card.firstElementChild.append(same);
       }

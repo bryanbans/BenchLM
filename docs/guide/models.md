@@ -11,8 +11,10 @@
 1. Open **Setup wizard** in the sidebar. For CPU-only laptops and shared graphics, start with Qwen 2.5 Coder 1.5B for chat or code. Try 3B if memory allows. For images, Qwen 2.5 VL 3B also needs a projector. Use a verified text model for the baseline test.
 2. Choose **Save and benchmark**, or open **Benchmark My PC** in Basic or Power. Select the model, choose **Quick** and press **Run baseline**. This unloads the active model. Check the speed, delay before the first token, system memory use and both short answers.
 3. Open **Optimize My PC**. Choose **Everyday chat** or **Coding** and press **Run comparison**. Each trial changes settings such as CPU threads, context size and cache precision. Only trials passing both checks can win a preset. More context leaves room for longer inputs but uses memory.
-4. Select **Fastest**, **Balanced** or **Context & Precision**, then **Compare with baseline**. Retest the preset using the same test length. This always runs the chat benchmark, even for a coding preset. A fast model can still miss an answer.
+4. Select **Fastest**, **Balanced** or **Context & Precision** (**Best Quality** in 0.16.0), then **Compare with baseline**. Retest the preset using the same test length. This always runs the chat benchmark, even for a coding preset. A fast model can still miss an answer.
 5. Start a passing preset from **Optimize My PC**. Use [a task benchmark](#compare-models-on-a-task) for a document or coding problem that matters to you.
+
+The source build below uses **Context & Precision** to describe a preference for context length and cache precision. The short checks cannot establish overall quality.
 
 ![Studio presents measured settings and the trials used to select a preset.](../images/optimize-my-pc.png)
 
@@ -33,6 +35,16 @@ Choose **Sustained** for one or five minutes to measure repeated replies. Compar
 Open **Benchmark history** to compare saved runs of the same length. Select a bar to change the reference when at least three matching runs are available. **Start selected settings** requires passing checks and a compatible engine, model, hardware and placement. If a file changed, run a new benchmark.
 
 Studio retains up to 100 completed summaries in a local, unencrypted database. Private Session skips history. [Review the measurements, time windows and export rules](../../README.md#benchmark-your-own-pc).
+
+## Share a physical PC result
+
+A report from a CPU-only laptop, integrated GPU or 4–8 GB card helps others judge what fits. On the actual device, install a catalog text model that fits. Open **Benchmark My PC**, choose **Quick**, run the baseline and review the JSON under **Save or share results**. For the Windows ZIP, you can also open PowerShell in the extracted folder and run this example with the listed model installed.
+
+```powershell
+.\benchlm-cli.exe bench-hardware qwen2.5-coder-1.5b --export result.json
+```
+
+Review the file yourself. A [hardware report](https://github.com/bryanbans/BenchLM/issues/new?template=hardware-benchmark.yml) is optional and public. Include the actual hardware, OS, runtime, power mode and any limits you imposed. Use a standalone Quick baseline. Leave out private paths, usernames, logs and screenshots containing personal details. If setup failed before a report was created, describe the failing step and error with identifying information removed.
 
 ## Choose a priority
 

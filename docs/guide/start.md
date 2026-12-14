@@ -6,6 +6,18 @@
 
 Start in **Basic** on Windows x64. You need a connection for the initial engine and model downloads. You can work offline once both are installed. For macOS or Ubuntu, check the [preview status and limitations](../PLATFORM-VALIDATION.md) first.
 
+## Verify the Windows download
+
+The Windows x64 ZIP for [v0.16.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.16.0) contains unsigned desktop and CLI executables. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
+
+Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.16.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run
+
+```powershell
+Get-FileHash .\BenchLM-0.16.0-windows-x64.zip -Algorithm SHA256
+```
+
+Compare the entire hash with the line for that filename before extracting. If they differ, stop and download the matching files again.
+
 ## Setup wizard
 
 Studio opens the wizard on first use. Choose **Setup wizard** in the sidebar at any time in Basic or Power. On a narrow screen, open the sidebar first. Repeating setup keeps your chats and installed models. **Exit setup** leaves the default unchanged. Downloads already started can continue in the background.
@@ -22,19 +34,6 @@ Studio opens the wizard on first use. Choose **Setup wizard** in the sidebar at 
 2. Extract the whole ZIP into a folder you can write to. Open **BenchLM.exe** from that folder. Python is included in the packaged app.
 3. Follow the setup guide. Install the engine, then pick one recommended model that fits. Start with a small text model for writing or code. For photos and scans choose a vision model and its matching projector.
 4. Open **Chat**. Check the model name at the top. If you see **Demo**, open **Models** and start an installed model before testing.
-
-<details>
-<summary>Check the Windows download before extracting it</summary>
-
-Download `windows-SHA256SUMS.txt` from the same release. In PowerShell, open the download folder and run this command using the ZIP filename you downloaded.
-
-```powershell
-Get-FileHash .\BenchLM-0.16.0-windows-x64.zip -Algorithm SHA256
-```
-
-Compare the entire hash with the line for that filename. If they differ, stop and download the matching files again.
-
-</details>
 
 ## Try a question you can check
 
