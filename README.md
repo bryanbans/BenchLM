@@ -9,9 +9,9 @@
 <h1 align="center">Find the fastest local AI<br>your PC can actually run.</h1>
 
 <p align="center">
-  From CPU-only laptops to gaming GPUs, BenchLM finds the models your hardware can handle and proves every speedup.<br>
-  One desktop &amp; terminal studio for local chat, private documents, sandboxed coding, and Claude Code &amp; Codex CLI.<br>
-  <strong>Private by default. Offline by design. No accounts. No subscriptions. Completely yours.</strong>
+  Matched to your hardware, from CPU-only laptops to gaming GPUs. Every speedup proven.<br>
+  Local chat, private documents, sandboxed coding, and a local API for Claude Code and Codex CLI.<br>
+  <strong>Private and offline. No accounts. No subscriptions. Completely yours.</strong>
 </p>
 
 <p align="center">
