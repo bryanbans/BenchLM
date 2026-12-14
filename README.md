@@ -6,11 +6,11 @@
   </picture>
 </p>
 
-<h1 align="center">AI that lives on your PC.<br>Private, personal, powerful.</h1>
+<h1 align="center">Which AI runs best on your PC?</h1>
 
 <p align="center">
-  Your PC may already have everything it needs to run AI. BenchLM shows you what fits.<br>
-  Ask questions about your files, draft a letter, or get help with code right on your computer.<br>
+  BenchLM helps you choose a model that fits your PC and tune it for faster replies.<br>
+  Give two models the same invoice or coding problem. See which gets it right and how fast.<br>
   <strong>Works offline after setup. No account or subscription required.</strong>
 </p>
 
