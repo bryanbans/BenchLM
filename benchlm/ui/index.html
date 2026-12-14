@@ -1656,11 +1656,39 @@
     #benchPlot div {display:flex;flex-direction:column;justify-content:end;gap:4px;align-items:center}
     #benchPlot i {width:80%;background:var(--accent);border-radius:4px 4px 0 0}
     #benchPlot small {color:var(--text-secondary)}
-    #benchCompare {width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
-    #benchCompare :is(th,td) {padding:7px 3px;text-align:right;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
-    #benchCompare th:first-child {width:31%;text-align:left;font-weight:500}
-    #benchCompare thead {color:var(--text-secondary)}
-    #benchCompare tr>:nth-child(3) {background:var(--accent-soft);font-weight:600}
+    :is(#benchCompare,#historyCompare) {width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+    :is(#benchCompare,#historyCompare) :is(th,td) {padding:7px 3px;text-align:right;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+    :is(#benchCompare,#historyCompare) th:first-child {width:31%;text-align:left;font-weight:500}
+    :is(#benchCompare,#historyCompare) thead {color:var(--text-secondary)}
+    :is(#benchCompare,#historyCompare) tr>:nth-child(3) {background:var(--accent-soft);font-weight:600}
+    #benchDashboard {font-variant-numeric:tabular-nums}
+    #benchDashboard select {min-width:0;width:100%;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-card);color:var(--text);padding:0 9px;height:40px;font:inherit}
+    #benchDashboard label {display:grid;gap:5px;font-weight:600;min-width:0}
+    .historyPair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    #historyRestore:disabled {background:var(--bg-subtle);border-color:var(--border);color:var(--text-secondary);cursor:not-allowed}
+    #historyInsight {padding:11px 14px;background:var(--accent-soft);border-radius:8px;color:var(--accent-text)}
+    #historyInsight[data-alert] {border-left:4px solid #d89026}
+    #historyTrend {border-top:1px solid var(--border);padding-top:10px}
+    #historyBars {display:flex;gap:5px;align-items:end;margin-top:8px;overflow-x:auto;padding:3px}
+    #historyBars button {flex:1;min-width:48px;display:grid;gap:4px;justify-items:center;border:0;background:none;color:var(--text-secondary);font:inherit;font-size:12px;cursor:pointer}
+    #historyBars i {display:block;width:80%;max-width:80px;background:var(--accent-border);border-radius:4px 4px 0 0}
+    #historyBars button[aria-pressed=true] {color:var(--accent-text);font-weight:600}
+    #historyBars button[aria-pressed=true] i,#historyBars button:hover i {background:var(--accent)}
+    #historyArchive .optHeading label {display:flex;align-items:center;gap:10px}
+    #historyFilter {max-width:260px}
+    #historyList {display:grid;gap:3px;max-height:360px;overflow:auto;padding:4px}
+    #historyList button {display:grid;gap:12px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 100px 75px;background:transparent;color:var(--text);border:1px solid transparent;border-bottom-color:var(--border);border-radius:8px;text-align:left;align-items:center;padding:11px;cursor:pointer;font:inherit}
+    #historyList button:hover,#historyList button[aria-pressed=true] {background:var(--accent-soft);border-color:var(--accent-border)}
+    #historyList strong {display:block;overflow-wrap:anywhere}
+    #historyList small {display:block;color:var(--text-secondary);font-size:12px}
+    #historyList .optTrack i {background:var(--accent)}
+    #historyList .optTrack {margin:4px 0 0}
+    #historyArchive h3,#historySelection h3 {font-size:16px}
+    @media(max-width:760px){
+      .historyPair {grid-template-columns:1fr}
+      #historyList button {grid-template-columns:minmax(0,1fr) 88px;gap:6px}
+      #historyArchive .optHeading label {width:100%}
+    }
     #benchPlan {background:var(--accent-soft);padding:10px 12px;border-radius:8px}
     #benchAdvice {border:1px solid var(--accent-border);border-radius:10px;padding:13px 16px;background:var(--accent-soft)}
     #benchAdvice section {display:grid;gap:4px}
@@ -1674,7 +1702,7 @@
     #benchJSON {max-height:220px;overflow:auto;font-size:12px}
     @media(max-width:720px) {
       .benchSteps,.benchPick {grid-template-columns:minmax(0,1fr)}
-      #benchCompare {font-size:11px}
+      :is(#benchCompare,#historyCompare) {font-size:11px}
       #benchPlot {font-size:10px;gap:1px}
       #view-benchmark .stat-card {padding:14px}
     }
@@ -2337,11 +2365,46 @@
              VIEW 3: CAN MY PC RUN IT? (Hardware Finder, Calibration & Evals)
              ================================================================== -->
         <section id="view-benchmark" class="page-view hidden" aria-labelledby="benchTitle">
-          <div class="page-inner">
+          <div class="page-inner" id="benchDashboard" hidden>
+            <div class="optHeading">
+              <h2 class="page-title" tabindex="-1" id="historyTitle">Benchmark history</h2>
+              <button class="btn" onclick="benchHistory.close()">Back to benchmark</button>
+            </div>
+            <p id="historyStatus" role="status"></p>
+            <div class="stat-card" id="historySelection" hidden>
+              <div class="optHeading">
+                <h3>Compare performance</h3>
+                <button class="btn primary" id="historyRestore" onclick="benchHistory.restore()">Start selected settings</button>
+              </div>
+              <p id="historyNote" role="status"></p>
+              <div class="historyPair">
+                <label>Reference run<select id="historyReference" onchange="benchHistory.compare()"></select><p id="historyBefore"></p></label>
+                <label>Selected run<select id="historySelected" onchange="benchHistory.choose()"></select><p id="historyAfter"></p></label>
+              </div>
+              <div id="historyInsight" role="status"></div>
+              <table id="historyCompare" aria-label="Saved benchmark comparison"></table>
+              <div id="historyTrend" hidden>
+                <strong>Speed over time</strong>
+                <p>Matching runs in tokens per second, oldest first. Select a bar to change the reference.</p>
+                <div id="historyBars"></div>
+              </div>
+            </div>
+            <div class="stat-card" id="historyArchive" hidden>
+              <div class="optHeading">
+                <h3>Recent runs</h3>
+                <label>Model<select id="historyFilter" onchange="benchHistory.filter()"></select></label>
+              </div>
+              <div id="historyList"></div>
+            </div>
+          </div>
+          <div class="page-inner" id="benchLive">
             <div>
               <div class="optHeading">
                 <h2 id="benchTitle" class="page-title">How fast is your model?</h2>
-                <button class="btn" onclick="nativeBench.tune()">Optimize My PC &rarr;</button>
+                <div class="optHeading">
+                  <button class="btn" id="benchHistoryBtn" onclick="benchHistory.open()">Benchmark history</button>
+                  <button class="btn" onclick="nativeBench.tune()">Optimize My PC &rarr;</button>
+                </div>
               </div>
               <div id="benchMachine" class="wizardMachine"></div>
             </div>

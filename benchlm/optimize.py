@@ -2,10 +2,13 @@
 import hashlib
 import json
 import math
+import sqlite3
 import threading
 import time
 from statistics import median
 
+from benchlm import benchmark_history
+from benchlm.airlock import AIRLOCK
 from benchlm.calibrate import ResourceSampler, _stream_timed_turn
 from benchlm.engine import BenchEngine
 from benchlm.gguf import file_identity
@@ -219,11 +222,44 @@ class Optimizer:
         except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
             return None
 
+    def restore_run(self, run_id, hardware):
+        from benchlm.models import get_model
+
+        if AIRLOCK.ephemeral_mode:
+            raise ValueError("History is off in Private Session.")
+        run = benchmark_history.get_entry(benchlm_home(), run_id)
+        hw = engine_hardware(hardware)
+        spec = get_model(run["model_id"])
+        model = next((m for m in self.engine.all_models() if m.id == run["model_id"] and m.local_path), None)
+        if (not model or not spec or not spec.sha256 or spec.sha256 != run["sha256"]
+                or not hw.llama_server_path or fingerprint(hw, model) != run["stamp"]):
+            raise ValueError("The hardware, engine or model file changed. Benchmark this setup again.")
+        context, threads, cache = run["context_length"], run["threads"], run["kv_quant"]
+        reserve = run.get("reserve_gib", 0)
+        if (run["version"] != 1 or run["kind"] not in ("native_chat_benchmark", "tuned_chat_benchmark")
+                or run["chat_checks_passed"] != 2 or run["chat_checks_total"] != 2
+                or type(context) is not int or not 512 <= context <= model.context_length
+                or type(threads) is not int or not 1 <= threads <= hw.cpu_cores
+                or cache not in ("f16", "q8_0", "q4_0")
+                or type(reserve) not in (int, float) or not 0 <= reserve <= 1024):
+            raise ValueError("Choose a valid run that passed both chat checks.")
+        plan = plan_execution(model, hw, context_length=context, kv_quant=cache, reserve_gb=reserve)
+        if (plan.ssd_mmap_gb or plan.tier_mode == "insufficient" or plan.tier_mode != run["placement"]
+                or plan.gpu_layers != run["gpu_layers"] or plan.kv_quant != cache
+                or hw.gpu_backend != run["planned_backend"]):
+            raise ValueError("Memory or model placement changed. Free memory or run a new benchmark.")
+        return self.engine.launch(model.id, context_length=context, kv_quant=cache,
+                                  reserve_gb=reserve, _threads=threads)
+
     def action(self, payload):
         task = payload.get("task", "chat")
         if task not in ("chat", "coding"):
             raise ValueError("Choose chat or coding.")
         action = payload.get("action")
+        if action == "history":
+            if AIRLOCK.ephemeral_mode:
+                return dict(private=True, runs=[])
+            return dict(private=False, runs=benchmark_history.entries(benchlm_home()))
         if action == "native_status":
             state = self.state
             active = state.get("native") and state["running"]
@@ -259,6 +295,8 @@ class Optimizer:
             if self.engine.api_activity.active or self.engine._ocr_lock.locked():
                 raise ValueError("Finish the current request before tuning.")
             hw = self.engine.refresh_hardware()
+            if action == "apply" and "run_id" in payload:
+                return self.restore_run(payload["run_id"], hw)
             if action == "native":
                 from benchlm.models import get_model
                 model_id = payload.get("model_id")
@@ -284,7 +322,7 @@ class Optimizer:
                 self.cancel.clear()
                 self.state = dict(native=True, running=True, task="chat", rows=[], model_id=model_id,
                                   phase="Preparing this PC", completed=0)
-                threading.Thread(target=self.run_native, args=(model_id, target), daemon=True).start()
+                threading.Thread(target=self.run_native, args=(model_id, target, AIRLOCK.ephemeral_mode), daemon=True).start()
                 started = True
                 return self.action({**payload, "action": "native_status"})
             if action == "apply" and "recommendation" in payload:
@@ -327,7 +365,7 @@ class Optimizer:
             if not started:
                 self.lock.release()
 
-    def run_native(self, model_id, target):
+    def run_native(self, model_id, target, private):
         from benchlm.community_bench import benchmark
 
         def progress(phase):
@@ -367,7 +405,14 @@ class Optimizer:
             self.native_findings[model_id] = findings
             self.native_history[model_id] = [report] + baseline
             self.baseline_stamps[model_id] = stamp
-            message = "Benchmark complete. Results stay in this session unless you save a copy."
+            message = "Benchmark complete. Saved to local history."
+            if private or AIRLOCK.ephemeral_mode:
+                message = "Benchmark complete. Private runs stay out of history."
+            else:
+                try:
+                    benchmark_history.record(benchlm_home(), report, stamp, hw)
+                except (OSError, sqlite3.Error, ValueError):
+                    message = "Benchmark complete. Could not save history. Save a JSON copy before closing."
         except InterruptedError:
             message = "Stopped. Previous results are unchanged."
         except Exception as exc:

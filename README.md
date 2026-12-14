@@ -157,6 +157,16 @@ Switching models takes time. The router only uses installed models. Projects, be
 
 In Studio, choose **Benchmark My PC** in the sidebar, select an installed text model and press **Run baseline**. If no eligible model is installed, open the setup guide from that screen. Starting a run unloads the active model. Close other heavy apps for more consistent results.
 
+### Track performance across sessions
+
+Open **Benchmark My PC / Benchmark history** to compare saved Studio runs. Choose a model to filter recent runs. Select a run to see its nearest earlier match or choose any other reference, including another model. When three or more runs match, select a bar under **Speed over time** to change the reference.
+
+Studio flags a possible regression when a newer matching run loses at least 10% generation speed or passes fewer chat checks. Compare the BenchLM and engine versions, then repeat under similar load before attributing a change to an update.
+
+**Start selected settings** launches the model with the saved context, cache, threads and memory reserve for this session. Both checks must have passed. Studio checks the hardware, model and engine file identities and current placement first. Benchmark again after an engine or hardware change.
+
+Studio retains the latest 100 completed baseline and preset benchmark summaries in an unencrypted local database (`benchmark-history.sqlite3` in the BenchLM data folder). This includes timestamps, model IDs, settings, versions, file and hardware fingerprints and measurements. Prompts, replies and file paths are excluded. Private Session skips history recording and access. The separate JSON export remains optional.
+
 ### Understand the results
 
 Studio highlights one finding first. Expand additional findings for other possible limits. Follow the suggested action to compare settings, browse chat models from smallest to largest or review engine setup. BenchLM never changes settings or installs a model based on a warning.
@@ -174,7 +184,7 @@ These thresholds are starting points for investigation. Repeat the test under si
 3. Press **Retest** for that preset. Studio temporarily uses its context, cache, thread count and memory reserve. Both runs use identical short chat tasks, even for a preset selected by coding tests. These results cannot establish coding quality or long-context performance.
 4. Review the changes side by side. Higher decode speed and more checks passed are desirable. Lower response times and memory use can help on constrained PCs. Use **Save both results** for a local JSON copy. To keep using the preset, start it from **Optimize My PC**.
 
-Studio keeps the baseline and latest retest per model in this session. Repeated retests use the same baseline. **New baseline** replaces it after a successful run. If you start from a saved preset without a baseline, Studio guides you through the baseline first.
+The live retest screen pairs runs within the current session. Benchmark history keeps summaries across sessions. Repeated retests use the same baseline. **New baseline** replaces it after a successful run. If you start from a saved preset without a baseline, Studio guides you through the baseline first.
 
 For the baseline test from the command line, install the engine and a pinned text model in Setup, then run
 

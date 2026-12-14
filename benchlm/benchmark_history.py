@@ -1,0 +1,61 @@
+"""Bounded, local-only Studio measurements. Never store prompts or inference output."""
+import hashlib
+import json
+import re
+import sqlite3
+import time
+from contextlib import closing
+from pathlib import Path
+
+from benchlm import __version__
+
+LIMIT = 100
+FIELDS = (
+    "kind", "version", "model_id", "sha256", "planned_backend", "threads", "context_length",
+    "kv_quant", "gpu_layers", "placement", "load_s", "first_token_ms", "decode_tok_s",
+    "peak_system_ram_gib", "peak_system_vram_gib", "chat_checks_passed", "chat_checks_total",
+    "preset", "reserve_gib", "tuning_task",
+)
+
+
+def engine_build(binary):
+    try:
+        receipt = Path(binary).with_name("benchlm-engine.json")
+        version = json.loads(receipt.read_text("utf8"))["version"]
+        match = (re.search(r"\bbuild\s+(\d+)\b", version, re.I)
+                 or re.search(r"version:\s*b?(\d+)\b(?!\.)", version, re.I))
+        return "b" + match[1] if match else None
+    except (OSError, TypeError, KeyError, ValueError):
+        return None
+
+
+def _open(home):
+    db = sqlite3.connect(home / "benchmark-history.sqlite3", timeout=2)
+    db.execute("CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL)")
+    return db
+
+
+def record(home, report, stamp, hw):
+    data = {key: report[key] for key in FIELDS if key in report}
+    machine = (hw.cpu_name, hw.cpu_cores, hw.gpu_name, hw.gpu_backend, hw.gpu_vram_gb, hw.ram_total_gb)
+    data.update(stamp=stamp, recorded=int(time.time()), app=__version__, build=engine_build(hw.llama_server_path),
+                machine=hashlib.sha256(repr(machine).encode()).hexdigest())
+    with closing(_open(home)) as db, db:
+        db.execute("INSERT INTO runs(data) VALUES (?)", (json.dumps(data, allow_nan=False),))
+        db.execute("DELETE FROM runs WHERE id NOT IN (SELECT id FROM runs ORDER BY id DESC LIMIT ?)", (LIMIT,))
+
+
+def entries(home):
+    with closing(_open(home)) as db:
+        return [dict(json.loads(data), id=run_id) for run_id, data in
+                db.execute("SELECT id,data FROM runs ORDER BY id DESC LIMIT ?", (LIMIT,))]
+
+
+def get_entry(home, run_id):
+    if type(run_id) is not int or not 0 < run_id < 2**63:
+        raise ValueError("Select a saved benchmark.")
+    with closing(_open(home)) as db:
+        row = db.execute("SELECT data FROM runs WHERE id=?", (run_id,)).fetchone()
+    if not row:
+        raise ValueError("This run is no longer in history. Refresh history and try again.")
+    return json.loads(row[0])

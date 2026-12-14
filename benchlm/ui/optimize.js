@@ -359,6 +359,10 @@ const nativeBench = (() => {
       ? 'Baseline used '+config(before)+'. '+r.preset+' used '+config(r)+'. Both ran the same chat test. Lower times and memory use are better. Memory includes other apps.'
       : 'Baseline used '+config(r)+'. '+(target ? 'Retest the selected preset to compare results.' : 'Choose Optimize My PC, then Compare with baseline on a saved preset.');
     if (!before) return;
+    metricsTable(grid,r,before,r.preset?'Baseline':'Previous',r.preset?'Tuned':'Latest');
+  }
+  function metricsTable(grid,r,before,reference,selected) {
+    grid.replaceChildren();
     const head = grid.createTHead(), body = grid.createTBody();
     function row(...values) {
       const heading = !head.rows.length;
@@ -370,7 +374,7 @@ const nativeBench = (() => {
         line.append(cell);
       });
     }
-    row('Metric',r.preset?'Baseline':'Previous',r.preset?'Tuned':'Latest','Change');
+    row('Metric',reference,selected,'Change');
     for (const [name,key] of [['Speed (tok/s)','decode_tok_s'],['First token (ms)','first_token_ms'],
         ['Startup (s)','load_s'],['RAM (GiB)','peak_system_ram_gib'],['VRAM (GiB)','peak_system_vram_gib'],
         ['Checks (/2)','chat_checks_passed']]) {
@@ -510,6 +514,7 @@ const nativeBench = (() => {
     }
   }
   async function open() {
+    benchHistory.close(false);
     clearTimeout(timer);
     const id = ++generation;
     el('Run').disabled = true;
@@ -543,5 +548,162 @@ const nativeBench = (() => {
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
-  return {open,reset,tune,forPreset,run,save};
+  return {open,reset,tune,forPreset,run,save,metricsTable};
+})();
+
+const benchHistory = (() => {
+  const el = name => document.getElementById('history'+name);
+  const view = document.getElementById('view-benchmark');
+  const dashboard = document.getElementById('benchDashboard');
+  const live = document.getElementById('benchLive');
+  const date = r => new Date(r.recorded*1000).toLocaleString();
+  const label = r => r.preset ? r.preset+' ('+r.tuning_task+')' : 'Baseline';
+  const option = r => new Option('#'+r.id+' · '+r.model_id+' · '+label(r)+' · '+date(r),r.id);
+  const current = name => runs.find(r=>r.id===Number(el(name).value));
+  const config = r => r.context_length.toLocaleString()+' tokens · '+r.kv_quant+' · '+r.threads+' threads · '+
+    (r.reserve_gib || 0)+' GiB reserved · '+r.planned_backend+' · '+r.gpu_layers+' GPU layers · BenchLM '+r.app+' · '+(r.build || 'Engine build unknown');
+  const matches = (a,b) => ['version','model_id','sha256','machine','planned_backend','context_length','kv_quant',
+    'threads','gpu_layers','placement'].every(k=>a[k]===b[k]) && (a.reserve_gib||0)===(b.reserve_gib||0);
+  let runs = [], generation = 0;
+  function close(focus=true) {
+    generation++;
+    runs = [];
+    for (const name of ['List','Selected','Reference','Compare','Filter','Before','After','Insight','Status','Note','Bars']) el(name).replaceChildren();
+    dashboard.hidden = true;
+    live.hidden = false;
+    view.setAttribute('aria-labelledby','benchTitle');
+    if (focus) document.getElementById('benchHistoryBtn').focus();
+  }
+  async function open() {
+    const id = ++generation;
+    dashboard.hidden = false;
+    live.hidden = true;
+    view.setAttribute('aria-labelledby','historyTitle');
+    view.scrollTop = 0;
+    el('Title').focus();
+    el('Status').textContent = 'Loading local runs…';
+    el('Archive').hidden = el('Selection').hidden = true;
+    try {
+      const data = await localRequest('/api/optimize',{action:'history'});
+      if (generation !== id) return;
+      runs = data.runs;
+      el('Status').textContent = data.private ? 'History is off in Private Session.' : !runs.length
+        ? 'No saved runs yet. Run a baseline to start tracking performance on this PC.'
+        : runs.length+' of 100 local runs · Choose a run to see its closest earlier match. Private runs are excluded.';
+      if (!runs.length) return;
+      const models = [...new Set(runs.map(r=>r.model_id))];
+      el('Filter').replaceChildren(new Option('All models',''),...models.map(name=>new Option(name,name)));
+      el('Archive').hidden = el('Selection').hidden = false;
+      filter();
+    } catch(e) {if (generation===id) el('Status').textContent = e.message;}
+  }
+  function filter() {
+    const model = el('Filter').value;
+    const rows = runs.filter(r=>!model || model===r.model_id);
+    el('Selected').replaceChildren(...rows.map(option));
+    const max = Math.max(1,...rows.map(r=>r.decode_tok_s));
+    el('List').replaceChildren();
+    for (const r of rows) {
+      const button = document.createElement('button');
+      button.dataset.run = r.id;
+      const cell = (main,sub) => {
+        const col = document.createElement('span'), top = document.createElement('strong'), small = document.createElement('small');
+        top.textContent = main;
+        small.textContent = sub;
+        col.append(top,small);
+        button.append(col);
+        return col;
+      };
+      cell(r.model_id,'#'+r.id+' · '+date(r));
+      cell(label(r),r.context_length+' tokens · '+r.kv_quant);
+      const speed = cell(r.decode_tok_s+' tok/s','');
+      const track = document.createElement('span'), bar = document.createElement('i');
+      track.className = 'optTrack';
+      bar.style.width = (100*r.decode_tok_s/max)+'%';
+      track.append(bar);
+      speed.append(track);
+      cell(r.chat_checks_passed+'/2','Checks');
+      button.onclick = () => {
+        el('Selected').value = r.id;
+        choose();
+        el('Selected').focus();
+        el('Selection').scrollIntoView({block:'start'});
+      };
+      el('List').append(button);
+    }
+    choose();
+  }
+  function choose() {
+    const r = current('Selected');
+    for (const b of el('List').children) b.setAttribute('aria-pressed',String(Number(b.dataset.run)===r.id));
+    trend(r);
+    const others = runs.filter(x=>x.id!==r.id);
+    const best = others.find(x=>x.id<r.id && matches(x,r)) ||
+      others.find(x=>x.id<r.id && x.model_id===r.model_id) || others[0];
+    el('Reference').replaceChildren(...(others.length ? others.map(option) : [new Option('No other runs','')]));
+    el('Reference').disabled = !best;
+    if (best) el('Reference').value = best.id;
+    el('Restore').disabled = r.chat_checks_passed!==2;
+    el('Note').textContent = r.chat_checks_passed===2
+      ? 'Starting these settings replaces the active model after a compatibility check.'
+      : 'Starting saved settings requires both chat checks to pass.';
+    compare();
+  }
+  function trend(r) {
+    const rows = runs.filter(x=>matches(r,x));
+    const index = rows.indexOf(r);
+    const start = Math.max(0,index-5);
+    const recent = rows.slice(start,start+10).reverse();
+    const bars = el('Bars');
+    bars.replaceChildren();
+    el('Trend').hidden = recent.length<3;
+    if (recent.length<3) return;
+    const max = Math.max(...recent.map(x=>x.decode_tok_s));
+    for (const x of recent) {
+      const button = document.createElement('button'), bar = document.createElement('i');
+      bar.style.height = Math.round(54*x.decode_tok_s/max)+'px';
+      button.dataset.id = x.id;
+      button.disabled = x.id===r.id;
+      button.title = date(x)+' / '+x.decode_tok_s+' tok/s'+(x.id===r.id?' (selected)':'');
+      button.setAttribute('aria-label','Run '+x.id+' / '+button.title);
+      button.append(x.decode_tok_s.toFixed(1),bar,'#'+x.id);
+      button.onclick = () => {el('Reference').value=x.id;compare();};
+      bars.append(button);
+    }
+  }
+  function compare() {
+    const r = current('Selected'), ref = current('Reference');
+    for (const bar of el('Bars').children) bar.setAttribute('aria-pressed',String(Number(bar.dataset.id)===ref?.id));
+    el('Before').textContent = ref ? config(ref) : '';
+    el('After').textContent = config(r);
+    const table = el('Compare'), insight = el('Insight');
+    table.hidden = !ref;
+    insight.removeAttribute('data-alert');
+    if (!ref) {
+      insight.textContent = r.decode_tok_s+' tok/s · '+r.first_token_ms+' ms to first token · '+r.chat_checks_passed+'/2 checks. Complete another run for a comparison.';
+      return;
+    }
+    nativeBench.metricsTable(table,r,ref,'Reference','Selected');
+    const delta = 100*(r.decode_tok_s/ref.decode_tok_s-1);
+    const same = matches(r,ref);
+    const regression = same && r.id>ref.id && (r.decode_tok_s<=ref.decode_tok_s*.9 || r.chat_checks_passed<ref.chat_checks_passed);
+    insight.toggleAttribute('data-alert',regression);
+    insight.textContent = (regression ? 'Possible regression. ' : '') +
+      (delta>0?'+':'')+delta.toFixed(1)+'% generation speed compared with the reference. '+
+      (!same ? 'Model, hardware or settings differ. Treat this as a trade-off comparison.'
+       : regression ? 'Repeat under similar load to check whether the drop persists.'
+       : 'Same model, hardware profile and settings. Background load can still affect results.');
+  }
+  async function restore() {
+    const r = current('Selected');
+    el('Restore').disabled = true;
+    el('Note').textContent = 'Checking the model, engine and available memory…';
+    try {await tuning.launch({run_id:r.id});}
+    catch(e) {el('Note').textContent = e.message;}
+    finally {if (current('Selected')===r) el('Restore').disabled = r.chat_checks_passed!==2;}
+  }
+  function privateMode() {
+    if (!dashboard.hidden && runs.length) close(false);
+  }
+  return {open,close,choose,compare,filter,restore,privateMode};
 })();

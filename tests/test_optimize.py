@@ -22,6 +22,11 @@ class TestOptimizer(unittest.TestCase):
     @patch("benchlm.optimize.BenchEngine")
     @patch("benchlm.community_bench.benchmark")
     def test_native_history_lock_and_cancellation(self, benchmark, worker):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        home = patch("benchlm.optimize.benchlm_home", return_value=Path(folder.name))
+        home.start()
+        self.addCleanup(home.stop)
         engine = Mock()
         engine.api_activity.active = engine._ocr_lock.locked.return_value = False
         engine.refresh_hardware.return_value = replace(self.hw, llama_server_path="engine")
