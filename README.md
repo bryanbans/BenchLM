@@ -41,6 +41,11 @@
   This PC has an RTX 5070 Ti. Yours can run a small model on the CPU if it has enough memory.</em>
 </p>
 
+| New to local AI? | Already run models? |
+| --- | --- |
+| Download, open, and let the Setup wizard pick a model for you. Your first reply arrives in minutes. | Benchmark against your baseline, tune placement and cache, then serve the model to Claude Code, Codex CLI, or your editor. |
+| [Get started&nbsp;→](#quick-start) | [Benchmarks and tuning&nbsp;→](#benchmarks) |
+
 ---
 
 <a id="why-benchlm"></a>
