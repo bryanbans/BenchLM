@@ -26,6 +26,11 @@ class TestOptimizer(unittest.TestCase):
         engine.api_activity.active = engine._ocr_lock.locked.return_value = False
         engine.refresh_hardware.return_value = replace(self.hw, llama_server_path="engine")
         engine.all_models.return_value = [replace(self.model, local_path="installed")]
+        worker.return_value.all_models.return_value = engine.all_models.return_value
+        worker.return_value.hardware = engine.refresh_hardware.return_value
+        identity = patch("benchlm.optimize.fingerprint", return_value="stamp")
+        identity.start()
+        self.addCleanup(identity.stop)
         lock = threading.Lock()
         opt = Optimizer(engine, lock)
         request = dict(model_id=self.model.id)
@@ -177,6 +182,48 @@ class MeasuredRecommendationTests(unittest.TestCase):
     def save(self):
         self.path.write_text(json.dumps(dict(task="coding", timestamp=1234, rows=[self.row],
                                             winners={"Best Quality": 0})), "utf8")
+
+    @patch("benchlm.optimize.BenchEngine")
+    @patch("benchlm.community_bench.verify_sha256", return_value=True)
+    @patch("benchlm.community_bench.measure")
+    def test_retests_use_verified_settings_and_keep_fixed_baseline(self, measure_chat, verify, worker):
+        self.engine.refresh_hardware.return_value = self.hw
+        worker.return_value = self.engine
+        self.settings.update(kv_quant="q8_0", reserve_gb=0.5)
+        self.save()
+        request = dict(action="native", model_id=self.model.id)
+        target = dict(task="coding", choice="Best Quality", timestamp=1234)
+        measure_chat.return_value = dict(samples=[(25, 20)] * 9, speed=20, first_ms=25,
+                                         layers=self.model.layers, tier="gpu_only", experts=None,
+                                         ram=7, vram=4, load_s=2, checks=1,
+                                         outcomes={"Fact lookup": True, "Arithmetic": False})
+
+        def run(**kwargs):
+            self.job.action(dict(request, **kwargs))
+            self.assertTrue(self.job.lock.acquire(timeout=3))
+            self.job.lock.release()
+            return self.job.action(dict(request, action="native_status"))
+
+        with self.assertRaisesRegex(ValueError, "baseline"):
+            run(preset=target)
+        baseline = run()["history"][0]
+        self.assertEqual(baseline["context_length"], 2048)
+        with self.assertRaisesRegex(ValueError, "Preset changed"):
+            run(preset=dict(target, timestamp=1233))
+        for _ in range(2):
+            tuned, original = run(preset=target)["history"]
+            self.assertEqual(original, baseline)
+            self.assertEqual(tuned["kind"], "tuned_chat_benchmark")
+            self.assertEqual(tuned["preset"], "Best Quality")
+            self.assertEqual(measure_chat.call_args.args[1], self.settings)
+            self.assertEqual(measure_chat.call_args.args[2], "chat")
+        measure_chat.return_value["layers"] = 0
+        failed = run(preset=target)
+        self.assertIn("placement changed", failed["phase"])
+        self.assertEqual(failed["history"], [tuned, baseline])
+        self.model_file.write_bytes(b"replacement")
+        with self.assertRaisesRegex(ValueError, "Preset changed"):
+            run(preset=target)
 
     def test_winner_beats_size_heuristic_and_launches_with_measured_threads(self):
         rec = recommendation(self.engine, "coding")

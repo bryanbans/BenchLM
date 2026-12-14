@@ -155,11 +155,18 @@ Switching models takes time. The router only uses installed models. Projects, be
 
 ## Benchmark your own PC
 
-In Studio, choose **Benchmark My PC** in the sidebar, select an installed text model and press **Start benchmark**. If no eligible model is installed, open the setup guide from that screen. Starting a run unloads the active model. Close other heavy apps for more consistent results.
+In Studio, choose **Benchmark My PC** in the sidebar, select an installed text model and press **Run baseline**. If no eligible model is installed, open the setup guide from that screen. Starting a run unloads the active model. Close other heavy apps for more consistent results.
 
-Watch the live progress, then review startup time, first-token latency, reply speeds, memory peaks and accuracy. **Run again** compares the same model with its previous run. Studio keeps the last two completed runs per model for this session. Use **Save or share results** to inspect and download a JSON copy before closing Studio. Sharing on GitHub is optional.
+### Compare a tuning preset with your baseline
 
-For the same test from the command line, install the engine and a pinned text model in Setup, then run
+1. Review the baseline speed, first-token latency, startup time, memory peaks and two chat checks. Use **Save or share results** for an optional community submission.
+2. Choose **Optimize My PC**. Studio carries your model selection over. Run a chat or coding comparison, choose a saved winner and select **Compare with baseline**.
+3. Press **Retest** for that preset. Studio temporarily uses its context, cache, thread count and memory reserve. Both runs use identical short chat tasks, even for a preset selected by coding tests. These results cannot establish coding quality or long-context performance.
+4. Review the changes side by side. Higher decode speed and more checks passed are desirable. Lower response times and memory use can help on constrained PCs. Use **Save both results** for a local JSON copy. To keep using the preset, start it from **Optimize My PC**.
+
+Studio keeps the baseline and latest retest per model in this session. Repeated retests use the same baseline. **New baseline** replaces it after a successful run. If you start from a saved preset without a baseline, Studio guides you through the baseline first.
+
+For the baseline test from the command line, install the engine and a pinned text model in Setup, then run
 
 ```sh
 benchlm bench-hardware qwen2.5-coder-1.5b --export result.json

@@ -12,7 +12,11 @@ from benchlm.optimize import CHECK_NAMES, measure
 from benchlm.planner import plan_execution
 
 
-def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel=None, on_step=None):
+def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel=None, on_step=None,
+              preset=None):
+    if preset:
+        context = preset.plan["recommended_context"]
+        cache = preset.plan["kv_quant"]
     spec = get_model(model_id)
     if not spec or not spec.sha256 or spec.mmproj_filename or "chat" not in spec.capabilities:
         raise ValueError("Choose a pinned chat-capable text model from the catalog.")
@@ -25,7 +29,8 @@ def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel
     hw = engine_hardware(worker.hardware)
     if not hw.llama_server_path:
         raise ValueError("Install the llama-server engine first.")
-    plan = plan_execution(model, hw, context_length=context, kv_quant=cache)
+    reserve = preset.plan["reserve_gb"] if preset else 0
+    plan = plan_execution(model, hw, context_length=context, kv_quant=cache, reserve_gb=reserve)
     if plan.tier_mode == "insufficient" or plan.ssd_mmap_gb:
         raise ValueError("Insufficient memory. Close other apps or choose a smaller model or context.")
     if cache != plan.kv_quant:
@@ -35,11 +40,17 @@ def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel
         raise ValueError("Model checksum mismatch. Reinstall the catalog file.")
     threads = hw.cpu_physical_cores or hw.cpu_cores
     settings = dict(model_id=spec.id, context_length=context, kv_quant=cache, _threads=threads)
+    if preset:
+        threads = preset.measurement["threads"]
+        settings.update(_threads=threads, reserve_gb=reserve)
     progress(f"Running two chat checks and nine timed replies on {hw.gpu_backend}...")
     result = measure(worker, settings, "chat", cancel or threading.Event(), repeats=9, on_step=on_step)
+    if preset and (result["layers"] != plan.gpu_layers or result["tier"] != plan.tier_mode
+                   or result["experts"] != plan.moe_offload_pattern):
+        raise ValueError("Model placement changed. Run Optimize My PC again.")
     speeds = [speed for _, speed in result["samples"]]
     # Build from an allowlist. Never serialize a profile, engine state or generated text.
-    return dict(
+    report = dict(
         kind="native_chat_benchmark", version=1, model_id=spec.id, sha256=spec.sha256,
         os=platform.system(), logical_cores=hw.cpu_cores, ram_gib=round(hw.ram_total_gb),
         planned_backend=hw.gpu_backend, detected_vram_gib=round(hw.gpu_vram_gb, 1),
@@ -53,3 +64,7 @@ def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel
         checks={name: result["outcomes"][name] for name in CHECK_NAMES["chat"]},
         chat_checks_passed=result["checks"], chat_checks_total=2,
     )
+    if preset:
+        report.update(kind="tuned_chat_benchmark", preset=preset.measurement["preset"],
+                      tuning_task=preset.workload, reserve_gib=reserve)
+    return report

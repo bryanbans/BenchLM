@@ -1656,11 +1656,18 @@
     #benchPlot div {display:flex;flex-direction:column;justify-content:end;gap:4px;align-items:center}
     #benchPlot i {width:80%;background:var(--accent);border-radius:4px 4px 0 0}
     #benchPlot small {color:var(--text-secondary)}
+    #benchCompare {width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+    #benchCompare :is(th,td) {padding:7px 3px;text-align:right;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+    #benchCompare th:first-child {width:31%;text-align:left;font-weight:500}
+    #benchCompare thead {color:var(--text-secondary)}
+    #benchCompare tr>:nth-child(3) {background:var(--accent-soft);font-weight:600}
+    #benchPlan {background:var(--accent-soft);padding:10px 12px;border-radius:8px}
     #benchReview {border-top:1px solid var(--border);padding-top:12px}
     #benchReview summary {cursor:pointer;font-weight:600;margin-bottom:6px}
     #benchJSON {max-height:220px;overflow:auto;font-size:12px}
     @media(max-width:720px) {
       .benchSteps,.benchPick {grid-template-columns:minmax(0,1fr)}
+      #benchCompare {font-size:11px}
       #benchPlot {font-size:10px;gap:1px}
       #view-benchmark .stat-card {padding:14px}
     }
@@ -2327,14 +2334,18 @@
             <div>
               <div class="optHeading">
                 <h2 id="benchTitle" class="page-title">How fast is your model?</h2>
-                <button class="btn" onclick="switchView('optimize')">Optimize My PC &rarr;</button>
+                <button class="btn" onclick="nativeBench.tune()">Optimize My PC &rarr;</button>
               </div>
               <div id="benchMachine" class="wizardMachine"></div>
             </div>
             <div class="stat-card">
               <div class="benchPick">
-                <label>Installed text model<select id="benchModel" onchange="nativeBench.refresh()"></select></label>
+                <label>Installed text model<select id="benchModel" onchange="nativeBench.reset()"></select></label>
                 <button class="btn primary" id="benchRun" aria-describedby="benchHint" disabled onclick="nativeBench.run()">Start benchmark</button>
+              </div>
+              <div class="optHeading" id="benchPlan" hidden>
+                <div id="benchTarget"></div>
+                <button class="btn" onclick="nativeBench.reset()">Clear preset</button>
               </div>
               <p id="benchHint">Close heavy apps first. Starting unloads the active model. Tests run locally at 2,048 context with f16 cache.</p>
               <progress id="benchProgress" max="11" aria-label="Completed checks and replies" hidden></progress>
@@ -2349,19 +2360,21 @@
               </div>
             </div>
             <div class="stat-card" id="benchResults" hidden>
-              <div class="optHeading"><h3>Latest result</h3><span id="benchDelta"></span></div>
+              <div class="optHeading"><h3 id="benchHeading">Latest result</h3><span id="benchDelta"></span></div>
               <div class="optMetrics" id="benchMetrics"></div>
+              <table id="benchCompare" aria-label="Performance comparison" hidden></table>
+              <p id="benchContext"></p>
               <div id="benchPlot" aria-label="Decode speed for each reply in tokens per second"></div>
               <p id="benchTrend"></p>
               <div id="benchQuality"></div>
               <p id="benchMemory"></p>
               <details id="benchReview">
-                <summary>Save or share results</summary>
-                <p>Review the report below. Device names, file paths and conversations are excluded. Saving creates a local copy. Posting to GitHub makes your submission public.</p>
+                <summary id="benchSummary">Save or share results</summary>
+                <p id="benchPrivacy">Review the report below. Device names, file paths and conversations are excluded. Saving creates a local copy. Posting to GitHub makes your submission public.</p>
                 <pre id="benchJSON" tabindex="0"></pre>
                 <div class="optHeading">
                   <button class="btn" onclick="nativeBench.save()">Save JSON</button>
-                  <a href="https://github.com/bryanbans/BenchLM/issues/new?template=hardware-benchmark.yml" target="_blank" rel="noopener noreferrer">Open GitHub form &#8599;</a>
+                  <a id="benchForm" href="https://github.com/bryanbans/BenchLM/issues/new?template=hardware-benchmark.yml" target="_blank" rel="noopener noreferrer">Open GitHub form &#8599;</a>
                 </div>
               </details>
             </div>

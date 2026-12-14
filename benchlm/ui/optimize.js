@@ -177,6 +177,14 @@ const tuning = (() => {
           'Also selected for ' + shared.find(key => key !== choice) + '.';
         card.firstElementChild.append(same);
       }
+      const model = allModels.find(item=>item.model.id===r.settings.model_id)?.model;
+      if (model?.sha256 && !model.mmproj_filename && model.capabilities.includes('chat')) {
+        const compare = document.createElement('button');
+        compare.className = 'btn';
+        compare.textContent = 'Compare with baseline';
+        compare.onclick = () => nativeBench.forPreset(r.settings, result.task, choice, result.timestamp);
+        card.append(compare);
+      }
       card.append(start);
       root.append(card);
     }
@@ -328,14 +336,60 @@ const nativeBench = (() => {
   const el = key => document.getElementById('bench' + key);
   const fmt = n => n == null ? 'Unknown' : n.toLocaleString(undefined,{maximumFractionDigits:1});
   let timer, generation = 0, busy = false, ready = false, retry = false, stopping = false;
+  let target = null, retest = false;
+  function forPreset(settings,task,choice,timestamp) {
+    target = {settings,task,choice,timestamp};
+    switchView('benchmark');
+  }
+  function reset() {
+    target = null;
+    return refresh();
+  }
+  function tune() {
+    const model = allModels.find(row=>row.model.id===el('Model').value)?.model;
+    if (model) tuning.forModel(model,target?.task || 'chat');
+    else switchView('optimize');
+  }
+  function comparison(r, before) {
+    const grid = el('Compare');
+    grid.replaceChildren();
+    grid.hidden = !before;
+    const config = x => fmt(x.context_length)+' tokens, '+x.kv_quant+', '+x.threads+' threads';
+    el('Context').textContent = r.preset
+      ? 'Baseline used '+config(before)+'. '+r.preset+' used '+config(r)+'. Both ran the same chat test. Lower times and memory use are better. Memory includes other apps.'
+      : 'Baseline used '+config(r)+'. '+(target ? 'Retest the selected preset to compare results.' : 'Choose Optimize My PC, then Compare with baseline on a saved preset.');
+    if (!before) return;
+    const head = grid.createTHead(), body = grid.createTBody();
+    function row(...values) {
+      const heading = !head.rows.length;
+      const line = (heading ? head : body).insertRow();
+      values.forEach((text,index) => {
+        const cell = document.createElement(heading || !index ? 'th' : 'td');
+        if (heading || !index) cell.scope = heading ? 'col' : 'row';
+        cell.textContent = text;
+        line.append(cell);
+      });
+    }
+    row('Metric',r.preset?'Baseline':'Previous',r.preset?'Tuned':'Latest','Change');
+    for (const [name,key] of [['Speed (tok/s)','decode_tok_s'],['First token (ms)','first_token_ms'],
+        ['Startup (s)','load_s'],['RAM (GiB)','peak_system_ram_gib'],['VRAM (GiB)','peak_system_vram_gib'],
+        ['Checks (/2)','chat_checks_passed']]) {
+      const a = before[key], b = r[key];
+      const delta = a == null || b == null ? null : Number((b-a).toFixed(2));
+      row(name,a ?? 'N/A',b ?? 'N/A',delta == null ? 'N/A' : (delta>0?'+':'')+delta);
+    }
+  }
   function results([r, previous]) {
     el('Results').hidden = !r;
     el('Guide').hidden = !!r;
     if (!r) return;
+    comparison(r,previous);
+    el('Heading').textContent = r.preset ? r.preset+' ('+r.tuning_task+') vs baseline' : 'Baseline result';
     const change = previous && (r.decode_tok_s / previous.decode_tok_s - 1) * 100;
     el('Delta').textContent = previous
-      ? (change > 0 ? '+' : '') + fmt(change) + '% speed vs previous run (' + fmt(previous.decode_tok_s) + ' tok/s)'
-      : 'Run again to compare speeds';
+      ? (change > 0 ? '+' : '') + fmt(change) + '% speed vs '+(r.preset?'baseline':'previous run')+' (' + fmt(previous.decode_tok_s) + ' tok/s)'
+      : 'Ready to tune';
+    el('Metrics').hidden = !!previous;
     el('Metrics').replaceChildren();
     for (const [label,value] of [
       ['Median speed',fmt(r.decode_tok_s)+' tok/s'], ['First token',fmt(r.first_token_ms)+' ms'],
@@ -359,7 +413,12 @@ const nativeBench = (() => {
     el('Quality').textContent = Object.entries(r.checks).map(([k,v])=> k+(v?' passed':' missed')).join(' · ') + '. Two exact answers test only basic accuracy.';
     el('Memory').textContent = 'System peaks including other apps · '+fmt(r.peak_system_ram_gib)+' GiB RAM · '+
       (r.peak_system_vram_gib == null ? 'VRAM unavailable' : fmt(r.peak_system_vram_gib)+' GiB VRAM');
-    el('JSON').textContent = JSON.stringify(r,null,2);
+    el('Form').hidden = !!r.preset;
+    el('Summary').textContent = r.preset ? 'Save both results' : 'Save or share results';
+    el('Privacy').textContent = r.preset
+      ? 'Review the baseline and retest below. This comparison is for your own records. Only standalone baselines are accepted on the community form.'
+      : 'Review before sharing. Device names, paths and conversations are excluded. GitHub submissions are public.';
+    el('JSON').textContent = JSON.stringify(r.preset ? {baseline:previous,tuned:r} : r,null,2);
   }
   async function refresh(action='native_status') {
     clearTimeout(timer);
@@ -370,7 +429,9 @@ const nativeBench = (() => {
     el('Review').open = false;
     results([]);
     try {
-      const data = await localRequest('/api/optimize',{action,model_id:el('Model').value});
+      const preset = action === 'native' && retest && target
+        ? {task:target.task,choice:target.choice,timestamp:target.timestamp} : undefined;
+      const data = await localRequest('/api/optimize',{action,model_id:el('Model').value,preset});
       if (id !== generation) return;
       retry = false;
       busy = data.running;
@@ -382,7 +443,19 @@ const nativeBench = (() => {
       el('Model').disabled = busy || !el('Model').value;
       const setup = !ready || !el('Model').value;
       el('Run').disabled = data.tuning || stopping;
-      el('Run').textContent = busy ? 'Stop benchmark' : setup ? 'Open setup guide' : data.history.length ? 'Run again' : 'Start benchmark';
+      if (target && target.settings.model_id !== el('Model').value) target = null;
+      retest = !!target && !!data.history.length;
+      el('Plan').hidden = !target || busy;
+      if (target) {
+        const s = target.settings;
+        el('Target').textContent = target.choice+' ('+target.task+') / '+fmt(s.context_length)+' tokens / '+s.kv_quant+
+          ' / '+s._threads+' threads / '+fmt(s.reserve_gb)+' GiB reserved';
+      }
+      el('Hint').textContent = (retest ? 'Retest this preset on the same nine chat replies and two checks.'
+        : target ? 'First measure a baseline at 2,048 tokens with f16 cache. Then retest the selected preset.'
+        : 'Baseline uses 2,048 tokens and f16 cache.')+' Starting unloads the active model. Close heavy apps first.';
+      el('Run').textContent = busy ? 'Stop benchmark' : setup ? 'Open setup guide'
+        : retest ? 'Retest '+target.choice : data.history.length ? 'New baseline' : 'Run baseline';
       el('Note').textContent = stopping ? 'Stopping after the current operation finishes...' : data.tuning ? 'Finish the tuning comparison before benchmarking.'
         : setup && !busy ? 'Set up the engine and install a chat-capable catalog text model.'
         : data.phase || 'Ready for two checks and nine timed replies.';
@@ -393,6 +466,7 @@ const nativeBench = (() => {
       stopping = false;
       retry = true;
       el('Note').textContent = e.message;
+      el('Model').disabled = false;
       el('Run').disabled = false;
       el('Run').textContent = 'Refresh status';
     }
@@ -407,7 +481,7 @@ const nativeBench = (() => {
       ready = !!hw.llama_server_path;
       tuning.machine(el('Machine'),hw);
       const models = allModels.map(r=>r.model).filter(m=>m.local_path && m.sha256 && !m.mmproj_filename && m.capabilities.includes('chat'));
-      const last = el('Model').value;
+      const last = target?.settings.model_id || el('Model').value;
       el('Model').replaceChildren(...(models.length ? models.map(m=>new Option(m.name,m.id)) : [new Option('No eligible models','')]));
       if (models.some(m=>m.id===last)) el('Model').value = last;
       await refresh();
@@ -427,9 +501,9 @@ const nativeBench = (() => {
   function save() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([el('JSON').textContent],{type:'application/json'}));
-    a.download = 'benchlm-'+el('Model').value+'.json';
+    a.download = 'benchlm-'+el('Model').value+(el('Form').hidden?'-comparison':'')+'.json';
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
-  return {open,refresh,run,save};
+  return {open,reset,tune,forPreset,run,save};
 })();

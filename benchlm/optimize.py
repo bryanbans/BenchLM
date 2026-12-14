@@ -197,6 +197,7 @@ class Optimizer:
         self.cancel = threading.Event()
         self.state = {"running": False}
         self.native_history = {}
+        self.baseline_stamps = {}
         self.native_status = {}
         self.worker = None
 
@@ -264,10 +265,23 @@ class Optimizer:
                     raise ValueError("Install a verified catalog text model first.")
                 if not hw.llama_server_path:
                     raise ValueError("Set up the local engine first.")
+                target = payload.get("preset")
+                if target is not None:
+                    if not isinstance(target, dict) or target.get("task") not in ("chat", "coding") or (
+                            target.get("choice") not in ("Balanced", "Fastest", "Best Quality")):
+                        raise ValueError("Choose a measured preset from Optimize My PC.")
+                    saved = self.saved(target["task"])
+                    winner = saved and saved["winners"].get(target["choice"])
+                    if (type(winner) is not int or winner < 0 or not saved.get("timestamp")
+                            or target.get("timestamp") != saved["timestamp"]
+                            or saved["rows"][winner]["settings"]["model_id"] != model_id):
+                        raise ValueError("Preset changed. Select it again in Optimize My PC.")
+                    if saved["rows"][winner]["stamp"] != self.baseline_stamps.get(model_id):
+                        raise ValueError("Run a new baseline on this PC first.")
                 self.cancel.clear()
                 self.state = dict(native=True, running=True, task="chat", rows=[], model_id=model_id,
                                   phase="Preparing this PC", completed=0)
-                threading.Thread(target=self.run_native, args=(model_id,), daemon=True).start()
+                threading.Thread(target=self.run_native, args=(model_id, target), daemon=True).start()
                 started = True
                 return self.action({**payload, "action": "native_status"})
             if action == "apply" and "recommendation" in payload:
@@ -310,7 +324,7 @@ class Optimizer:
             if not started:
                 self.lock.release()
 
-    def run_native(self, model_id):
+    def run_native(self, model_id, target):
         from benchlm.community_bench import benchmark
 
         def progress(phase):
@@ -328,11 +342,26 @@ class Optimizer:
                 raise InterruptedError()
             self.engine.stop()
             self.worker = BenchEngine(config=self.engine.config)
+            hw = engine_hardware(self.worker.hardware)
+            model = next(m for m in self.worker.all_models() if m.id == model_id and m.local_path)
+            stamp = fingerprint(hw, model)
+            preset = None
+            if target:
+                preset = _measured(hw, [model], target["task"], target["choice"], 0)
+                if (not preset or preset.measurement["timestamp"] != target["timestamp"]
+                        or stamp != self.baseline_stamps.get(model_id)):
+                    raise ValueError("Preset or placement changed. Run Optimize My PC again.")
             report = benchmark(self.engine.config, model_id, 2048, "f16", progress,
-                               worker=self.worker, cancel=self.cancel, on_step=step)
+                               worker=self.worker, cancel=self.cancel, on_step=step, preset=preset)
             if self.cancel.is_set():
                 raise InterruptedError()
-            self.native_history[model_id] = [report] + self.native_history.get(model_id, [])[:1]
+            history = self.native_history.get(model_id, [])
+            if self.baseline_stamps.get(model_id) != stamp:
+                history = []
+            # A retest always references the latest fixed baseline, even after several retests.
+            baseline = history[-1:] if history and history[0].get("preset") else history[:1]
+            self.native_history[model_id] = [report] + baseline
+            self.baseline_stamps[model_id] = stamp
             message = "Benchmark complete. Results stay in this session unless you save a copy."
         except InterruptedError:
             message = "Stopped. Previous results are unchanged."
