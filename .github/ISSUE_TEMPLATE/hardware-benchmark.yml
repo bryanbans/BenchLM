@@ -1,0 +1,32 @@
+name: Hardware benchmark
+description: Share a physical PC measurement for review
+title: "[Benchmark] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Run `benchlm bench-hardware qwen2.5-coder-1.5b --export result.json` with an installed catalog text model.
+        Review the file before posting. This issue is public. Leave out serial numbers, usernames, paths and logs.
+  - type: input
+    id: hardware
+    attributes:
+      label: CPU, RAM and GPU
+      description: Include memory type if known and specify integrated graphics or CPU-only operation.
+      placeholder: Ryzen 5 5500U, 8 GB DDR4, integrated Radeon
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: BenchLM version and llama.cpp build
+      description: Include power mode and any unusual background load if known.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Reviewed native chat benchmark JSON
+      description: Paste only the exported file contents. Results with failed chat checks are useful too.
+      render: json
+    validations:
+      required: true

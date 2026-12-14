@@ -446,9 +446,31 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             print(message, file=sys.stderr, flush=True)
 
     try:
+        if args.export:
+            from benchlm.community_bench import benchmark
+
+            if args.budget or args.llama_server or args.output_dir or args.headroom_gib is not None:
+                raise ValueError("--export runs on this PC. Remove matched comparison options.")
+            if args.export.exists():
+                raise ValueError("Export already exists. Choose a new file name.")
+            report = benchmark(load_config(), args.model_id, args.context if args.context is not None else 2048,
+                               args.kv_quant, progress)
+            payload = json.dumps(report, indent=2, allow_nan=False)
+            with args.export.open("x", encoding="utf8") as output:
+                output.write(payload + "\n")
+            if args.json:
+                print(payload)
+            else:
+                print(f"{report['placement']} | {report['load_s']} s startup | "
+                      f"{report['first_token_ms']:.0f} ms first token | Chat checks {report['chat_checks_passed']}/2")
+                print(f"Decode median {report['decode_tok_s']} tok/s | "
+                      f"First three {report['first_three_tok_s']} | Last three {report['last_three_tok_s']}")
+                print(f"Review before sharing: {args.export} (nothing uploaded)")
+            return 0
         report, saved = compare_hardware(
             load_config(), args.model_id, budgets=tuple(args.budget or (8, 12)),
-            context_length=args.context, kv_quant=args.kv_quant, headroom_gib=args.headroom_gib,
+            context_length=args.context if args.context is not None else 16384, kv_quant=args.kv_quant,
+            headroom_gib=args.headroom_gib if args.headroom_gib is not None else 1.2,
             binary=args.llama_server, evals_root=args.output_dir, on_progress=progress,
         )
     except (OSError, ValueError, RuntimeError) as exc:
@@ -990,9 +1012,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_hw_bench = sub.add_parser("bench-hardware", help="Compare BenchLM and pinned llama.cpp on coding, tools, and context")
     p_hw_bench.add_argument("model_id", help="Installed text model ID or GGUF path")
     p_hw_bench.add_argument("--budget", choices=[8, 12], type=int, action="append", help="VRAM budget in GiB, repeat for both. Default: 8 and 12")
-    p_hw_bench.add_argument("--context", type=int, default=16384)
+    p_hw_bench.add_argument("--export", type=Path, metavar="FILE", help="Run a native chat benchmark on an installed catalog ID and save redacted JSON locally")
+    p_hw_bench.add_argument("--context", type=int, help="Tokens (default 2048 for export, 16384 for comparison)")
     p_hw_bench.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="f16")
-    p_hw_bench.add_argument("--headroom-gib", type=float, default=1.2, help="Leave additional room inside the nominal VRAM budget")
+    p_hw_bench.add_argument("--headroom-gib", type=float, help="Leave additional room inside the nominal VRAM budget")
     p_hw_bench.add_argument("--llama-server", type=Path, help="Path to pinned build b13041. Default: installed engine")
     p_hw_bench.add_argument("--output-dir", type=Path, help="Directory for benchmark reports")
     p_hw_bench.add_argument("--json", action="store_true", help="Print the complete comparison as JSON")

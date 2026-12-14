@@ -1,0 +1,60 @@
+import io
+import json
+import tempfile
+import unittest
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from benchlm import cli, community_bench as bench
+from benchlm.hardware import HardwareProfile
+
+
+class CommunityBenchmarkTests(unittest.TestCase):
+    def setUp(self):
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name) / "report.json"
+        self.model = "qwen2.5-coder-1.5b"
+        self.args = ["bench-hardware", self.model, "--export", str(self.path)]
+        stack.enter_context(redirect_stderr(io.StringIO()))
+        self.stdout = stack.enter_context(redirect_stdout(io.StringIO()))
+        stack.enter_context(patch.object(cli, "load_config"))
+        worker = stack.enter_context(patch.object(bench, "BenchEngine")).return_value
+        worker.hardware = HardwareProfile("Windows", "private", 4, 8, 6, "private", 0,
+                                          "cpu", 100, "private", "private")
+        worker.all_models.return_value = [SimpleNamespace(id=self.model, local_path="private")]
+        stack.enter_context(patch.object(bench, "plan_execution", return_value=SimpleNamespace(
+            tier_mode="cpu_ram", ssd_mmap_gb=0, kv_quant="f16")))
+        self.verify = stack.enter_context(patch.object(bench, "verify_sha256", return_value=True))
+        self.measure = stack.enter_context(patch.object(bench, "measure", return_value=dict(
+            samples=[(120, i) for i in range(9, 0, -1)], layers=0, tier="cpu_ram", ram=5,
+            vram=None, load_s=2, first_ms=120, speed=5, checks=1, response="private",
+            outcomes={"Fact lookup": True, "Arithmetic": False, "private": True})))
+
+    def test_cpu_export(self):
+        self.assertEqual(cli.main(self.args + ["--json"]), 0)
+        data = self.path.read_text()
+        self.assertNotIn("private", data)
+        report = json.loads(data)
+        self.assertEqual(report, json.loads(self.stdout.getvalue()))
+        self.assertEqual(report["first_three_tok_s"], 8)
+        self.assertEqual(report["last_three_tok_s"], 2)
+        self.assertEqual(report["chat_checks_passed"], 1)
+        self.assertIsNone(report["peak_system_vram_gib"])
+        self.assertEqual(self.measure.call_args.kwargs["repeats"], 9)
+        self.assertEqual(cli.main(self.args), 1)
+        self.assertEqual(self.path.read_text(), data)
+        self.measure.assert_called_once()
+
+    def test_reject_mixed_protocol_and_unverified_file(self):
+        self.assertEqual(cli.main(self.args + ["--budget", "8"]), 1)
+        self.verify.assert_not_called()
+        self.verify.return_value = False
+        self.assertEqual(cli.main(self.args), 1)
+        self.verify.assert_called_once()
+        self.measure.assert_not_called()
+        self.assertFalse(self.path.exists())

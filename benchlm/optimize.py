@@ -83,7 +83,7 @@ def choose(rows, task):
         ("Fastest", rate), ("Balanced", balance), ("Best Quality", quality))}
 
 
-def measure(worker, settings, task, cancel):
+def measure(worker, settings, task, cancel, *, repeats=3):
     sampler = ResourceSampler()
     sampler.start()
     try:
@@ -112,7 +112,7 @@ def measure(worker, settings, task, cancel):
             outcomes[label] = response.strip(" \n\t.'\"" + chr(96)).lower() == answer
         checks = sum(outcomes.values())
         samples = []
-        for _ in range(3):
+        for _ in range(repeats):
             answer, first, speed, _, _ = turn(PROMPTS[task], 80)
             if not answer.strip() or not all(x and math.isfinite(x) and x > 0 for x in (speed, first)):
                 raise ValueError("No usable output or engine token timings.")

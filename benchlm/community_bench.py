@@ -1,0 +1,55 @@
+"""Opt-in, local-only hardware measurements for manual community review."""
+import platform
+import threading
+from pathlib import Path
+from statistics import median
+
+from benchlm.downloader import verify_sha256
+from benchlm.engine import BenchEngine
+from benchlm.hardware import engine_hardware
+from benchlm.models import get_model
+from benchlm.optimize import CHECK_NAMES, measure
+from benchlm.planner import plan_execution
+
+
+def benchmark(config, model_id, context, cache, progress):
+    spec = get_model(model_id)
+    if not spec or not spec.sha256 or spec.mmproj_filename or "chat" not in spec.capabilities:
+        raise ValueError("Choose a pinned chat-capable text model from the catalog.")
+    if not 512 <= context <= spec.context_length:
+        raise ValueError(f"Choose a context between 512 and {spec.context_length} tokens.")
+    worker = BenchEngine(config=config)
+    model = next((m for m in worker.all_models() if m.id == spec.id and m.local_path), None)
+    if not model:
+        raise ValueError(f"Install {spec.id} before benchmarking.")
+    hw = engine_hardware(worker.hardware)
+    if not hw.llama_server_path:
+        raise ValueError("Install the llama-server engine first.")
+    plan = plan_execution(model, hw, context_length=context, kv_quant=cache)
+    if plan.tier_mode == "insufficient" or plan.ssd_mmap_gb:
+        raise ValueError("Insufficient memory. Close other apps or choose a smaller model or context.")
+    if cache != plan.kv_quant:
+        raise ValueError(f"Unsupported cache for this backend. Try --kv-quant {plan.kv_quant}.")
+    progress(f"Verifying {spec.id} against the catalog SHA-256...")
+    if not verify_sha256(Path(model.local_path), spec.sha256):
+        raise ValueError("Model checksum mismatch. Reinstall the catalog file.")
+    threads = hw.cpu_physical_cores or hw.cpu_cores
+    settings = dict(model_id=spec.id, context_length=context, kv_quant=cache, _threads=threads)
+    progress(f"Running two chat checks and nine timed replies on {hw.gpu_backend}...")
+    result = measure(worker, settings, "chat", threading.Event(), repeats=9)
+    speeds = [speed for _, speed in result["samples"]]
+    # Build from an allowlist. Never serialize a profile, engine state or generated text.
+    return dict(
+        kind="native_chat_benchmark", version=1, model_id=spec.id, sha256=spec.sha256,
+        os=platform.system(), logical_cores=hw.cpu_cores, ram_gib=round(hw.ram_total_gb),
+        planned_backend=hw.gpu_backend, detected_vram_gib=round(hw.gpu_vram_gb, 1),
+        threads=threads, context_length=context, kv_quant=cache,
+        gpu_layers=result["layers"], placement=result["tier"],
+        load_s=result["load_s"], first_token_ms=result["first_ms"],
+        decode_tok_s=result["speed"], first_three_tok_s=round(median(speeds[:3]), 2),
+        last_three_tok_s=round(median(speeds[-3:]), 2),
+        samples=[dict(first_token_ms=t, decode_tok_s=round(s, 2)) for t, s in result["samples"]],
+        peak_system_ram_gib=result["ram"], peak_system_vram_gib=result["vram"],
+        checks={name: result["outcomes"][name] for name in CHECK_NAMES["chat"]},
+        chat_checks_passed=result["checks"], chat_checks_total=2,
+    )

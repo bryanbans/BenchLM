@@ -153,6 +153,18 @@ Switching models takes time. The router only uses installed models. Projects, be
 
 <a id="model-fit"></a>
 
+## Benchmark your own PC
+
+Install the engine and a pinned text model in Setup. Close other heavy apps, then run
+
+```sh
+benchlm bench-hardware qwen2.5-coder-1.5b --export result.json
+```
+
+Substitute your installed chat-capable catalog ID. BenchLM verifies the file, runs two exact-answer checks and times nine short replies at 2,048 context with f16 cache by default. Compare the first and last three median decode rates for early slowdowns. These short runs cannot establish long-term thermal stability. Peak memory includes other apps. Missing VRAM readings appear as `null`.
+
+The command creates a new file without uploading it. Review the OS family, core count, memory, model, placement, settings, check outcomes and timings before [submitting a public hardware report](https://github.com/bryanbans/BenchLM/issues/new?template=hardware-benchmark.yml). Add CPU and GPU models manually. The export omits device names, paths, prompts and replies. Hardware Lookup keeps these short chat measurements separate from its matched comparison dataset.
+
 ## What can your computer run?
 
 Start with **Models** to see recommendations for your machine. A model needs room for both its weights and the conversation. If you work with long reports, compare context length and available memory before choosing a larger model.
