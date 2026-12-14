@@ -11,7 +11,8 @@
 <p align="center">
   <strong>Stop guessing which models fit. Stop settling for slow defaults.</strong><br>
   BenchLM tunes local AI to your exact hardware, proves every speedup, and puts it to work—<br>
-  from cited PDFs and sandboxed apps to drop-in local APIs for Claude Code &amp; Codex CLI.
+  from cited PDFs and sandboxed apps to drop-in local APIs for Claude Code &amp; Codex CLI.<br>
+  <strong>Smart. Safe. Secure. Completely yours.</strong>
 </p>
 
 <p align="center">
