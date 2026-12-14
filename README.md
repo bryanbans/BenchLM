@@ -9,7 +9,7 @@
 <h1 align="center">Find the fastest local AI<br>your PC can actually run.</h1>
 
 <p align="center">
-  Matched to your hardware, from CPU-only laptops to gaming GPUs. Every speedup proven.<br>
+  The right models for your hardware, from CPU-only laptops to gaming GPUs, with benchmarks to back it up.<br>
   Local chat, private documents, sandboxed coding, and a local API for Claude Code and Codex CLI.<br>
   <strong>Private and offline. No accounts. No subscriptions. Completely yours.</strong>
 </p>
