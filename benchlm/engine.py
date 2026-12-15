@@ -640,16 +640,18 @@ class BenchEngine:
             if thread.is_alive() or thread is self._recovery_thread or time.monotonic() >= deadline:
                 return
 
-    def restore_working(self) -> dict[str, Any]:
+    def restore_working(self, *, _startup_state: EngineState | None = None) -> dict[str, Any]:
         """Recheck a completed launch before attempting to start it again."""
         from benchlm.airlock import AIRLOCK
         from benchlm import recovery
         if AIRLOCK.ephemeral_mode:
             raise ValueError("Saved launch recovery is unavailable in Private Session.")
         with self._lifecycle_lock:
-            if self.api_activity.active or self._ocr_lock.locked():
+            if _startup_state is not None and self.state is not _startup_state:
+                raise ValueError("The engine changed before saved-launch verification began.")
+            if (self.api_activity.active and _startup_state is None) or self._ocr_lock.locked():
                 raise ValueError("The local engine is busy. Wait for it to finish, then retry.")
-            if self.state.lifecycle == "loading":
+            if self.state.lifecycle == "loading" and _startup_state is not self.state:
                 raise ValueError("A model is loading. Wait for it to finish, then retry.")
             original_state = self.state
             hardware = self.refresh_hardware()
@@ -675,7 +677,7 @@ class BenchEngine:
         with self._lifecycle_lock:
             if self.state is not original_state or AIRLOCK.ephemeral_mode:
                 raise ValueError("The engine or Private Session changed while checking the saved launch.")
-            if self.api_activity.active or self._ocr_lock.locked():
+            if (self.api_activity.active and _startup_state is None) or self._ocr_lock.locked():
                 raise ValueError("The local engine is busy. Wait for it to finish, then retry.")
             return self.launch(**settings, reuse=True)
 
@@ -985,7 +987,7 @@ class BenchEngine:
             self._log(f"ERROR: {self.state.last_error}")
 
     def _ensure_loaded(self, requested_model: str | None) -> None:
-        if self.state.lifecycle == "error":
+        if self.state.lifecycle in ("error", "loading"):
             return
         if self.state.active_model:
             return

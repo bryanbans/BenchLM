@@ -39,3 +39,12 @@ class FailedStartupTest(unittest.TestCase):
             with patch.object(engine, "launch", side_effect=AssertionError("unexpected launch")):
                 response = engine.chat_completions({"messages": [{"role": "user", "content": "hello"}]})
             self.assertIn("Saved launch changed", str(response))
+
+    def test_chat_during_initial_verification_does_not_auto_launch(self):
+        with tempfile.TemporaryDirectory() as root:
+            engine = BenchEngine(hardware=_mock_hw(16, 32), config=BenchConfig(models_dir=root))
+            engine.state.backend_mode = "llama-server"
+            engine.state.lifecycle = "loading"
+            with patch.object(engine, "launch", side_effect=AssertionError("unexpected launch")):
+                response = engine.chat_completions({"messages": [{"role": "user", "content": "hello"}]})
+            self.assertIn("still loading", str(response))

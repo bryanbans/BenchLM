@@ -114,6 +114,8 @@ try:
                             "automatic":False, "runtime_profile":"quality"})
     good = await_status("ready")
     answer()
+    request("/api/chats", {"id":"recovery-check", "model_id":"qwen2.5-coder-7b",
+                           "messages":[{"role":"user", "content":"Synthetic recovery marker"}]})
     end = time.monotonic() + 120
     while time.monotonic() < end and not (root / "last-working-launch.json").exists():
         time.sleep(.25)
@@ -153,10 +155,13 @@ try:
     assert reopened["active_plan"]["recommended_context"] == 4096
     assert reopened["active_plan"]["kv_quant"] == "f16"
     assert reopened["active_plan"]["reserve_gb"] == .5
+    history = request("/api/chats/recovery-check")
+    assert history["messages"][0]["content"] == "Synthetic recovery marker"
     answer()
     print(json.dumps({"real_asynchronous_startup_failure": True, "restored_and_answered": True,
                       "desktop_process_restarted": True, "offline_lock_after_restart": True,
-                      "restarted_and_answered": True, "context":4096, "kv":"f16", "reserve_gib":.5,
+                      "restarted_and_answered": True, "chat_history_preserved": True,
+                      "context":4096, "kv":"f16", "reserve_gib":.5,
                       "model":"qwen2.5-coder-7b", "backend":"cuda"}))
 finally:
     stop_desktop(desktop)

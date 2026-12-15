@@ -45,12 +45,14 @@ class LaunchRecoveryTest(unittest.TestCase):
         start.fail = False
         with patch("benchlm.engine.subprocess.Popen", side_effect=start), \
                 patch("benchlm.engine.threading.Thread") as thread:
-            self.engine.launch(self.model.id, context_length=4096, kv_quant="f16", reserve_gb=0.5, reuse=True)
+            self.engine.launch(self.model.id, context_length=4096, kv_quant="f16", reserve_gb=0.5,
+                               _threads=4, reuse=True)
             self.engine.state.lifecycle = "ready"
             self.engine.remember_working()
             thread.call_args.kwargs["target"]()
             saved = recovery.load(self.hw)
             self.assertEqual((saved["context_length"], saved["kv_quant"], saved["reserve_gb"]), (4096, "f16", 0.5))
+            self.assertEqual(saved["_threads"], 4)
             self.assertTrue(recovery.auto_resume(self.engine.config))
             self.assertFalse(recovery.auto_resume(replace(self.engine.config, default_model="another-model")))
             previous = self.engine.state.process
@@ -61,6 +63,8 @@ class LaunchRecoveryTest(unittest.TestCase):
             self.engine.restore_working()
             self.assertTrue(previous.stopped)
             self.assertEqual(self.engine.state.active_plan.recommended_context, 4096)
+            args = self.engine.state.active_plan.llama_server_args
+            self.assertEqual(args[args.index("-t") + 1], "4")
             AIRLOCK.set_ephemeral_mode(True)
             with self.assertRaisesRegex(ValueError, "Private Session"):
                 self.engine.restore_working()
@@ -127,6 +131,16 @@ class LaunchRecoveryTest(unittest.TestCase):
             self.assertFalse(worker.is_alive())
             launch.assert_not_called()
         self.assertIn("changed", errors[0])
+
+    def test_startup_cannot_take_over_after_a_user_action(self):
+        original = self.engine.state
+        original.lifecycle = "loading"
+        self.engine.stop()
+        with patch("benchlm.recovery.load") as load, patch.object(self.engine, "launch") as launch:
+            with self.assertRaisesRegex(ValueError, "changed"):
+                self.engine.restore_working(_startup_state=original)
+            load.assert_not_called()
+            launch.assert_not_called()
 
     def test_automatic_restore_preflights_the_automatic_plan(self):
         settings = {"model_id": self.model.id, "gguf_path": str(self.weights), "mmproj_path": None,

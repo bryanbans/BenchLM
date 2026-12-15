@@ -70,24 +70,31 @@ def main() -> int:
     port = _pick_port(4141)
     server, engine = create_server(host="127.0.0.1", port=port)
 
-    # Start HTTP server immediately so the UI loads without waiting for model weights
-    srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
-    srv_thread.start()
-
-    # Launch the default model asynchronously on a background thread
+    # Reserve the initial state while verification runs. A later user action
+    # replaces this state and takes precedence over the background startup.
     catalog = load_catalog()
     initial_model = engine.config.default_model or catalog[0].id
+    initial_state = engine.state
+    initial_state.backend_mode = "llama-server"
+    initial_state.lifecycle = "loading"
+    # Start HTTP immediately; the UI can show that startup is in progress.
+    srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    srv_thread.start()
     def start_default_model() -> None:
         try:
             from benchlm import recovery
             if engine.recovery_available() and recovery.auto_resume(engine.config):
-                engine.restore_working()
+                engine.restore_working(_startup_state=initial_state)
             else:
-                engine.launch(initial_model, automatic=True, placement=engine.placement_mode(), reuse=True)
+                with engine._lifecycle_lock:
+                    if engine.state is initial_state:
+                        engine.launch(initial_model, automatic=True, placement=engine.placement_mode(), reuse=True)
         except (OSError, ValueError) as exc:
-            engine.state.backend_mode = "llama-server"
-            engine.state.lifecycle = "error"
-            engine.state.last_error = str(exc)
+            with engine._lifecycle_lock:
+                if engine.state is initial_state:
+                    engine.state.backend_mode = "llama-server"
+                    engine.state.lifecycle = "error"
+                    engine.state.last_error = str(exc)
 
     threading.Thread(target=start_default_model, daemon=True).start()
 
