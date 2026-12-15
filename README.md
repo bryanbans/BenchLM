@@ -76,15 +76,15 @@ A model is the part that reads your question and generates a reply. Keeping it o
 
 ## Get your first local reply
 
-**Windows x64** is the standalone release. The 0.17.0 executables are unsigned, so Windows may show a publisher warning. [Check the ZIP against the published SHA-256](docs/guide/start.md#verify-the-windows-download) before opening it.
+**Windows x64** is the standalone release. The 0.18.0 executables are unsigned, so Windows may show a publisher warning. [Check the ZIP against the published SHA-256](docs/guide/start.md#verify-the-windows-download) before opening it.
 
-1. **[Download BenchLM 0.17.0 for Windows x64](https://github.com/bryanbans/BenchLM/releases/download/v0.17.0/BenchLM-0.17.0-windows-x64.zip)**. Extract the entire ZIP and open `BenchLM.exe`. Python is included.
+1. **[Download BenchLM 0.18.0 for Windows x64](https://github.com/bryanbans/BenchLM/releases/download/v0.18.0/BenchLM-0.18.0-windows-x64.zip)**. Extract the entire ZIP and open `BenchLM.exe`. Python is included.
 2. **Choose a task in the Setup wizard.** Pick Everyday chat, Coding, or Images. Review the suggested model and download size, then install the engine and model. Already have a GGUF? [Open a compatible local file](docs/GUIDE.md#open-your-own-gguf).
 3. **Try a question.** Choose **Save and open chat** and ask, “I have eggs, rice, and frozen peas. What can I make in 15 minutes?” Then add, “I only have one pan.” See how the answer changes as you add details.
 
 Initial downloads need an internet connection. Once the engine and model are installed, you can disconnect and keep working. Reopen **Setup wizard** from the sidebar anytime.
 
-[Installation guide](docs/guide/start.md) · [Release notes and Python packages](https://github.com/bryanbans/BenchLM/releases/tag/v0.17.0)
+[Installation guide](docs/guide/start.md) · [Release notes and Python packages](https://github.com/bryanbans/BenchLM/releases/tag/v0.18.0)
 
 ---
 
@@ -107,7 +107,7 @@ Initial downloads need an internet connection. Once the engine and model are ins
 
 **Compare presets** · [Compare your preset with llama.cpp’s automatic settings](docs/GUIDE.md#local-placement-screening) using the same model five times on each side. For a deeper look, the [command-line study](docs/GUIDE.md#independently-tuned-native-comparisons) tests processor threads and batch sizes and shows how much results vary across sessions.
 
-**In development · 0.18.0.dev0** · [Check how much context your task needs](docs/GUIDE.md#long-context-accuracy-and-capacity) before running a model. The source CLI can also compare the same documents at two context sizes. In the [first Windows study](docs/ROADMAP-EVIDENCE.md#windows-context-screen), the shorter setup answered faster but missed a requested section title and could not fit the longest documents. These commands are available from source only.
+**New in 0.18.0** · [Check how much context your task needs](docs/GUIDE.md#long-context-accuracy-and-capacity) before running a model. The CLI can also compare the same documents at two context sizes. In the [first Windows study](docs/ROADMAP-EVIDENCE.md#windows-context-screen), the shorter setup answered faster but missed a requested section title and could not fit the longest documents.
 
 ![Benchmark history compares quick runs across builds with separate timings, memory readings, and checks.](docs/images/benchmark-history.png)
 
