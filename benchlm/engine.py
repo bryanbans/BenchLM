@@ -311,6 +311,13 @@ class BenchEngine:
             raise ValueError("Unsupported native study batch.")
         if _threads is not None and not 1 <= _threads <= self.hardware.cpu_cores:
             raise ValueError("Invalid CPU thread count.")
+        # An explicit path is a user choice, not permission to fall back to a
+        # different file (or Demo Runtime). Preserve the current process if it
+        # has gone missing, including removable drives and projectors.
+        if gguf_path and not Path(gguf_path).expanduser().is_file():
+            raise ValueError("The selected model file is unavailable. Reconnect its drive or choose another file.")
+        if mmproj_path and not Path(mmproj_path).expanduser().is_file():
+            raise ValueError("The selected vision projector is unavailable. Reconnect its drive or choose another file.")
         profile = runtime_profile or (profile_for_cache(kv_quant) if kv_quant else self.config.runtime_profile)
         if profile not in RUNTIME_PROFILES:
             raise ValueError("Choose Quality, Balanced, or Max Speed.")
@@ -1024,10 +1031,10 @@ class BenchEngine:
     def chat_completions(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Handle a non-streaming OpenAI-compatible /v1/chat/completions request."""
         self._ensure_loaded(payload.get("model"))
-        if self.state.backend_mode == "llama-server" and self.state.upstream_url:
+        if self.state.backend_mode == "llama-server":
             if self.state.lifecycle == "loading":
                 return self._error_oai("Model is still loading into GPU/RAM. Please retry in a few seconds.")
-            if self.state.lifecycle == "error":
+            if self.state.lifecycle != "ready" or not self.state.upstream_url:
                 return self._error_oai(self.state.last_error or "llama-server failed to start.")
             out_payload = self._sanitize_outbound_payload({**payload, "stream": False})
             resp = self._forward_json(f"{self.state.upstream_url}/v1/chat/completions", out_payload)
@@ -1041,8 +1048,10 @@ class BenchEngine:
         if timing is not None:
             started = time.perf_counter()
         self._ensure_loaded(payload.get("model"))
-        if self.state.backend_mode == "llama-server" and self.state.upstream_url:
-            if self.state.lifecycle != "ready":
+        if self.state.backend_mode == "llama-server":
+            if self.state.lifecycle != "ready" or not self.state.upstream_url:
+                if (metrics := current_request.get()) is not None:
+                    metrics.error = True
                 msg = (
                     "Model is still loading into GPU/RAM. Please wait a moment."
                     if self.state.lifecycle == "loading"

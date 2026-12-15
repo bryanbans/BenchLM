@@ -248,7 +248,9 @@ class PlacementLaunchTest(unittest.TestCase):
             self.engine.launch("llama-3.3-70b")
             original = self.engine.state.process
             for options in ({"reserve_gb": -1}, {"reserve_gb": float("nan")},
-                            {"_threads": 0}, {"_native_batch": (1, 1)}):
+                            {"_threads": 0}, {"_native_batch": (1, 1)},
+                            {"gguf_path": str(self.binary.parent / "missing.gguf")},
+                            {"mmproj_path": str(self.binary.parent / "missing-projector.gguf")}):
                 with self.subTest(options=options), self.assertRaises(ValueError):
                     self.engine.launch("llama-3.3-70b", **options)
                 self.assertIs(self.engine.state.process, original)

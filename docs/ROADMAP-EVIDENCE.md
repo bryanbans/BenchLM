@@ -18,6 +18,8 @@ The separate Hermes checkout contains experimental changes that were not integra
 
 Configuration changes now stage and flush a same-directory temporary file before replacement. The Offline Lock API reports save failures: it keeps the guard enabled when an attempted unlock cannot be saved, and enables the guard immediately if saving a new lock fails. In the latter case the error is essential because the previous on-disk setting remains in effect after restart. Mocked failure tests cover both directions; this is not a disk-crash durability guarantee.
 
+**Startup failure follow-up (source).** Missing explicitly selected model and projector paths are rejected before the current process is stopped. A Windows CUDA check with the same 7B model confirmed both rejections left the live process running and the next reply succeeded. A separate mocked process-creation failure exposed a Demo Runtime fallthrough when no upstream URL existed. Non-streaming and streaming requests now report that failure instead; the regression injects the process error and fails if demo generation is invoked. This does not yet restore a prior launch after an asynchronous failure or persist its exact settings across desktop restarts.
+
 ## Original comparison scope
 
 Deliver one complete before-and-after comparison through the existing Benchmark My PC and Optimize My PC flows. Keep changes small enough to verify and publish independently.
