@@ -28,6 +28,8 @@ Reproduce on a Windows test PC with the verified catalog model and a working CUD
 
 **v0.18.1 release.** Release commit [941889e](https://github.com/bryanbans/BenchLM/commit/941889ed69ba887c0952fe13192aeec8f2cd10de) passed Windows source CI (311 tests), workspace-performance CI and Python-package CI. The 17-package Windows audit passed. The extracted desktop repeated the corrupt-start, restore, Offline Lock restart, saved-conversation and real-inference check; the extracted CLI generated a local answer and passed the packaged Windows AppContainer network and user-file isolation checks. The wheel and source distribution were installed separately. After publication, all five downloaded assets matched the staged copies and their applicable checksums. The Windows ZIP SHA-256 is `0480d2e727d6af892cba575cb69fbba4ac57d90f4181f88ebeb428ff11012f5e`. The binaries are unsigned. These checks do not qualify physical disconnection, power loss, packaged upgrades or other GPU classes.
 
+An additional packaged desktop sandbox run executed a synthetic script in Windows AppContainer: socket creation and reading a private marker file were both blocked. The first probe stopped at socket creation as intended but did not catch that exception; the corrected probe caught it and checked both boundaries in one run.
+
 ## Original comparison scope
 
 Deliver one complete before-and-after comparison through the existing Benchmark My PC and Optimize My PC flows. Keep changes small enough to verify and publish independently.
