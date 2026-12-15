@@ -1,0 +1,192 @@
+# BenchLM validation procedures
+
+[Active roadmap](ROADMAP.md) · [Evidence through 65e5e51](ROADMAP-EVIDENCE.md) · [Platform checkpoints](PLATFORM-VALIDATION.md)
+
+Use these procedures to evaluate the [product milestones](ROADMAP.md#delivery-order). The stage numbers are stable references for existing tests and reports. They do not set delivery order. An unchecked item can have a working implementation on one machine while qualification remains open elsewhere. Numerical thresholds are engineering targets. Record observed results and scope separately.
+
+**Windows x64 only.** Procedures for other operating systems remain dormant until explicitly resumed. The published v0.17.0 checks are in the [evidence record](ROADMAP-EVIDENCE.md#release-checkpoints).
+
+## Stage 1. Verified performance
+
+**Decision to enable** — Which configuration finishes this workload correctly and consistently on this PC?
+
+### Comparison protocol
+
+1. Maintain three comparison paths. Run pinned stock `llama-server --fit on`, the actual BenchLM default including placement selection, and an independently tuned supported configuration. Save the fixed planner result separately for diagnosis. Keep exploratory comparisons outside the public dataset until reproducible.
+2. Match model and projector hashes, quantization, runtime build where possible, tokenizer, template, input tokens, output limits, context, sampling, seed, reasoning, cache state and task revision. Record the variable under test. Separate identical-artifact trials from best-available solutions to the same task when formats or models differ.
+3. Capture CPU, memory configuration, GPU and dedicated/shared memory, driver, OS, backend, power mode, free resources and thermal conditions where available. Separate cold load, warm inference, cached prefixes and fresh prompts. Record tuning time and how many uses recover that cost.
+4. Use identical warm-up, randomize paired order and start with five pairs per configuration for screening. Repeat across sessions for claims. Report sample counts, medians, dispersion and paired 95% confidence intervals. Gather enough observations for tail latency and accuracy bounds. Mark sparse or overlapping decision ranges inconclusive.
+5. Keep Quick, one-minute and five-minute checks approachable. Add a deeper opt-in suite and overnight release soak. Compare early, middle and final windows at fixed workload. Record timeouts, crashes, retries and cancellations separately. Preserve failures in denominators and show time spent on failed attempts.
+6. Version task fixtures for conversation, arithmetic, structured output, coding, tool use, retrieval, citations, vision and reasoning. Prefer executable checks, exact fields and verified references. Use blinded review with a published rubric for open answers. Hold out tasks from tuning and rerun winners on unseen cases.
+
+### Measurements and decision rules
+
+Time load, prompt evaluation, first generated token including reasoning, first visible answer, generation and end-to-end completion including retries. Show prefill and decode separately in tokens/s. For tools use time to the first valid action and final verified result. Report completion rate alongside time to correct completion. Track peak host RAM, VRAM, paging, model disk reads, UI input delay and cancellation latency. Show unavailable counters as unknown.
+
+| Measure | Proposed engineering target | How to decide |
+| --- | --- | --- |
+| Fully GPU-resident decode | At least 95% of fastest matched reference | Compare warm decode at equal context and output work |
+| Dense CPU/GPU split | Match or exceed reference | Require throughput ratio ≥1 and check prompt processing separately |
+| Large mixture-of-experts (MoE) | Reach parity, then ≥10% faster | Track ratios ≥1.00 and ≥1.10 separately for each model and budget |
+| Correctness | Preserve quality in recommended modes | Predeclare acceptable loss per suite before testing, initially zero critical failures and at most 2 percentage points on aggregate pass rate |
+| Supported tool workflows | ≥95% complete successfully | Score whole scenarios per model, API and suite version |
+| Sustained generation | <5% decline | Compare final and initial warm windows with stable power and temperature |
+| Memory | Zero unexpected disk spill | Exclude initial load, distinguish paging from normal file access, enforce declared limits |
+| User experience | No regression in task time or responsiveness | Establish per-device startup, visible-answer, p95 interaction and cancellation budgets in the [physical qualification matrix](#physical-qualification-matrix) |
+
+These are targets, not measured results. Use the confidence bound on the unfavorable side for performance and quality claims. Choose the fastest valid reference on separate screening runs, then confirm on fresh trials. Never average away a failing hardware tier. Report a speed gain with slower task completion as a trade-off. Do not promote a winner with unresolved correctness, memory or stability failures.
+
+**Exit evidence** — A second tester can replay the protocol from a sanitized report and identify what changed, which tasks passed and why a winner was selected or withheld.
+
+## Stage 2. Transparent optimization
+
+**Decision to enable** — What will change if I apply this plan?
+
+| Mode | Contract |
+| --- | --- |
+| Reference | Keep the selected weights, standard template and intended sampling. Use FP16 KV where supported, all model-selected experts and no approximate shortcuts. Explain incompatibilities before launch. |
+| Balanced | Prefer verified improvements. Show any precision change and its measured effect. Keep unverified options out of automatic selection. |
+| Maximum Speed | Allow explicitly accepted trade-offs within hard memory and stability limits. Show accuracy losses and incomplete checks before applying. |
+| Custom | Expose supported settings, validate combinations, save a named profile and offer reset. |
+
+- [ ] Align `runtime_profiles.py`, `optimize.py`, `engine.py`, Studio, CLI and API behavior. Distinguish the user's objective from the actual runtime settings. Migrate saved profiles without silently changing behavior.
+- [ ] Show model file, backend, layers, expert policy, effective context, K/V precision, attention, threads, batches, sampling, reasoning, draft model, prompt template and output limits. Explain unsupported options, fallback reasons and expected resource costs.
+- [ ] Preserve instructions and model defaults unless explicitly changed. Never inject answer steering, silently skip routed experts or force greedy decoding in normal chat. Identify benchmark-only overrides. Surface truncation, stop reason and remaining context.
+- [ ] Basic shows speed, first answer, quality checks, memory headroom and a plain-language recommendation. Power expands the exact settings and measured differences. Offer Compare, Apply, Retest and Restore in both paths.
+- [ ] Save the last working configuration atomically. Recheck hardware, file hashes, runtime and available memory before reuse. Recover from startup failure, invalid profiles, interrupted writes and stale results.
+
+**Exit evidence** — Compare the actual server request and launch arguments with the displayed plan for each mode, including unsupported Vulkan cache precision and insufficient Reference memory. Test restore after a crash and verify that explicit user choices survive a restart.
+
+## Stage 3. Adaptive inference
+
+**Decision to enable** — Where should this model run, given the memory and bandwidth available right now?
+
+- [ ] Extend `hardware.py` and `planner.py` with measured host bandwidth, available memory, per-device budgets and a desktop reserve. Count shared graphics allocations once. Account for weights, projector, KV growth, compute buffers, context, concurrent slots and transient loading peaks.
+- [ ] Validate standard and split GGUF imports, architecture, tensor metadata, required projector, template and engine support. Explain the failing component and offer a compatible managed runtime or model. Keep standard file import available without repacking or a custom build.
+- [ ] Preflight candidate memory, then time a bounded shortlist. Include native auto-fit, current planner and last verified winner. Reuse measurements only for matching hardware, model, backend, task and settings. Let the user skip calibration.
+- [ ] Detect pressure during generation. Warn before unsafe growth, allow cancellation, and offer a smaller context, model or approved precision. Avoid silent changes mid-conversation. Distinguish predicted risk from observed spill.
+
+| Condition | Execution strategy | Required comparison |
+| --- | --- | --- |
+| Fits with reserve | Full GPU offload, avoid redundant transfers and disk streaming | Native full offload, cold and warm |
+| Narrowly exceeds VRAM | Compare context, supported KV precision, flash attention and layer split | Same prompt and required answer room |
+| Dense hybrid | Tune CPU threads, layer count, batch and microbatch against measured bandwidth | Prefill and decode separately, including desktop load |
+| Large MoE | Compare contiguous expert placement, native fit and CPU/GPU overlap where supported | Active experts, transfer stalls, VRAM and task time |
+| CPU or integrated GPU | Compare CPU-only and supported acceleration using one system memory budget | Include idle desktop and ordinary background activity |
+| Insufficient RAM | Decline unsafe launches, explain the shortfall and offer a feasible alternative | Inject low-memory and unknown-heap conditions |
+
+**Exit evidence** — Publish controlled dense and MoE comparisons, including losses. Recheck the historical placement gap using the current engine. Reject settings that exceed the requested budget even when faster. Send repeatable engine-level stalls to stage 8 with a trace and a minimal reproduction.
+
+## Stage 4. Budget hardware validation
+
+**Decision to enable** — Can a first-time user install, tune and use BenchLM on this class of PC?
+
+**Before promoting a new download**
+
+- [x] Match the tag, release notes, checksum, Quick Start, preset labels and screenshots to the downloadable build. Test screening and restore from that package. Keep source-only features explicitly labeled until then.
+- [ ] Repeat first launch from a browser download on clean Windows. Record publisher prompts, install prerequisites, wizard completion, first reply and offline restart. Publish signing status and checksum instructions with the release.
+- [ ] Include a physical everyday PC result before making a performance claim for that class. Keep software budgets separate and invite [reviewed physical reports](guide/models.md#share-a-physical-pc-result) for uncovered devices.
+- [ ] Check actual assets and preview limitations for every platform. Demonstrate one reproducible workflow on the released build and include failures alongside successes.
+
+### Physical qualification matrix
+
+Start with physical machines. The [8–12 GiB comparisons](benchmarks/8-12-gib.md) used software budgets on a larger card. Keep simulated budgets as regression fixtures in their own category. Every row below needs a recorded physical qualification run for this plan.
+
+| Order | Target hardware | Primary test |
+| --- | --- | --- |
+| 1 | CPU-only laptop, 8 GB RAM | Small chat and coding models, download space, low-memory recovery |
+| 2 | Integrated graphics, 16 GB RAM | Shared memory accounting, CPU versus GPU, battery and AC |
+| 3 | GTX 1650, 4 GB | Conservative offload, desktop reserve, supported kernel fallback |
+| 4 | RTX 3060 laptop, 6 GB | Sustained thermals and mixed placement |
+| 5 | Radeon RX 6600, 8 GB | Windows Vulkan setup, attention and KV fallback without manual compilation |
+| 6 | RTX 4060, 8 GB | Dense full fit and larger hybrid workloads |
+| 7 | RTX 3060, 12 GB | MoE placement, prompt processing and context growth |
+| 8 | Apple Silicon, 16 GB | Metal, unified memory pressure and recovery |
+| 9 | Intel Arc and Linux AMD | Device selection, Vulkan heap detection and CPU fallback |
+
+For 8–12 GB cards seek both 16 and 32 GB host RAM. Record memory generation, channel configuration and storage where known. Cover native Ubuntu CPU, CUDA and Vulkan in the [platform test plan](PLATFORM-VALIDATION.md). Identify substitutions and leave untested combinations open.
+
+1. Test a clean packaged install and upgrade. Walk through hardware detection, task selection, download size and location, checksum, engine setup, first prompt, benchmark, optimization and handoff to chat. Repeat from Basic and Power using the replayable setup wizard.
+2. Try a local GGUF offline. Interrupt a download, use a mismatched projector, simulate unavailable acceleration and run short of disk space. Verify actionable recovery, intact user files and no duplicate downloads.
+3. Run the pinned 1.5B and 3B coding models and 3B vision model where feasible. Add a dense 7B and a larger MoE when safe. Document refusals and which smaller choice worked.
+4. Repeat under normal desktop load and after warm-up. Measure resource growth, interaction delay, cancellation, thermal decline and restart. Set numeric responsiveness budgets from repeated stable runs before evaluating a change.
+5. File a per-device record with exact build, OS, driver, runtime, tasks, settings, raw summary, failures, workaround and retest date. Classify each combination as verified, limited, unsupported or untested.
+
+**Exit evidence** — The compatibility table links each verified row to a reproducible install-to-answer result. Preview badges remain until the relevant physical and packaging checks pass. A virtual machine or successful detection alone cannot qualify hardware.
+
+## Stage 5. Long context
+
+**Decision to enable** — How many pages or source files can this PC use effectively?
+
+- [ ] Start at a passing short baseline. Test 8K, 16K, 32K, 64K and 128K only within model and resource limits. Count actual template, system, tool and input tokens. Reserve an explicit output allowance. Stop on memory pressure or preset time limits.
+- [ ] Test retrieval at the beginning, middle and end, distractors, conflicting facts, missing evidence, page citations, multi-file edits and tool follow-ups. Vary locations and seeds. Check for silent truncation and stale prefix reuse.
+- [ ] Compare cold ingestion, cached follow-up and growing conversations. Record loadable context, reliable recall, first visible answer, decode, memory, stability and task completion separately at every rung.
+- [ ] Recommend the largest passing size within the user's latency and memory limits. Show model maximum, tested maximum and recommended size separately. Explain the first failed rung and suggest retrieval, a smaller prompt or another model.
+- [ ] Integrate recommendations into setup, chat, documents and coding clients. Require confirmation before reducing context or discarding history.
+
+**Exit evidence** — Demonstrate a case where a model loads more text than it can use reliably. Verify the recommendation on an unseen document and repository. Leave untested lengths unverified.
+
+## Stage 6. Agent reliability
+
+**Decision to enable** — Can this configuration finish a real job without repeated corrections?
+
+- [ ] Build disposable offline repositories with known starting trees, expected diffs and executable tests. Include search, multi-file edits, build, failure diagnosis, correction and final verification. Keep fixtures deterministic and sandboxed.
+- [ ] Cover valid JSON, schema adherence, choosing the correct tool or no tool, argument types, sequential calls, correlated IDs, result reuse, retry limits and recovery after invalid output or tool errors.
+- [ ] Exercise OpenAI-compatible and Anthropic-compatible paths in streaming and non-streaming modes. Check partial arguments, reasoning boundaries, finish reasons, context exhaustion, cancellation, timeout and disconnected clients.
+- [ ] Run packaged smoke tests with supported coding clients including Claude Code, Continue, Aider and Codex where available. Record client versions and distinguish adapter, model, template, sandbox and client failures.
+- [ ] Compare one slot with two only when both contexts fit. Measure queue delay, fairness, isolation, memory and aggregate completed tasks. Return to one slot if responsiveness or correctness declines.
+
+**Exit evidence** — Report first-attempt and eventual success, time to tested completion, retries and failure categories per model and API. Require ≥95% supported scenario success under stage 1 rules, zero unintended file changes and clean cancellation. Publish limitations per integration.
+
+## Stage 7. Hardware intelligence
+
+**Decision to enable** — Which model should I use for my task, and how much confidence should I have in that recommendation?
+
+- [ ] Build separate rankings for conversation, programming, documents, reasoning, vision, offline research and agents. Filter by capabilities, memory, disk, context and privacy constraints before ranking verified quality, task time and sustained stability.
+- [ ] Show **Measured on this PC**, **Measured on similar hardware** or **Estimated** beside each prediction. Include sample count, range, relevant hardware differences, engine version and age. Prefer fresh local evidence. Explain exclusions and offer a smaller fallback.
+- [ ] Extend Hardware Lookup with filters for CPU, RAM, GPU, VRAM, OS, backend, model, quantization, context, task and build. Keep native chat, matched coding, custom GGUF, simulated budgets and physical runs separate. Show failures and incomplete submissions.
+- [ ] Add a local-only hashed identity for imported models. Preserve pinned catalog comparisons. Verify new dense and MoE catalog entries against engine support, file digest, license, template, launch and task checks before promotion.
+- [ ] Extend opt-in export with a field preview. Exclude private prompts, completions, paths, usernames, machine IDs, credentials and document contents. Allow saving without sending. Validate schema, units, hashes and plausibility, deduplicate contributions and flag outliers for review.
+- [ ] Feed validated results into the wizard, Models, Optimize My PC and automatic routing. Explain each route, honor manual selection, invalidate stale records and allow users to clear history. Keep recommendations available offline.
+
+**Exit evidence** — Test exact matches, near matches, conflicting evidence, unknown devices, stale results, malformed imports and an empty database. Compare predictions against held-out machines and publish error ranges by tier. A short probe alone cannot establish broad model superiority.
+
+## Stage 8. Advanced inference
+
+**Decision to enable** — Does an additional execution strategy deliver enough benefit to justify its cost?
+
+1. Start from a reproducible stage 3 shortfall. Attribute time to weight reads, expert misses, synchronization, transfers, prompt processing, KV traffic or sampling. Separate cold startup cost from repeated generation.
+2. Test one change at a time. Prioritize existing engine options and upstream improvements. Compare CPU/GPU overlap, adaptive retention of frequently used experts, bounded host buffers, attention kernels and KV placement. Preserve model routing decisions. Measure hit rate, transfer volume, host pressure and total task time.
+3. Evaluate speculative decoding with a compatible draft or supported multi-token prediction. Measure acceptance, verifier overhead, additional memory, short-answer latency and long-answer throughput. Verify sampling behavior and task quality before enabling any default.
+4. If the gap persists, prototype an optional backend behind the same lifecycle, cancellation, streaming, settings and result interfaces. Check platform support, provenance, license, pinned downloads, offline use, disk cost and rollback. Retain the managed standard GGUF path.
+5. Test installation, automatic selection and fallback on each claimed device. Keep unsupported kernels and unverified approximations off by default. Present one setup and update experience across engines.
+
+**Exit evidence** — Record a ship, revise or retire decision for each experiment. Require a repeatable gain on the target workload after setup costs, stage 1 quality and memory checks, and stage 6 compatibility where applicable. Retire experiments that merely shift cost into first response or degrade smaller models.
+
+## Stage 9. Distributed computing
+
+**Decision to enable** — Is a spare PC worth using for this model?
+
+- [ ] Begin with an opt-in CLI experiment on a trusted isolated network. Keep normal operation loopback-only. Require explicit peer selection and protected transport before broader availability. Report which data leaves each machine.
+- [ ] Record both hosts, available RAM and VRAM, engine compatibility, link throughput, round-trip delay, transfer volume and total power where measurable. Compare independent request routing with splitting one model across devices.
+- [ ] Compare Qwen 2.5 Coder 32B Q4_K_M and Llama 3.3 70B Q4_K_M with Qwen3 30B-A3B as a control where supported. Use the best safe single-machine configuration on either host. Test load, prefill, first response, sustained decode and 4K/12K recall.
+- [ ] Disconnect a peer, cancel a request, revoke access and restart. Verify cleanup, bounded retries and safe local recovery. Never silently send work to a new peer.
+
+**Exit evidence** — For acceleration, require at least 8 tokens/s and 1.5× the best single-host decode, passing recall and acceptable end-to-end latency. If neither machine can run the model alone, report a capacity gain separately with absolute timings. Publish only sanitized results. Defer a Studio interface until the benefit and recovery behavior are demonstrated.
+
+## Studio and release requirements
+
+### One continuous setup and tuning experience
+
+- Keep **Run setup again** available from both Basic and Power. Preserve current settings until confirmation. Show progress, time estimates where measured, cancellation, resume, errors and a clear next action. Support installed models and offline setup.
+- Give first-time users a recommended choice and a reason. Let experienced users inspect and edit details without leaving the workflow. End with a working prompt and direct paths to chat, documents, coding clients and workflows.
+- Use consistent names, units and evidence labels across the wizard, Models, benchmarking, optimization, history and lookup. Distinguish estimates from measurements. Include empty, partial, failed and restored states.
+- Review real packaged screens at laptop sizes, high DPI and large text. Test keyboard navigation, focus return, accessible names, screen-reader announcements, contrast and status cues independent of color. Capture representative screens and verify the main interactions.
+
+### Every iteration
+
+1. Start from GitHub `main`. Identify the stage, user outcome and regression risk. Keep new Python work within the standard library and preserve the exact 17-package Windows audit in `packaging/package_windows_release.py`. Review any dependency change explicitly.
+2. Use an isolated `BENCHLM_HOME`. Run focused checks and `python -m unittest discover -s tests -t . -v` for implementation changes. Test packaged sandbox behavior separately, record environment-dependent failures and investigate regressions without weakening isolation.
+3. For performance changes, attach matched results and limitations. For UI changes, verify Basic and Power visually. For documentation, check links, examples and the staged diff.
+4. Update the [active roadmap](ROADMAP.md) in the same commit. Keep the [README](../README.md), [user guide](README.md), [setup walkthrough](guide/start.md#setup-wizard) and [technical reference](GUIDE.md) aligned with shipped behavior. Lead major updates with benefits and a reproducible walkthrough.
+5. Commit and push each verified iteration to `main`, confirm the remote revision and review relevant CI. Keep private measurements and identifying details out of public artifacts.
