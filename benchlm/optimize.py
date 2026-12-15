@@ -131,7 +131,8 @@ def choose(rows, task, *, prefer_fewer=True):
     return winners
 
 
-def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration_s=0, fixtures=None, timed_prompt=None, strict_output=False, execute_checks=False):
+def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration_s=0, fixtures=None,
+            timed_prompt=None, strict_output=False, execute_checks=False, workload=None):
     sampler = ResourceSampler()
     if duration_s:
         sampler.timeline = []
@@ -158,7 +159,7 @@ def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration
             if cancel.is_set():
                 raise InterruptedError()
             return _stream_timed_turn(worker, settings["model_id"], [{"role": "user", "content": prompt}],
-                                      tokens, cancel=cancel, events=events,
+                                      tokens, cancel=cancel, events=events, track_arrival=workload is not None,
                                       request_options={"temperature": 0, "seed": 7, "cache_prompt": False})
 
         def check_answers():
@@ -191,7 +192,9 @@ def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration
 
         outcomes = check_answers()
         stability = {}
-        if duration_s:
+        if workload is not None:
+            samples, stability = workload(turn)
+        elif duration_s:
             samples, stability = sustained(turn, PROMPTS[task], duration_s, sampler, on_step)
             if on_step:
                 on_step(len(samples), "Repeating both checks")

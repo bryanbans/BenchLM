@@ -439,6 +439,20 @@ def _cmd_bench(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_desktop_study(args):
+    from benchlm.desktop_study import run
+
+    try:
+        report = run(load_config(), args.model_id, args.export, lambda text: print(text, file=sys.stderr, flush=True),
+                     reverse=args.reverse)
+    except (ValueError, RuntimeError, OSError) as exc:
+        print(f"Desktop study: {exc}", file=sys.stderr)
+        return 1
+    print(report["conclusion"])
+    print("Saved locally", args.export)
+    return 0
+
+
 def _cmd_bench_hardware(args: argparse.Namespace) -> int:
     from benchlm.hardware_bench import compare_hardware
 
@@ -1132,6 +1146,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("model_id", nargs="?", default=None)
     p_bench.add_argument("--json", action="store_true", help="Output versioned JSON report")
     p_bench.set_defaults(func=_cmd_bench)
+
+    desktop = sub.add_parser("desktop-study", help="Measure Windows message delay and prompt latency under simulated VRAM pressure")
+    desktop.add_argument("model_id", help="Installed dense text model on a single Windows CUDA GPU")
+    desktop.add_argument("--reverse", action="store_true", help="Reverse thread and prompt order for a second study")
+    desktop.add_argument("--export", type=Path, required=True, help="New local JSON file")
+    desktop.set_defaults(func=_cmd_desktop_study)
 
     p_hw_bench = sub.add_parser("bench-hardware", help="Compare BenchLM and pinned llama.cpp on coding, tools, and context")
     p_hw_bench.add_argument("--batch-study", action="store_true", help="Include native batch tuning and long prompts")

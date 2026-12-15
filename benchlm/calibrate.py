@@ -71,6 +71,7 @@ def _stream_timed_turn(
     request_options: dict[str, Any] | None = None,
     cancel: threading.Event | None = None,
     events: list | None = None,
+    track_arrival: bool = False,
 ) -> tuple[str, float | None, float | None, float | None, int | None]:
     """Measure first generated content (including reasoning) separately from visible text."""
     t0 = time.perf_counter()
@@ -78,6 +79,7 @@ def _stream_timed_turn(
     visible_ms = finish = generated = None
     chunks: list[str] = []
     prefill_tps = decode_tps = prompt_tokens = None
+    prompt_ms = prompt_n = arrival_ms = None
 
     for raw in engine.stream_chat_completions(
         {
@@ -96,8 +98,12 @@ def _stream_timed_turn(
         if not line.startswith("data:") or line == "data: [DONE]":
             continue
         try:
+            if track_arrival and arrival_ms is None:
+                arrival_ms = round((time.perf_counter() - t0) * 1000, 1)
             obj = json.loads(line[5:].strip())
             timings = obj.get("timings") or {}
+            prompt_ms = timings.get("prompt_ms", prompt_ms)
+            prompt_n = timings.get("prompt_n", prompt_n)
             prefill_tps = timings.get("prompt_per_second", prefill_tps)
             decode_tps = timings.get("predicted_per_second", decode_tps)
             prompt_tokens = (obj.get("usage") or {}).get("prompt_tokens", prompt_tokens)
@@ -123,6 +129,12 @@ def _stream_timed_turn(
                            total_ms=round((time.perf_counter() - t0) * 1000, 1),
                            prompt_tokens=prompt_tokens, generated=generated, finish=finish,
                            prefill=prefill_tps, decode=decode_tps))
+        if arrival_ms is not None:
+            events[-1]["first_data_ms"] = arrival_ms
+        if track_arrival and type(prompt_ms) in (int, float) and 0 < prompt_ms < float("inf"):
+            events[-1]["prompt_ms"] = prompt_ms
+        if track_arrival and type(prompt_n) is int and prompt_n > 0:
+            events[-1]["prompt_n"] = prompt_n
     return "".join(chunks), ttft_ms, decode_tps, prefill_tps, prompt_tokens
 
 

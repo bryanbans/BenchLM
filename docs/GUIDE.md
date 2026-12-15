@@ -352,6 +352,22 @@ assert result == study["summary"]
 print(result)
 ~~~
 
+## Windows desktop responsiveness study
+
+To check whether sharing work with the CPU changes message delay or the wait for a reply, run this from a Windows x64 source checkout. Use one discrete CUDA GPU and an installed dense text model that fits fully on it. Stop other inference jobs and keep background activity similar. Run the commands one at a time with new export names.
+
+~~~powershell
+python -m benchlm.cli desktop-study qwen2.5-coder-7b --export desktop.json
+python -m benchlm.cli desktop-study qwen2.5-coder-7b --reverse --export desktop-reverse.json
+~~~
+
+Each study checks the model checksum, samples idle message delivery for four seconds, runs six fresh server launches and samples idle delivery again. The phases are normal GPU placement, a **simulated VRAM budget** and a return to normal. Each phase tests half and all physical CPU cores (logical count if physical is unavailable). The second command reverses thread and prompt order. The model runs on the actual PC throughout. BenchLM refreshes free memory and requests a temporary reserve to aim for about 55% of dense layer weights on GPU, allowing for cache and batch buffers. It never fills memory artificially or changes saved settings. This measures replanning between launches. It does not move a running conversation between devices.
+
+- **Message delivery.** A sender waits 20 ms between requests and posts only to a private Windows message queue. `messages.dispatch_ms` measures posting through receipt, including Python scheduling. `wake_and_dispatch_lateness_ms` includes timer wake-up delay. `interval_ms` and `gaps_over_50_ms` show gaps between samples, including the first wait. Check idle values before interpreting p95. Windows can round the requested wait upward. No mouse or keyboard events are recorded. These are scheduling probes, not screen frame rates or end-to-end typing latency.
+- **First token.** After two accuracy checks, each launch alternates four short and four long requests in a fixed balanced order. The longer prompt adds synthetic records to the same instruction. Both use 2048 context, f16 cache, seed 7, temperature zero, prompt caching off and 80 generated tokens. Compare `latency.short` and `latency.long`. The client measures first stream data, first generated content (including reasoning) and first visible text. The server reports `prompt_ms`. The per-request residual is first content time minus server prompt time. It includes other processing and delivery, so it cannot identify a specific bottleneck. Missing server timings stay unavailable. With four requests, nearest-rank p95 is the maximum.
+- **Placement.** Check `planned_gpu_layers`, launch flags and `observed_layers` when available. Layer counts describe the plan unless runtime evidence is present. `ram` and `vram` are sampled system-wide peaks in GiB across loading and generation. The simulated budget is a planning input, not a cap on system-wide use. Hybrid placement may also change batch flags.
+- **Evidence.** The local report preserves timed events, misses and incomplete launches without storing generated text. A completed diagnostic can still contain accuracy failures. It never applies settings or recommends a winner.
+
 ## Matched hardware benchmarks
 
 BenchLM's [8–12 GiB benchmark results](benchmarks/8-12-gib.md) pair runtime-reported coding decode speed, the longest successful context probe, peak VRAM and system RAM, coding success, and OpenAI and Anthropic tool-call checks. Each comparison uses the same model file and pinned llama.cpp build in both arms. The benchmark varies placement policy.

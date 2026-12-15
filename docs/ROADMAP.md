@@ -54,9 +54,25 @@ Implementation commit [d2173fe](https://github.com/bryanbans/BenchLM/commit/d217
 | 1C | Historical 7B record lacks final text and stop reason. Synthetic replay separates a summary miss from a protocol error. Current 7B Anthropic SSE passed with tool_use then end_turn at 16,384 context. OpenAI made two calls and edited the file, but isolated grading did not pass. | Replay b13041 with a working isolated grader. Root cause remains open. |
 | 2B | Validated a narrow restore path. Applied passing 7B coding presets with 0 and 0.5 GiB reserves. Reopened Studio and restored 0 through history. Checked responsive results and raw timing disclosure in Edge. | Test interrupted writes, automatic recovery after failed launches, projector models and a clean packaged setup. |
 
+**1B and 3 · Windows message delivery, first-token delay and allocation recovery (source)**
+
+[Desktop study](GUIDE.md#windows-desktop-responsiveness-study) samples a private Win32 message queue at idle and during timed replies. It separates the server’s prompt duration from client first stream data, first generated content and visible text. Each fresh launch checks free memory and applies a temporary reserve only during the simulated phase. The study does not change presets.
+
+**Window of evidence** · Windows 11, Ryzen 7 7800X3D, RTX 5070 Ti 16 GB, Qwen2.5 Coder 7B Q4_K_M, CUDA b13171, 2048 context, f16. A development pilot exercised all six launches. Two v2 studies reversed thread and prompt order relative to each other, with 12 launches and 96 timed 80-token replies in total. Each cell below is the median of 16 requests at the specified prompt length. The 3.36 GiB planning budget is simulated. The GPU hardware stayed the same.
+
+| Phase | Planned GPU layers | First token, 46 tokens | Server prompt, 46 tokens | First token, 1408 tokens | Server prompt, 1408 tokens | Long decode |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 28/28 | 37.65 ms | 15.76 ms | 204.95 ms | 188.86 ms | 148.16 tok/s |
+| Simulated pressure | 15/28 | 155.75 ms | 132.04 ms | 329.55 ms | 313.77 ms | 21.41 tok/s |
+| Recovery | 28/28 | 31.80 ms | 15.63 ms | 203.25 ms | 188.80 ms | 148.50 tok/s |
+
+**Interpretation** · The additional wait under hybrid placement tracked longer prompt processing. On short baseline prompts, server time ranged from 15.09 to 16.67 ms while first content ranged from 20.7 to 55.1 ms. The first stream event preceded content by at most 0.1 ms across timed replies. The variable remainder could include server scheduling, transport and client work. Runtime layer counters were unavailable. Launch flags matched the plans, and hybrid batch flags also differed. Peak system VRAM fell from 5.83–6.29 GiB to 4.52–4.98 GiB, then returned to 5.81–6.13 GiB.
+
+Idle queue dispatch p95 was 0.086–0.106 ms. In the simulated phase it was 0.114 and 0.131 ms with four threads versus 0.205 and 0.200 ms with eight. No sample gaps exceeded 50 ms. Timer cadence varied and the queue does not measure perceived typing delay or rendering. Fact lookup passed and arithmetic missed in every launch. Keep these timings diagnostic. Next, instrument request setup and server queue time separately, validate actual Studio interaction delay and repeat under physical memory contention before changing automatic placement.
+
 **1B, 2A and 3 · Thread selection and equivalent coding examples (Windows source)**
 
-Balanced tests a reduced thread count even for GPU-only placement. For the same model, context, cache, placement and reserve, it favors fewer threads when estimated 80-token times are within 2% and their sample ranges overlap. This heuristic aims to leave CPU capacity available. Desktop responsiveness remains unmeasured. Recommendations explain the three-reply range and reject inconsistent sample medians or recorded RAM headroom below 1.5 GiB. A short screen remains provisional.
+Balanced tests a reduced thread count even for GPU-only placement. For the same model, context, cache, placement and reserve, it favors fewer threads when estimated 80-token times are within 2% and their sample ranges overlap. This heuristic aims to leave CPU capacity available. The message probe above provides initial scheduling evidence. End-to-end Studio responsiveness remains open. Recommendations explain the three-reply range and reject inconsistent sample medians or recorded RAM headroom below 1.5 GiB. A short screen remains provisional.
 
 **Thread investigation** · The previous seed 310 and 311 searches reversed the four versus 16 thread ordering at batch 1024/512. The new `native-executable-v2` study repeats the whole grid three times in shuffled order, requires three eligible launches and ranks by median launch time. A speed recommendation also requires the selected setting’s launch medians to be strictly faster than every competing eligible range.
 
