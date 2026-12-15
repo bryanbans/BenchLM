@@ -742,7 +742,9 @@ def _summary(results: list[dict[str, Any]], configs: list[StudyConfig]) -> dict[
             if short.reserve_gb == long.reserve_gb:
                 matched_pairs.append(pair)
             else:
-                different_reserve_pairs.append(pair)
+                different_reserve_pairs.append({
+                    **pair, "short_reserve_gb": short.reserve_gb, "long_reserve_gb": long.reserve_gb,
+                })
     return {
         "by_config": by_config,
         "different_reserve_pairs": different_reserve_pairs,

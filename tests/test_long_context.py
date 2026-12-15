@@ -369,6 +369,8 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(summary["matched_pairs_compared"], 0)
         self.assertIsNone(summary["paired_median_delta_ms"])
         self.assertEqual(summary["different_reserve_pairs"][0]["delta_ms"], 150)
+        self.assertEqual(summary["different_reserve_pairs"][0]["short_reserve_gb"], 0.0)
+        self.assertEqual(summary["different_reserve_pairs"][0]["long_reserve_gb"], 8.5)
 
     def test_ungraded_has_no_accuracy(self):
         configs = resolve_configs()
