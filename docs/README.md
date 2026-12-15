@@ -41,4 +41,4 @@
 - [Projects reference](PROJECTS.md) covers permissions, worktrees, agent workflows and stored history.
 - [Sample files and prompts](../examples/README.md) let you try workflows without sharing your own data.
 
-Written for [BenchLM 0.17.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.17.0). Demos show earlier releases with shortened waits. Labels can differ and model answers vary.
+This guide covers the published [BenchLM 0.17.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.17.0). For the 0.18.0.dev0 source commands, see [long-context testing](GUIDE.md#long-context-accuracy-and-capacity). Demos show earlier releases with shortened waits. Labels can differ and model answers vary.

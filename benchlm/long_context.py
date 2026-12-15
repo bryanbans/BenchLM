@@ -724,21 +724,28 @@ def _summary(results: list[dict[str, Any]], configs: list[StudyConfig]) -> dict[
             "error_cases": error_cases,
         }
     matched_pairs = []
+    different_reserve_pairs = []
     if len(configs) == 2:
         short, long = sorted(configs, key=lambda c: c.context_length)
+        # Keep different-reserve diagnostics separate from matched-budget results.
         by_key = {(r["case_id"], r.get("run"), r["config"]): r for r in results}
         for (case_id, run, name), left in by_key.items():
             right = by_key.get((case_id, run, long.id))
             if (name != short.id or not right or not left["passed"] or not right["passed"]
                     or not left.get("turns") or left["turns"] != right.get("turns")
-                    or short.kv_quant != long.kv_quant or short.reserve_gb != long.reserve_gb
-                    or short.threads != long.threads or short.context_length == long.context_length):
+                    or short.kv_quant != long.kv_quant or short.threads != long.threads
+                    or short.context_length == long.context_length):
                 continue
             first, second = left["timings"]["total_ms"], right["timings"]["total_ms"]
-            matched_pairs.append({"case_id": case_id, "run": run, "short_total_ms": first,
-                                  "long_total_ms": second, "delta_ms": _round_delta(second, first)})
+            pair = {"case_id": case_id, "run": run, "short_total_ms": first,
+                    "long_total_ms": second, "delta_ms": _round_delta(second, first)}
+            if short.reserve_gb == long.reserve_gb:
+                matched_pairs.append(pair)
+            else:
+                different_reserve_pairs.append(pair)
     return {
         "by_config": by_config,
+        "different_reserve_pairs": different_reserve_pairs,
         "matched_pairs": matched_pairs,
         "matched_pairs_compared": len(matched_pairs),
         "paired_median_delta_ms": _median_or_none(row["delta_ms"] for row in matched_pairs),

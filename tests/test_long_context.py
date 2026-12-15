@@ -359,6 +359,17 @@ class ReportTests(unittest.TestCase):
         results[2].update(passed=False, status="incorrect")
         self.assertEqual(_summary(results, configs)["matched_pairs_compared"], 0)
 
+    def test_different_reserves_are_diagnostic_only(self):
+        configs = resolve_configs("full-8k-q8,hybrid-16k-q8")
+        results = [
+            dict(self._row("a", configs[0].id, "correct", total_ms=100), run=1, turns=[{"input_sha256": "same"}]),
+            dict(self._row("a", configs[1].id, "correct", total_ms=250), run=1, turns=[{"input_sha256": "same"}]),
+        ]
+        summary = _summary(results, configs)
+        self.assertEqual(summary["matched_pairs_compared"], 0)
+        self.assertIsNone(summary["paired_median_delta_ms"])
+        self.assertEqual(summary["different_reserve_pairs"][0]["delta_ms"], 150)
+
     def test_ungraded_has_no_accuracy(self):
         configs = resolve_configs()
         summary = _summary([self._row("a", configs[0].id, "capacity_limited")], configs)

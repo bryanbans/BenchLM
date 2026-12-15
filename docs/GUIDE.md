@@ -382,6 +382,8 @@ The test needs at least eight CPU threads and a GPU where a **simulated 12 GiB r
 
 ## Long-context accuracy and capacity
 
+**Source only · 0.18.0.dev0.** The published 0.17.0 CLI predates these commands and token-budget flags.
+
 Budget for the whole rendered conversation, including system instructions, history, template and reply. For example, a 7,900-token input and a 512-token reply exceed an 8,192-token window. Check the estimate without launching a model or changing saved settings.
 
 ```powershell
@@ -409,7 +411,7 @@ python -m benchlm.cli long-context $model --cancellation --iterations 2 --export
 
 The 18 cases span rescue, railway and spacecraft records. One coding task runs in the Windows AppContainer sandbox. The default pair requests 8,192 and 16,384 tokens with FP16 KV, zero added reserve and the same hardware snapshot. Inspect the recorded launch flags and tier for each session. A configuration name cannot establish placement. The 32K check runs separately on available hardware. The runner caps requests at 32K and checks the model limit.
 
-Control, medium, matched and extended use fixed fictional archives targeting roughly 2K, 4K, 8K and 16K. Read actual rendered counts in each turn. Scale builds different archives for different windows. The runner never trims an archive to fit. The v3 summary counts each case once and reports both all-run and any-run passes alongside trial totals. A correct abstention counts as a pass. Launch errors are listed separately. Only successful pairs with identical turn fingerprints and matching precision and reserve enter paired timing. Positive deltas mean the longer plan took more time. Check all failures and ungraded rows before interpreting those deltas. Follow-up latency measures the last turn. Time through grading also includes earlier turns and harness overhead.
+Control, medium, matched and extended use fixed fictional archives targeting roughly 2K, 4K, 8K and 16K. Read actual rendered counts in each turn. Scale builds different archives for different windows. The runner never trims an archive to fit. The v3 summary counts each case once and reports both all-run and any-run passes alongside trial totals. A correct abstention counts as a pass. Launch errors are listed separately. Only successful pairs with identical turn fingerprints and matching precision and reserve enter paired timing. Pairs with different reserves appear separately in `different_reserve_pairs` and never enter the matched median. Positive deltas mean the longer plan took more time. Check all failures and ungraded rows before interpreting those deltas. Follow-up latency measures the last turn. Time through grading also includes earlier turns and harness overhead.
 
 The cancellation check uses one configuration (8K by default) and the local server stream. It observes slot progress, disconnects, polls for idle and checks a new answer. A nonzero exit signals a study error, interruption or unverified cancellation. A completed study can contain wrong answers. Reports omit prompt and reply text by default. Use `--include-responses` only for local diagnosis of synthetic trials.
 

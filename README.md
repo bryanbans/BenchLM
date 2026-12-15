@@ -105,7 +105,9 @@ Initial downloads need an internet connection. Once the engine and model are ins
 
 **See if it lasts.** Run a one- or five-minute test. Compare the beginning, middle and end, then use **Benchmark history** to revisit up to 100 local runs or [restore a verified preset](docs/guide/models.md#compare-placement-and-restore-a-preset).
 
-**New in 0.17.0** · [Compare your preset with llama.cpp’s automatic settings](docs/GUIDE.md#local-placement-screening) using the same model five times on each side. For a deeper look, the [command-line study](docs/GUIDE.md#independently-tuned-native-comparisons) tests processor threads and batch sizes and shows how much results vary across sessions.
+**Windows release · 0.17.0** · [Compare your preset with llama.cpp’s automatic settings](docs/GUIDE.md#local-placement-screening) using the same model five times on each side. For a deeper look, the [command-line study](docs/GUIDE.md#independently-tuned-native-comparisons) tests processor threads and batch sizes and shows how much results vary across sessions.
+
+**In development · 0.18.0.dev0** · [Check how much context your task needs](docs/GUIDE.md#long-context-accuracy-and-capacity) before running a model. The source CLI can also compare the same documents at two context sizes. In the [first Windows study](docs/ROADMAP-EVIDENCE.md#windows-context-screen), the shorter setup answered faster but missed a requested section title and could not fit the longest documents. These commands are available from source only.
 
 ![Benchmark history compares quick runs across builds with separate timings, memory readings, and checks.](docs/images/benchmark-history.png)
 
