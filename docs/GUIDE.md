@@ -380,6 +380,39 @@ python -m tests.studio_latency --source C:\BenchLM-test --reverse --export studi
 
 The test needs at least eight CPU threads and a GPU where a **simulated 12 GiB reserve** changes full placement to hybrid. It types the same 28 characters with Edge automation before and during a streaming reply, checks that the reply grew and verifies that Stop preserved the draft. It measures input-event to second animation callback and frame gaps in headless Edge. These are browser scheduling measurements. They exclude physical keyboard and monitor latency. Each run keeps failures separate and refuses to replace an existing export.
 
+## Long-context accuracy and capacity
+
+Budget for the whole rendered conversation, including system instructions, history, template and reply. For example, a 7,900-token input and a 512-token reply exceed an 8,192-token window. Check the estimate without launching a model or changing saved settings.
+
+```powershell
+python -m benchlm.cli plan qwen2.5-coder-7b --context 8192 --input-tokens 7900 --output-tokens 512
+```
+
+Both counts must be positive. An insufficient window returns exit code 2. Consider a larger context, a smaller model or retrieval over the relevant sections. A larger window can move layers to the CPU. Fitting the input says nothing about recall.
+
+### Reproduce the Windows context study
+
+Use an installed catalog model with a known SHA-256 and a local llama.cpp server supporting `/apply-template`, `/tokenize` and `/slots`. Close other inference jobs first. The following comparison needs one GPU with at least 6.4 GiB free. This value limits the planner's view of free memory. It does not enforce a hardware limit. Omit the budget for physical planning. Each export needs a new filename.
+
+```powershell
+python -m benchlm.cli long-context-fixtures
+$model = "qwen2.5-coder-7b"
+$cases = "mr-altitude-begin,rn-delay-middle,mr-evac-end"
+foreach ($size in "control","medium") {
+    python -m benchlm.cli long-context $model --budget-gib 6.4 --windows $size --cases $cases --export "$size.json"
+}
+python -m benchlm.cli long-context $model --budget-gib 6.4 --runs 2 --export matched.json
+python -m benchlm.cli long-context $model --budget-gib 6.4 --windows extended --cases $cases --export extended.json
+python -m benchlm.cli long-context $model --configs max-f16 --windows scale --cases $cases --export scale32.json
+python -m benchlm.cli long-context $model --cancellation --iterations 2 --export stop.json
+```
+
+The 18 cases span rescue, railway and spacecraft records. One coding task runs in the Windows AppContainer sandbox. The default pair requests 8,192 and 16,384 tokens with FP16 KV, zero added reserve and the same hardware snapshot. Inspect the recorded launch flags and tier for each session. A configuration name cannot establish placement. The 32K check runs separately on available hardware. The runner caps requests at 32K and checks the model limit.
+
+Control, medium, matched and extended use fixed fictional archives targeting roughly 2K, 4K, 8K and 16K. Read actual rendered counts in each turn. Scale builds different archives for different windows. The runner never trims an archive to fit. The v3 summary counts each case once and reports both all-run and any-run passes alongside trial totals. A correct abstention counts as a pass. Launch errors are listed separately. Only successful pairs with identical turn fingerprints and matching precision and reserve enter paired timing. Positive deltas mean the longer plan took more time. Check all failures and ungraded rows before interpreting those deltas. Follow-up latency measures the last turn. Time through grading also includes earlier turns and harness overhead.
+
+The cancellation check uses one configuration (8K by default) and the local server stream. It observes slot progress, disconnects, polls for idle and checks a new answer. A nonzero exit signals a study error, interruption or unverified cancellation. A completed study can contain wrong answers. Reports omit prompt and reply text by default. Use `--include-responses` only for local diagnosis of synthetic trials.
+
 ## Windows desktop responsiveness study
 
 To check whether sharing work with the CPU changes message delay or the wait for a reply, run this from a Windows x64 source checkout. Use one discrete CUDA GPU and an installed dense text model that fits fully on it. Stop other inference jobs and keep background activity similar. Run the commands one at a time with new export names.

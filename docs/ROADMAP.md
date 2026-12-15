@@ -47,6 +47,8 @@ The latest [desktop study](GUIDE.md#windows-desktop-responsiveness-study) found 
 
 **Done when** a second tester can replay a sanitized report, see both successes and losses, and verify that no conversation or document was silently shortened. Update the wizard, CLI and API together if the recommendation changes.
 
+**Windows source status · 2026-12-15.** The [context study](GUIDE.md#reproduce-the-windows-context-study) now separates capacity from answer quality. The [first FP16 screen](ROADMAP-EVIDENCE.md#windows-context-screen) found faster shared tasks at 8K, a missed citation and longer material only the 16K plan could accept. Keep the placement estimate provisional. Next, repeat with unseen documents across days, verify visible Studio cancellation and offline restart, and qualify smaller physical GPUs before changing defaults.
+
 ## Delivery order
 
 | Priority | User outcome | Dependency |

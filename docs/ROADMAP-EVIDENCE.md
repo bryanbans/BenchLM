@@ -1,4 +1,4 @@
-# BenchLM development evidence through 65e5e51
+# BenchLM development evidence
 
 [Active roadmap](ROADMAP.md) · [Validation procedures](ROADMAP-VALIDATION.md) · [Earlier engineering history](ROADMAP-REFERENCE.md)
 
@@ -180,3 +180,36 @@ On a Windows 11 x64 Ryzen 7 7800X3D desktop with 64 GB RAM and RTX 5070 Ti, a fr
 From the source checkout, run `packaging/smoke_first_inference.py` with the extracted desktop executable path and `--desktop --backend cpu`. Separately run `benchlm-cli.exe sandbox-check` in the extracted folder.
 
 **Source verification** · 222 tests discovered, 217 passed, two skipped and three previously reproduced source AppContainer issues. The packaged sandbox check is a separate result.
+
+## Windows context screen
+
+**15 December 2026 · development source.** On this machine, 8K finished shared successful jobs faster. It missed a requested section title twice and could not accept the longer archives. Keep automatic placement provisional. Check the whole rendered input plus reply allowance first.
+
+[Replay instructions](GUIDE.md#reproduce-the-windows-context-study) · Windows 11 x64, Ryzen 7 7800X3D, 64 GB RAM, RTX 5070 Ti 16 GiB, CUDA b13171, Qwen2.5 Coder 7B Instruct Q4_K_M. GGUF SHA-256 `509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c`, server SHA-256 `8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9`. One slot, eight threads, FP16 KV, flash attention, embedded chat template, temperature 0, seed 7, no thinking, cache off except follow-ups. Each case reserves its declared answer allowance.
+
+Both plans used 6.4 GiB simulated free VRAM and zero extra reserve. The main snapshot observed 13.74 GiB physically free. The 8K launch requested all layers (`-ngl 999`, 28 planned). The 16K launch requested 22 and specified batch and microbatch 2,048. These are whole-plan measurements. Effective layer counters were unavailable.
+
+| Archive | Rendered tokens | 8K | 16K |
+|---|---:|---:|---:|
+| Short control | 1,867–2,120 | 3/3 | 3/3 |
+| Medium control | 3,700–3,969 | 3/3 | 3/3 |
+| All 18 cases, two fresh sessions per plan | 6,447–6,944 | 30/36 | 32/36 |
+| Extended control | 13,229–13,469 | 3 over capacity, none sent | 3/3 |
+
+Controls tested ridge elevation, corrected train delay and revised evacuation time at the beginning, middle and end. A separate 32K FP16 launch on physical memory passed those three controls at 25,733–25,895 tokens. This establishes neither reliable 32K recall nor a maximum loadable window. The model lists 32,768 tokens. Larger windows were excluded.
+
+**Matched results.** Order was 8K, 16K, 16K, 8K. All 72 trials finished. The 8K response named MR-04 but omitted the section title in both sessions. Both plans failed strict JSON and coding twice. A separate diagnostic replay showed correct numbers inside Markdown fences and code that unpacked dictionary keys as timestamps and reported 5.25 hours instead of 1.75. No scores were changed. All four follow-ups reported 6,905 cached tokens out of 6,944.
+
+| Median across 30 identical-input pairs passing both graders | 8K | 16K |
+|---|---:|---:|
+| Server prefill | 1,005 ms | 1,299 ms |
+| First streamed content | 1,062 ms | 1,348 ms |
+| Decode | 132.3 tokens/s | 27.6 tokens/s |
+| Final request | 1,332 ms | 2,629 ms |
+| Through grading, including harness and prior turns | 1,497 ms | 2,834 ms |
+
+Median paired extra time at 16K was 1,287 ms. Session medians were 1,229 and 1,315 ms. Two same-day sessions cannot support a confidence claim. Launches took 2.61 s at 8K and 2.21 s at 16K. Sampled whole-system RAM/VRAM peaks were 23.8/6.71 GiB and 24.1/6.47 GiB respectively. The harness subsequently shortened sampler shutdown, so repeat before comparing grading overhead across versions. The extended 16K session recorded 508 Windows messages, p95 dispatch 0.14 ms and one interval above 50 ms. Screen paint, Studio typing, paging, disk I/O and server queue time remain unmeasured here.
+
+**Disconnect and recovery.** With one 8K slot, an initial four trials reached idle but failed the exact reply check. A diagnostic reproduced `OK.` for a prompt ending in `OK.`. A separate probe explicitly requested two letters without punctuation and retained the strict grader. All four new replies passed. Ingestion disconnects after 2,048 of 3,395 tokens reached observed idle in 283–314 ms and verified recovery in 346–390 ms. Generation disconnects reached idle in 16–32 ms and verified recovery in 89–101 ms. Another local study was active during this repeat. Do not attribute memory deltas or latency differences to cancellation alone. Slot polling cannot verify GPU quiescence. Studio drafts, restart and offline restoration remain open.
+
+**Earlier trials.** An exploratory Q8 run with different reserves recorded 12 passes, five wrong and one ungraded per plan. The initial harness misclassified an output limit as capacity, missed valid abstention and arithmetic wording, and paired the coding question with the wrong archive. Later Q8 work included an interrupted CPU-only launch and a retry with different reserves. Neither qualifies as a matched FP16 comparison. An overlapping FP16 smoke run was excluded from timing. The corrected study uses runtime tokenization for each turn, explicit source requirements, strict JSON, varied executable inputs and separate failure categories.

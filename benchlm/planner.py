@@ -414,6 +414,14 @@ def plan_automatic(
             if rank == PLACEMENT_RANK["gpu_only"] or (
                 runtime_profile == DEFAULT_RUNTIME_PROFILE and rank >= PLACEMENT_RANK["cpu_ram"]
             ):
+                if (plan.tier_mode == "gpu_only" and plan.kv_quant in ("q4_0", "q8_0")
+                        and context > 8192 and runtime_profile is None and kv_quant is None):
+                    suffix = (
+                        f" All layers are estimated to fit on the GPU at {context:,} tokens using {plan.kv_quant.upper()} "
+                        "KV cache. Quantized cache reduces precision; keep the longer context only when "
+                        "the task needs it."
+                    )
+                    plan.placement_advice = (plan.placement_advice + suffix).strip()
                 return plan
             if rank > best_rank:
                 best, best_rank = plan, rank

@@ -259,6 +259,24 @@ def _cmd_plan(args: argparse.Namespace) -> int:
         print(f"Error: {exc}. Run `benchlm list` to see available models.", file=sys.stderr)
         return 1
     plan = plan_execution(model, eng.hardware, context_length=args.context, kv_quant=args.kv_quant, reserve_gb=args.reserve_gb)
+    if args.input_tokens is not None or args.output_tokens is not None:
+        if not args.input_tokens or not args.output_tokens or min(args.input_tokens, args.output_tokens) < 1:
+            print("Supply positive --input-tokens and --output-tokens together.", file=sys.stderr)
+            return 2
+        required = args.input_tokens + args.output_tokens
+        print(f"Input plus answer needs {required:,} tokens. Selected window: {plan.recommended_context:,}.")
+        if required > plan.recommended_context:
+            if required > model.context_length:
+                print("This exceeds the model limit. Use retrieval or a model with a larger window.")
+            else:
+                alternative = plan_execution(model, eng.hardware, context_length=required,
+                                             kv_quant=args.kv_quant, reserve_gb=args.reserve_gb)
+                print(f"Too little context. Recheck with --context {required} or use retrieval.")
+                print(f"Estimated placement at that size: {alternative.fit_label}.")
+                if alternative.gpu_layers < plan.gpu_layers:
+                    print("More layers would run on the CPU, which can slow replies.")
+            return 2
+        print("The token budget fits. This estimate does not establish reliable recall.")
     print(f"Execution Plan: {model.name} ({model.quantization})")
     print("=" * 60)
     print(f"Mode:             {plan.fit_label}")
@@ -977,6 +995,129 @@ def _cmd_eval_coding(args: argparse.Namespace) -> int:
     return 0 if all(r.get("passed") for r, _ in results) else 1
 
 
+def _cmd_long_context_fixtures(args: argparse.Namespace) -> int:
+    from benchlm.long_context import fixture_summary
+
+    summary = fixture_summary()
+    if args.pack:
+        summary["cases"] = [case for case in summary["cases"] if case["pack"] == args.pack]
+        if not summary["cases"]:
+            print("Unknown fixture pack.", file=sys.stderr)
+            return 2
+        summary["case_count"] = len(summary["cases"])
+        summary["packs"] = [args.pack]
+        summary["corpus_estimates"] = {args.pack: summary["corpus_estimates"][args.pack]}
+    if args.json:
+        print(json.dumps(summary, indent=2))
+        return 0 if not summary["problems"] else 1
+    print(f"Long-context fixtures: {summary['case_count']} cases, packs: {', '.join(summary['packs'])}")
+    if summary["problems"]:
+        print("PROBLEMS:")
+        for problem in summary["problems"]:
+            print(f"  - {problem}")
+        return 1
+    print("Structural validation: OK")
+    print()
+    print(f"{'case':<28} {'pack':<18} {'check':<18} {'rungs':<24} max_tokens")
+    print("-" * 100)
+    for case in summary["cases"]:
+        rungs = ",".join(str(rung) for rung in case["rungs"])
+        print(f"{case['id']:<28} {case['pack']:<18} {case['check']:<18} {rungs:<24} {case['max_tokens']}")
+    print()
+    print("Corpus estimates (tokens, documents only):")
+    for pack, rungs in summary["corpus_estimates"].items():
+        print(f"  {pack:<18} " + "  ".join(f"{rung}: {tokens}" for rung, tokens in rungs.items()))
+    return 0
+
+
+def _cmd_long_context(args: argparse.Namespace) -> int:
+    from benchlm.long_context import all_cases, resolve_configs, run_cancellation_study, run_study
+
+    try:
+        if args.export.exists():
+            raise ValueError("Choose a new report path.")
+        configs = resolve_configs(args.configs or ("short-f16" if args.cancellation else None))
+        selected = None
+        if args.cases != "all":
+            wanted = {item.strip() for item in args.cases.split(",") if item.strip()}
+            if not wanted:
+                raise ValueError("Choose at least one case.")
+            selected = [case for case in all_cases() if case.id in wanted]
+            missing = wanted - {case.id for case in selected}
+            if missing:
+                print(f"Unknown case(s): {', '.join(sorted(missing))}", file=sys.stderr)
+                return 2
+        if args.cancellation:
+            if len(configs) != 1:
+                raise ValueError("Choose one cancellation configuration.")
+            if args.budget_gib is not None:
+                raise ValueError("Cancellation uses physical memory only.")
+            report = run_cancellation_study(
+                args.model_id,
+                configs[0],
+                iterations=args.iterations,
+                window_tokens=args.window_tokens,
+            )
+        else:
+            report = run_study(
+                args.model_id,
+                configs,
+                cases=selected,
+                windows=args.windows,
+                budget_gib=args.budget_gib,
+                runs=args.runs,
+                include_responses=args.include_responses,
+            )
+    except (ValueError, RuntimeError, OSError) as exc:
+        print(f"Long-context study: {exc}", file=sys.stderr)
+        return 1
+
+    output = args.export
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with output.open("x", encoding="utf-8") as stream:
+            json.dump(report, stream, indent=2, allow_nan=False)
+    except OSError as exc:
+        print(f"Cannot save study: {exc}", file=sys.stderr)
+        return 1
+    failed = report.get("launch_error") or any(
+        row.get("status") == "error" or row.get("error") or
+        (args.cancellation and not (row.get("phase_observed") and row.get("recovery_next_request_ok")))
+        for row in report["results"]
+    )
+    code = 130 if report.get("interrupted") else int(bool(failed))
+    if args.json:
+        print(json.dumps(report, indent=2, allow_nan=False))
+        return code
+    if code:
+        print("Interrupted or unverified trial. See the saved report for details.", file=sys.stderr)
+
+    if report.get("schema", "").startswith("benchlm-long-cancellation"):
+        print(f"Cancellation study: {len(report.get('results', []))} trials")
+        for row in report.get("results", []):
+            print(
+                f"  {row['mode']:<12} iter {row['iteration']} recovery={row['recovery_next_request_ok']} "
+                f"observed={row.get('phase_observed')} idle_ms={row['stop_to_idle_ms']} recovery_ms={row['recovery_ms']}"
+            )
+        print(f"Saved locally: {output}")
+        return code
+
+    print("Long-context study")
+    print("=" * 72)
+    print(f"Model:  {report.get('model', {}).get('name', args.model_id)}")
+    print(f"Mode:   {report.get('windows_mode')} | runs/case: {report.get('runs_per_case')}")
+    print(f"{'config':<18} {'cases':>6} {'correct':>9} {'incorrect':>10} {'capacity':>9} {'unfinished':>11} {'errors':>7}")
+    for config_id, data in report.get("summary", {}).get("by_config", {}).items():
+        print(
+            f"{config_id:<18} {data['cases']:>6} {data['correct']:>9} {data['incorrect']:>10} "
+            f"{data['capacity_limited']:>9} {data['incomplete']:>11} {data['errors']:>7}"
+        )
+    print()
+    print(report.get("summary", {}).get("outcome", ""))
+    print(f"Saved locally: {output}")
+    return code
+
+
 def _cmd_diagnostics(args: argparse.Namespace) -> int:
     eng = BenchEngine()
     bundle = build_redacted_diagnostics(eng)
@@ -1110,6 +1251,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_plan.add_argument("--context", type=int, default=8192)
     p_plan.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], default="f16")
     p_plan.add_argument("--reserve-gb", type=float, default=0, help="Target free GPU memory in GiB")
+    p_plan.add_argument("--input-tokens", type=int, help="Rendered input size, including history and template")
+    p_plan.add_argument("--output-tokens", type=int, help="Tokens to reserve for the answer")
     p_plan.set_defaults(func=_cmd_plan)
 
     p_pull = sub.add_parser("pull", help="Download a catalog GGUF model (and vision mmproj) from Hugging Face")
@@ -1171,6 +1314,38 @@ def build_parser() -> argparse.ArgumentParser:
     desktop.add_argument("--reverse", action="store_true", help="Reverse thread and prompt order for a second study")
     desktop.add_argument("--export", type=Path, required=True, help="New local JSON file")
     desktop.set_defaults(func=_cmd_desktop_study)
+
+    long_context = sub.add_parser(
+        "long-context",
+        help="Run the long-context accuracy/placement study (fixtures, GPU vs hybrid, cancellation)",
+    )
+    long_context.add_argument("model_id", help="Installed catalog text model ID")
+    long_context.add_argument(
+        "--configs",
+        default=None,
+        help="Comma-separated configs: short-f16, long-f16, max-f16, full-8k-q8, full-16k-q4, full-32k-q4, hybrid-16k-q8, hybrid-32k-q8, or ctx<N>:reserve<R>",
+    )
+    long_context.add_argument(
+        "--windows",
+        choices=("control", "medium", "matched", "extended", "scale"),
+        default="matched",
+        help="Fixed corpus targets of about 2K, 4K, 8K or 16K. Scale varies the corpus by configuration.",
+    )
+    long_context.add_argument("--budget-gib", type=float, help="Simulate the same free GPU memory for every accuracy trial")
+    long_context.add_argument("--runs", type=int, default=1, help="Repeated runs per case and config (default: 1)")
+    long_context.add_argument("--cases", default="all", help="Comma-separated case IDs or 'all'")
+    long_context.add_argument("--export", type=Path, required=True, help="New local JSON report")
+    long_context.add_argument("--include-responses", action="store_true", help="Include up to 1,200 characters of each synthetic response")
+    long_context.add_argument("--cancellation", action="store_true", help="Run cancellation/recovery instead of the accuracy matrix")
+    long_context.add_argument("--iterations", type=int, default=3, help="Cancellation iterations (default: 3)")
+    long_context.add_argument("--window-tokens", type=int, default=4096, help="Approximate cancellation input size")
+    long_context.add_argument("--json", action="store_true", help="Print the full JSON report to stdout")
+    long_context.set_defaults(func=_cmd_long_context)
+
+    fixtures = sub.add_parser("long-context-fixtures", help="Validate and list the long-context study fixtures")
+    fixtures.add_argument("--pack", help="Limit output to one pack")
+    fixtures.add_argument("--json", action="store_true", help="Machine-readable output")
+    fixtures.set_defaults(func=_cmd_long_context_fixtures)
 
     p_hw_bench = sub.add_parser("bench-hardware", help="Compare BenchLM and pinned llama.cpp on coding, tools, and context")
     p_hw_bench.add_argument("--batch-study", action="store_true", help="Include native batch tuning and long prompts")

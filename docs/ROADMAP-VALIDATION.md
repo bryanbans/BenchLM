@@ -124,6 +124,8 @@ For 8–12 GB cards seek both 16 and 32 GB host RAM. Record memory generation, c
 - [ ] Recommend the largest passing size within the user's latency and memory limits. Show model maximum, tested maximum and recommended size separately. Explain the first failed rung and suggest retrieval, a smaller prompt or another model.
 - [ ] Integrate recommendations into setup, chat, documents and coding clients. Require confirmation before reducing context or discarding history.
 
+Use the [Windows context protocol](GUIDE.md#reproduce-the-windows-context-study) as a development screen. Keep corpus size independent of the configured window for capacity checks. Require token counts from the rendered template before every request and compare them with final usage. A missing count, truncation, sandbox failure or unfinished stream cannot earn a pass. Keep per-session results and reverse launch order. Check hashes, reserve, thread count, batch flags, sampling and cache use before interpreting pairs. Treat different batching as a whole-plan comparison. Repeat on held-out material and across days before changing defaults. A private Windows message queue measures dispatch delay only. Verify Studio separately.
+
 **Exit evidence** — Demonstrate a case where a model loads more text than it can use reliably. Verify the recommendation on an unseen document and repository. Leave untested lengths unverified.
 
 ## Stage 6. Agent reliability
