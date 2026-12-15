@@ -662,7 +662,11 @@ class BenchEngine:
         opts = dict(context_length=settings["context_length"] or self.config.default_context,
                     reserve_gb=settings["reserve_gb"], gpu_layers_override=settings["_gpu_layers_override"],
                     force_full_moe_cpu=settings["_force_full_moe_cpu"])
-        if settings["kv_quant"]:
+        if settings["automatic"]:
+            plan = plan_automatic(model, hw, context_limit=settings["context_length"],
+                                  kv_quant=settings["kv_quant"], runtime_profile=settings["runtime_profile"],
+                                  reserve_gb=settings["reserve_gb"])
+        elif settings["kv_quant"]:
             plan = plan_execution(model, hw, kv_quant=settings["kv_quant"], **opts)
         else:
             plan = plan_with_profile(model, hw, settings["runtime_profile"], **opts)

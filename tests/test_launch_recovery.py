@@ -5,6 +5,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
+from types import SimpleNamespace
 
 from benchlm import recovery
 from benchlm.airlock import AIRLOCK
@@ -126,6 +127,20 @@ class LaunchRecoveryTest(unittest.TestCase):
             self.assertFalse(worker.is_alive())
             launch.assert_not_called()
         self.assertIn("changed", errors[0])
+
+    def test_automatic_restore_preflights_the_automatic_plan(self):
+        settings = {"model_id": self.model.id, "gguf_path": str(self.weights), "mmproj_path": None,
+                    "context_length": None, "kv_quant": None, "gpu_offload": True,
+                    "reserve_gb": 0.5, "automatic": True, "runtime_profile": "quality", "placement": "plan",
+                    "_threads": None, "_gpu_layers_override": None, "_force_full_moe_cpu": False,
+                    "_native_batch": None}
+        with patch("benchlm.recovery.load", return_value=settings), \
+                patch("benchlm.engine.plan_automatic", return_value=SimpleNamespace(tier_mode="insufficient", ssd_mmap_gb=0)) as plan, \
+                patch.object(self.engine, "launch") as launch:
+            with self.assertRaisesRegex(ValueError, "no longer fits"):
+                self.engine.restore_working()
+            self.assertIsNone(plan.call_args.kwargs["context_limit"])
+            launch.assert_not_called()
 
     def test_completed_reply_can_be_recorded_after_engine_stops(self):
         with patch("benchlm.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
