@@ -4,7 +4,7 @@
 
 [Next Windows iteration](#next-windows-iteration) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.18.0) is **v0.18.0**; source is preparing **v0.18.1**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) ships in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.18.1) is **v0.18.1**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -47,7 +47,7 @@ The latest [desktop study](GUIDE.md#windows-desktop-responsiveness-study) found 
 
 **Done when** a second tester can replay a sanitized report, see both successes and losses, and verify that no conversation or document was silently shortened. Update the wizard, CLI and API together if the recommendation changes.
 
-**Windows release status · 2026-12-15.** The [context study](GUIDE.md#reproduce-the-windows-context-study) now separates capacity from answer quality. The report separates pairs with different GPU reserves and lists both budgets for review. The [first FP16 screen](ROADMAP-EVIDENCE.md#windows-context-screen) found faster shared tasks at 8K, a missed citation and longer material only the 16K plan could accept. Keep the placement estimate provisional. Studio Stop now releases the engine during prompt ingestion and keeps stopped replies honest in saved history ([evidence](ROADMAP-EVIDENCE.md#windows-context-screen)). Next, repeat with unseen documents across days, verify failed-launch and offline restart recovery, and qualify smaller physical GPUs before changing defaults.
+**Windows release status · 2026-12-15.** The [context study](GUIDE.md#reproduce-the-windows-context-study) separates capacity from answer quality and keeps unequal-reserve diagnostics separate. The [first FP16 screen](ROADMAP-EVIDENCE.md#windows-context-screen) found faster shared tasks at 8K, a missed citation and longer material only the 16K plan could accept. Keep the placement estimate provisional. Studio Stop releases the engine during prompt ingestion and keeps stopped replies honest in saved history. The [recovery check](ROADMAP-EVIDENCE.md#december-15--routed-process-reuse-source) covered a failed startup and restart with Offline Lock on. Next, repeat with unseen documents across days, test recovery on a physically disconnected network and across packaged upgrades, and qualify smaller physical GPUs before changing defaults.
 
 **Source follow-up.** Routed process reuse now requires the other launch options to match as well as effective context, reserve, profile and file identities. See the [regression scope and Hermes audit](ROADMAP-EVIDENCE.md#december-15--routed-process-reuse-source).
 
