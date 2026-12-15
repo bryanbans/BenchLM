@@ -28,7 +28,16 @@ def require_isolation():
         raise ValueError("Isolation verification failed. Run sandbox-check.")
 
 
-STUDY = "native-executable-v1"
+LEGACY_STUDY = "native-executable-v1"
+STUDY = "native-executable-v2"
+# Change operands, retaining the operation and original instruction.
+EXAMPLES = (
+    ("a = [4, 7]; b = a; b.append(9); print(len(a))", "3"),
+    ("print(sorted(['K', 'Orbit', 'Q'], key=len)[1])", "Q"),
+    ("print('Sunrise'[-3:])", "ise"),
+    ("print('mom'.replace('m', 'p', 1))", "pom"),
+    ("def f(x, n=3):\n    return x * n\nprint(f('Go', 2))", "GoGo"),
+)
 # One fixed contrast per pair. Default argument is a previously passing control.
 CONTRASTS = (
     ("Shared list", "a=[1]; b=a; b.append(2); print(len(a))"),
@@ -39,10 +48,10 @@ CONTRASTS = (
 )
 
 
-def study_checks(pairs):
+def study_checks(pairs, *, legacy=False):
     """Hold the target fixed. Change either the instruction or code spacing."""
     result = []
-    for pair, (name, spaced) in zip(with_functions(pairs), CONTRASTS, strict=True):
+    for pair, (name, spaced), (example, target) in zip(with_functions(pairs), CONTRASTS, EXAMPLES, strict=True):
         prompt, answer = dict(pair)[name]
         if name == "Replace once":
             code = prompt.removeprefix("Python 3: ").removesuffix(". Return only the printed output.")
@@ -53,6 +62,8 @@ def study_checks(pairs):
         wording = prompt.replace("Return only the printed output.", "Reply with exactly what appears on stdout.")
         result.append((*pair, (name + " / wording", (wording, answer)),
                        (name + " / spacing", (prompt.replace(code, spaced), answer))))
+        if not legacy:
+            result[-1] += ((name + " / equivalent", (prompt.replace(code, example), target)),)
     return result
 
 

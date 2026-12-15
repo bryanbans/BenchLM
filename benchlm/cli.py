@@ -489,6 +489,11 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
                                   f"{selection['gap_ms']} ms between the two lowest medians")
                             if selection["ranges_overlap"]:
                                 print("Their timing ranges overlap. The fastest setting remains uncertain.")
+                    repeat = result.get("repeatability")
+                    if repeat:
+                        print("Round leaders (threads, batch)", [(w["threads"], w["batch"]) for w in repeat["winners"]])
+                        if not repeat["stable"]:
+                            print("Native selection uncertain. No speed recommendation.")
                     for arm, label in (("stock", "Tuned native"), ("candidate", "BenchLM")):
                         if arm in result:
                             row = result[arm]
@@ -499,10 +504,10 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
                                 f = row["functions"]
                                 print(f"  Functions out of {f['total']} | Completed {f['completed']} | "
                                       f"Unfenced {f['format_ok']} | Behavior passed {f['semantic_ok']}")
-                                print("  Predictions passed | Original / wording / spacing")
+                                print("  Predictions passed | Original / wording / spacing / equivalent")
                                 for name, scores in row["contrasts"].items():
                                     print(f"  {name} | {scores['original']} / {scores['wording']['passed']} / "
-                                          f"{scores['spacing']['passed']}")
+                                          f"{scores['spacing']['passed']} / {scores['equivalent']['passed']}")
                             for miss in row.get("misses", []):
                                 print(f"  {miss['check']} | {miss['reason']} in {miss['count']} sessions")
                     print("Native minus BenchLM session medians (ms)", result["session_ms"])
@@ -512,9 +517,9 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
                         print(f"95% timing interval {lo:+.2f} to {hi:+.2f} ms | Positive favors BenchLM")
                         if lo <= 0 <= hi:
                             print("Includes zero. Neither side has a clear timing advantage.")
-                        if not result["qualified_interval_ms"]:
+                        if result["accuracy_failures"]:
                             print(f"Accuracy-qualified interval withheld | {result['accuracy_failures']} sessions with misses")
-                        else:
+                        elif result["qualified_interval_ms"]:
                             print("Both sides passed every check. Timing interval qualifies on this workload.")
                     print("Consecutive sessions may share background load and temperature.")
                     print("Saved locally", args.export)

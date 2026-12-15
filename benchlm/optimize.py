@@ -58,8 +58,6 @@ def candidates(hw, model, reserve):
         plan = plan_with_profile(model, hw, profile, context_length=ctx, reserve_gb=reserve + extra)
         if plan.ssd_mmap_gb or (extra and not hw.gpu_vram_gb):
             continue
-        if plan.tier_mode == "gpu_only" and profile == "balanced" and threads != cores:
-            continue
         key = (ctx, plan.kv_quant, threads, plan.gpu_layers, plan.moe_offload_pattern)
         if key in seen:
             continue
@@ -68,8 +66,37 @@ def candidates(hw, model, reserve):
                    reserve_gb=reserve + extra, _threads=threads)
 
 
-def choose(rows, task):
-    passed = [i for i, row in enumerate(rows) if row.get("checks") == len(CHECKS[task]) and "speed" in row]
+def _usable(row, task):
+    """Reject failed or inconsistent evidence. Older reports may lack individual samples."""
+    try:
+        if (row.get("failure") or row.get("checks") != len(CHECKS[task])
+                or any(not math.isfinite(row[k]) or row[k] <= 0 for k in ("speed", "first_ms"))
+                or ("outcomes" in row and row["outcomes"] != dict.fromkeys(CHECK_NAMES[task], True))):
+            return False
+        if "min_available_gib" in row:
+            free = row["min_available_gib"]
+            if not math.isfinite(free) or free < 1.5:
+                return False
+        if "samples" in row:
+            samples = row["samples"]
+            if len(samples) != 3 or any(len(s) != 2 or not all(math.isfinite(v) and v > 0 for v in s)
+                                        for s in samples):
+                return False
+            first, rate = map(median, zip(*samples))
+            if first != row["first_ms"] or round(rate, 2) != row["speed"]:
+                return False
+        return True
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
+def _reply_range(row):
+    times = [first + 80000 / speed for first, speed in row["samples"]]
+    return min(times), max(times)
+
+
+def choose(rows, task, *, prefer_fewer=True):
+    passed = [i for i, row in enumerate(rows) if _usable(row, task)]
     if not passed:
         return {}
 
@@ -85,8 +112,23 @@ def choose(rows, task):
         return (min(1, r["settings"]["context_length"] / 4096)
                 / (r["first_ms"] / 1000 + 80 / rate(i)))
 
-    return {name: max(passed, key=score) for name, score in (
+    winners = {name: max(passed, key=score) for name, score in (
         ("Fastest", rate), ("Balanced", balance), ("Context & Precision", quality))}
+    best = winners["Balanced"]
+    leader = rows[best]
+    if prefer_fewer and "samples" in leader:
+        low, high = _reply_range(leader)
+        for i in passed:
+            row = rows[i]
+            if ("samples" not in row or balance(best) > 1.02 * balance(i)
+                    or row["settings"]["_threads"] >= rows[winners["Balanced"]]["settings"]["_threads"]
+                    or dict(row["settings"], _threads=None) != dict(leader["settings"], _threads=None)
+                    or any(row.get(k) != leader.get(k) for k in ("tier", "layers", "experts"))):
+                continue
+            a, b = _reply_range(row)
+            if max(a, low) <= min(b, high):
+                winners["Balanced"] = i
+    return winners
 
 
 def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration_s=0, fixtures=None, timed_prompt=None, strict_output=False, execute_checks=False):
@@ -212,8 +254,7 @@ def _measured(hw, models, task, choice, reserve, report=None):
         model = next(m for m in models if m.id == settings["model_id"] and m.local_path
                      and task in m.capabilities)
         if (report["task"] != task or row["stamp"] != fingerprint(hw, model)
-                or row.get("failure") or row["checks"] != len(CHECKS[task])
-                or ("outcomes" in row and row["outcomes"] != dict.fromkeys(CHECK_NAMES[task], True))
+                or not _usable(row, task)
                 or settings["reserve_gb"] < reserve or not 0 <= reserve <= 1024
                 or type(settings["_threads"]) is not int or not 1 <= settings["_threads"] <= hw.cpu_cores
                 or type(settings["context_length"]) is not int
@@ -230,13 +271,25 @@ def _measured(hw, models, task, choice, reserve, report=None):
         args[args.index("-t") + 1] = str(settings["_threads"])
         evidence = dict(preset=choice, timestamp=int(report["timestamp"]), speed=row["speed"],
                         first_ms=row["first_ms"], checks=row["checks"], threads=settings["_threads"])
+        note = " Only a short screen is available."
+        if "samples" in row:
+            low, high = _reply_range(row)
+            evidence.update(reply_range_ms=[round(low, 1), round(high, 1)], sample_count=3)
+            note = (f" Three replies in one launch suggest {low:.0f}–{high:.0f} ms for 80 tokens."
+                    " Repeat across launches before treating this as a speed advantage.")
+            if choice == "Balanced":
+                leader = choose(report["rows"], task, prefer_fewer=False)["Balanced"]
+                if leader != index and choose(report["rows"], task)["Balanced"] == index:
+                    note += (" Balanced chose fewer threads because the ranges overlapped and estimated"
+                             " reply times were within 2%.")
         return Recommendation(
             workload=task, schema_version=str(load_manifest_raw().get("schema_version", "1.0.0")),
             model=model.to_dict(), plan=plan.to_dict(), support_tier=model.support.get(hw.gpu_backend, "experimental"),
             download_gb=0, scratch_gb=0, total_disk_needed_gb=0, installed=True, can_start=True,
             measurement=evidence,
             rationale=f"{choice} for {task} on this PC. Passed both short checks and measured "
-                      f"{row['speed']:.1f} tok/s with {row['first_ms']:.1f} ms to first token.",
+                      f"{row['speed']:.1f} tok/s with {row['first_ms']:.1f} ms to first token "
+                      f"using {settings['_threads']} threads.{note}",
         )
     except (OSError, ValueError, TypeError, KeyError, IndexError, StopIteration, OverflowError, AttributeError):
         return None

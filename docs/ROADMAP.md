@@ -54,6 +54,18 @@ Implementation commit [d2173fe](https://github.com/bryanbans/BenchLM/commit/d217
 | 1C | Historical 7B record lacks final text and stop reason. Synthetic replay separates a summary miss from a protocol error. Current 7B Anthropic SSE passed with tool_use then end_turn at 16,384 context. OpenAI made two calls and edited the file, but isolated grading did not pass. | Replay b13041 with a working isolated grader. Root cause remains open. |
 | 2B | Validated a narrow restore path. Applied passing 7B coding presets with 0 and 0.5 GiB reserves. Reopened Studio and restored 0 through history. Checked responsive results and raw timing disclosure in Edge. | Test interrupted writes, automatic recovery after failed launches, projector models and a clean packaged setup. |
 
+**1B, 2A and 3 · Thread selection and equivalent coding examples (Windows source)**
+
+Balanced tests a reduced thread count even for GPU-only placement. For the same model, context, cache, placement and reserve, it favors fewer threads when estimated 80-token times are within 2% and their sample ranges overlap. This heuristic aims to leave CPU capacity available. Desktop responsiveness remains unmeasured. Recommendations explain the three-reply range and reject inconsistent sample medians or recorded RAM headroom below 1.5 GiB. A short screen remains provisional.
+
+**Thread investigation** · The previous seed 310 and 311 searches reversed the four versus 16 thread ordering at batch 1024/512. The new `native-executable-v2` study repeats the whole grid three times in shuffled order, requires three eligible launches and ranks by median launch time. A speed recommendation also requires the selected setting’s launch medians to be strictly faster than every competing eligible range.
+
+Windows 11, Ryzen 7 7800X3D, RTX 5070 Ti 16 GB, CUDA b13171, Qwen2.5 Coder 7B Q4_K_M, 8192 context, f16, seed 412. All nine settings qualified. Across 27 native launches, the leaders used four, four and 16 threads respectively, all at 1024/512. Four threads won overall (719.7 ms), overlapping eight (728.1 ms). At that batch, four versus 16 first-token medians were 190.3 vs 205.6, 189.3 vs 210.9 and 200.8 vs 192.0 ms. The ordering reversed with first-token delay. These measurements cannot identify a hardware cause or a stable thread optimum.
+
+**Confirmation** · Search took 158.875 s versus 57.734 s in the earlier single-round study. Total time was 496.094 s. Six fresh sessions, 30 pairs, native 749.80 ms vs eight-thread Balanced 760.35 ms. Paired native minus BenchLM median −7.90 ms, 95% timing interval −15.90 to +19.00 ms. Selection uncertainty and accuracy failures each block a speed recommendation.
+
+Both sides passed 90/210 strict checks. All 30 functions per side passed behavior and missed formatting. New input values preserved the stable-sort and replace-once failures in all six sessions. The negative-slice example contained the expected fragment with extra text each time, insufficient to establish correctness. Rewording still recovered Shared list in 6/6 sessions per side. Default argument passed every variant. Next, separate first-token variation from decode variation across days and counterbalance prompt order on a wider set of examples.
+
 **1B and 2A · Executable native confirmation and prompt sensitivity (Windows source)**
 
 `--native-study 6 --batch-study --paired-task coding --execute-checks` adds five AppContainer-graded functions and ten controlled variants to the 15 held-out predictions per side. The native search never sees these tasks. The `native-executable-v1` review checks the fixture digest, token limits, isolation mechanism and grading evidence. All 30 checks count. See the [source command and interpretation](GUIDE.md#local-placement-screening).

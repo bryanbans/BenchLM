@@ -103,6 +103,27 @@ class TestOptimizer(unittest.TestCase):
         self.assertGreater(len({trial["_threads"] for trial in trials}), 1)
         self.assertEqual(list(candidates(_mock_hw(0, 2), self.model, 0)), [])
 
+    def test_gpu_balanced_compares_threads_and_breaks_only_close_ties(self):
+        trials = [t for t in candidates(_mock_hw(16, 32), self.model, 0) if t["context_length"] == 4096]
+        self.assertGreater(len({t["_threads"] for t in trials}), 1)
+
+        def trial(threads, speed, spread=3):
+            return dict(settings=dict(self.settings, _threads=threads), size=3, first_ms=30, speed=speed,
+                        min_available_gib=2, checks=2,
+                        samples=[[30, rate] for rate in (speed - spread, speed, speed + spread)])
+
+        leader = trial(8, 100)
+        close = trial(6, 99)
+        self.assertEqual(choose([leader, close], "coding"),
+                         {"Fastest": 0, "Balanced": 1, "Context & Precision": 0})
+        self.assertEqual(choose([trial(8, 100, 0), trial(6, 99, 0)], "coding")["Balanced"], 0)
+        for other in (trial(6, 95, 10), dict(close, tier="cpu"), dict(close, checks=1),
+                      dict(close, settings=dict(close["settings"], reserve_gb=1))):
+            self.assertEqual(choose([leader, other], "coding")["Balanced"], 0)
+        for bad in (dict(close, min_available_gib=1), dict(close, speed=120),
+                    dict(close, samples=[[30, float("nan")]] * 3), dict(close, failure="OOM")):
+            self.assertEqual(choose([bad], "coding"), {})
+
     def test_quality_gate_and_tradeoffs(self):
         def row(ctx, speed, checks):
             return dict(settings=dict(context_length=ctx, kv_quant="f16"),
@@ -205,6 +226,29 @@ class MeasuredRecommendationTests(unittest.TestCase):
         self.row = dict(settings=self.settings, stamp=fingerprint(self.hw, self.model), speed=22.5,
                         checks=2, first_ms=123, tier="gpu_only", layers=self.model.layers, experts=None)
         self.save()
+
+    def test_explains_balanced_thread_choice(self):
+        self.engine.config.runtime_profile = "balanced"
+        self.row.update(size=1, samples=[[123, x] for x in (22, 22.5, 23)])
+        other = dict(self.row, speed=22.6, settings=dict(self.settings, _threads=4),
+                     samples=[[123, x] for x in (22, 22.6, 23)])
+        self.path.write_text(json.dumps(dict(task="coding", timestamp=1234, rows=[self.row, other],
+                                             winners={"Balanced": 0})), "utf8")
+        rec = recommendation(self.engine, "coding")
+        self.assertIn("fewer threads", rec.rationale)
+        self.assertEqual(rec.measurement["threads"], 2)
+
+    def test_saved_screen_must_match_samples_and_memory(self):
+        self.row.update(samples=[[123, 22.5]] * 3, min_available_gib=2)
+        self.save()
+        rec = recommendation(self.engine, "coding")
+        self.assertEqual(rec.measurement["sample_count"], 3)
+        self.assertEqual(rec.measurement["reply_range_ms"], [3678.6, 3678.6])
+        self.assertIn("one launch", rec.rationale)
+        for free, speed in ((1.49, 22.5), (2, 99)):
+            self.row.update(min_available_gib=free, speed=speed)
+            self.save()
+            self.assertIsNone(recommendation(self.engine, "coding").measurement)
 
     def save(self):
         self.path.write_text(json.dumps(dict(task="coding", timestamp=1234, rows=[self.row],

@@ -30,6 +30,33 @@ def batch_prompt(task, confirm):
     return records + "\n" + instruction
 
 
+def _rank_rounds(trials):
+    """Weight each launch once and require eligibility on every round."""
+    groups = {}
+    for trial in trials:
+        key = (trial["threads"], tuple(trial["batch"] or ()))
+        groups.setdefault(key, []).append(trial)
+    ranked = []
+    for group in groups.values():
+        if [t["round"] for t in group] != [1, 2, 3]:
+            raise ValueError("Incomplete tuning rounds.")
+        if not all(t["eligible"] for t in group):
+            continue
+        if any(t["launch"] != group[0]["launch"] for t in group):
+            raise ValueError("Native launch changed between tuning rounds.")
+        values = [t["median_ms"] for t in group]
+        ranked.append(dict(group[0], median_ms=median(values), round_ms=values))
+    return sorted(ranked, key=lambda t: (t["median_ms"], t["threads"], tuple(t["batch"] or ())))
+
+
+def _rounds(grid, seed):
+    for number in range(1, 4):
+        order = list(grid)
+        random.Random(seed + number - 1).shuffle(order)
+        for threads, batch in order:
+            yield number, threads, batch
+
+
 def stage(worker, settings, digest, hw, progress, task, candidate, seed, preset, expected_runtime, study,
           batch_study=False, execute_checks=False):
     from benchlm.optimize import CHECK_NAMES, CHECKS, fingerprint, measure
@@ -48,6 +75,10 @@ def stage(worker, settings, digest, hw, progress, task, candidate, seed, preset,
         if settings["context_length"] < 2048:
             raise ValueError("Batch studies require at least 2048 context tokens.")
         identity["study"] = code_screen.STUDY if execute_checks else "native-batch-v2"
+    cores = hw.cpu_physical_cores or hw.cpu_cores
+    grid = sorted({max(1, cores // 2), cores, hw.cpu_cores, settings["_threads"]})
+    if execute_checks:
+        identity["thread_grid"] = grid
     cancel = threading.Event()
     if study:
         if identity != study["identity"]:
@@ -57,17 +88,19 @@ def stage(worker, settings, digest, hw, progress, task, candidate, seed, preset,
                        timed_prompt=batch_prompt(task, True) if batch_study else CONFIRM[task],
                        batch_study=batch_study, execute_checks=execute_checks, native_batch=study.get("batch"))
 
-    cores = hw.cpu_physical_cores or hw.cpu_cores
-    grid = sorted({max(1, cores // 2), cores, hw.cpu_cores, settings["_threads"]})
     batches = (None, *NATIVE_BATCHES) if batch_study else (None,)
     grid = [(threads, batch) for threads in grid for batch in batches]
     if len(grid) < 2:
         raise ValueError("Need at least two distinct thread settings.")
-    random.Random(seed).shuffle(grid)
+    if execute_checks:
+        schedule = _rounds(grid, seed)
+    else:
+        random.Random(seed).shuffle(grid)
+        schedule = ((1, t, b) for t, b in grid)
     trials = []
     fixtures = tuple(zip(CHECK_NAMES[task], CHECKS[task]))
     prompt_tokens = None
-    for threads, batch in grid:
+    for number, threads, batch in schedule:
         start = time.monotonic()
         options = dict(settings, placement="stock", _threads=threads)
         if batch:
@@ -93,7 +126,9 @@ def stage(worker, settings, digest, hw, progress, task, candidate, seed, preset,
         trials.append(dict(threads=threads, batch=batch, eligible=valid, elapsed_s=round(time.monotonic()-start, 3),
                            median_ms=median(e["total_ms"] for e in replies), launch=launch,
                            events=row["events"], min_available_gib=free))
-    eligible = [t for t in trials if t["eligible"]]
+        if execute_checks:
+            trials[-1]["round"] = number
+    eligible = _rank_rounds(trials) if execute_checks else [t for t in trials if t["eligible"]]
     winner = min(eligible, key=lambda t: (t["median_ms"], t["threads"])) if eligible else None
     return dict(identity=identity, trials=trials, threads=winner["threads"] if winner else None,
                 batch=winner["batch"] if winner else None)
@@ -138,7 +173,9 @@ def _diagnostics(rows):
     contrasts = {}
     for name, _ in code_screen.CONTRASTS:
         contrasts[name] = {"original": sum(e["passed"] for e in checks[name])}
-        for variant in ("wording", "spacing"):
+        for variant in ("wording", "spacing", "equivalent"):
+            if name + " / " + variant not in checks:
+                continue
             pairs = list(zip(checks[name], checks[name + " / " + variant], strict=True))
             contrasts[name][variant] = dict(passed=sum(b["passed"] for a, b in pairs),
                                             recovered=sum(not a["passed"] and b["passed"] for a, b in pairs),
@@ -154,7 +191,7 @@ def summarize(runs, planned, task):
         return results
     reference = {}
     schema = runs[0]["protocol"].get("study")
-    executable = schema == code_screen.STUDY
+    executable = schema in (code_screen.STUDY, code_screen.LEGACY_STUDY)
     batch = executable or schema == "native-batch-v2"
     fixtures = study_fixtures(task) if batch else scenarios(task)
     if executable:
@@ -164,7 +201,7 @@ def summarize(runs, planned, task):
                 or protocol.get("code_limit") != code_screen.LIMIT):
             results["conclusion"] = "Unverified executable protocol"
             return results
-        fixtures = code_screen.study_checks(fixtures)
+        fixtures = code_screen.study_checks(fixtures, legacy=schema == code_screen.LEGACY_STUDY)
         if protocol.get("fixtures_sha256") != fixture_digest(fixtures, batch_prompt(task, True)):
             results["conclusion"] = "Executable fixtures changed"
             return results
@@ -260,12 +297,14 @@ def summarize(runs, planned, task):
 
 def review_batch(report):
     """Recheck selection and frozen settings before interpreting a batch study."""
-    if (report["schema"] not in ("native-batch-v2", code_screen.STUDY) or report["outcome"] != "complete"
+    executable = (code_screen.STUDY, code_screen.LEGACY_STUDY)
+    repeated = report["schema"] == code_screen.STUDY
+    if (report["schema"] not in ("native-batch-v2", *executable) or report["outcome"] != "complete"
             or not 6 <= report["planned"] <= 30):
         raise ValueError("A completed batch study is required.")
     native = report["native"]
     identity = native["identity"]
-    if (report["schema"] == code_screen.STUDY or identity.get("study") == code_screen.STUDY) and (
+    if (report["schema"] in executable or identity.get("study") in executable) and (
             report["schema"] != identity.get("study") or
             identity.get("task") != "coding"):
         raise ValueError("Executable study identity changed.")
@@ -291,13 +330,20 @@ def review_batch(report):
             continue
         if (len(timed) != 3 or not all(e["passed"] and e["finish"] == "stop" for e in checks)
                 or not all(e["generated"] == e["limit"] == 80 and e["finish"] == "length" for e in timed)
-                or trial["min_available_gib"] < 1.5
+                or any(not math.isfinite(e["total_ms"]) or e["total_ms"] <= 0 for e in timed)
+                or not math.isfinite(trial["min_available_gib"]) or trial["min_available_gib"] < 1.5
                 or trial["median_ms"] != median(e["total_ms"] for e in timed)):
             raise ValueError("Invalid native tuning evidence.")
         eligible.append(trial)
     expected = {(t, b) for t, _ in grid for b in ((), *NATIVE_BATCHES)}
+    if repeated:
+        planned = [(t, b) for t in identity["thread_grid"] for b in (None, *NATIVE_BATCHES)]
+        actual = [(t["round"], t["threads"], tuple(t["batch"]) if t["batch"] else None) for t in trials]
+        if actual != list(_rounds(planned, report["seed"])):
+            raise ValueError("Tuning order or configuration changed.")
+        eligible = _rank_rounds(trials)
     if (not eligible or len(tokens) != 1 or min(tokens) <= 1024 or len(inherited) != 1
-            or grid != expected or len(grid) != len(trials)):
+            or grid != expected or len(grid) * (3 if repeated else 1) != len(trials)):
         raise ValueError("Incomplete native search.")
     eligible.sort(key=lambda t: (t["median_ms"], t["threads"]))
     winner = eligible[0]
@@ -322,10 +368,21 @@ def review_batch(report):
     if len(eligible) >= 2:
         runner = eligible[1]
         a, b = ([e["total_ms"] for e in trial["events"][2:]] for trial in (winner, runner))
+        if repeated:
+            a, b = winner["round_ms"], runner["round_ms"]
         result["selection"] = dict(eligible=len(eligible), runner_threads=runner["threads"],
                                    runner_batch=runner["batch"],
                                    gap_ms=round(runner["median_ms"] - winner["median_ms"], 3),
                                    ranges_overlap=max(min(a), min(b)) <= min(max(a), max(b)))
+    if repeated:
+        wins = [min(eligible, key=lambda t: (t["round_ms"][i], t["threads"], tuple(t["batch"] or ())))
+                for i in range(3)]
+        stable = len(eligible) > 1 and all(max(winner["round_ms"]) < min(t["round_ms"]) for t in eligible[1:])
+        result["repeatability"] = dict(
+            stable=stable, winners=[dict(threads=t["threads"], batch=t["batch"]) for t in wins],
+            ranking=[{k: t[k] for k in ("threads", "batch", "median_ms", "round_ms")} for t in eligible])
+        if not stable and result["qualified_interval_ms"]:
+            result.update(qualified_interval_ms=None, conclusion="Native selection uncertain. Timing only.")
     return result
 
 
@@ -351,6 +408,8 @@ def run_study(options, count, seed, path, progress):
             return snapshot
 
         try:
+            if schema == code_screen.STUDY:
+                progress("Repeating the full native grid in three shuffled rounds.")
             progress("Selecting native settings using three timed replies per configuration...")
             study = fresh(options, {}, seed)
             report["native"] = study

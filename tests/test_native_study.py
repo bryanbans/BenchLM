@@ -76,6 +76,20 @@ class TestNativeStudy(unittest.TestCase):
             run["protocol"]["native_batch"] = [512, 128]
         self.assertIsNone(summarize(self.runs, 6, "coding")["timing_interval_ms"])
 
+    def test_equivalent_examples_and_legacy_replay(self):
+        base = study_fixtures("coding")
+        old = code_screen.study_checks(base, legacy=True)
+        current = code_screen.study_checks(base)
+        values = [4, 7]
+        alias = values
+        alias.append(9)
+        targets = [str(len(values)), sorted(["K", "Orbit", "Q"], key=len)[1],
+                   "Sunrise"[-3:], "mom".replace("m", "p", 1), "Go" * 2]
+        for group, previous, target in zip(current, old, targets, strict=True):
+            self.assertEqual(group[:-1], previous)
+            self.assertEqual(group[-1][1][1], target)
+            self.assertIn("Return only the printed output.", group[-1][1][0])
+
     def test_executable_study_controls_and_evidence(self):
         from benchlm.native_study import batch_prompt
         from benchlm.screening import fixture_digest
@@ -86,7 +100,7 @@ class TestNativeStudy(unittest.TestCase):
         for original, expanded, (name, _) in zip(base, fixtures, code_screen.CONTRASTS, strict=True):
             self.assertEqual(original, expanded[:3])
             prompt, target = dict(original)[name]
-            wording, spacing = [entry[1] for entry in expanded[-2:]]
+            wording, spacing = [entry[1] for entry in expanded[4:6]]
             self.assertEqual((wording[1], spacing[1]), (target, target))
             self.assertNotEqual(prompt, wording[0])
             self.assertNotEqual(prompt, spacing[0])
@@ -104,17 +118,17 @@ class TestNativeStudy(unittest.TestCase):
                     events = [dict(check=name, result="pass", passed=True, finish="stop",
                                    limit=32, prompt_tokens=20) for name, _ in group]
                     events[3].update(completed=True, format_ok=True, semantic_ok=True, limit=192)
-                    row.update(events=events + [timed], checks=6)
+                    row.update(events=events + [timed], checks=7)
         result = summarize(self.runs, 6, "coding")
         self.assertEqual(result["qualified_interval_ms"], [1, 6])
-        self.assertEqual(result["stock"]["total"], 180)
+        self.assertEqual(result["stock"]["total"], 210)
         row = self.runs[0]["pairs"][0]["candidate"]
         row["events"][2].update(result="mismatch", passed=False)
         row["events"][3].update(result="format", passed=False, format_ok=False)
-        row["checks"] = 4
+        row["checks"] = 5
         other = self.runs[1]["pairs"][0]["candidate"]
         other["events"][4].update(result="mismatch", passed=False)
-        other["checks"] = 5
+        other["checks"] = 6
         result = summarize(self.runs, 6, "coding")
         self.assertIsNone(result["qualified_interval_ms"])
         self.assertEqual(result["timing_interval_ms"], [1, 6])
@@ -122,6 +136,7 @@ class TestNativeStudy(unittest.TestCase):
                          dict(completed=30, format_ok=29, semantic_ok=30, total=30))
         scores = result["candidate"]["contrasts"]["Shared list"]
         self.assertEqual(scores["original"], 5)
+        self.assertEqual(scores["equivalent"], dict(passed=6, recovered=1, lost=0))
         self.assertEqual(scores["wording"], dict(passed=5, recovered=1, lost=1))
         row["events"][3]["format_ok"] = True
         self.assertIsNone(summarize(self.runs, 6, "coding")["timing_interval_ms"])
@@ -237,7 +252,29 @@ class TestNativeStudy(unittest.TestCase):
             def grid(search):
                 return [(t["threads"], t["batch"], t["median_ms"]) for t in search["trials"]]
 
-            self.assertEqual(grid(executable), grid(result))
+            self.assertEqual(len(grid(executable)), 27)
+            self.assertEqual(grid(executable)[:9], grid(result))
+            repeated = dict(schema=code_screen.STUDY, outcome="complete", native=executable,
+                            planned=6, sessions=[], seed=42)
+            self.assertTrue(review_batch(repeated)["repeatability"]["stable"])
+            first = next(t for t in executable["trials"] if t["median_ms"] == 516)
+            first["median_ms"] = 525
+            first["events"][2:] = [dict(e, total_ms=525) for e in first["events"][2:]]
+            # A single bad launch changes one round, not the overall median.
+            replay = json.loads(json.dumps(repeated))
+            review = review_batch(replay)
+            self.assertFalse(review["repeatability"]["stable"])
+            self.assertEqual(review["repeatability"]["ranking"][0]["median_ms"], 516)
+            first["launch"]["context"] = "8192"
+            with self.assertRaisesRegex(ValueError, "launch changed"):
+                review_batch(repeated)
+            first["launch"]["context"] = "4096"
+            first["eligible"] = False
+            with self.assertRaisesRegex(ValueError, "winner differs"):
+                review_batch(repeated)
+            executable["trials"].pop()
+            with self.assertRaisesRegex(ValueError, "order or configuration"):
+                review_batch(repeated)
             self.assertEqual(len(measure.call_args.kwargs["fixtures"]), 2)
             with self.assertRaisesRegex(ValueError, "inputs changed"):
                 stage(*args, result, True, True)
