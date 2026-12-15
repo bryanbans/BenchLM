@@ -4,7 +4,7 @@
 
 [Next Windows iteration](#next-windows-iteration) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.17.0) is **v0.17.0**. The [main branch](https://github.com/bryanbans/BenchLM/tree/main) is **0.18.0.dev0**. The [Windows context study](https://github.com/bryanbans/BenchLM/commit/d2d3ad8c845890df3661983da6e875f0e501b6f6) is available from source. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.18.0) is **v0.18.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) ships in this release. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -47,7 +47,7 @@ The latest [desktop study](GUIDE.md#windows-desktop-responsiveness-study) found 
 
 **Done when** a second tester can replay a sanitized report, see both successes and losses, and verify that no conversation or document was silently shortened. Update the wizard, CLI and API together if the recommendation changes.
 
-**Windows source status · 2026-12-15.** The [context study](GUIDE.md#reproduce-the-windows-context-study) now separates capacity from answer quality. The report separates pairs with different GPU reserves and lists both budgets for review. The [first FP16 screen](ROADMAP-EVIDENCE.md#windows-context-screen) found faster shared tasks at 8K, a missed citation and longer material only the 16K plan could accept. Keep the placement estimate provisional. Next, repeat with unseen documents across days, verify visible Studio cancellation and offline restart, and qualify smaller physical GPUs before changing defaults.
+**Windows release status · 2026-12-15.** The [context study](GUIDE.md#reproduce-the-windows-context-study) now separates capacity from answer quality. The report separates pairs with different GPU reserves and lists both budgets for review. The [first FP16 screen](ROADMAP-EVIDENCE.md#windows-context-screen) found faster shared tasks at 8K, a missed citation and longer material only the 16K plan could accept. Keep the placement estimate provisional. Next, repeat with unseen documents across days, verify visible Studio cancellation and offline restart, and qualify smaller physical GPUs before changing defaults.
 
 ## Delivery order
 

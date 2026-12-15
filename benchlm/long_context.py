@@ -337,8 +337,13 @@ def _structured_value_matches(actual: Any, expected: str) -> bool:
 
 
 def _check_structured(response: str, expected: dict[str, str]) -> tuple[bool, dict[str, Any]]:
+    text = response.strip()
+    # Diagnose correct values inside Markdown separately from strict JSON compliance.
+    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL | re.IGNORECASE)
+    if fenced:
+        text = fenced.group(1).strip()
     try:
-        data = json.loads(response)
+        data = json.loads(text)
     except (ValueError, RecursionError):
         return False, {"json": False}
     checks: dict[str, bool] = {}
@@ -349,6 +354,8 @@ def _check_structured(response: str, expected: dict[str, str]) -> tuple[bool, di
             checks[key] = False
             continue
         checks[key] = _structured_value_matches(data[key], wanted)
+    if fenced:
+        return False, {**checks, "fenced": True, "values_correct": all(checks.values())}
     return all(checks.values()), checks
 
 

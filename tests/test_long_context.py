@@ -137,6 +137,12 @@ class GradingTests(unittest.TestCase):
             '{"pressure": "2.9 bar", "propellant_kg": "1,840", "orbit_km": 412}',
         )
         self.assertTrue(good[1])
+        fenced = '```json\n{"pressure": 2.9, "propellant_kg": 1840, "orbit_km": 412}\n```'
+        status, passed, details = grade_response(case_by_id("sm-structured"), fenced)
+        self.assertEqual(status, "incorrect")
+        self.assertFalse(passed)
+        self.assertTrue(details["values_correct"])
+        self.assertFalse(grade_response(case_by_id("sm-structured"), "Here is the JSON\n" + fenced)[1])
         bad = grade_response(
             case_by_id("sm-structured"),
             '{"pressure": "2.4 bar", "propellant_kg": 1840, "orbit_km": 412}',
