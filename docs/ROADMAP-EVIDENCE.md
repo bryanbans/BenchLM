@@ -4,6 +4,12 @@
 
 This is a historical record of the first optimization work, Windows releases and subsequent source experiments. It retains the original findings, failed attempts and follow-up notes. The [active roadmap](ROADMAP.md#next-windows-iteration) sets priorities. Stage identifiers here refer to the [engineering checks](ROADMAP-VALIDATION.md). Later entries may resolve earlier failures. Source checks do not establish packaged behavior.
 
+## December 15 · Routed process reuse (source)
+
+A routed request could reuse an automatic launch with matching effective context, reserve and profile even when other launch inputs differed. The source now also compares the remaining launch inputs and file identities before reuse. A simulated process regression checks both reuse of a matching automatic plan and replacement when GPU offload differs. This does not validate physical inference, failed-launch recovery or packaged behavior; those checks remain open.
+
+The separate Hermes checkout contains experimental changes that were not integrated: local PDF dependency stubs return dummy content, the proposed restart clears its saved launch before using it, and its context evidence contains placeholder values. Its committed and uncommitted work and the primary checkout's stashes were retained for review. These placeholders are not benchmark measurements.
+
 ## Original comparison scope
 
 Deliver one complete before-and-after comparison through the existing Benchmark My PC and Optimize My PC flows. Keep changes small enough to verify and publish independently.

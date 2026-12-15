@@ -49,6 +49,8 @@ The latest [desktop study](GUIDE.md#windows-desktop-responsiveness-study) found 
 
 **Windows release status · 2026-12-15.** The [context study](GUIDE.md#reproduce-the-windows-context-study) now separates capacity from answer quality. The report separates pairs with different GPU reserves and lists both budgets for review. The [first FP16 screen](ROADMAP-EVIDENCE.md#windows-context-screen) found faster shared tasks at 8K, a missed citation and longer material only the 16K plan could accept. Keep the placement estimate provisional. Studio Stop now releases the engine during prompt ingestion and keeps stopped replies honest in saved history ([evidence](ROADMAP-EVIDENCE.md#windows-context-screen)). Next, repeat with unseen documents across days, verify failed-launch and offline restart recovery, and qualify smaller physical GPUs before changing defaults.
 
+**Source follow-up.** Routed process reuse now requires the other launch options to match as well as effective context, reserve, profile and file identities. See the [regression scope and Hermes audit](ROADMAP-EVIDENCE.md#december-15--routed-process-reuse-source). Failed-launch recovery remains open.
+
 ## Delivery order
 
 | Priority | User outcome | Dependency |

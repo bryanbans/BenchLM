@@ -356,7 +356,13 @@ class BenchEngine:
                 and self.state.active_model and self.state.active_model.id == model.id):
             # An automatic startup may have selected this exact effective plan.
             # Still require identical files and a passing health probe.
-            same = same or (self._launch_key[1:] == requested_key[1:]
+            previous, requested = self._launch_key[0], requested_key[0]
+            # Automatic planning may have chosen the routed context. All other
+            # launch inputs must still match; a matching profile alone does not
+            # establish matching offload, cache overrides, or placement.
+            same_inputs = all(previous[i] == requested[i] for i in range(len(requested))
+                              if i not in (1, 6))
+            same = same or (same_inputs and self._launch_key[1:] == requested_key[1:]
                             and self.state.active_plan.recommended_context == context_length
                             and self.state.active_plan.reserve_gb == reserve_gb
                             and self.state.runtime_profile == profile)

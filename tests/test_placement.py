@@ -242,6 +242,29 @@ class PlacementLaunchTest(unittest.TestCase):
         self.assertIsNone(status["placement"])
         self.assertNotIn("--fit", self.commands[0])
 
+    def test_routed_reuse_requires_matching_launch_options(self):
+        def launch(**opts):
+            return self.engine.launch("llama-3.3-70b", reuse=True, **opts)
+
+        with patch("benchlm.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
+                patch("benchlm.engine.threading.Thread"):
+            launch(automatic=True, placement="plan")
+            original = self.engine.state.process
+            context = self.engine.state.active_plan.recommended_context
+            self.assertTrue(launch(context_length=context, placement="plan", _routed=True)["reused"])
+            self.assertIs(self.engine.state.process, original)
+
+            launch(automatic=True, gpu_offload=False, placement="plan")
+            first = self.engine.state.process
+            context = self.engine.state.active_plan.recommended_context
+            launch(context_length=context, placement="plan", _routed=True)
+            self.assertTrue(first.stopped)
+            self.assertIsNot(self.engine.state.process, first)
+
+            second = self.engine.state.process
+            self.assertTrue(launch(context_length=context, placement="plan", _routed=True)["reused"])
+            self.assertIs(self.engine.state.process, second)
+
     def test_setting_turns_the_check_off(self):
         self.assertEqual(self.engine.placement_mode(), "fastest")
         self.engine.config = replace(self.engine.config, placement_check=False)
