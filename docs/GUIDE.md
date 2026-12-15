@@ -415,6 +415,12 @@ Control, medium, matched and extended use fixed fictional archives targeting rou
 
 The cancellation check uses one configuration (8K by default) and the local server stream. It observes slot progress, disconnects, polls for idle and checks a new answer. A nonzero exit signals a study error, interruption or unverified cancellation. A completed study can contain wrong answers. Reports omit prompt and reply text by default. Use `--include-responses` only for local diagnosis of synthetic trials.
 
+To check Stop through Studio itself, use a source checkout with an isolated `BENCHLM_HOME` that already holds the engine and one verified model, plus Playwright and Edge. The script stops one generation and one prompt ingestion, then reports browser disconnect, observed slot idle and a verified next request. It also checks that the unsent draft and earlier turns survive and that the saved chat flags both replies as stopped. Use a new export name.
+
+```powershell
+python tests/studio_stop.py --export studio-stop.json
+```
+
 ## Windows desktop responsiveness study
 
 To check whether sharing work with the CPU changes message delay or the wait for a reply, run this from a Windows x64 source checkout. Use one discrete CUDA GPU and an installed dense text model that fits fully on it. Stop other inference jobs and keep background activity similar. Run the commands one at a time with new export names.

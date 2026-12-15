@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import collections
 import contextlib
+import http.client
 import json
 import re
 import socket
@@ -978,6 +979,23 @@ class BenchEngine:
         finally:
             self._ocr_lock.release()
 
+    @staticmethod
+    def _open_upstream(req, *, timeout, metrics=None):
+        """Open a streaming request so the caller can later close its socket from another thread."""
+        if metrics is None:
+            return urllib.request.urlopen(req, timeout=timeout)
+
+        class Tracked(http.client.HTTPConnection):
+            def connect(self):
+                super().connect()
+                metrics.attach_upstream(self.sock)
+
+        class Handler(urllib.request.HTTPHandler):
+            def http_open(self, req):
+                return self.do_open(Tracked, req)
+
+        return urllib.request.build_opener(Handler).open(req, timeout=timeout)
+
     def open_responses(self, path: str, payload: dict[str, Any]):
         """Open the pinned llama.cpp Responses endpoint without forwarding client credentials."""
         self._ensure_loaded(payload.get("model"))
@@ -1035,7 +1053,7 @@ class BenchEngine:
                 prepared = time.perf_counter()
                 timing["prepare_ms"] = round((prepared - started) * 1000, 3)
             try:
-                resp = urllib.request.urlopen(req, timeout=180)
+                resp = self._open_upstream(req, timeout=180, metrics=current_request.get())
                 try:
                     if timing is not None:
                         timing["headers_ms"] = round((time.perf_counter() - prepared) * 1000, 3)

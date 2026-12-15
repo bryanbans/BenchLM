@@ -7,7 +7,9 @@ import contextlib
 import json
 import os
 import secrets
+import select
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -664,6 +666,21 @@ def _create_handler(
 
             self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
 
+        def _release_when_client_leaves(self, metrics, finished) -> None:
+            """Notice a closed browser or client socket while the engine is still ingesting the prompt.
+
+            No bytes flow back during ingestion, so a failed write cannot reveal the departure.
+            """
+            connection = self.connection
+            while not finished.wait(0.05):
+                try:
+                    if select.select([connection], [], [], 0)[0] and not connection.recv(1, socket.MSG_PEEK):
+                        metrics.abandon()
+                        return
+                except (OSError, ValueError):
+                    metrics.abandon()
+                    return
+
         def _serve_inference(self, path: str) -> None:
             metrics = RequestMetrics()
             generation = engine.api_activity.begin()
@@ -749,11 +766,19 @@ def _create_handler(
                     if not start_sse():
                         return
                     generate = engine.stream_anthropic_messages if anthropic else engine.stream_chat_completions
-                    with contextlib.closing(generate(payload)) as stream:
-                        for chunk in stream:
-                            if not deliver(chunk):
-                                return
-                            metrics.observe_sse(chunk)
+                    watching = threading.Event()
+                    threading.Thread(target=self._release_when_client_leaves, args=(metrics, watching), daemon=True).start()
+                    try:
+                        with contextlib.closing(generate(payload)) as stream:
+                            for chunk in stream:
+                                if not deliver(chunk):
+                                    return
+                                metrics.observe_sse(chunk)
+                    finally:
+                        watching.set()
+                    if metrics.abandoned.is_set() and outcome == "error":
+                        outcome = "cancelled"
+                        return
                     if not metrics.complete:
                         metrics.error = True
                 else:

@@ -4,6 +4,7 @@ from contextvars import ContextVar
 from statistics import median
 import json
 import math
+import socket
 import threading
 import time
 
@@ -104,6 +105,29 @@ class RequestMetrics:
         self.error = False
         self.complete = False
         self.demo = False
+        self.upstream = None
+        self.abandoned = threading.Event()
+        self._upstream_lock = threading.Lock()
+
+    def attach_upstream(self, sock):
+        """Remember the engine connection so a departed client can release it."""
+        with self._upstream_lock:
+            self.upstream = sock
+            gone = self.abandoned.is_set()
+        if gone:
+            self.abandon()
+
+    def abandon(self):
+        """The client left. Close the engine connection so llama.cpp drops the work."""
+        self.abandoned.set()
+        with self._upstream_lock:
+            sock, self.upstream = self.upstream, None
+        if sock is not None:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            sock.close()
 
     def observe_upstream(self, data):
         timings = data.get("timings") or {}

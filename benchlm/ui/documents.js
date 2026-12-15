@@ -642,8 +642,18 @@ function appendCitations(parent, text, sources) {
   }
 }
 
+// A reply the user stopped is kept as the partial text it showed. The model is told it was cut short.
+const STOP_NOTES = {
+  partial: '[Reply stopped by user before it finished.]',
+  empty: '[Reply stopped by user before any text appeared.]'
+};
+function stoppedText(content) {
+  return content.trim() ? content + '\n\n' + STOP_NOTES.partial : STOP_NOTES.empty;
+}
+
 function modelMessage(message) {
-  const {role, content, sources} = message;
+  const {role, sources} = message;
+  const content = message.stopped && typeof message.content === 'string' ? stoppedText(message.content) : message.content;
   if (!sources?.length) return {role, content};
   const parts = [{type: 'text', text: content}];
   for (const source of sources) {

@@ -47,7 +47,7 @@ The latest [desktop study](GUIDE.md#windows-desktop-responsiveness-study) found 
 
 **Done when** a second tester can replay a sanitized report, see both successes and losses, and verify that no conversation or document was silently shortened. Update the wizard, CLI and API together if the recommendation changes.
 
-**Windows release status · 2026-12-15.** The [context study](GUIDE.md#reproduce-the-windows-context-study) now separates capacity from answer quality. The report separates pairs with different GPU reserves and lists both budgets for review. The [first FP16 screen](ROADMAP-EVIDENCE.md#windows-context-screen) found faster shared tasks at 8K, a missed citation and longer material only the 16K plan could accept. Keep the placement estimate provisional. Next, repeat with unseen documents across days, verify visible Studio cancellation and offline restart, and qualify smaller physical GPUs before changing defaults.
+**Windows release status · 2026-12-15.** The [context study](GUIDE.md#reproduce-the-windows-context-study) now separates capacity from answer quality. The report separates pairs with different GPU reserves and lists both budgets for review. The [first FP16 screen](ROADMAP-EVIDENCE.md#windows-context-screen) found faster shared tasks at 8K, a missed citation and longer material only the 16K plan could accept. Keep the placement estimate provisional. Studio Stop now releases the engine during prompt ingestion and keeps stopped replies honest in saved history ([evidence](ROADMAP-EVIDENCE.md#windows-context-screen)). Next, repeat with unseen documents across days, verify failed-launch and offline restart recovery, and qualify smaller physical GPUs before changing defaults.
 
 ## Delivery order
 

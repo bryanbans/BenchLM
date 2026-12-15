@@ -5254,8 +5254,9 @@
         priorSources.push(...(m.sources || []));
         if (typeof m.content === 'string') {
           const refs = m.role === 'assistant' && Array.isArray(m.folderRefs) ? m.folderRefs : [];
-          const bubble = addBubble(m.role, m.answerMode === 'Strict' ? '' : m.content, null, [...priorSources, ...refs]);
-          if (m.answerMode === 'Strict') evidence.render(bubble, m.content);
+          const shown = m.stopped && m.answerMode !== 'Strict' ? m.content + STOPPED_NOTE_MD : m.content;
+          const bubble = addBubble(m.role, m.answerMode === 'Strict' ? '' : shown, null, [...priorSources, ...refs]);
+          if (m.answerMode === 'Strict') evidence.render(bubble, m.stopped ? 'Evidence check stopped.' : m.content);
           if (m.role === 'assistant') evidence.label(bubble, m.answerMode, m.sourceCount, m.evidenceRefs);
           knowledge.references(bubble, refs);
           if (m.role === 'user' && Array.isArray(m.memory?.ids)) memoryPanel.receipt(bubble.parentElement, m.memory.scope, m.memory.ids);
@@ -5505,6 +5506,7 @@
     }
 
     /* ---------- Streaming Chat Execution ---------- */
+    const STOPPED_NOTE_MD = '\n\n*(Generation stopped)*';
     function stopGeneration() {
       if (activeAbort) { activeAbort.abort(); activeAbort = null; }
     }
@@ -5625,7 +5627,7 @@
       if (retrievedContext && (retrievedContext.pages?.length || retrievedContext.images?.length)) {
         const priorTurns = answerMode === 'Research' ? [] : chatHistory.slice(0, -1).map(m => ({
           role: m.role,
-          content: typeof m.content === 'string' ? m.content : m.content.filter(p => p.type === 'text').map(p => p.text).join('\n'),
+          content: typeof m.content === 'string' ? (m.stopped ? stoppedText(m.content) : m.content) : m.content.filter(p => p.type === 'text').map(p => p.text).join('\n'),
         }));
         const activeParts = answerMode === 'Research' ? [] : [{type: 'text', text: question}];
         for (const pg of (retrievedContext.pages || [])) {
@@ -5665,6 +5667,7 @@
       document.getElementById('sendBtn').classList.add('hidden');
 
       let acc = '';
+      let stopped = false;
       const tStart = performance.now();
       let firstTokMs = null;
       let tokenChunks = 0;
@@ -5708,14 +5711,13 @@
         }
         if (!acc.trim()) throw new Error('The engine returned an empty answer. Check model status and context length.');
       } catch (err) {
+        stopped = err.name === 'AbortError';
         if (strict) {
-          acc = err.name === 'AbortError' ? 'Evidence check stopped.' : 'Evidence check failed. Check the model and context window.';
-          evidence.render(targetEl, acc);
-        } else if (err.name !== 'AbortError') { acc += '\n' + err.message; renderFormattedInto(targetEl, acc); }
-        if (!strict && err.name === 'AbortError') {
-          acc += '\n\n*(Generation stopped)*';
-          renderFormattedInto(targetEl, acc);
-        }
+          // A stopped check stores no answer; the visible note is display-only.
+          acc = stopped ? '' : 'Evidence check failed. Check the model and context window.';
+          evidence.render(targetEl, stopped ? 'Evidence check stopped.' : acc);
+        } else if (!stopped) { acc += '\n' + err.message; renderFormattedInto(targetEl, acc); }
+        else renderFormattedInto(targetEl, acc + STOPPED_NOTE_MD);
       } finally {
         activeAbort = null;
         document.getElementById('stopBtn').classList.add('hidden');
@@ -5766,7 +5768,7 @@
       targetEl.parentElement.appendChild(footer);
 
       knowledge.references(targetEl, folderRefs);
-      chatHistory.push({ role: 'assistant', content: acc, model_id: runModelId, answerMode, sourceCount, evidenceRefs, ...(folderRefs.length ? {folderRefs} : {}) });
+      chatHistory.push({ role: 'assistant', content: acc, model_id: runModelId, answerMode, sourceCount, evidenceRefs, ...(stopped ? {stopped: true} : {}), ...(folderRefs.length ? {folderRefs} : {}) });
       persistChat();
     }
 
