@@ -52,6 +52,7 @@ class ExecutionPlan:
     reserve_gb: float = 0.0
     batch_size: int | None = None
     ubatch_size: int | None = None
+    placement_advice: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -391,6 +392,24 @@ def plan_automatic(
                 plan = plan_execution(model, hw, context_length=context, kv_quant=precision, reserve_gb=reserve_gb)
             if runtime_profile is None and kv_quant is None and precision != "f16" and not plan.flash_attn:
                 continue
+            # Dense CPU layers participate in every decoded token. Keep explicit context,
+            # precision and reserve choices intact. Do not extrapolate this to routed experts.
+            if (plan.tier_mode == "hybrid_gpu_ram" and not model.is_moe and not model.mmproj_filename
+                    and hw.gpu_backend == "cuda" and not any(g.shared_memory for g in hw.gpus)):
+                plan.placement_advice = (
+                    f"The CPU handles {model.layers - plan.gpu_layers} of {model.layers} layers for every token. "
+                    "Replies may take longer. Try a smaller model to keep all layers on the GPU.")
+                if context_limit is None and runtime_profile == DEFAULT_RUNTIME_PROFILE:
+                    for shorter in contexts[1:]:
+                        if shorter < max(4096, (ceiling + 1) // 2):
+                            break
+                        alternative = plan_execution(model, hw, context_length=shorter,
+                                                     kv_quant=plan.kv_quant, reserve_gb=reserve_gb)
+                        if alternative.tier_mode == "gpu_only" and alternative.kv_quant == plan.kv_quant:
+                            alternative.placement_advice = (
+                                f"Using {shorter:,} instead of {ceiling:,} context tokens keeps all layers on "
+                                "the GPU and can reduce reply time. Longer chats may need a larger context and CPU support.")
+                            return alternative
             rank = PLACEMENT_RANK[plan.tier_mode]
             if rank == PLACEMENT_RANK["gpu_only"] or (
                 runtime_profile == DEFAULT_RUNTIME_PROFILE and rank >= PLACEMENT_RANK["cpu_ram"]

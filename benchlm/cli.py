@@ -439,6 +439,20 @@ def _cmd_bench(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_queue_study(args):
+    from benchlm.queue_study import run
+    try:
+        report = run(load_config(), args.model_id, args.export)
+    except (ValueError, RuntimeError, OSError) as exc:
+        print(f"Queue study: {exc}", file=sys.stderr)
+        return 1
+    for condition, times in report["medians"].items():
+        print(f"{condition} | Preparation {times['prepare_ms']} ms | Queue to slot {times['queue_ms']} ms | "
+              f"First content {times['first_ms']} ms")
+    print("Saved locally", args.export)
+    return 0
+
+
 def _cmd_desktop_study(args):
     from benchlm.desktop_study import run
 
@@ -1146,6 +1160,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("model_id", nargs="?", default=None)
     p_bench.add_argument("--json", action="store_true", help="Output versioned JSON report")
     p_bench.set_defaults(func=_cmd_bench)
+
+    queue = sub.add_parser("queue-study", help="Time synthetic requests with a free or occupied llama.cpp slot")
+    queue.add_argument("model_id", help="Installed catalog text model")
+    queue.add_argument("--export", type=Path, required=True, help="New local JSON file")
+    queue.set_defaults(func=_cmd_queue_study)
 
     desktop = sub.add_parser("desktop-study", help="Measure Windows message delay and prompt latency under simulated VRAM pressure")
     desktop.add_argument("model_id", help="Installed dense text model on a single Windows CUDA GPU")

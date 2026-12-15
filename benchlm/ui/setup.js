@@ -199,7 +199,7 @@ const setupGuide = (() => {
     draftId = model.id;
     const plan = rec.plan;
     const box = panel(rec.measurement ? 'Measured on this PC' : 'Estimated fit · '+plan.fit_label,
-      rec.measurement ? rec.rationale : model.description);
+      rec.measurement ? rec.rationale : (plan.placement_advice || model.description));
     facts(box,[['Download',rec.installed ? 'Already installed' : rec.download_gb+' GB'],
       ['Free space required',rec.total_disk_needed_gb+' GB'],['Available storage',fmt(hw.disk_free_gb)+' GiB'],
       ['GPU / system RAM',fmt(plan.vram_allocated_gb)+' / '+fmt(plan.ram_allocated_gb)+' GiB'],

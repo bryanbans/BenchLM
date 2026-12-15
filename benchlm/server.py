@@ -251,8 +251,12 @@ def _create_handler(
                 "Content-Type, Authorization, x-api-key, anthropic-version, anthropic-beta",
             )
             self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.end_headers()
+                self.wfile.write(body)
+            except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                # A Studio tab can close while a background status poll is in flight.
+                self.close_connection = True
 
         def _send_html(self, html: str) -> None:
             body = html.encode("utf-8")

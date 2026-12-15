@@ -54,6 +54,16 @@ Implementation commit [d2173fe](https://github.com/bryanbans/BenchLM/commit/d217
 | 1C | Historical 7B record lacks final text and stop reason. Synthetic replay separates a summary miss from a protocol error. Current 7B Anthropic SSE passed with tool_use then end_turn at 16,384 context. OpenAI made two calls and edited the file, but isolated grading did not pass. | Replay b13041 with a working isolated grader. Root cause remains open. |
 | 2B | Validated a narrow restore path. Applied passing 7B coding presets with 0 and 0.5 GiB reserves. Reopened Studio and restored 0 through history. Checked responsive results and raw timing disclosure in Edge. | Test interrupted writes, automatic recovery after failed launches, projector models and a clean packaged setup. |
 
+**1B, 2A and 3 · Queue attribution, live Studio interaction and placement cost (0.18.0.dev0)**
+
+[Reproduction commands](GUIDE.md#why-a-local-reply-can-take-longer-to-start) · Windows 11, Ryzen 7 7800X3D, RTX 5070 Ti 16 GB, Qwen2.5 Coder 7B Q4_K_M, b13171, 2048 context, f16. The published Windows release remains v0.17.0.
+
+**Request timing** · Three synthetic runs, each with six free and six deliberately blocked requests plus warm-up and blockers. Free-slot median post-to-slot times ranged from 0.204 to 0.244 ms across runs. Occupied medians ranged from 628.247 to 653.558 ms. The final run recorded 0.040 vs 0.028 ms preparation, 15.875 vs 15.865 ms server prompt time and 29.922 vs 680.879 ms to visible content. Slot contention explains most of this induced difference. Neither preparation nor the free queue explains all the earlier idle variation. The HTTP header interval overlaps server work. Debug tracing runs only in this diagnostic.
+
+**Studio** · After an initial focus timeout, two complete four-launch runs reversed the configuration order in headless Edge 159. Four and eight threads were tested with full placement and a simulated 12 GiB reserve (two or three of 28 layers on GPU). Across launches, input-to-second-frame p95 was 31.3–32.3 ms idle and 30.0–32.5 ms streaming. Streaming frame gap p95 was 16.8–17.0 ms. All eight drafts survived Stop. These short samples do not establish a thread advantage, physical input latency or performance under actual VRAM exhaustion.
+
+**Recommendation** · For automatic Quality on dense discrete CUDA models, test a shorter full-GPU context before accepting hybrid placement. Preserve at least 4K and half the default window, cache precision, explicit limits and reserve. Setup explains the trade-off. A simulated 6.2 GiB free on this card changed 7B from hybrid at 16K to full GPU at 8K. This is a fit estimate. Next, validate the context trade-off with long-document accuracy and repeat Studio measurements on smaller physical GPUs.
+
 **1B and 3 · Windows message delivery, first-token delay and allocation recovery (source)**
 
 [Desktop study](GUIDE.md#windows-desktop-responsiveness-study) samples a private Win32 message queue at idle and during timed replies. It separates the server’s prompt duration from client first stream data, first generated content and visible text. Each fresh launch checks free memory and applies a temporary reserve only during the simulated phase. The study does not change presets.

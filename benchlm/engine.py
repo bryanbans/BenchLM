@@ -1009,8 +1009,10 @@ class BenchEngine:
             metrics.demo = True
         return self._demo_completion(payload)
 
-    def stream_chat_completions(self, payload: dict[str, Any]) -> Iterator[bytes]:
+    def stream_chat_completions(self, payload: dict[str, Any], *, timing=None) -> Iterator[bytes]:
         """Yield OpenAI-compatible SSE chunks."""
+        if timing is not None:
+            started = time.perf_counter()
         self._ensure_loaded(payload.get("model"))
         if self.state.backend_mode == "llama-server" and self.state.upstream_url:
             if self.state.lifecycle != "ready":
@@ -1029,9 +1031,14 @@ class BenchEngine:
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
+            if timing is not None:
+                prepared = time.perf_counter()
+                timing["prepare_ms"] = round((prepared - started) * 1000, 3)
             try:
                 resp = urllib.request.urlopen(req, timeout=180)
                 try:
+                    if timing is not None:
+                        timing["headers_ms"] = round((time.perf_counter() - prepared) * 1000, 3)
                     finished = False
                     metrics = current_request.get()
                     for raw_line in resp:

@@ -352,6 +352,34 @@ assert result == study["summary"]
 print(result)
 ~~~
 
+## Why a local reply can take longer to start
+
+In the Windows development build, Setup explains when a dense CUDA model would need the CPU for each token. With automatic Quality settings, BenchLM checks whether a shorter context can keep the model entirely on a discrete GPU. It keeps the largest tested full-GPU context that retains at least half the default and at least 4,096 tokens. Cache precision and the GPU reserve stay fixed. If you need the longer window, select it explicitly. This estimate does not replace a measured preset or apply to vision and routed-expert models.
+
+**Testing the server queue from source**
+
+~~~powershell
+python -m benchlm.cli queue-study qwen2.5-coder-7b --export queue.json
+~~~
+
+Use an installed catalog text model, a new filename and a compatible Windows llama-server (tested with b13171). The diagnostic starts a separate single-slot server with timestamped debug output. It uses only synthetic prompts, discards raw log lines and exports numeric task evidence. Normal chat logging is unchanged. After warm-up it alternates the order of six free-slot requests and six requests sent while a blocker occupies the slot. Each request must reach 96 generated tokens with matching prompt work.
+
+- `prepare_ms` measures the ready-engine check, message normalization, JSON encoding and request construction before opening the connection.
+- `queue_ms` measures the server’s task post through slot start, including dispatch and slot setup. Deferred requests must have matching task IDs and deferral evidence. Missing, reordered or ambiguous records fail the study.
+- `headers_ms` measures opening the local HTTP request through response headers. It can overlap the server queue. Do not add these durations together.
+- `prompt_ms` is server prompt processing. `first_ms` runs from the client call to the first visible content. Verbose tracing adds overhead. Compare conditions within this diagnostic.
+
+**Measuring the Studio composer on Windows**
+
+For manual developer QA, use a Python environment with the optional Playwright package and installed Microsoft Edge. Provide a trusted test installation containing `bin` and `models` with Qwen2.5 Coder 7B Q4_K_M. Allow room for a temporary copy. The test uses an isolated home and starts the real Studio server.
+
+~~~powershell
+python -m tests.studio_latency --source C:\BenchLM-test --export studio.json
+python -m tests.studio_latency --source C:\BenchLM-test --reverse --export studio-reverse.json
+~~~
+
+The test needs at least eight CPU threads and a GPU where a **simulated 12 GiB reserve** changes full placement to hybrid. It types the same 28 characters with Edge automation before and during a streaming reply, checks that the reply grew and verifies that Stop preserved the draft. It measures input-event to second animation callback and frame gaps in headless Edge. These are browser scheduling measurements. They exclude physical keyboard and monitor latency. Each run keeps failures separate and refuses to replace an existing export.
+
 ## Windows desktop responsiveness study
 
 To check whether sharing work with the CPU changes message delay or the wait for a reply, run this from a Windows x64 source checkout. Use one discrete CUDA GPU and an installed dense text model that fits fully on it. Stop other inference jobs and keep background activity similar. Run the commands one at a time with new export names.

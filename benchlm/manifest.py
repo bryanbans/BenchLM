@@ -90,6 +90,9 @@ def recommend_for_hardware(
         f"context ({support_tier} on {hw.gpu_backend})."
     )
 
+    if best_plan.placement_advice:
+        rationale += " " + best_plan.placement_advice
+
     return Recommendation(
         workload=wl,
         schema_version=str(raw.get("schema_version", "1.0.0")),
