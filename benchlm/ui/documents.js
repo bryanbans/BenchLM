@@ -1463,7 +1463,13 @@ async function toggleAirlockLock(checkbox) {
     airlockState = snap;
     renderAirlockBadge(snap);
   } catch (e) {
-    checkbox.checked = !checkbox.checked;
+    try {
+      const snap = await localRequest('/api/airlock');
+      airlockState = snap;
+      renderAirlockBadge(snap);
+    } catch {
+      checkbox.checked = !checkbox.checked;
+    }
     sourceNotice(e.message);
   } finally {
     checkbox.disabled = false;

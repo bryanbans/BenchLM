@@ -304,6 +304,13 @@ class BenchEngine:
         """
         if placement not in ("plan", "fastest", "stock"):
             raise ValueError("Placement must be 'plan', 'fastest' or 'stock'.")
+        # Reject invalid launch-only options before stopping a working process.
+        if not 0 <= reserve_gb <= 1024:
+            raise ValueError("GPU memory reserve must be between 0 and 1024 GiB.")
+        if _native_batch is not None and (placement != "stock" or _native_batch not in NATIVE_BATCHES):
+            raise ValueError("Unsupported native study batch.")
+        if _threads is not None and not 1 <= _threads <= self.hardware.cpu_cores:
+            raise ValueError("Invalid CPU thread count.")
         profile = runtime_profile or (profile_for_cache(kv_quant) if kv_quant else self.config.runtime_profile)
         if profile not in RUNTIME_PROFILES:
             raise ValueError("Choose Quality, Balanced, or Max Speed.")
@@ -404,8 +411,6 @@ class BenchEngine:
                 plan = plan_with_profile(model, effective_hw, profile, **settings)
 
         if _native_batch is not None:
-            if placement != "stock" or _native_batch not in NATIVE_BATCHES:
-                raise ValueError("Unsupported native study batch.")
             args = plan.llama_server_args
             for flag, value in zip(("-b", "-ub"), _native_batch):
                 if flag in args:
@@ -413,8 +418,6 @@ class BenchEngine:
                 else:
                     args.extend([flag, str(value)])
         if _threads is not None:
-            if not 1 <= _threads <= self.hardware.cpu_cores:
-                raise ValueError("Invalid CPU thread count.")
             args = plan.llama_server_args
             args[args.index("-t") + 1] = str(_threads)
 

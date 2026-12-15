@@ -1358,11 +1358,17 @@ def _create_handler(
                 from dataclasses import replace
                 if "airlock_locked" in payload:
                     locked_val = bool(payload["airlock_locked"])
-                    AIRLOCK.set_locked(locked_val)
                     updated_cfg = replace(engine.config, airlock_locked=locked_val)
-                    with contextlib.suppress(OSError):
+                    if locked_val:
+                        AIRLOCK.set_locked(True)
+                        engine.config = updated_cfg
+                    try:
                         save_config(updated_cfg)
+                    except OSError:
+                        self._send_json({"error": "Could not save Offline Lock. Check storage and try again."}, 500)
+                        return
                     engine.config = updated_cfg
+                    AIRLOCK.set_locked(locked_val)
                 if "ephemeral_mode" in payload:
                     if projects and payload["ephemeral_mode"]:
                         with projects.lock:

@@ -242,6 +242,18 @@ class PlacementLaunchTest(unittest.TestCase):
         self.assertIsNone(status["placement"])
         self.assertNotIn("--fit", self.commands[0])
 
+    def test_invalid_launch_options_keep_working_process(self):
+        with patch("benchlm.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
+                patch("benchlm.engine.threading.Thread"):
+            self.engine.launch("llama-3.3-70b")
+            original = self.engine.state.process
+            for options in ({"reserve_gb": -1}, {"reserve_gb": float("nan")},
+                            {"_threads": 0}, {"_native_batch": (1, 1)}):
+                with self.subTest(options=options), self.assertRaises(ValueError):
+                    self.engine.launch("llama-3.3-70b", **options)
+                self.assertIs(self.engine.state.process, original)
+                self.assertFalse(original.stopped)
+
     def test_routed_reuse_requires_matching_launch_options(self):
         def launch(**opts):
             return self.engine.launch("llama-3.3-70b", reuse=True, **opts)

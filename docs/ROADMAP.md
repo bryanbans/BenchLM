@@ -51,6 +51,8 @@ The latest [desktop study](GUIDE.md#windows-desktop-responsiveness-study) found 
 
 **Source follow-up.** Routed process reuse now requires the other launch options to match as well as effective context, reserve, profile and file identities. See the [regression scope and Hermes audit](ROADMAP-EVIDENCE.md#december-15--routed-process-reuse-source). Failed-launch recovery remains open.
 
+Invalid reserve, thread and native-batch options are now rejected before stopping an active engine, and configuration updates use same-directory atomic replacement. A [bounded offline physical check](ROADMAP-EVIDENCE.md#december-15--routed-process-reuse-source) covered an invalid reserve, a failed config replacement and a new engine instance. Actual failed startup and desktop restart recovery remain open.
+
 ## Delivery order
 
 | Priority | User outcome | Dependency |

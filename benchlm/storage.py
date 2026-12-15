@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -120,7 +121,19 @@ def _clean_imports(raw: Any) -> list[dict[str, Any]]:
 
 def save_config(cfg: BenchConfig) -> Path:
     cfg_file = config_path()
-    cfg_file.write_text(json.dumps(cfg.to_dict(), indent=2), encoding="utf-8")
+    # Stage in the same directory so a failed write never truncates the live config.
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=cfg_file.parent,
+                                         prefix=".config-", suffix=".tmp", delete=False) as stream:
+            temporary = Path(stream.name)
+            json.dump(cfg.to_dict(), stream, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, cfg_file)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     return cfg_file
 
 
