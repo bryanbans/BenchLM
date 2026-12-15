@@ -8,6 +8,8 @@ This is a historical record of the first optimization work, Windows releases and
 
 A routed request could reuse an automatic launch with matching effective context, reserve and profile even when other launch inputs differed. The source now also compares the remaining launch inputs and file identities before reuse. A simulated process regression checks both reuse of a matching automatic plan and replacement when GPU offload differs. This does not validate physical inference, failed-launch recovery or packaged behavior; those checks remain open.
 
+The first Windows CI run for this follow-up failed the existing Stop test: activity showed an error instead of cancellation, although the next request succeeded. An upstream read can raise after the disconnect watcher closes its socket, bypassing the normal cancellation classification. The exception path now checks whether the client was already observed leaving; a deterministic test exercises that ordering. This does not prove the cause of every possible Stop failure or establish physical GPU quiescence.
+
 The separate Hermes checkout contains experimental changes that were not integrated: local PDF dependency stubs return dummy content, the proposed restart clears its saved launch before using it, and its context evidence contains placeholder values. Its committed and uncommitted work and the primary checkout's stashes were retained for review. These placeholders are not benchmark measurements.
 
 ## Original comparison scope

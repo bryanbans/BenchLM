@@ -103,6 +103,25 @@ class StopReleasesUpstream(unittest.TestCase):
             time.sleep(0.05)
         self.assertEqual(outcomes, {"cancelled": 1, "ok": 1})
 
+    def test_abandoned_upstream_read_exception_is_recorded_as_cancelled(self):
+        from benchlm.telemetry import current_request
+
+        def interrupted(_payload):
+            current_request.get().abandon()
+            raise OSError("upstream closed during read")
+            yield  # generator, like the engine stream
+
+        with patch.object(self.engine, "stream_chat_completions", side_effect=interrupted):
+            with self.post("long") as response:
+                response.read()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            outcomes = json.loads(urlopen(self.root + "/api/activity", timeout=5).read())["outcomes"]
+            if outcomes:
+                break
+            time.sleep(0.05)
+        self.assertEqual(outcomes, {"cancelled": 1})
+
 
 @unittest.skipUnless(shutil.which("node"), "Requires Node for browser logic")
 class StoppedReplyHistory(unittest.TestCase):

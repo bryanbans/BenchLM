@@ -797,6 +797,8 @@ def _create_handler(
                         return
                 outcome = "error" if metrics.error else "ok"
             except Exception:
+                if metrics.abandoned.is_set():
+                    outcome = "cancelled"
                 if not headers_started:
                     try:
                         self._send_json({"error": "Local inference failed."}, HTTPStatus.BAD_GATEWAY)
