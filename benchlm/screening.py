@@ -36,6 +36,10 @@ def runtime_digest(binary):
     return digest.hexdigest()
 
 
+def fixture_digest(fixtures, prompt):
+    return hashlib.sha256(json.dumps([fixtures, prompt, 32, 80]).encode()).hexdigest()
+
+
 def run_order(seed):
     rng = random.Random(seed)
     first = ["stock", "candidate"] * 2 + [rng.choice(("stock", "candidate"))]
@@ -241,20 +245,23 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
     fixtures_by_pair = study_fixtures(task) if batch_study else scenarios(task)
     if execute_checks:
         from benchlm import code_screen
-        if task != "coding" or batch_study or native_threads:
+        if task != "coding" or (native_threads and not batch_study):
             raise ValueError("Executable checks require paired coding screening.")
-        fixtures_by_pair = code_screen.fixtures(fixtures_by_pair)
+        if batch_study:
+            code_screen.require_isolation()
+            fixtures_by_pair = code_screen.study_checks(fixtures_by_pair)
+        else:
+            fixtures_by_pair = code_screen.fixtures(fixtures_by_pair)
     seed = random.SystemRandom().getrandbits(32) if seed is None else seed
     runtime = runtime_digest(hw.llama_server_path)
     if expected_runtime is not None and runtime != expected_runtime:
         raise ValueError("Runtime SHA-256 mismatch. Check the installed llama.cpp build.")
-    fixture_bytes = json.dumps([fixtures_by_pair, timed_prompt or PROMPTS[task], 32, 80]).encode()
     protocol = dict(candidate=candidate, runtime_sha256=runtime,
-                    fixtures_sha256=hashlib.sha256(fixture_bytes).hexdigest())
+                    fixtures_sha256=fixture_digest(fixtures_by_pair, timed_prompt or PROMPTS[task]))
     if execute_checks:
         protocol.update(execution="windows-appcontainer-job", code_limit=code_screen.LIMIT)
     if batch_study:
-        protocol.update(study="native-batch-v2", native_batch=native_batch)
+        protocol.update(study=code_screen.STUDY if execute_checks else "native-batch-v2", native_batch=native_batch)
     if native_threads:
         protocol["native_threads"] = native_threads
     if preset:
@@ -267,7 +274,7 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
                   sampling=dict(temperature=0, seed=7, enable_thinking=False, cache_prompt=False),
                   pairs=pairs, outcome="failed")
     if execute_checks:
-        report["workload"] = "coding-executable-v1"
+        report["workload"] = code_screen.STUDY if batch_study else "coding-executable-v1"
     try:
         for i, fixtures in enumerate(fixtures_by_pair):
             pair = {}

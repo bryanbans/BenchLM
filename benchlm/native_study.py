@@ -9,8 +9,9 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from statistics import median
 
+from benchlm import code_screen
 from benchlm.placement import NATIVE_BATCHES, batch_flags
-from benchlm.screening import (_paired_deltas, compare, median_interval, run_order, runtime_digest,
+from benchlm.screening import (_paired_deltas, compare, fixture_digest, median_interval, run_order, runtime_digest,
                                scenarios, study_fixtures)
 
 CONFIRM = {
@@ -30,9 +31,13 @@ def batch_prompt(task, confirm):
 
 
 def stage(worker, settings, digest, hw, progress, task, candidate, seed, preset, expected_runtime, study,
-          batch_study=False):
+          batch_study=False, execute_checks=False):
     from benchlm.optimize import CHECK_NAMES, CHECKS, fingerprint, measure
 
+    if execute_checks:
+        if not batch_study or task != "coding":
+            raise ValueError("Executable studies require batch tuning and coding.")
+        code_screen.require_isolation()
     model = next(m for m in worker.all_models() if m.id == settings["model_id"])
     runtime = runtime_digest(hw.llama_server_path)
     if expected_runtime is not None and runtime != expected_runtime:
@@ -42,7 +47,7 @@ def stage(worker, settings, digest, hw, progress, task, candidate, seed, preset,
     if batch_study:
         if settings["context_length"] < 2048:
             raise ValueError("Batch studies require at least 2048 context tokens.")
-        identity["study"] = "native-batch-v2"
+        identity["study"] = code_screen.STUDY if execute_checks else "native-batch-v2"
     cancel = threading.Event()
     if study:
         if identity != study["identity"]:
@@ -50,7 +55,7 @@ def stage(worker, settings, digest, hw, progress, task, candidate, seed, preset,
         return compare(worker, settings, digest, hw, cancel, progress, {}, task=task, candidate=candidate,
                        seed=seed, preset=preset, expected_runtime=runtime, native_threads=study["threads"],
                        timed_prompt=batch_prompt(task, True) if batch_study else CONFIRM[task],
-                       batch_study=batch_study, native_batch=study.get("batch"))
+                       batch_study=batch_study, execute_checks=execute_checks, native_batch=study.get("batch"))
 
     cores = hw.cpu_physical_cores or hw.cpu_cores
     grid = sorted({max(1, cores // 2), cores, hw.cpu_cores, settings["_threads"]})
@@ -105,6 +110,42 @@ def fresh(options, study, seed):
         return pool.submit(_child, options, study, seed).result()
 
 
+def _valid_execution(event):
+    if event.get("limit") != code_screen.LIMIT:
+        return False
+    fields = ("completed", "format_ok", "semantic_ok")
+    if any(key not in event or (event[key] is not None and type(event[key]) is not bool) for key in fields):
+        return False
+    state = tuple(event[key] for key in fields)
+    if event.get("result") == "incomplete":
+        return state == (False, None, None)
+    if event["finish"] != "stop" or state[0] is not True or type(state[1]) is not bool:
+        return False
+    expected = {"pass": (True, True), "format": (False, True), "behavior": (state[1], False),
+                "timeout": (state[1], None), "unverified": (state[1], None)}
+    return state[1:] == expected.get(event.get("result"))
+
+
+def _diagnostics(rows):
+    checks = {}
+    for row in rows:
+        for event in row["events"][:-1]:
+            checks.setdefault(event["check"], []).append(event)
+    functions = [e for name, _, _ in code_screen.TASKS for e in checks[name]]
+    counts = {key: sum(e[key] is True for e in functions)
+              for key in ("completed", "format_ok", "semantic_ok")}
+    counts["total"] = len(functions)
+    contrasts = {}
+    for name, _ in code_screen.CONTRASTS:
+        contrasts[name] = {"original": sum(e["passed"] for e in checks[name])}
+        for variant in ("wording", "spacing"):
+            pairs = list(zip(checks[name], checks[name + " / " + variant], strict=True))
+            contrasts[name][variant] = dict(passed=sum(b["passed"] for a, b in pairs),
+                                            recovered=sum(not a["passed"] and b["passed"] for a, b in pairs),
+                                            lost=sum(a["passed"] and not b["passed"] for a, b in pairs))
+    return dict(functions=counts, contrasts=contrasts)
+
+
 def summarize(runs, planned, task):
     """One paired median per fresh process. Never drop a missed session."""
     results = dict(completed=len(runs), planned=planned, session_ms=[], timing_interval_ms=None,
@@ -112,8 +153,21 @@ def summarize(runs, planned, task):
     if planned < 1 or len(runs) != planned or len({r["run_id"] for r in runs}) != planned:
         return results
     reference = {}
-    batch = runs[0]["protocol"].get("study") == "native-batch-v2"
+    schema = runs[0]["protocol"].get("study")
+    executable = schema == code_screen.STUDY
+    batch = executable or schema == "native-batch-v2"
     fixtures = study_fixtures(task) if batch else scenarios(task)
+    if executable:
+        protocol = runs[0]["protocol"]
+        if (task != "coding" or runs[0]["workload"] != schema
+                or protocol.get("execution") != "windows-appcontainer-job"
+                or protocol.get("code_limit") != code_screen.LIMIT):
+            results["conclusion"] = "Unverified executable protocol"
+            return results
+        fixtures = code_screen.study_checks(fixtures)
+        if protocol.get("fixtures_sha256") != fixture_digest(fixtures, batch_prompt(task, True)):
+            results["conclusion"] = "Executable fixtures changed"
+            return results
     expected = [name for pair in fixtures for name, _ in pair]
     count = len(fixtures[0])
     for run in runs:
@@ -147,9 +201,18 @@ def summarize(runs, planned, task):
                     or [e["check"] for e in checks] != expected):
                 results["conclusion"] = "Unmatched fixtures"
                 return results
-            if batch and any(e.get("passed") != (e.get("result") == "pass") for e in checks):
+            if batch and any(e.get("passed") is not (e.get("result") == "pass") for e in checks):
                 results["conclusion"] = "Inconsistent coding evidence"
                 return results
+            if executable:
+                for pair in pairs:
+                    row = pair[arm]
+                    events = row["events"][:-1]
+                    if (not _valid_execution(events[3])
+                            or any(e.get("limit") != 32 for i, e in enumerate(events) if i != 3)
+                            or row["checks"] != sum(e["passed"] for e in events)):
+                        results["conclusion"] = "Inconsistent executable evidence"
+                        return results
             accurate &= (all(e["passed"] and e["finish"] == "stop" for e in checks)
                          and all(pair[arm]["checks"] == count for pair in pairs))
             for pair in pairs:
@@ -170,6 +233,8 @@ def summarize(runs, planned, task):
                             total=len(expected) * planned)
         if batch:
             rows = [p[arm] for run in runs for p in run["pairs"]]
+            if executable:
+                results[arm].update(_diagnostics(rows))
             missed = Counter((e["check"], e["result"]) for row in rows for e in row["events"][:-1]
                              if not e["passed"])
             results[arm]["misses"] = [dict(check=name, reason=reason, count=n)
@@ -195,11 +260,15 @@ def summarize(runs, planned, task):
 
 def review_batch(report):
     """Recheck selection and frozen settings before interpreting a batch study."""
-    if (report["schema"] != "native-batch-v2" or report["outcome"] != "complete"
+    if (report["schema"] not in ("native-batch-v2", code_screen.STUDY) or report["outcome"] != "complete"
             or not 6 <= report["planned"] <= 30):
         raise ValueError("A completed batch study is required.")
     native = report["native"]
     identity = native["identity"]
+    if (report["schema"] == code_screen.STUDY or identity.get("study") == code_screen.STUDY) and (
+            report["schema"] != identity.get("study") or
+            identity.get("task") != "coding"):
+        raise ValueError("Executable study identity changed.")
     trials = native["trials"]
     inherited = set()
     eligible = []
@@ -263,6 +332,8 @@ def review_batch(report):
 def run_study(options, count, seed, path, progress):
     seed = random.SystemRandom().getrandbits(32) if seed is None else seed
     schema = "native-batch-v2" if options.get("batch_study") else "native-threads-v1"
+    if options.get("execute_checks"):
+        schema = code_screen.STUDY
     report = dict(schema=schema, seed=seed, planned=count, sessions=[], outcome="in_progress")
     start = time.monotonic()
     with path.open("x", encoding="utf8") as out:

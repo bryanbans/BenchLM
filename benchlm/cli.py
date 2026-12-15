@@ -447,8 +447,9 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             print(message, file=sys.stderr, flush=True)
 
     try:
-        if args.execute_checks and (not args.paired or args.paired_task != "coding" or args.native_study is not None):
-            raise ValueError("--execute-checks requires --paired --paired-task coding without --native-study.")
+        if args.execute_checks and (not args.paired or args.paired_task != "coding"
+                                    or (args.native_study is not None and not args.batch_study)):
+            raise ValueError("--execute-checks requires --paired --paired-task coding. For native studies add --batch-study.")
         if args.batch_study and not args.native_study:
             raise ValueError("--batch-study requires --native-study.")
         if args.native_study is not None and (not args.paired or args.candidate not in ("balanced", "quality", "max_speed")):
@@ -471,7 +472,8 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             if args.native_study:
                 from benchlm.native_study import run_study
                 options = dict(model_id=args.model_id, context=2048, cache="f16", task=args.paired_task or "chat",
-                               candidate=args.candidate, expected_runtime=args.runtime_sha256, batch_study=args.batch_study)
+                               candidate=args.candidate, expected_runtime=args.runtime_sha256, batch_study=args.batch_study,
+                               execute_checks=args.execute_checks)
                 study = run_study(options, args.native_study, args.order_seed, args.export, progress)
                 if args.json:
                     print(json.dumps(study, indent=2))
@@ -493,6 +495,14 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
                             print(f"{label} | {row['median_ms']:.2f} ms | {row['passed']}/{row['total']} checks")
                             if "prefill" in row and "first_ms" in row:
                                 print(f"  Median prefill {row['prefill']} tok/s | First token {row['first_ms']} ms")
+                            if "functions" in row:
+                                f = row["functions"]
+                                print(f"  Functions out of {f['total']} | Completed {f['completed']} | "
+                                      f"Unfenced {f['format_ok']} | Behavior passed {f['semantic_ok']}")
+                                print("  Predictions passed | Original / wording / spacing")
+                                for name, scores in row["contrasts"].items():
+                                    print(f"  {name} | {scores['original']} / {scores['wording']['passed']} / "
+                                          f"{scores['spacing']['passed']}")
                             for miss in row.get("misses", []):
                                 print(f"  {miss['check']} | {miss['reason']} in {miss['count']} sessions")
                     print("Native minus BenchLM session medians (ms)", result["session_ms"])
@@ -1124,7 +1134,7 @@ def build_parser() -> argparse.ArgumentParser:
                             help="Tune native threads then run 6 to 30 fresh five-pair sessions against a saved preset")
     p_hw_bench.add_argument("--candidate", choices=["default", "plan", "balanced", "quality", "max_speed"])
     p_hw_bench.add_argument("--execute-checks", action="store_true",
-                            help="Also run generated Python in verified Windows AppContainer during paired coding")
+                            help="Run generated Python in verified Windows AppContainer for paired coding or coding batch studies")
     p_hw_bench.add_argument("--paired-task", choices=["chat", "coding"])
     p_hw_bench.add_argument("--order-seed", type=int, help="Replay the five-pair launch order")
     p_hw_bench.add_argument("--runtime-sha256", help="Require a matching paired runtime digest")

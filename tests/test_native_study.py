@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from benchlm import cli
+from benchlm import cli, code_screen
 from benchlm.native_study import review_batch, stage, summarize
 from benchlm.screening import coding_result, decision, scenarios, study_fixtures
 
@@ -75,6 +75,74 @@ class TestNativeStudy(unittest.TestCase):
         for run in self.runs:
             run["protocol"]["native_batch"] = [512, 128]
         self.assertIsNone(summarize(self.runs, 6, "coding")["timing_interval_ms"])
+
+    def test_executable_study_controls_and_evidence(self):
+        from benchlm.native_study import batch_prompt
+        from benchlm.screening import fixture_digest
+
+        base = study_fixtures("coding")
+        fixtures = code_screen.study_checks(base)
+        digest = fixture_digest(fixtures, batch_prompt("coding", True))
+        for original, expanded, (name, _) in zip(base, fixtures, code_screen.CONTRASTS, strict=True):
+            self.assertEqual(original, expanded[:3])
+            prompt, target = dict(original)[name]
+            wording, spacing = [entry[1] for entry in expanded[-2:]]
+            self.assertEqual((wording[1], spacing[1]), (target, target))
+            self.assertNotEqual(prompt, wording[0])
+            self.assertNotEqual(prompt, spacing[0])
+            self.assertEqual(prompt.split("Return only")[0], wording[0].split("Reply with")[0])
+            self.assertEqual("".join(prompt.split()), "".join(spacing[0].split()))
+        for run in self.runs:
+            run["workload"] = code_screen.STUDY
+            run["protocol"].update(study=code_screen.STUDY, native_batch=None, code_limit=192,
+                                   execution="windows-appcontainer-job", fixtures_sha256=digest)
+            for pair, group in zip(run["pairs"], fixtures, strict=True):
+                pair["stock"]["launch"]["fit"] = "on"
+                for row in pair.values():
+                    timed = row["events"][-1]
+                    timed["prompt_tokens"] = 1320
+                    events = [dict(check=name, result="pass", passed=True, finish="stop",
+                                   limit=32, prompt_tokens=20) for name, _ in group]
+                    events[3].update(completed=True, format_ok=True, semantic_ok=True, limit=192)
+                    row.update(events=events + [timed], checks=6)
+        result = summarize(self.runs, 6, "coding")
+        self.assertEqual(result["qualified_interval_ms"], [1, 6])
+        self.assertEqual(result["stock"]["total"], 180)
+        row = self.runs[0]["pairs"][0]["candidate"]
+        row["events"][2].update(result="mismatch", passed=False)
+        row["events"][3].update(result="format", passed=False, format_ok=False)
+        row["checks"] = 4
+        other = self.runs[1]["pairs"][0]["candidate"]
+        other["events"][4].update(result="mismatch", passed=False)
+        other["checks"] = 5
+        result = summarize(self.runs, 6, "coding")
+        self.assertIsNone(result["qualified_interval_ms"])
+        self.assertEqual(result["timing_interval_ms"], [1, 6])
+        self.assertEqual(result["candidate"]["functions"],
+                         dict(completed=30, format_ok=29, semantic_ok=30, total=30))
+        scores = result["candidate"]["contrasts"]["Shared list"]
+        self.assertEqual(scores["original"], 5)
+        self.assertEqual(scores["wording"], dict(passed=5, recovered=1, lost=1))
+        row["events"][3]["format_ok"] = True
+        self.assertIsNone(summarize(self.runs, 6, "coding")["timing_interval_ms"])
+        row["events"][3]["format_ok"] = False
+        for run in self.runs:
+            run["protocol"]["fixtures_sha256"] = "different"
+        self.assertIn("fixtures changed", summarize(self.runs, 6, "coding")["conclusion"])
+
+    @patch("benchlm.native_study.run_study")
+    def test_cli_executable_batch_options(self, study):
+        with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            args = ["bench-hardware", "m", "--paired", "--candidate", "balanced", "--native-study", "6",
+                    "--execute-checks", "--export", str(Path(folder) / "study.json"), "--json"]
+            self.assertEqual(cli.main(args + ["--batch-study"]), 1)
+            self.assertEqual(cli.main(args + ["--paired-task", "coding"]), 1)
+            study.assert_not_called()
+            study.return_value = {}
+            self.assertEqual(cli.main(args + ["--paired-task", "coding", "--batch-study"]), 0)
+            options, count = study.call_args.args[:2]
+            self.assertEqual(count, 6)
+            self.assertTrue(options["execute_checks"] and options["batch_study"])
 
     def test_session_unit_and_thread_exception(self):
         self.assertEqual(decision(self.runs[0]["pairs"]), "Unmatched launch settings")
@@ -162,6 +230,24 @@ class TestNativeStudy(unittest.TestCase):
             stage(*args, result, True)
             self.assertEqual(compare.call_args.kwargs["native_batch"], (512, 128))
             self.assertNotEqual(compare.call_args.kwargs["timed_prompt"], measure.call_args.kwargs["timed_prompt"])
+
+        with patch("benchlm.code_screen.require_isolation") as verify, patch("benchlm.native_study.compare") as compare:
+            executable = stage(*args, {}, True, True)
+            self.assertEqual(executable["identity"]["study"], code_screen.STUDY)
+            def grid(search):
+                return [(t["threads"], t["batch"], t["median_ms"]) for t in search["trials"]]
+
+            self.assertEqual(grid(executable), grid(result))
+            self.assertEqual(len(measure.call_args.kwargs["fixtures"]), 2)
+            with self.assertRaisesRegex(ValueError, "inputs changed"):
+                stage(*args, result, True, True)
+            stage(*args, executable, True, True)
+            self.assertTrue(compare.call_args.kwargs["execute_checks"])
+            self.assertEqual(compare.call_args.kwargs["native_batch"], (512, 128))
+            verify.side_effect = ValueError("Isolation verification failed")
+            with self.assertRaisesRegex(ValueError, "Isolation"):
+                stage(*args, executable, True, True)
+            compare.assert_called_once()
 
         report = dict(schema="native-batch-v2", outcome="complete", native=result, planned=6, sessions=[], seed=42)
         review = review_batch(report)

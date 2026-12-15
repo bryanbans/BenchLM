@@ -28,8 +28,40 @@ def require_isolation():
         raise ValueError("Isolation verification failed. Run sandbox-check.")
 
 
+STUDY = "native-executable-v1"
+# One fixed contrast per pair. Default argument is a previously passing control.
+CONTRASTS = (
+    ("Shared list", "a=[1]; b=a; b.append(2); print(len(a))"),
+    ("Stable sort", "print(sorted(['Z','Alpha','B'],key=len)[1])"),
+    ("Negative index", "print('BenchLM'[ -3: ])"),
+    ("Replace once", "print('aba'.replace('a','x',1))"),
+    ("Default argument", "def f(x,n=3):\n    return x*n\nprint(f('Ab',2))"),
+)
+
+
+def study_checks(pairs):
+    """Hold the target fixed. Change either the instruction or code spacing."""
+    result = []
+    for pair, (name, spaced) in zip(with_functions(pairs), CONTRASTS, strict=True):
+        prompt, answer = dict(pair)[name]
+        if name == "Replace once":
+            code = prompt.removeprefix("Python 3: ").removesuffix(". Return only the printed output.")
+        else:
+            code = prompt.split("\n", 1)[1]
+        if "".join(code.split()) != "".join(spaced.split()) or code == spaced:
+            raise ValueError("Spacing contrast changed the program.")
+        wording = prompt.replace("Return only the printed output.", "Reply with exactly what appears on stdout.")
+        result.append((*pair, (name + " / wording", (wording, answer)),
+                       (name + " / spacing", (prompt.replace(code, spaced), answer))))
+    return result
+
+
 def fixtures(pairs):
     require_isolation()
+    return with_functions(pairs)
+
+
+def with_functions(pairs):
     result = []
     for pair, (label, instruction, cases) in zip(pairs, TASKS, strict=True):
         prompt = ("Write Python 3 code defining solve(values) for a list of integers. " + instruction

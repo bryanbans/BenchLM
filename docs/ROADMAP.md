@@ -54,6 +54,16 @@ Implementation commit [d2173fe](https://github.com/bryanbans/BenchLM/commit/d217
 | 1C | Historical 7B record lacks final text and stop reason. Synthetic replay separates a summary miss from a protocol error. Current 7B Anthropic SSE passed with tool_use then end_turn at 16,384 context. OpenAI made two calls and edited the file, but isolated grading did not pass. | Replay b13041 with a working isolated grader. Root cause remains open. |
 | 2B | Validated a narrow restore path. Applied passing 7B coding presets with 0 and 0.5 GiB reserves. Reopened Studio and restored 0 through history. Checked responsive results and raw timing disclosure in Edge. | Test interrupted writes, automatic recovery after failed launches, projector models and a clean packaged setup. |
 
+**1B and 2A · Executable native confirmation and prompt sensitivity (Windows source)**
+
+`--native-study 6 --batch-study --paired-task coding --execute-checks` adds five AppContainer-graded functions and ten controlled variants to the 15 held-out predictions per side. The native search never sees these tasks. The `native-executable-v1` review checks the fixture digest, token limits, isolation mechanism and grading evidence. All 30 checks count. See the [source command and interpretation](GUIDE.md#local-placement-screening).
+
+**Physical check** · Windows 11, RTX 5070 Ti 16 GB, Qwen2.5 Coder 7B Q4_K_M, CUDA b13171, 8192 context, f16, order seed 311. All nine native settings qualified. Search took 57.734 s and selected four threads, batch 1024, microbatch 512 against the eight-thread Balanced preset. The two lowest medians differed by 10.5 ms with overlapping ranges. Six consecutive fresh sessions (30 pairs) took 391.828 s including search. Native median 749.75 ms, BenchLM 755.20 ms. Paired native minus BenchLM median −5.70 ms, 95% timing interval −21.00 to +3.50 ms. All sessions missed accuracy checks. No speed or parity conclusion.
+
+**What changed with the prompt** · Both configurations passed 84/180 strict checks. Each passed 66/90 original predictions and 30/30 function behavior tests, with every function fenced. Changing “Return only the printed output” to “Reply with exactly what appears on stdout” recovered Shared list from 0/6 to 6/6 per side. Spacing alone recovered none. Stable sort, Negative index and Replace once stayed at 0/6 for all three prompts. Default argument stayed at 6/6 throughout. These repeated deterministic requests show sensitivity on one example. They do not explain the remaining failures.
+
+**Attempt history** · Development seed 310 selected 16 native threads and saved six sessions before summary generation failed on a misplaced control. The failed export remains separate. The corrected run above started from a fresh search. Next, counterbalance prompt order, test new examples of the same operations and repeat tuning across days before relying on the selected settings.
+
 **1B and 2A · Executable paired coding screen (Windows source)**
 
 The opt-in `--execute-checks` screen adds five isolated Python tasks to ten strict predictions. Verified AppContainer grading separates normal completion, Markdown fences and behavior. Unverified results and misses block speed recommendations. The original native study remains a separate protocol.

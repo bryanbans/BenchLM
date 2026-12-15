@@ -62,7 +62,7 @@ def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel
             if study is not None:
                 from benchlm.native_study import stage
                 return stage(worker, settings, spec.sha256, hw, progress, task, candidate, seed,
-                             preset, expected_runtime, study, batch_study)
+                             preset, expected_runtime, study, batch_study, execute_checks)
             return compare(worker, settings, spec.sha256, hw, cancel or threading.Event(), progress, comparison,
                            candidate=candidate, task=task, seed=seed, preset=preset, expected_runtime=expected_runtime,
                            execute_checks=execute_checks)
