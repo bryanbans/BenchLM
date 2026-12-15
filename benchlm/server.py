@@ -684,6 +684,7 @@ def _create_handler(
         def _serve_inference(self, path: str) -> None:
             metrics = RequestMetrics()
             generation = engine.api_activity.begin()
+            served_process = engine.state.process
             context = current_request.set(metrics)
             payload = {}
             streaming = False
@@ -816,6 +817,9 @@ def _create_handler(
                 client = client_label(self.headers.get("User-Agent", ""), desktop)
                 row = metrics.row(path, payload, model, client, streaming, outcome, elapsed, engine.api_vram_free())
                 engine.api_activity.finish(generation, row)
+                if (desktop and served_process is not None and outcome == "ok" and metrics.complete
+                        and not metrics.error and not metrics.demo):
+                    engine.remember_working(served_process)
 
         def do_POST(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
@@ -892,7 +896,7 @@ def _create_handler(
                 return
 
             if optimizer.state["running"] and (path in API_PATHS or path in (
-                    "/api/launch", "/api/stop", "/api/settings/reset", "/api/settings/runtime-profile",
+                    "/api/launch", "/api/recover-launch", "/api/stop", "/api/settings/reset", "/api/settings/runtime-profile",
                     "/api/models/delete", "/api/models/forget", "/api/setup", "/api/benchmark")):
                 self._send_json({"error": "Finish or stop Optimize My PC first."}, 409)
                 return
@@ -903,7 +907,7 @@ def _create_handler(
 
             if path in (
                 "/api/activity/clear", "/api/cases/dry-run", "/api/airlock", "/api/sandbox/execute",
-                "/api/models/check", "/api/models/import", "/api/models/forget", "/api/route",
+                "/api/models/check", "/api/models/import", "/api/models/forget", "/api/route", "/api/recover-launch",
             ):
                 origin = self.headers.get("Origin")
                 if origin and origin != f"http://{self.headers.get('Host', '')}":
@@ -1030,7 +1034,7 @@ def _create_handler(
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 
-            if path in ("/api/launch", "/api/stop", "/api/settings/reset", "/api/settings/runtime-profile"):
+            if path in ("/api/launch", "/api/recover-launch", "/api/stop", "/api/settings/reset", "/api/settings/runtime-profile"):
                 with coding_job_lock:
                     comparing_profiles = coding_job["running"] and coding_job["profile_comparison"]
                 if comparing_profiles:
@@ -1082,6 +1086,13 @@ def _create_handler(
                     )
                     self._send_json(status)
                 except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/recover-launch":
+                try:
+                    self._send_json(engine.restore_working())
+                except (ValueError, OSError) as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 

@@ -4,7 +4,7 @@
 
 [Next Windows iteration](#next-windows-iteration) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.18.0) is **v0.18.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) ships in this release. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.18.0) is **v0.18.0**; source is preparing **v0.18.1**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) ships in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -49,9 +49,9 @@ The latest [desktop study](GUIDE.md#windows-desktop-responsiveness-study) found 
 
 **Windows release status · 2026-12-15.** The [context study](GUIDE.md#reproduce-the-windows-context-study) now separates capacity from answer quality. The report separates pairs with different GPU reserves and lists both budgets for review. The [first FP16 screen](ROADMAP-EVIDENCE.md#windows-context-screen) found faster shared tasks at 8K, a missed citation and longer material only the 16K plan could accept. Keep the placement estimate provisional. Studio Stop now releases the engine during prompt ingestion and keeps stopped replies honest in saved history ([evidence](ROADMAP-EVIDENCE.md#windows-context-screen)). Next, repeat with unseen documents across days, verify failed-launch and offline restart recovery, and qualify smaller physical GPUs before changing defaults.
 
-**Source follow-up.** Routed process reuse now requires the other launch options to match as well as effective context, reserve, profile and file identities. See the [regression scope and Hermes audit](ROADMAP-EVIDENCE.md#december-15--routed-process-reuse-source). Failed-launch recovery remains open.
+**Source follow-up.** Routed process reuse now requires the other launch options to match as well as effective context, reserve, profile and file identities. See the [regression scope and Hermes audit](ROADMAP-EVIDENCE.md#december-15--routed-process-reuse-source).
 
-Invalid reserve, thread and native-batch options are now rejected before stopping an active engine, and configuration updates use same-directory atomic replacement. A [bounded offline physical check](ROADMAP-EVIDENCE.md#december-15--routed-process-reuse-source) covered an invalid reserve, a failed config replacement and a new engine instance. Actual failed startup and desktop restart recovery remain open.
+Invalid launch options and unavailable explicit files are rejected before stopping an active engine, and configuration updates use same-directory atomic replacement. Studio can restore a completed local launch after validating its artifacts, hardware and available memory; desktop restart can reopen it when preferences still match. See the [Windows recovery evidence](ROADMAP-EVIDENCE.md#december-15--routed-process-reuse-source). Wider model, hardware, power-loss and packaged upgrade checks remain open.
 
 ## Delivery order
 

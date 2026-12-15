@@ -102,6 +102,11 @@ class BenchEngine:
         self._stop_health = threading.Event()
         self._lifecycle_lock = threading.RLock()
         self._launch_key = None
+        self._recovery_candidate = None
+        self._recovery_recording = False
+        self._recovery_retry = None
+        self._recovery_thread = None
+        self._recovery_recorded_process = None
         self.api_activity = ApiActivity()
         self._ocr_lock = threading.Lock()
         self._api_vram_lock = threading.Lock()
@@ -239,6 +244,7 @@ class BenchEngine:
             "upstream_url": self.state.upstream_url,
             "diagnosis": self.state.diagnosis,
             "placement": self.state.placement,
+            "recovery_available": self.recovery_available(),
             "uptime_seconds": round(time.time() - self.state.started_at, 1)
             if self.state.started_at
             else 0.0,
@@ -248,6 +254,7 @@ class BenchEngine:
     @_serialized_lifecycle
     def stop(self) -> None:
         self._launch_key = None
+        self._recovery_candidate = None
         self._stop_health.set()
         if self.state.process and self.state.process.poll() is None:
             self._log("Stopping llama-server process...")
@@ -294,6 +301,7 @@ class BenchEngine:
         _routed: bool = False,
         _threads: int | None = None,
         _native_batch: tuple[int, int] | None = None,
+        _remember: bool = False,
     ) -> dict[str, Any]:
         """Launch a model with llama-server (with readiness polling & automatic OOM step-down) or Demo Runtime.
 
@@ -523,6 +531,21 @@ class BenchEngine:
                 started_at=time.time(),
                 placement=placement_info,
             )
+            if reuse or _remember:
+                settings = {
+                    "model_id": model_id, "gguf_path": str(resolved_gguf.resolve()),
+                    "mmproj_path": str(resolved_mmproj.resolve()) if resolved_mmproj else None,
+                    "context_length": context_length, "kv_quant": kv_quant,
+                    "gpu_offload": gpu_offload, "reserve_gb": reserve_gb,
+                    "automatic": automatic, "runtime_profile": profile, "placement": placement,
+                    "_threads": _threads, "_gpu_layers_override": _gpu_layers_override,
+                    "_force_full_moe_cpu": _force_full_moe_cpu, "_native_batch": _native_batch,
+                }
+                try:
+                    from benchlm import recovery
+                    self._recovery_candidate = (proc, settings, recovery.stamps(settings, self.hardware))
+                except OSError as exc:
+                    self._log(f"Could not prepare launch recovery: {exc}")
             oom = threading.Event()
             launch_ctx = {
                 "model_id": model.id,
@@ -562,6 +585,95 @@ class BenchEngine:
             )
 
         return self.status()
+
+    def recovery_available(self) -> bool:
+        from benchlm import recovery
+        from benchlm.airlock import AIRLOCK
+        return not AIRLOCK.ephemeral_mode and recovery.exists()
+
+    def remember_working(self, expected_process=None) -> None:
+        """Save a completed Studio launch after hashing its local artifacts."""
+        from benchlm.airlock import AIRLOCK
+        from benchlm import recovery
+        with self._lifecycle_lock:
+            candidate = self._recovery_candidate
+            if (AIRLOCK.ephemeral_mode or not candidate or self.state.lifecycle != "ready"
+                    or self.state.process is not candidate[0]
+                    or (expected_process is not None and candidate[0] is not expected_process)
+                    or self._recovery_recorded_process is candidate[0]):
+                return
+            if self._recovery_recording:
+                self._recovery_retry = candidate[0]
+                return
+            self._recovery_recording = True
+            proc, settings, stamps = candidate
+            hardware = self.hardware
+            config = replace(self.config)
+
+        def record():
+            try:
+                if recovery.stamps(settings, hardware) != stamps:
+                    raise ValueError("Launch files changed before the response completed.")
+                result = recovery.build(settings, hardware, config)
+                if recovery.stamps(settings, hardware) != stamps:
+                    raise ValueError("Launch files changed while recovery was saved.")
+                with self._lifecycle_lock:
+                    if not AIRLOCK.ephemeral_mode:
+                        recovery.save(result)
+                        self._recovery_recorded_process = proc
+            except (OSError, ValueError, TypeError) as exc:
+                self._log(f"Could not save the working launch: {exc}")
+            finally:
+                with self._lifecycle_lock:
+                    self._recovery_recording = False
+                    retry, self._recovery_retry = self._recovery_retry, None
+                if retry is not None:
+                    self.remember_working(retry)
+        self._recovery_thread = threading.Thread(target=record, daemon=True)
+        self._recovery_thread.start()
+
+    def wait_for_recovery_save(self, timeout: float = 30) -> None:
+        """Give an already completed reply time to finish its local record at shutdown."""
+        deadline = time.monotonic() + timeout
+        while (thread := self._recovery_thread) is not None:
+            thread.join(max(0, deadline - time.monotonic()))
+            if thread.is_alive() or thread is self._recovery_thread or time.monotonic() >= deadline:
+                return
+
+    def restore_working(self) -> dict[str, Any]:
+        """Recheck a completed launch before attempting to start it again."""
+        from benchlm.airlock import AIRLOCK
+        from benchlm import recovery
+        if AIRLOCK.ephemeral_mode:
+            raise ValueError("Saved launch recovery is unavailable in Private Session.")
+        with self._lifecycle_lock:
+            if self.api_activity.active or self._ocr_lock.locked():
+                raise ValueError("The local engine is busy. Wait for it to finish, then retry.")
+            if self.state.lifecycle == "loading":
+                raise ValueError("A model is loading. Wait for it to finish, then retry.")
+            original_state = self.state
+            hardware = self.refresh_hardware()
+        # Hashing can take time; do not hold the lifecycle lock while checking.
+        settings = recovery.load(hardware)
+        model = self.resolve_model(settings["model_id"])
+        hw = engine_hardware(hardware)
+        if not settings["gpu_offload"]:
+            hw = replace(hw, gpu_vram_gb=0.0, gpu_backend="cpu")
+        opts = dict(context_length=settings["context_length"] or self.config.default_context,
+                    reserve_gb=settings["reserve_gb"], gpu_layers_override=settings["_gpu_layers_override"],
+                    force_full_moe_cpu=settings["_force_full_moe_cpu"])
+        if settings["kv_quant"]:
+            plan = plan_execution(model, hw, kv_quant=settings["kv_quant"], **opts)
+        else:
+            plan = plan_with_profile(model, hw, settings["runtime_profile"], **opts)
+        if plan.tier_mode == "insufficient" or plan.ssd_mmap_gb:
+            raise ValueError("The saved launch no longer fits available memory. Free memory or choose another model.")
+        with self._lifecycle_lock:
+            if self.state is not original_state or AIRLOCK.ephemeral_mode:
+                raise ValueError("The engine or Private Session changed while checking the saved launch.")
+            if self.api_activity.active or self._ocr_lock.locked():
+                raise ValueError("The local engine is busy. Wait for it to finish, then retry.")
+            return self.launch(**settings, reuse=True)
 
     def _launch_command(
         self, binary: str, plan: ExecutionPlan, gguf: Path, mmproj: Path | None,
@@ -869,6 +981,8 @@ class BenchEngine:
             self._log(f"ERROR: {self.state.last_error}")
 
     def _ensure_loaded(self, requested_model: str | None) -> None:
+        if self.state.lifecycle == "error":
+            return
         if self.state.active_model:
             return
         catalog = load_catalog()

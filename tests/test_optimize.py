@@ -183,7 +183,7 @@ class TestOptimizer(unittest.TestCase):
             with patch("benchlm.optimize.benchlm_home", return_value=Path(td)):
                 job.path("chat").write_text(json.dumps(dict(task="chat", timestamp=1, rows=[row], winners={"Balanced": 0})))
                 job.action(request)
-                engine.launch.assert_called_once_with(**self.settings)
+                engine.launch.assert_called_once_with(**self.settings, _remember=True)
                 file.write_bytes(b"changed model")
                 with self.assertRaises(ValueError):
                     job.action(request)

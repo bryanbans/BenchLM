@@ -29,3 +29,13 @@ class FailedStartupTest(unittest.TestCase):
                 self.assertIn("injected startup failure", str(response))
                 streamed = b"".join(engine.stream_chat_completions(request))
                 self.assertIn(b"injected startup failure", streamed)
+
+    def test_restart_error_with_no_active_model_does_not_auto_launch(self):
+        with tempfile.TemporaryDirectory() as root:
+            engine = BenchEngine(hardware=_mock_hw(16, 32), config=BenchConfig(models_dir=root))
+            engine.state.backend_mode = "llama-server"
+            engine.state.lifecycle = "error"
+            engine.state.last_error = "Saved launch changed"
+            with patch.object(engine, "launch", side_effect=AssertionError("unexpected launch")):
+                response = engine.chat_completions({"messages": [{"role": "user", "content": "hello"}]})
+            self.assertIn("Saved launch changed", str(response))

@@ -2264,6 +2264,7 @@
             </div>
             <div class="engine-recovery-actions">
               <button class="btn primary" id="retryEngineBtn" type="button" onclick="retryEngine()">Retry model</button>
+              <button class="btn" id="restoreWorkingBtn" type="button" onclick="restoreWorkingLaunch()">Restore last working launch</button>
               <button class="btn" id="retryCpuBtn" type="button" onclick="retryEngine(true)">Try CPU with a shorter context</button>
               <button class="btn" id="repairEngineBtn" type="button" onclick="setupEngine('cpu')">Repair engine</button>
               <button class="btn hidden" id="recoveryCheckBtn" type="button" onclick="openGgufDialog(latestStatus?.diagnosis)">See file check</button>
@@ -3746,6 +3747,21 @@
       byId('nav-models').focus();
     }
 
+    async function restoreWorkingLaunch() {
+      if (launchInProgress || setupInProgress || activeAbort || preparingSources) return;
+      launchInProgress = true;
+      byId('engineRepairResult').textContent = 'Checking the saved launch and available memory…';
+      try {
+        const status = await localRequest('/api/recover-launch', {});
+        byId('engineRepairResult').textContent = '';
+        updateStatusUI(status);
+      } catch (error) {
+        byId('engineRepairResult').textContent = error.message;
+      } finally {
+        launchInProgress = false;
+      }
+    }
+
     function renderEngineRecovery(st) {
       const card = byId('engineRecovery');
       const failed = st.lifecycle === 'error';
@@ -3759,7 +3775,8 @@
       if (byId('engineRecoveryMessage').textContent !== reason) byId('engineRecoveryMessage').textContent = reason;
       const logs = st.logs?.join('\n') || 'No startup logs were recorded.';
       if (byId('engineRecoveryLogs').textContent !== logs) byId('engineRecoveryLogs').textContent = logs;
-      for (const id of ['retryEngineBtn', 'retryCpuBtn', 'repairEngineBtn', 'recoveryModelsBtn']) byId(id).disabled = launchInProgress || setupInProgress;
+      for (const id of ['retryEngineBtn', 'retryCpuBtn', 'repairEngineBtn', 'recoveryModelsBtn', 'restoreWorkingBtn']) byId(id).disabled = launchInProgress || setupInProgress;
+      byId('restoreWorkingBtn').classList.toggle('hidden', !st.recovery_available);
       // A pre-launch check stopped this file: retrying won't help, so lead with the check result.
       const checked = Boolean(st.diagnosis);
       byId('recoveryCheckBtn').classList.toggle('hidden', !checked);

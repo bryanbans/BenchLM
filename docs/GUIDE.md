@@ -130,6 +130,8 @@ Warnings, such as very low precision or running partly from SSD, don't block a l
 
 If the engine still refuses a file, the recovery panel translates the engine log into a reason and a next step, such as an unsupported architecture or pre-tokenizer.
 
+**Source · planned v0.18.1.** After a completed local Studio reply, BenchLM can save the launch settings and local model, projector and runtime fingerprints. **Restore last working launch** rechecks those artifacts, the hardware and available memory before starting. Desktop restart uses that record when the saved preferences still match; if preferences were changed, it starts from the current defaults instead. Private Session never updates the record. The record is stored locally without prompts or replies. Hashing large model and runtime files can take time. An automatic placement is planned again against current resources; review its displayed effective settings after recovery.
+
 From the terminal:
 
 ~~~powershell

@@ -95,7 +95,7 @@ class HistoryTests(unittest.TestCase):
         job = Optimizer(self.engine, threading.Lock())
         job.action(dict(action="apply", run_id=1, model_id="other", _threads=500))
         self.engine.launch.assert_called_once_with(self.model.id, context_length=4096,
-                                                  kv_quant="q8_0", reserve_gb=.5, _threads=2)
+                                                  kv_quant="q8_0", reserve_gb=.5, _threads=2, _remember=True)
         self.file.write_bytes(b"different")
         with self.assertRaisesRegex(ValueError, "changed"):
             job.action(dict(action="apply", run_id=1))

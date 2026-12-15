@@ -368,7 +368,7 @@ class Optimizer:
         if verified and not verify_sha256(Path(rec.model["local_path"]), spec.sha256):
             raise ValueError("Model checksum changed. Reinstall the catalog file.")
         status = self.engine.launch(**{k: settings[k] for k in (
-            "model_id", "context_length", "kv_quant", "reserve_gb", "_threads")})
+            "model_id", "context_length", "kv_quant", "reserve_gb", "_threads")}, _remember=True)
         if not verified:
             return status
         status = self.check_launch(spec.id, row["launch"])
@@ -431,7 +431,7 @@ class Optimizer:
             if not verify_sha256(Path(model.local_path), spec.sha256):
                 raise ValueError("Model checksum changed. Reinstall the catalog file.")
         status = self.engine.launch(model.id, context_length=context, kv_quant=cache,
-                                    reserve_gb=reserve, _threads=threads)
+                                    reserve_gb=reserve, _threads=threads, _remember=True)
         return self.check_launch(model.id, evidence["launch"]) if evidence else status
 
     def action(self, payload):

@@ -79,8 +79,13 @@ def main() -> int:
     initial_model = engine.config.default_model or catalog[0].id
     def start_default_model() -> None:
         try:
-            engine.launch(initial_model, automatic=True, placement=engine.placement_mode())
+            from benchlm import recovery
+            if engine.recovery_available() and recovery.auto_resume(engine.config):
+                engine.restore_working()
+            else:
+                engine.launch(initial_model, automatic=True, placement=engine.placement_mode(), reuse=True)
         except (OSError, ValueError) as exc:
+            engine.state.backend_mode = "llama-server"
             engine.state.lifecycle = "error"
             engine.state.last_error = str(exc)
 
@@ -114,6 +119,7 @@ def main() -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        engine.wait_for_recovery_save()
         engine.stop()
         server.shutdown()
         server.server_close()
