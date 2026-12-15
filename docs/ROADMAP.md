@@ -54,6 +54,14 @@ Implementation commit [d2173fe](https://github.com/bryanbans/BenchLM/commit/d217
 | 1C | Historical 7B record lacks final text and stop reason. Synthetic replay separates a summary miss from a protocol error. Current 7B Anthropic SSE passed with tool_use then end_turn at 16,384 context. OpenAI made two calls and edited the file, but isolated grading did not pass. | Replay b13041 with a working isolated grader. Root cause remains open. |
 | 2B | Validated a narrow restore path. Applied passing 7B coding presets with 0 and 0.5 GiB reserves. Reopened Studio and restored 0 through history. Checked responsive results and raw timing disclosure in Edge. | Test interrupted writes, automatic recovery after failed launches, projector models and a clean packaged setup. |
 
+**1B and 2A · Executable paired coding screen (Windows source)**
+
+The opt-in `--execute-checks` screen adds five isolated Python tasks to ten strict predictions. Verified AppContainer grading separates normal completion, Markdown fences and behavior. Unverified results and misses block speed recommendations. The original native study remains a separate protocol.
+
+Two five-pair Windows CUDA screens on the RTX 5070 Ti used Qwen2.5 Coder 7B Q4_K_M, b13171, seed 42 and 2048 context. Stock and default BenchLM both scored 9/15 each time. All five functions passed behavior per side but all were fenced. Replace once also missed. Stock versus BenchLM warm medians were 557.1 vs 566.2 ms and 548.5 vs 553.0 ms. These development checks establish neither a speed advantage nor parity.
+
+The packaged study's four recurring mismatches have correct Python targets (Negative index `hLM`, Replace once `xba`, Shared list `2`, Stable sort `B`). Redacted results leave their cause unresolved. Next, test equivalent prompt variants separately and extend independent native confirmation with versioned executable checks.
+
 **1B and 2A · Independent batch tuning and coding validation (source)**
 
 The [batch study](GUIDE.md#independently-tuned-native-comparisons) searches native threads, logical batch and physical microbatch with longer inputs. A local audit rechecks the selected trial and confirmation flags. The coding screen retains all ten original questions and adds five Python checks. Responses must match case and output format. Generated text is never executed.

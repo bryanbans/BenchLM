@@ -15,7 +15,7 @@ from benchlm.stability import duration_seconds
 
 def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel=None, on_step=None,
               preset=None, duration_s=0, comparison=None, evidence=None, candidate="default",
-              task="chat", seed=None, expected_runtime=None, study=None, batch_study=False):
+              task="chat", seed=None, expected_runtime=None, study=None, batch_study=False, execute_checks=False):
     duration_seconds(duration_s)
     if preset:
         context = preset.plan["recommended_context"]
@@ -64,7 +64,8 @@ def benchmark(config, model_id, context, cache, progress, *, worker=None, cancel
                 return stage(worker, settings, spec.sha256, hw, progress, task, candidate, seed,
                              preset, expected_runtime, study, batch_study)
             return compare(worker, settings, spec.sha256, hw, cancel or threading.Event(), progress, comparison,
-                           candidate=candidate, task=task, seed=seed, preset=preset, expected_runtime=expected_runtime)
+                           candidate=candidate, task=task, seed=seed, preset=preset, expected_runtime=expected_runtime,
+                           execute_checks=execute_checks)
         finally:
             worker.screen_placements = None
     workload = f"{duration_s}s of repeated replies with checks before and after" if duration_s else "two chat checks and nine timed replies"

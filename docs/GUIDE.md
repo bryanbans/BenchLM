@@ -264,6 +264,17 @@ Choose `--candidate plan` for the fixed planner or `balanced`, `max_speed` or `q
 
 Use `--paired-task coding` for ten Python output predictions held out of tuning. BenchLM checks short text answers without executing generated code. The timed coding prompt repeats the tuning prompt. These checks do not measure project-level coding ability. Chat is the default.
 
+For a Windows source checkout, add `--execute-checks` to see whether the model can also write working functions. For example, with Qwen2.5 Coder 7B installed, run
+
+```powershell
+python -m benchlm.cli bench-hardware qwen2.5-coder-7b --paired --paired-task coding --execute-checks --order-seed 42 --export functions.json
+```
+
+This opt-in screen verifies AppContainer isolation before running generated Python. Each configuration gets ten case-sensitive predictions and five functions covering signal peaks, counter resets, packet runs, missing IDs and rolling sums. Each function gets 192 tokens and up to five seconds for isolated grading. The separate 80-token reply supplies the timing comparison.
+
+Read the three function counts together. Completed means nonempty output with a normal stop. Unfenced means the completed answer contains no triple backticks. BenchLM can remove a single Python fence for behavior tests, so a working function can still miss the format requirement. Each event records `completed`, `format_ok` and `semantic_ok`. A null value means the check was unavailable. Any miss blocks the speed verdict. Exports omit generated code and grader output. Use a fresh filename for each attempt. This screen runs separately from `--native-study`.
+
+
 Record the source revision, power mode and background load. Repeat with the same options, a fresh output path and `--runtime-sha256` set to the report's `protocol.runtime_sha256`. This checks the executable and adjacent llama and ggml libraries before launch. Drivers and other dependencies remain outside that digest. Compare model and fixture hashes, requested settings, launch flags and the recorded order. The order seed controls which side starts first in two or three pairs. Omit it for fresh randomized sessions. MAD is the median absolute deviation from the median. Eligible reports include all five stock-minus-candidate time differences, their median and MAD. Positive differences favor the candidate.
 
 Each of five randomized pairs starts both policies separately. Two exact-answer requests precede an 80-token warm reply cap. The `chat-placement-v2` workload keeps the original fact and arithmetic controls in pair one. Pairs two through five use eight distinct checks held out of tuning. Each requires the expected short answer and a normal stop within 32 tokens. Extra text, truncation and missing finish signals fail the check. The median for correct checks excludes misses, whose total time is reported separately. Different pass sets can make those medians incomparable. Screening uses temperature zero, seed 7, thinking disabled and prompt caching requested off. The schema 1 JSON separates requested settings, final process arguments, observed offload where logged, load seconds, first generated and visible content latency, total stream milliseconds, token counts, finish reason, runtime rates and sampled system peaks in GiB. A layer argument of 999 requests maximum offload. Only observed layers indicate the logged count. Null means unavailable.

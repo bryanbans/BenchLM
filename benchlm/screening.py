@@ -234,11 +234,16 @@ def session_summary(latest, records):
 
 def compare(worker, settings, digest, hw, cancel, progress, report, *, task="chat",
             candidate="default", seed=None, preset=None, expected_runtime=None, native_threads=None, timed_prompt=None,
-            batch_study=False, native_batch=None):
+            batch_study=False, native_batch=None, execute_checks=False):
     from benchlm.optimize import measure, PROMPTS
     from benchlm.placement import batch_flags, load_results
 
     fixtures_by_pair = study_fixtures(task) if batch_study else scenarios(task)
+    if execute_checks:
+        from benchlm import code_screen
+        if task != "coding" or batch_study or native_threads:
+            raise ValueError("Executable checks require paired coding screening.")
+        fixtures_by_pair = code_screen.fixtures(fixtures_by_pair)
     seed = random.SystemRandom().getrandbits(32) if seed is None else seed
     runtime = runtime_digest(hw.llama_server_path)
     if expected_runtime is not None and runtime != expected_runtime:
@@ -246,6 +251,8 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
     fixture_bytes = json.dumps([fixtures_by_pair, timed_prompt or PROMPTS[task], 32, 80]).encode()
     protocol = dict(candidate=candidate, runtime_sha256=runtime,
                     fixtures_sha256=hashlib.sha256(fixture_bytes).hexdigest())
+    if execute_checks:
+        protocol.update(execution="windows-appcontainer-job", code_limit=code_screen.LIMIT)
     if batch_study:
         protocol.update(study="native-batch-v2", native_batch=native_batch)
     if native_threads:
@@ -259,6 +266,8 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
                   requested=settings.copy(), build=engine_build(hw.llama_server_path), backend=hw.gpu_backend,
                   sampling=dict(temperature=0, seed=7, enable_thinking=False, cache_prompt=False),
                   pairs=pairs, outcome="failed")
+    if execute_checks:
+        report["workload"] = "coding-executable-v1"
     try:
         for i, fixtures in enumerate(fixtures_by_pair):
             pair = {}
@@ -276,7 +285,9 @@ def compare(worker, settings, digest, hw, cancel, progress, report, *, task="cha
                         if native_batch:
                             options["_native_batch"] = native_batch
                     extra = dict(timed_prompt=timed_prompt) if timed_prompt else {}
-                    if batch_study and task == "coding":
+                    if execute_checks:
+                        extra["execute_checks"] = True
+                    if (batch_study or execute_checks) and task == "coding":
                         extra["strict_output"] = True
                     row = measure(worker, options, task, cancel, repeats=1, fixtures=fixtures, **extra)
                 except Exception:

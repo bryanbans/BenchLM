@@ -447,6 +447,8 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
             print(message, file=sys.stderr, flush=True)
 
     try:
+        if args.execute_checks and (not args.paired or args.paired_task != "coding" or args.native_study is not None):
+            raise ValueError("--execute-checks requires --paired --paired-task coding without --native-study.")
         if args.batch_study and not args.native_study:
             raise ValueError("--batch-study requires --native-study.")
         if args.native_study is not None and (not args.paired or args.candidate not in ("balanced", "quality", "max_speed")):
@@ -519,11 +521,19 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
                     progress(f"{int(now - started)} / {args.duration} s | {phase}")
                     last_update = now
 
-            report = benchmark(load_config(), args.model_id, args.context if args.context is not None else 2048,
-                               args.kv_quant or "f16", progress, duration_s=args.duration,
-                               candidate=args.candidate or "default", task=args.paired_task or "chat",
-                               seed=args.order_seed, expected_runtime=args.runtime_sha256, comparison={} if args.paired else None,
-                               on_step=show_progress if args.duration and not args.json else None)
+            comparison = {} if args.paired else None
+            try:
+                report = benchmark(load_config(), args.model_id, args.context if args.context is not None else 2048,
+                                   args.kv_quant or "f16", progress, duration_s=args.duration,
+                                   candidate=args.candidate or "default", task=args.paired_task or "chat",
+                                   execute_checks=args.execute_checks, seed=args.order_seed,
+                                   expected_runtime=args.runtime_sha256, comparison=comparison,
+                                   on_step=show_progress if args.duration and not args.json else None)
+            except (OSError, ValueError, RuntimeError, KeyboardInterrupt):
+                if args.execute_checks and comparison:
+                    with args.export.open("x", encoding="utf8") as output:
+                        json.dump(comparison, output, indent=2, allow_nan=False)
+                raise
             payload = json.dumps(report, indent=2, allow_nan=False)
             with args.export.open("x", encoding="utf8") as output:
                 output.write(payload + "\n")
@@ -537,12 +547,18 @@ def _cmd_bench_hardware(args: argparse.Namespace) -> int:
                 for arm in ("stock", "candidate"):
                     summary = report[arm]
                     print(f"{arm}: {summary['median_ms']} ms ({summary['low_ms']}–{summary['high_ms']} ms), "
-                          f"{summary['decode']:.2f} tok/s, {summary['passed']}/10 checks, "
+                          f"{summary['decode']:.2f} tok/s, {summary['passed']}/{15 if args.execute_checks else 10} checks, "
                           f"{_fmt_vram(summary['ram'])} RAM, {_fmt_vram(summary['vram'])} VRAM")
                     correct = "unavailable" if summary["correct_ms"] is None else f"{summary['correct_ms']} ms"
                     print(f"Correct checks median {correct} | "
                           f"Missed {', '.join(summary['missed']) or 'none'} ({summary['failed_ms']} ms) | "
                           f"Minimum available RAM {_fmt_vram(summary['min_available_gib'])}")
+                    if args.execute_checks:
+                        checks = [pair[arm]["events"][2] for pair in report["pairs"]]
+                        print("Python functions |", " | ".join(
+                            f"{label} {sum(e[key] is True for e in checks)}/5"
+                            for key, label in (("completed", "Completed"), ("format_ok", "Unfenced"),
+                                               ("semantic_ok", "Passed behavior tests"))))
                     print("Last launch", report["pairs"][-1][arm]["launch"])
             else:
                 print(f"{report['placement']} | {report['load_s']} s startup | "
@@ -1107,6 +1123,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_hw_bench.add_argument("--native-study", type=int, choices=range(6, 31), metavar="SESSIONS",
                             help="Tune native threads then run 6 to 30 fresh five-pair sessions against a saved preset")
     p_hw_bench.add_argument("--candidate", choices=["default", "plan", "balanced", "quality", "max_speed"])
+    p_hw_bench.add_argument("--execute-checks", action="store_true",
+                            help="Also run generated Python in verified Windows AppContainer during paired coding")
     p_hw_bench.add_argument("--paired-task", choices=["chat", "coding"])
     p_hw_bench.add_argument("--order-seed", type=int, help="Replay the five-pair launch order")
     p_hw_bench.add_argument("--runtime-sha256", help="Require a matching paired runtime digest")

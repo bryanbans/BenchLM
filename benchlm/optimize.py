@@ -89,7 +89,7 @@ def choose(rows, task):
         ("Fastest", rate), ("Balanced", balance), ("Context & Precision", quality))}
 
 
-def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration_s=0, fixtures=None, timed_prompt=None, strict_output=False):
+def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration_s=0, fixtures=None, timed_prompt=None, strict_output=False, execute_checks=False):
     sampler = ResourceSampler()
     if duration_s:
         sampler.timeline = []
@@ -122,13 +122,19 @@ def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration
         def check_answers():
             outcomes = {}
             for label, (prompt, answer) in fixtures or zip(CHECK_NAMES[task], CHECKS[task]):
-                response, _, rate, _, _ = turn(prompt, 32)
+                executable = execute_checks and isinstance(answer, list)
+                if executable:
+                    from benchlm import code_screen
+                response, _, rate, _, _ = turn(prompt, code_screen.LIMIT if executable else 32)
                 if duration_s and (not response.strip() or not rate or not math.isfinite(rate) or rate <= 0):
                     raise ValueError("The engine did not complete an accuracy check. No stability result saved.")
                 if fixtures:
                     from benchlm.screening import check_result
                     event = events[-1]
-                    if strict_output:
+                    if executable:
+                        event.update(code_screen.grade(response, answer, event["finish"]))
+                        result = event["result"]
+                    elif strict_output:
                         from benchlm.screening import coding_result
                         result = coding_result(response, answer, event["finish"])
                     else:
