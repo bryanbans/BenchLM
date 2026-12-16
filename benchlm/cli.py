@@ -417,7 +417,13 @@ def _cmd_recommend(args: argparse.Namespace) -> int:
     cfg = load_config()
     hw = detect_hardware(cfg.models_dir)
     eng = BenchEngine(hardware=hw, config=cfg)
-    rec = recommendation(eng, args.workload, args.kv_quant)
+    try:
+        rec = recommendation(eng, args.workload, args.kv_quant, args.reserve_gb,
+                             input_tokens=args.input_tokens, output_tokens=args.output_tokens,
+                             model_id=args.model_id)
+    except ValueError as exc:
+        print(f"Cannot recommend a plan. {exc}", file=sys.stderr)
+        return 2
     if args.json:
         print(json.dumps(rec.to_dict(), indent=2))
         return 0
@@ -428,6 +434,10 @@ def _cmd_recommend(args: argparse.Namespace) -> int:
     print(f"Support Tier:   {rec.support_tier} ({hw.gpu_backend})")
     speed = (f"{rec.measurement['speed']:.1f} tok/s measured on this PC" if rec.measurement
              else f"{rec.plan['estimated_speed']} estimated")
+    if args.input_tokens is not None:
+        print(f"Token budget:   {args.input_tokens:,} input + {args.output_tokens:,} answer"
+              f" = {args.input_tokens + args.output_tokens:,} required")
+        print(f"GPU layers:     {rec.plan['gpu_layers']} of {rec.plan['total_layers']} (estimated)")
     print(f"Fit Mode:       {rec.plan['fit_label']} ({speed})")
     print(f"Context / KV:   {rec.plan['recommended_context']} tokens / {rec.plan['kv_quant']}")
     print(f"Memory Split:   GPU {rec.plan['vram_allocated_gb']} GB | RAM {rec.plan['ram_allocated_gb']} GB | SSD {rec.plan['ssd_mmap_gb']} GB")
@@ -1298,6 +1308,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_rec = sub.add_parser("recommend", help="Get one authoritative model + context recommendation for this machine")
     p_rec.add_argument("--workload", choices=["coding", "chat", "vision"], default="coding")
     p_rec.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"], help="Override automatic cache precision")
+    p_rec.add_argument("--model-id", help="Keep this model fixed")
+    p_rec.add_argument("--input-tokens", type=int, help="Full rendered prompt including history and template")
+    p_rec.add_argument("--output-tokens", type=int, help="Space for the answer")
+    p_rec.add_argument("--reserve-gb", type=float, default=0, help="Extra GPU reserve in GiB")
     p_rec.add_argument("--json", action="store_true", help="Output JSON")
     p_rec.set_defaults(func=_cmd_recommend)
 
@@ -1325,7 +1339,7 @@ def build_parser() -> argparse.ArgumentParser:
     long_context.add_argument(
         "--configs",
         default=None,
-        help="Comma-separated configs: short-f16, long-f16, max-f16, full-8k-q8, full-16k-q4, full-32k-q4, hybrid-16k-q8, hybrid-32k-q8, or ctx<N>:reserve<R>",
+        help="Comma-separated configs: short-f16, fit13-f16, long-f16, max-f16, full-8k-q8, full-16k-q4, full-32k-q4, hybrid-16k-q8, hybrid-32k-q8, or ctx<N>:reserve<R>",
     )
     long_context.add_argument(
         "--windows",

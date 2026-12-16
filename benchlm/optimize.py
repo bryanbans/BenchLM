@@ -225,11 +225,18 @@ def measure(worker, settings, task, cancel, *, repeats=3, on_step=None, duration
 PRESETS = {"quality": "Context & Precision", "balanced": "Balanced", "max_speed": "Fastest"}
 
 
-def recommendation(engine, task, kv_quant=None, reserve_gb=0.0):
+def recommendation(engine, task, kv_quant=None, reserve_gb=0.0, *,
+                   input_tokens=None, output_tokens=None, model_id=None):
     """Use local evidence only for the workload and placement actually measured."""
     hw = engine_hardware(engine.hardware)
     models = engine.all_models()
     profile = engine.config.runtime_profile
+    if model_id or input_tokens is not None or output_tokens is not None:
+        if model_id:
+            models = [m for m in models if m.id == model_id]
+        return recommend_for_hardware(hw, task, kv_quant, models=models, runtime_profile=profile,
+                                      reserve_gb=reserve_gb, explicit_model=bool(model_id),
+                                      input_tokens=input_tokens, output_tokens=output_tokens)
     if task in CHECKS and kv_quant is None and hw.llama_server_path and profile in PRESETS:
         measured = _measured(hw, models, task, PRESETS[profile], reserve_gb)
         if measured:

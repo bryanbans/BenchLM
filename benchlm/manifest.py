@@ -7,7 +7,7 @@ from typing import Any
 
 from benchlm.hardware import HardwareProfile
 from benchlm.models import ModelSpec, load_catalog, load_manifest_raw
-from benchlm.planner import PLACEMENT_RANK, ExecutionPlan, plan_automatic
+from benchlm.planner import PLACEMENT_RANK, ExecutionPlan, plan_automatic, plan_workload
 from benchlm.runtime_profiles import DEFAULT_RUNTIME_PROFILE
 
 
@@ -43,8 +43,19 @@ def recommend_for_hardware(
     runtime_profile: str = DEFAULT_RUNTIME_PROFILE,
     reserve_gb: float = 0.0,
     explicit_model: bool = False,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
 ) -> Recommendation:
     """Resolve a single deterministic model + context recommendation shared by CLI and Desktop UI."""
+    required = None
+    if input_tokens is not None or output_tokens is not None:
+        if any(type(n) is not int or n < 1 for n in (input_tokens, output_tokens)):
+            raise ValueError("Supply positive input_tokens and output_tokens together.")
+        if workload.lower() not in ("coding", "chat", "vision"):
+            raise ValueError("Choose coding, chat or vision.")
+        required = input_tokens + output_tokens
+        if kv_quant is not None and kv_quant not in ("f16", "q8_0", "q4_0"):
+            raise ValueError("Unsupported cache precision.")
     raw = load_manifest_raw()
     wl = workload.lower() if workload.lower() in ("chat", "coding", "vision") else "coding"
 
@@ -54,9 +65,13 @@ def recommend_for_hardware(
             continue
         if not explicit_model and runtime_profile == DEFAULT_RUNTIME_PROFILE and spec.id == "qwen2.5-coder-7b-q3_k_m":
             continue
-        plan = plan_automatic(
-            spec, hw, kv_quant=kv_quant, runtime_profile=runtime_profile, reserve_gb=reserve_gb,
-        )
+        if required and required > spec.context_length:
+            continue
+        settings = dict(kv_quant=kv_quant, runtime_profile=runtime_profile, reserve_gb=reserve_gb)
+        plan = (plan_workload(spec, hw, required, **settings) if required
+                else plan_automatic(spec, hw, **settings))
+        if required and kv_quant and plan.kv_quant != kv_quant:
+            continue
         support_tier = spec.support.get(hw.gpu_backend, "experimental")
         installed = bool(spec.local_path and (not spec.mmproj_filename or spec.local_mmproj_path))
         download_gb = 0.0 if spec.local_path else spec.size_gb
@@ -78,6 +93,8 @@ def recommend_for_hardware(
         )
         candidates.append((score, spec, plan, support_tier, installed, can_start, download_gb, total_disk))
 
+    if not candidates and required:
+        raise ValueError(f"No matching model supports {required:,} tokens with these settings.")
     if not candidates:
         raise ValueError(f"No manifest models match workload '{wl}'")
 

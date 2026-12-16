@@ -32,6 +32,7 @@ from benchlm.long_context_data import (
     reorder_for_position,
     validate_fixtures,
 )
+from benchlm.manifest import recommend_for_hardware
 from benchlm.models import MODEL_CATALOG
 from benchlm.planner import plan_automatic, plan_execution
 
@@ -447,6 +448,36 @@ class PlannerPolicyTests(unittest.TestCase):
         self.assertEqual(automatic.kv_quant, "q4_0")
         self.assertIn("16,384", automatic.placement_advice)
         self.assertIn("GPU", automatic.placement_advice)
+
+
+class WorkloadTests(unittest.TestCase):
+    def setUp(self):
+        self.model = next(m for m in MODEL_CATALOG if m.id == "qwen2.5-coder-7b")
+        self.hw = HardwareProfile("Windows", "CPU", 16, 64, 48, "RTX", 6.4, "cuda", 200, ".", None,
+                                  [GPUDevice(0, "RTX", 16, 6.4, "cuda")])
+
+    def pick(self, n, answer=96, **kwargs):
+        return recommend_for_hardware(self.hw, models=[self.model], input_tokens=n,
+                                      output_tokens=answer, **kwargs)
+
+    def test_full_prompt_and_reply_drive_gpu_placement(self):
+        short = self.pick(6770).plan
+        self.assertEqual((short["recommended_context"], short["gpu_layers"]), (8192, 28))
+        long = self.pick(12705)
+        self.assertEqual((long.plan["recommended_context"], long.plan["gpu_layers"]), (13312, 23))
+        self.assertIn("16,384", long.rationale)
+        self.assertIn("22 GPU layers", long.rationale)
+        self.assertIsNone(long.measurement)
+        self.assertGreater(self.pick(8192, 1).plan["recommended_context"], 8192)
+        self.assertEqual(self.pick(12705, kv_quant="q8_0").plan["kv_quant"], "q8_0")
+        self.assertEqual(self.pick(12705, reserve_gb=10).plan["gpu_layers"], 0)
+        self.assertEqual(plan_automatic(self.model, self.hw, context_limit=16384,
+                                        runtime_profile="quality").recommended_context, 16384)
+
+    def test_never_silently_shorten_or_ignore_partial_budget(self):
+        for n, answer in [(None, 1), (1, None), (0, 3), (True, 2), (self.model.context_length, 1)]:
+            with self.assertRaises(ValueError):
+                self.pick(n, answer)
 
 
 class CliTests(unittest.TestCase):

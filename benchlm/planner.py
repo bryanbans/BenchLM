@@ -427,3 +427,35 @@ def plan_automatic(
                 best, best_rank = plan, rank
     assert best is not None
     return best
+
+
+def plan_workload(model: ModelSpec, hw: HardwareProfile, required: int, *,
+                  runtime_profile: str = DEFAULT_RUNTIME_PROFILE,
+                  kv_quant: str | None = None, reserve_gb: float = 0.0) -> ExecutionPlan:
+    """Keep the entire request. Prefer extra headroom unless it costs placement."""
+    if not 0 < required <= model.context_length:
+        raise ValueError("Input and answer exceed this model's context limit.")
+    compact = min(model.context_length, max(2048, (required + 511) // 512 * 512))
+    roomy = min(model.context_length, 1 << (compact - 1).bit_length()) if compact < 32768 else compact
+
+    def estimate(size):
+        if kv_quant:
+            return plan_execution(model, hw, context_length=size, kv_quant=kv_quant, reserve_gb=reserve_gb)
+        return plan_with_profile(model, hw, runtime_profile, context_length=size, reserve_gb=reserve_gb)
+
+    plan = estimate(roomy)
+    reason = ""
+    if compact < roomy and plan.tier_mode != "gpu_only":
+        smaller = estimate(compact)
+        gain = smaller.gpu_layers - plan.gpu_layers
+        if (PLACEMENT_RANK[smaller.tier_mode] > PLACEMENT_RANK[plan.tier_mode]
+                or (smaller.tier_mode == plan.tier_mode == "hybrid_gpu_ram"
+                    and gain > 0 and not model.is_moe)):
+            reason = f" At {roomy:,} tokens, the estimate is {plan.fit_label} with {plan.gpu_layers} GPU layers."
+            plan = smaller
+    plan.placement_advice = (
+        f"Estimate for {required:,} input and answer tokens together. "
+        f"Room for {plan.recommended_context - required:,} additional tokens. "
+        f"{plan.gpu_layers}/{model.layers} layers on GPU." + reason
+    )
+    return plan

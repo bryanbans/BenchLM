@@ -69,6 +69,7 @@ class StudyConfig:
 DEFAULT_CONFIGS: dict[str, StudyConfig] = {
     "max-f16": StudyConfig("max-f16", 32768, kv_quant="f16"),
     "short-f16": StudyConfig("short-f16", 8192, kv_quant="f16"),
+    "fit13-f16": StudyConfig("fit13-f16", 13312, kv_quant="f16"),
     "long-f16": StudyConfig("long-f16", 16384, kv_quant="f16"),
     "full-2k-q8": StudyConfig("full-2k-q8", 2048, 0.0, "q8_0", description="Full GPU, 2K, Q8 KV"),
     "full-4k-q8": StudyConfig("full-4k-q8", 4096, 0.0, "q8_0", description="Full GPU, 4K, Q8 KV"),

@@ -282,3 +282,18 @@ These are whole plans with different batching on one PC. Local test and developm
 [Sanitized trial records](benchmarks/eclipse-screen.jsonl) retain all 48 outcomes. The 1,962-token control passed 12/12. At 12,705 tokens the 16K plan passed 6/6 and 8K rejected 6/6 before generation. Build and test activity overlapped secondary runs. Use those for accuracy and capacity only.
 
 Published v0.18.3 at `d2c8335`. Local discovery passed 314 tests. All three Windows CI jobs passed without annotations. The 17-package audit, packaged isolation, both packaged CLI tasks, desktop recovery with saved messages and Offline Lock on a connected machine, wheel and source installs passed. All five downloads matched staging and all package checksums verified. Windows ZIP SHA-256 `21cbfb0f1459b7af0d8394a9ffba1688452672318495b3c82ea1e658e5143a21`.
+
+## Adaptive context
+
+For the [workload planner](GUIDE.md#plan-for-a-specific-request), the 12,705-token eclipse prompt plus 96 answer tokens requires 12,801. On the unconstrained RTX 5070 Ti the planner retained 16,384 and estimated full GPU placement. With a simulated 6.4 GiB budget, the smaller 13,312 window keeps one extra layer on GPU and leaves 511 tokens beyond the requested answer. Both options use the same FP16 cache precision and zero extra reserve.
+
+```powershell
+python -m benchlm.cli long-context qwen2.5-coder-7b --budget-gib 6.4 --cases eclipse-beginning,eclipse-middle,eclipse-end --windows extended --configs fit13-f16,long-f16 --runs 2 --export fit13.json
+```
+
+| Context | GPU layers | Strict passes | Median request ms by session | Through grading ms |
+| --- | --- | --- | --- | --- |
+| 13,312 | 23/28 | 6/6 | 4402 / 4341 | 4433 / 4372 |
+| 16,384 | 22/28 | 6/6 | 4604 / 4576 | 4617 / 4605 |
+
+[All trial records](benchmarks/adaptive-context.jsonl) include a separate exploratory run using the custom context syntax, which defaults to Q8. Exclude that unequal-precision pair from timing comparisons. Both studies ran before the source version bump. Launch order reversed in session two. These are repeated positions of one known question on one Windows PC. Timing differences do not establish long-context accuracy on other tasks or physical smaller cards.

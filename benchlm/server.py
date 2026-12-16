@@ -425,7 +425,11 @@ def _create_handler(
                 try:
                     reserve = float(query.get("reserve_gb", ["0"])[0])
                     selected = query.get("model_id", [""])[0]
-                    if selected:
+                    if "input_tokens" in query or "output_tokens" in query:
+                        rec = recommendation(engine, wl, kv_q, reserve, model_id=selected,
+                                             input_tokens=int(query.get("input_tokens", ["0"])[0]),
+                                             output_tokens=int(query.get("output_tokens", ["0"])[0]))
+                    elif selected:
                         models = [m for m in engine.all_models(wl) if m.id == selected]
                         rec = recommend_for_hardware(engine_hardware(engine.hardware), wl, kv_q, models=models,
                                                      runtime_profile=engine.config.runtime_profile,

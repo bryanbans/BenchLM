@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.18.3 is unsigned.
+1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.19.0 is unsigned.
 2. Open **BenchLM.exe**. Follow the setup guide to install the local engine and download a model.
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -394,9 +394,21 @@ python -m benchlm.cli plan qwen2.5-coder-7b --context 8192 --input-tokens 7900 -
 
 Both counts must be positive. An insufficient window returns exit code 2. Consider a larger context, a smaller model or retrieval over the relevant sections. A larger window can move layers to the CPU. Fitting the input says nothing about recall.
 
+### Plan for a specific request
+
+Count the rendered prompt with your model’s tokenizer, including instructions, history, documents, tool definitions and chat template. Reserve enough answer tokens for reasoning and output. For example, a 12,705-token prompt plus a 96-token answer needs 12,801 tokens.
+
+```powershell
+.\benchlm-cli.exe recommend --workload coding --model-id qwen2.5-coder-7b --input-tokens 12705 --output-tokens 96 --kv-quant f16
+```
+
+Use `--json` for automation. The equivalent local request is `GET /api/recommend?workload=coding&model_id=qwen2.5-coder-7b&input_tokens=12705&output_tokens=96&kv_quant=f16`. Optional `--reserve-gb` maps to `reserve_gb`. Omitting the model allows catalog selection. Supply both counts together. No prompt text is required.
+
+BenchLM compares a 512-token increment (minimum 2,048 where supported) with a roomier power of two up to 32K. Above 32K it uses the rounded request size. Both respect the model limit. The smaller window wins if it improves the memory tier or keeps more dense layers on GPU in a hybrid plan. Otherwise you keep room for follow-ups. Check `can_start` before acting. Placement is an estimate, even if a different workload has measured presets. Recount as history grows. No launch or saved setting changes. Use `plan --context` to check a fixed window.
+
 ### Reproduce the Windows context study
 
-Version 0.18.3 adds an eclipse archive to the reef survey. Fixture v4 asks for raw JSON without Markdown on structured tasks only. Compare with earlier prompts separately. Each archive tests three evidence positions. On the reef survey, the model must ignore a superseded proposal and a nearby reef, cite the final log and page, and leave missing visibility null. Duplicate keys fail. Correct values inside Markdown fences still fail strict JSON and appear separately in the summary. Omit `--cases` for the original 18 or use `--cases all` for all 24.
+Version 0.18.3 added an eclipse archive to the reef survey. Fixture v4 asks for raw JSON without Markdown on structured tasks only. Compare with earlier prompts separately. Each archive tests three evidence positions. On the reef survey, the model must ignore a superseded proposal and a nearby reef, cite the final log and page, and leave missing visibility null. Duplicate keys fail. Correct values inside Markdown fences still fail strict JSON and appear separately in the summary. Omit `--cases` for the original 18 or use `--cases all` for all 24.
 
 ```powershell
 foreach ($size in "control","matched","extended") {
