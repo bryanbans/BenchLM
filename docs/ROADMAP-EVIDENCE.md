@@ -278,3 +278,7 @@ Windows 11 RTX 5070 Ti, Qwen2.5 Coder 7B, FP16 KV, 6.4 GiB simulated free, no ad
 | 16K hybrid, 22 layers | 1355 / 1340 | 2886 / 2934 | 2943 / 2962 |
 
 These are whole plans with different batching on one PC. Local test and development activity was possible. Three positions repeat one question. Keep recommendations provisional pending independent workloads and days.
+
+[Sanitized trial records](benchmarks/eclipse-screen.jsonl) retain all 48 outcomes. The 1,962-token control passed 12/12. At 12,705 tokens the 16K plan passed 6/6 and 8K rejected 6/6 before generation. Build and test activity overlapped secondary runs. Use those for accuracy and capacity only.
+
+Published v0.18.3 at `d2c8335`. Local discovery passed 314 tests. All three Windows CI jobs passed without annotations. The 17-package audit, packaged isolation, both packaged CLI tasks, desktop recovery with saved messages and Offline Lock on a connected machine, wheel and source installs passed. All five downloads matched staging and all package checksums verified. Windows ZIP SHA-256 `21cbfb0f1459b7af0d8394a9ffba1688452672318495b3c82ea1e658e5143a21`.
