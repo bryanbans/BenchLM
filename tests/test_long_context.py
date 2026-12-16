@@ -12,6 +12,7 @@ from pathlib import Path
 from benchlm.hardware import GPUDevice, HardwareProfile
 from benchlm.long_context import (
     _cancel_trial,
+    _messages_for_case,
     _outcome,
     _preflight_tokens,
     _run_case,
@@ -42,10 +43,10 @@ class FixtureTests(unittest.TestCase):
     def test_case_counts_and_packs(self):
         cases = all_cases()
         self.assertEqual(len(DEFAULT_CASES), 18)
-        self.assertEqual(DEFAULT_CASES, tuple(c for c in cases if c.pack != "reef"))
-        self.assertEqual(len(cases), 21)
-        self.assertEqual(set(packs()), {"mountain_rescue", "railway", "space_mission", "reef"})
-        self.assertEqual(len({case.id for case in cases}), 21)
+        self.assertEqual(DEFAULT_CASES, tuple(c for c in cases if c.pack not in {"reef", "eclipse"}))
+        self.assertEqual(len(cases), 24)
+        self.assertEqual(set(packs()), {"mountain_rescue", "railway", "space_mission", "reef", "eclipse"})
+        self.assertEqual(len({case.id for case in cases}), 24)
         coding = [case for case in cases if case.check == "coding"]
         self.assertEqual(len(coding), 1)
         self.assertIsNotNone(coding[0].coding)
@@ -60,7 +61,7 @@ class FixtureTests(unittest.TestCase):
             small = build_corpus(pack, 8192)
             large = build_corpus(pack, 16384)
             self.assertLess(len(small), len(large))
-            core_ids = {doc.doc_id for doc in first if not doc.doc_id.startswith(("MF-", "RF-", "SF-", "CF-"))}
+            core_ids = {doc.doc_id for doc in first if not doc.doc_id.startswith(("MF-", "RF-", "SF-", "CF-", "EF-"))}
             self.assertTrue(core_ids.issubset({doc.doc_id for doc in large}))
 
     def test_corpus_has_no_unfilled_placeholders(self):
@@ -228,6 +229,20 @@ The longest window is 1.75 hours."""
         case = case_by_id("mr-altitude-begin")
         for bad in ("2,850 m MR-010", "2,850 km MR-01", "2,850 m MR-02", "2,850 m"):
             self.assertFalse(grade_response(case, bad)[1], bad)
+
+    def test_structured_prompt_does_not_change_grading(self):
+        valid = '{"source":"EC-09","frames":32,"seconds_per_frame":7,"cloud_percent":null,"page":38}'
+        for position in ("beginning", "middle", "end"):
+            case = case_by_id("eclipse-" + position)
+            prompt = _messages_for_case(case, [], include_documents=False)[1]["content"]
+            self.assertIn("No Markdown", prompt)
+            self.assertTrue(grade_response(case, valid)[1])
+            for bad in ("```json\n" + valid + "\n```", valid.replace("null", "18"),
+                        valid.replace("38", "41"), valid.replace("32", '45,"frames":32')):
+                self.assertFalse(grade_response(case, bad)[1])
+        case = case_by_id("mr-altitude-begin")
+        self.assertEqual(_messages_for_case(case, [], include_documents=False)[1]["content"],
+                         case.renders()[0])
 
     def test_reef_requires_final_values_page_and_explicit_null(self):
         valid = '{"source":"CR-02","tiles":61,"depth_m":18,"visibility_m":null,"page":27}'
@@ -439,8 +454,8 @@ class CliTests(unittest.TestCase):
         summary = fixture_summary()
         self.assertEqual(summary["schema"], "benchlm-long-context-fixtures-v1")
         self.assertEqual(summary["problems"], [])
-        self.assertEqual(summary["case_count"], 21)
-        self.assertEqual(len(summary["cases"]), 21)
+        self.assertEqual(summary["case_count"], 24)
+        self.assertEqual(len(summary["cases"]), 24)
 
     def test_config_resolution(self):
         configs = resolve_configs("full-8k,hybrid-16k")

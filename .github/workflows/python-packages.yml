@@ -13,8 +13,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Build source distribution and wheel
@@ -40,7 +40,7 @@ jobs:
           benchlm --version
           benchlm bench-hardware --help | grep -- --duration
           benchlm bench-hardware --help | grep -- --batch-study
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: BenchLM-python-${{ github.sha }}
           path: |

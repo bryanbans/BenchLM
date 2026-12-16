@@ -127,6 +127,9 @@ def _messages_for_case(case: Case, documents: list[dict[str, str]], *, include_d
     if not turns:
         raise ValueError(f"{case.id}: empty prompt")
     first = turns[0]
+    if case.check == "structured":
+        first += ("\nOutput raw JSON only. Start with { and end with }. "
+                  "No Markdown, backticks, code fences or commentary.")
     if include_documents:
         doc_block = "\n\n".join(f"Document {d['doc_id']}: {d['title']}\n{d['body']}" for d in documents)
         first = f"{doc_block}\n\n{first}"

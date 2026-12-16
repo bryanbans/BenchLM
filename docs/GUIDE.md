@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.18.2 is unsigned.
+1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.18.3 is unsigned.
 2. Open **BenchLM.exe**. Follow the setup guide to install the local engine and download a model.
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -396,11 +396,13 @@ Both counts must be positive. An insufficient window returns exit code 2. Consid
 
 ### Reproduce the Windows context study
 
-Version 0.18.2 adds three optional positions for one fictional reef survey. The model must ignore a superseded proposal and a nearby reef, cite the final log and page, and leave missing visibility null. Duplicate keys fail. Correct values inside Markdown fences still fail strict JSON and appear separately in the summary. Omit `--cases` for the original 18 or use `--cases all` for all 21.
+Version 0.18.3 adds an eclipse archive to the reef survey. Fixture v4 asks for raw JSON without Markdown on structured tasks only. Compare with earlier prompts separately. Each archive tests three evidence positions. On the reef survey, the model must ignore a superseded proposal and a nearby reef, cite the final log and page, and leave missing visibility null. Duplicate keys fail. Correct values inside Markdown fences still fail strict JSON and appear separately in the summary. Omit `--cases` for the original 18 or use `--cases all` for all 24.
 
 ```powershell
 foreach ($size in "control","matched","extended") {
-    python -m benchlm.cli long-context qwen2.5-coder-7b --budget-gib 6.4 --cases reef-beginning,reef-middle,reef-end --windows $size --runs 2 --export "reef-$size.json"
+    $cases = "eclipse-beginning,eclipse-middle,eclipse-end"
+    if ($size -eq "matched") { $cases += ",reef-beginning,reef-middle,reef-end" }
+    python -m benchlm.cli long-context qwen2.5-coder-7b --budget-gib 6.4 --cases $cases --windows $size --runs 2 --export "eclipse-$size.json"
 }
 ```
 

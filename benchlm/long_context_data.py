@@ -13,7 +13,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-SCHEMA = "benchlm-long-context-cases-v3"
+SCHEMA = "benchlm-long-context-cases-v4"
 SYSTEM_PROMPT = (
     "You are a careful analysis assistant. Use only the supplied documents. "
     "If a fact is not present, say that it cannot be determined from the supplied documents. "
@@ -71,6 +71,15 @@ class Case:
 # ---------------------------------------------------------------------------
 
 _CORE: dict[str, list[Document]] = {
+    "eclipse": [
+        Document("EC-04", "Juniper preliminary schedule, page 6",
+                 "Plan 45 exposures at 12 seconds each. Predicted cloud cover is 18 percent."),
+        Document("EC-09", "Juniper final observing record, page 38",
+                 "The eclipse team retained 32 frames. Each exposure lasted 7 seconds. "
+                 "Cloud telemetry failed and no actual cloud fraction was recorded."),
+        Document("EC-10", "Cedar final observing record, page 41",
+                 "The second site kept 29 frames at 8 seconds with 14 percent cloud cover."),
+    ],
     "reef": [
         Document("CR-01", "Dive proposal, page 11",
                  "Provisional plan for Lantern Reef: deploy 74 tiles at 13 metres. "
@@ -436,7 +445,7 @@ def _filler_document(pack: str, index: int) -> Document:
         + "\n\n".join(paragraphs)
         + "\n\nThis note is routine background for the archive. It does not change the facts in the incident reports."
     )
-    prefix = {"mountain_rescue": "MF", "railway": "RF", "reef": "CF", "space_mission": "SF"}[pack]
+    prefix = {"mountain_rescue": "MF", "railway": "RF", "reef": "CF", "eclipse": "EF", "space_mission": "SF"}[pack]
     return Document(f"{prefix}-{index + 1:03d}", f"Archive Note {index + 1}", body, kind="filler")
 
 
@@ -746,6 +755,21 @@ _CASES += tuple(
         "numbers for measurements, count and page, and null for unrecorded measurements.",
         "structured", expected={"source": "CR-02", "tiles": 61, "depth_m": 18, "visibility_m": None, "page": 27},
         position=position, focus_doc="CR-02",
+    )
+    for position in ("beginning", "middle", "end")
+)
+
+
+_CASES += tuple(
+    Case(
+        f"eclipse-{position}", "eclipse", "structured",
+        "Using the final Juniper eclipse record, return only a JSON object with exactly "
+        "these keys: source, frames, seconds_per_frame, cloud_percent, page. Use the "
+        "document ID for source, numbers for observed values and page, and null for "
+        "missing observations. Exclude predictions.",
+        "structured", expected={"source": "EC-09", "frames": 32, "seconds_per_frame": 7,
+                                "cloud_percent": None, "page": 38},
+        position=position, focus_doc="EC-09",
     )
     for position in ("beginning", "middle", "end")
 )

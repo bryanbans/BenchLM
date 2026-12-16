@@ -265,3 +265,16 @@ The published 0.18.1 Windows ZIP matched its recorded SHA-256. Its desktop and t
 A generic API probe did not create a Studio recovery record. A subsequent explicit restore during automatic loading was rejected as busy. The clean repeat waited for automatic startup. The extracted CLI reproduced the fenced JSON failure and passed AppContainer network and user-file isolation. The final CLI summary uses singular wording for a single failed trial.
 
 **Published v0.18.2** at `8f652e6`. Local discovery passed 313 tests before the wording change. All 32 focused tests and Windows source, workspace performance and Python CI passed on the final revision. The exact 17-package audit passed. The final extracted desktop reopened the same isolated upgrade home, restored 8K automatically, retained the messages and Offline Lock and answered OK. The CLI passed AppContainer isolation and reported the single fenced failure. Separate wheel and source installs passed dependency checks. All five downloaded assets matched staging byte for byte and all three packages matched their published checksums. Windows ZIP SHA-256 `60180735e4c0a7d3d0788799de498945cb6b14f5ff2a7ac4bf62419d265222df`. Executables remain unsigned.
+
+## Eclipse study
+
+[Replay fixture v4](GUIDE.md#reproduce-the-windows-context-study). The only intervention on the existing structured questions was an explicit raw JSON instruction. No constrained decoding, retries, fence removal or grading changes. On the same model and runtime the matched reef result moved from 0/12 to 12/12. The previously unused eclipse archive also passed 12/12 at 6,770 input tokens, including page, missing observation and rejection of forecast values.
+
+Windows 11 RTX 5070 Ti, Qwen2.5 Coder 7B, FP16 KV, 6.4 GiB simulated free, no additional reserve. Two launches each in reversed order. Median milliseconds across three eclipse positions per session follow.
+
+| Plan | First content | Request complete | Through grading |
+| --- | --- | --- | --- |
+| 8K full GPU | 1053 / 1068 | 1388 / 1402 | 1410 / 1426 |
+| 16K hybrid, 22 layers | 1355 / 1340 | 2886 / 2934 | 2943 / 2962 |
+
+These are whole plans with different batching on one PC. Local test and development activity was possible. Three positions repeat one question. Keep recommendations provisional pending independent workloads and days.

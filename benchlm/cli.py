@@ -1335,7 +1335,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     long_context.add_argument("--budget-gib", type=float, help="Simulate the same free GPU memory for every accuracy trial")
     long_context.add_argument("--runs", type=int, default=1, help="Repeated runs per case and config (default: 1)")
-    long_context.add_argument("--cases", help="Comma-separated case IDs or 'all' including reef (default: original 18)")
+    long_context.add_argument("--cases", help="Comma-separated case IDs or 'all' including reef and eclipse (default: original 18)")
     long_context.add_argument("--export", type=Path, required=True, help="New local JSON report")
     long_context.add_argument("--include-responses", action="store_true", help="Include up to 1,200 characters of each synthetic response")
     long_context.add_argument("--cancellation", action="store_true", help="Run cancellation/recovery instead of the accuracy matrix")
