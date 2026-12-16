@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/bryanbans/BenchLM/releases/latest"><img src="https://img.shields.io/github/v/release/bryanbans/BenchLM?label=release&color=2f81f7" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/inference-100%25%20local%20%26%20offline-2ea043" alt="100% local and offline">
+  <img src="https://img.shields.io/badge/inference-offline%20capable-2ea043" alt="Local inference available offline">
   <a href="#coding-tools"><img src="https://img.shields.io/badge/APIs-OpenAI%20%2B%20Anthropic-267973" alt="OpenAI and Anthropic compatible APIs"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/bryanbans/BenchLM?color=8957e5" alt="MIT License"></a>
 </p>
@@ -32,10 +32,14 @@
 
 <a id="see-it-in-action"></a>
 
-![Optimize My PC compares local model settings, generation speed, first-token delay, and short accuracy checks.](docs/images/optimize-my-pc.png)
+<p align="center">
+  <strong>Plan before you send.</strong> See how much room your files and conversation need, reserve space for the reply and check the answer against the original page.
+</p>
+
+![BenchLM Studio previews a PDF question, answers it locally and opens the cited page of a meteor watch field guide.](docs/images/plan-before-send.gif)
 
 <p align="center">
-  <em>Compare the speed, memory use and accuracy of local models on your PC.</em>
+  <em>Studio v0.23.1 on Windows with Offline Lock enabled. The planner counted 192 prompt tokens, matching the model’s reported usage on this request.</em>
 </p>
 
 <a id="why-benchlm"></a>
@@ -74,11 +78,15 @@ Choose from model families including Qwen, Llama, Gemma and DeepSeek. For image 
 [Explore model selection and hardware guidance](docs/guide/models.md)
 
 <a id="model-routing"></a>
-## One conversation, even when the task changes
+## Plan before you send
 
 Start with a question, add a scanned page, then ask for a summary. Automatic routing can select an installed model for the next step while keeping the conversation together. Choose **Manual** to stay with your preferred model.
 
 **Select Plan beside your draft** to preview the model and review the space needed for your prompt, conversation and relevant passages. Studio estimates image costs separately. Reserve room for the answer, adjust the numbers yourself or return to editing with **Back to draft**.
+
+<p align="center">
+  <img src="docs/images/studio-plan.png" width="458" alt="Studio counts one PDF passage in a 192-token prompt, reserves 1,024 tokens for the reply and shows 6,976 tokens free.">
+</p>
 
 [Explore the Studio planner](docs/GUIDE.md#plan-for-a-specific-request)
 
@@ -92,7 +100,7 @@ Start with a question, add a scanned page, then ask for a summary. Automatic rou
 
 Ask what changed in a scanned notice, which expense exceeded its budget or where two policies disagree. Open a citation to review the original evidence.
 
-![Studio reads a scanned PDF offline and shows the source page.](docs/images/offline-pdf-demo.gif)
+[Watch Studio read a scanned PDF and open the cited page](docs/images/offline-pdf-demo.gif) · Earlier Studio interface
 
 For ongoing work, group related documents in **Private Spaces**, link a folder and review what Studio remembers. Use a **Working Brief** to keep key decisions close at hand.
 
@@ -104,7 +112,7 @@ For ongoing work, group related documents in **Private Spaces**, link a folder a
 
 Describe a change and see the result beside your chat. With the [Nightshift camera planner](examples/nightshift/README.md), you can adjust exposure times, inspect the calculation and turn a timing bug into a repeatable test.
 
-![A live preview shows how exposure time changes the number of photographs that fit in ten minutes.](docs/images/nightshift-demo.gif)
+[Watch the interactive camera planner demo](docs/images/nightshift-demo.gif) · Earlier Studio interface
 
 Run generated Python in a Windows AppContainer. For work across a repository, use [Projects](docs/PROJECTS.md) to inspect changes and review proposed actions.
 
@@ -133,7 +141,9 @@ BenchLM supports OpenAI-compatible Chat Completions and Responses, plus Anthropi
 
 Use a question from your own documents or a coding challenge as a repeatable test. Compare results over time and restore a verified preset when you want to return to a familiar setup.
 
-![Benchmark history compares response times, memory and accuracy across local runs.](docs/images/benchmark-history.png)
+![Optimize My PC compares three configurations of one local model on an RTX 5070 Ti.](docs/images/optimize-my-pc.png)
+
+Both studies below used one Windows desktop with an RTX 5070 Ti. The 8 and 12 GiB limits in the coding study were software budgets. [Share a redacted result from your PC](docs/guide/models.md#share-a-physical-pc-result) to help expand coverage across laptops, AMD hardware and smaller GPUs.
 
 [Compare settings on your PC](docs/guide/models.md#compare-placement-and-restore-a-preset) · [Explore 20 Windows test runs](docs/benchmarks/placement-023.md) · [Review coding benchmarks](docs/benchmarks/8-12-gib.md)
 
