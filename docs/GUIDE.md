@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.19.0 is unsigned.
+1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.20.0 is unsigned.
 2. Open **BenchLM.exe**. Follow the setup guide to install the local engine and download a model.
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -395,6 +395,10 @@ python -m benchlm.cli plan qwen2.5-coder-7b --context 8192 --input-tokens 7900 -
 Both counts must be positive. An insufficient window returns exit code 2. Consider a larger context, a smaller model or retrieval over the relevant sections. A larger window can move layers to the CPU. Fitting the input says nothing about recall.
 
 ### Plan for a specific request
+
+In Studio, open **Settings** (or **Model settings** in Power mode) and choose **Plan context for a task**. Select an installed model and replace the example token counts. Studio estimates how many layers can run on your GPU using the active performance profile, GPU setting and reserve. The bar shows prompt, answer and remaining space. Counts are manual. The planner does not read your draft or files.
+
+**Cancel** or **Escape** dismisses the preview. **Start** replaces the running model with the selected model and context. Recheck as the conversation grows. For a fixed window, use the existing advanced context selector.
 
 Count the rendered prompt with your model’s tokenizer, including instructions, history, documents, tool definitions and chat template. Reserve enough answer tokens for reasoning and output. For example, a 12,705-token prompt plus a 96-token answer needs 12,801 tokens.
 

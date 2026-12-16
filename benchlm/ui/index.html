@@ -1838,7 +1838,22 @@
       #wizardContent input {grid-row:1/3;margin:0}
     }
     @media(max-height:760px){.sidebar-dock {max-height:62dvh;overflow:auto;flex-shrink:0}}
-  </style>
+  #openBudget{color:var(--accent-text);background:var(--accent-soft);width:100%;margin-top:8px}
+    #budgetDialog{margin:auto;width:min(458px,94vw);max-height:92dvh;overflow:auto;background:var(--bg-popover);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:24px;box-shadow:0 20px 80px #0003;font-size:14px;line-height:1.5}
+    #budgetDialog::backdrop{background:#101d3366;backdrop-filter:blur(3px)}
+    #budgetDialog h2{font-size:22px;letter-spacing:-.5px;margin:0}
+    #budgetDialog p{color:var(--text-secondary);margin:6px 0 16px;overflow-wrap:anywhere}
+    #budgetDialog label{flex:1;min-width:0;font-weight:600;font-size:13px}
+    #budgetDialog input,#budgetDialog select{display:block;width:100%;margin-top:5px;padding:10px;border-radius:9px;border:1px solid var(--border-strong);color:inherit;background:var(--bg-popover);font-size:16px}
+    #budgetDialog :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .budgetLine{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    #budgetCard{background:var(--accent-soft);border-radius:14px;padding:16px;margin:18px 0}
+    #budgetCard strong{font-size:21px;letter-spacing:-.4px}
+    #budgetCard small{font-size:12px;color:var(--text-secondary)}
+    #budgetRail{display:flex;height:10px;background:var(--border-strong);border-radius:8px;overflow:hidden;margin:12px 0 8px}
+    #budgetDialog .btn{min-height:40px}
+    #budgetDialog button:disabled{opacity:.55;cursor:default}
+    </style>
 </head>
 <body>
   <!-- ========================================================================
@@ -2031,6 +2046,7 @@
                 <button type="button" class="btn primary" id="applyRuntimeProfile" onclick="applyRuntimeProfile()">Apply profile</button>
                 <button type="button" class="btn" onclick="openProfileComparison()">Compare profiles</button>
               </div>
+              <button type="button" class="btn" id="openBudget" onclick="openBudgetPlanner()">Plan context for a task →</button>
               <p id="runtimeProfileError" role="alert"></p>
             </div>
             <div style="font-size:12.5px;font-weight:700;padding-bottom:6px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
@@ -3400,6 +3416,85 @@
       allModels = resp.models || [];
       const localCount = allModels.filter(x => x.model.local_path).length;
       document.getElementById('localModelsCountBadge').textContent = `${localCount} ready`;
+    }
+
+    let budgetTimer, budgetRevision = 0, budgetReady;
+    function budgetKey() {
+      return JSON.stringify([selectedModelId, byId('budgetModel').value, runtimeProfile, reserveValue(), byId('gpuToggle').checked,
+        byId('ggufInput').value, byId('budgetPrompt').value, byId('budgetAnswer').value]);
+    }
+    function openBudgetPlanner() {
+      closeAllMenus();
+      const list = byId('budgetModel');
+      list.replaceChildren();
+      for (const {model} of allModels) {
+        if (model.local_path || model.id === selectedModelId)
+          list.add(new Option(model.name + (model.local_path ? '' : ' (not installed)'), model.id));
+      }
+      list.value = selectedModelId;
+      byId('budgetDialog').showModal();
+      queueBudget();
+    }
+    function queueBudget() {
+      clearTimeout(budgetTimer);
+      const revision = ++budgetRevision, key = budgetKey();
+      const card = byId('budgetCard'), start = byId('budgetStart');
+      budgetReady = null;
+      start.disabled = true;
+      start.textContent = 'Start with plan';
+      const model = allModels.find(x => x.model.id === byId('budgetModel').value)?.model;
+      if (!model || byId('ggufInput').value.trim()) {
+        card.textContent = 'Select a model from your library before planning. Custom paths are unchanged.';
+        return;
+      }
+      const prompt = byId('budgetPrompt').valueAsNumber, answer = byId('budgetAnswer').valueAsNumber;
+      if (![prompt,answer].every(n => Number.isSafeInteger(n) && n > 0)) {
+        card.textContent = 'Enter positive whole numbers in both fields.';
+        return;
+      }
+      card.textContent = 'Checking available memory…';
+      budgetTimer = setTimeout(async () => {
+        try {
+          const params = new URLSearchParams({model_id:model.id, input_tokens:prompt,
+            output_tokens:answer, gpu:Number(byId('gpuToggle').checked), reserve_gb:reserveValue()});
+          const plan = await localRequest('/api/plan?' + params);
+          if (revision !== budgetRevision) return;
+          const size = plan.recommended_context, fmt = n => n.toLocaleString();
+          if (size < prompt + answer || ['insufficient','tiered_gpu_ram_ssd'].includes(plan.tier_mode)) {
+            card.textContent = 'This budget may exceed available memory. Try a smaller model or reduce the token counts.';
+            return;
+          }
+          card.innerHTML = '<div class="budgetLine"><strong>' + fmt(size) + ' tokens</strong><b>' +
+            plan.gpu_layers + '/' + plan.total_layers + ' GPU layers</b></div>' +
+            '<div id="budgetRail" aria-hidden="true"><span style="background:var(--gpu);width:' + 100*prompt/size +
+            '%"></span><span style="background:var(--ram);width:' + 100*answer/size + '%"></span></div>' +
+            '<small>Prompt ' + fmt(prompt) + ' · Answer ' + fmt(answer) + ' · Free ' + fmt(size-prompt-answer) + '</small>';
+          const detail = document.createElement('div');
+          detail.style.cssText = 'margin-top:12px;font-size:13px';
+          detail.textContent = performanceProfiles[runtimeProfile].name + ' · ' + plan.fit_label + ' · ' + plan.vram_allocated_gb + ' GB GPU · ' + plan.ram_allocated_gb + ' GB RAM';
+          detail.style.textWrap = 'balance';
+          card.append(detail);
+          if (!model.local_path) { detail.append(' · Install this model to start.'); return; }
+          budgetReady = {key,size};
+          start.textContent = 'Start with ' + fmt(size) + ' tokens';
+          start.disabled = false;
+        } catch (e) { if (revision === budgetRevision) card.textContent = e.message; }
+      }, 250);
+    }
+    function startBudget() {
+      if (!budgetReady || budgetReady.key !== budgetKey()) return queueBudget();
+      if (launchInProgress || setupInProgress || activeAbort || preparingSources || guideBenchmarkBusy) {
+        byId('budgetCard').textContent = 'Wait for the current task to finish, then try again.';
+        return;
+      }
+      const select = byId('ctxSelect'), value = String(budgetReady.size);
+      if (![...select.options].some(o => o.value === value)) select.add(new Option(value + ' tokens',value));
+      select.value = value;
+      selectedModelId = byId('budgetModel').value;
+      demoModelId = null;
+      renderModelSelectors();
+      byId('budgetDialog').close();
+      launchSelected(false);
     }
 
     async function onTuningChanged() {
@@ -5825,5 +5920,20 @@
       button.classList.remove('hidden');
     });
   </script>
-</body>
+<dialog id="budgetDialog" aria-labelledby="budgetTitle" onclose="byId('tuneToggle').focus()">
+    <div class="budgetLine"><h2 id="budgetTitle">Plan your context</h2><span class="badge accent">Local estimate</span></div>
+    <label style="display:block;margin:14px 0">Model
+      <select id="budgetModel" onchange="queueBudget()"></select>
+    </label>
+    <div class="budgetLine" oninput="queueBudget()">
+      <label>Prompt tokens<input type="number" id="budgetPrompt" min="1" value="6000"></label>
+      <label>Answer tokens<input type="number" id="budgetAnswer" min="1" value="1024"></label>
+    </div>
+    <p style="font-size:13px">Include instructions, chat history and documents in the prompt. Adjust the example counts for your task.</p>
+    <div id="budgetCard" role="status"></div>
+    <p style="font-size:13px">Starting replaces the running model. Your conversation stays open.</p>
+    <div class="budgetLine"><button class="btn" onclick="byId('budgetDialog').close()">Cancel</button>
+    <button class="btn primary" id="budgetStart" onclick="startBudget()" disabled>Start with plan</button></div>
+  </dialog>
+  </body>
 </html>

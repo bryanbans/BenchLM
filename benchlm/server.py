@@ -90,7 +90,7 @@ from benchlm.placement import clear_results as clear_placement_results
 from benchlm.hardware import engine_hardware
 from benchlm.manifest import load_manifest, recommend_for_hardware
 from benchlm.models import load_catalog
-from benchlm.planner import plan_execution
+from benchlm.planner import plan_execution, plan_workload
 from benchlm.profiles import list_profiles
 from benchlm.setup_engine import bootstrap_llama_server
 from benchlm.storage import delete_chat, list_chats, load_chat, save_chat, save_config
@@ -637,6 +637,26 @@ def _create_handler(
                     model = engine.resolve_model(model_id)
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+                    return
+                if "input_tokens" in query or "output_tokens" in query:
+                    from dataclasses import replace as _cpu_only
+                    try:
+                        prompt = int(query.get("input_tokens", ["0"])[0])
+                        answer = int(query.get("output_tokens", ["0"])[0])
+                        if min(prompt, answer) < 1:
+                            raise ValueError("Enter positive counts for both prompt and answer.")
+                        if prompt + answer > model.context_length:
+                            raise ValueError(f"This model supports {model.context_length:,} tokens. Reduce the budget or choose a larger window.")
+                        engine.refresh_hardware()
+                        hw = engine_hardware(engine.hardware)
+                        if query.get("gpu", ["1"])[0] == "0":
+                            hw = _cpu_only(hw, gpu_backend="cpu", gpu_vram_gb=0, gpus=[])
+                        plan = plan_workload(model, hw, prompt + answer,
+                                             runtime_profile=engine.config.runtime_profile,
+                                             reserve_gb=float(query.get("reserve_gb", ["0"])[0]))
+                        self._send_json(plan.to_dict())
+                    except ValueError as exc:
+                        self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                     return
                 self._send_json(plan_execution(model, engine_hardware(engine.hardware), context_length=ctx, kv_quant=kv_q).to_dict())
                 return

@@ -53,6 +53,16 @@ class WizardTests(unittest.TestCase):
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
                 target = "qwen2.5-coder-1.5b"
+                url = root + "/api/plan?model_id=" + target + "&input_tokens=1500&gpu=0"
+                with self.assertRaises(urllib.error.HTTPError) as bad:
+                    urllib.request.urlopen(url)
+                self.assertEqual(bad.exception.code, 400)
+                with patch.object(engine, "refresh_hardware"), urllib.request.urlopen(url + "&output_tokens=600") as response:
+                    preview = json.load(response)
+                self.assertGreaterEqual(preview["recommended_context"], 2100)
+                self.assertEqual(preview["gpu_layers"], 0)
+                self.assertEqual(cfg.default_model, "original")
+                save.assert_not_called()
                 with urllib.request.urlopen(root + "/api/recommend?workload=coding&model_id=" + target) as r:
                     preview = json.load(r)
                 self.assertEqual(preview["model"]["id"], target)
