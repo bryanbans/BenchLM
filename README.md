@@ -76,15 +76,15 @@ A model is the part that reads your question and generates a reply. Keeping it o
 
 ## Get your first local reply
 
-**Windows x64** is the standalone release. The 0.18.1 executables are unsigned, so Windows may show a publisher warning. [Check the ZIP against the published SHA-256](docs/guide/start.md#verify-the-windows-download) before opening it.
+**Windows x64** is the standalone release. The 0.18.2 executables are unsigned, so Windows may show a publisher warning. [Check the ZIP against the published SHA-256](docs/guide/start.md#verify-the-windows-download) before opening it.
 
-1. **[Download BenchLM 0.18.1 for Windows x64](https://github.com/bryanbans/BenchLM/releases/download/v0.18.1/BenchLM-0.18.1-windows-x64.zip)**. Extract the entire ZIP and open `BenchLM.exe`. Python is included.
+1. **[Download BenchLM 0.18.2 for Windows x64](https://github.com/bryanbans/BenchLM/releases/download/v0.18.2/BenchLM-0.18.2-windows-x64.zip)**. Extract the entire ZIP and open `BenchLM.exe`. Python is included.
 2. **Choose a task in the Setup wizard.** Pick Everyday chat, Coding, or Images. Review the suggested model and download size, then install the engine and model. Already have a GGUF? [Open a compatible local file](docs/GUIDE.md#open-your-own-gguf).
 3. **Try a question.** Choose **Save and open chat** and ask, “I have eggs, rice, and frozen peas. What can I make in 15 minutes?” Then add, “I only have one pan.” See how the answer changes as you add details.
 
 Initial downloads need an internet connection. Once the engine and model are installed, you can disconnect and keep working. Reopen **Setup wizard** from the sidebar anytime.
 
-[Installation guide](docs/guide/start.md) · [Release notes and Python packages](https://github.com/bryanbans/BenchLM/releases/tag/v0.18.1)
+[Installation guide](docs/guide/start.md) · [Release notes and Python packages](https://github.com/bryanbans/BenchLM/releases/tag/v0.18.2)
 
 ---
 
@@ -109,7 +109,9 @@ Initial downloads need an internet connection. Once the engine and model are ins
 
 **New in 0.18.0** · [Check how much context your task needs](docs/GUIDE.md#long-context-accuracy-and-capacity) before running a model. The CLI can also compare the same documents at two context sizes. In the [first Windows study](docs/ROADMAP-EVIDENCE.md#windows-context-screen), the shorter setup answered faster but missed a requested section title and could not fit the longest documents.
 
-**New in 0.18.1** · [Restore a working Studio launch](docs/guide/help.md#setup-and-launch) after a startup failure. BenchLM checks the saved model, engine, hardware and available memory before retrying, and can reopen the launch after a desktop restart.
+**New in 0.18.2** · [Check long-document answers](docs/GUIDE.md#reproduce-the-windows-context-study) against conflicting dive logs. See when valid values fail strict JSON formatting.
+
+**Since 0.18.1** · [Restore a working Studio launch](docs/guide/help.md#setup-and-launch) after a startup failure. BenchLM checks the saved model, engine, hardware and available memory before retrying, and can reopen the launch after a desktop restart.
 
 ![Benchmark history compares quick runs across builds with separate timings, memory readings, and checks.](docs/images/benchmark-history.png)
 

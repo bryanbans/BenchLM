@@ -36,6 +36,7 @@ from benchlm.long_context_data import (
     SCHEMA as FIXTURE_SCHEMA,
     SYSTEM_PROMPT,
     Case,
+    DEFAULT_CASES,
     all_cases,
     build_corpus,
     cases_for_pack,
@@ -324,7 +325,9 @@ def _conflict_ok(response: str, expected: str, forbidden: tuple[str, ...]) -> bo
     return True
 
 
-def _structured_value_matches(actual: Any, expected: str) -> bool:
+def _structured_value_matches(actual: Any, expected: str | int | None) -> bool:
+    if not isinstance(expected, str):
+        return not isinstance(actual, bool) and actual == expected
     if isinstance(actual, bool):
         return False
     number, _, unit = expected.partition(" ")
@@ -336,14 +339,21 @@ def _structured_value_matches(actual: Any, expected: str) -> bool:
     return float(value.replace(",", "")) == float(number)
 
 
-def _check_structured(response: str, expected: dict[str, str]) -> tuple[bool, dict[str, Any]]:
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Duplicate JSON key")
+    return result
+
+
+def _check_structured(response: str, expected: dict[str, str | int | None]) -> tuple[bool, dict[str, Any]]:
     text = response.strip()
     # Diagnose correct values inside Markdown separately from strict JSON compliance.
     fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL | re.IGNORECASE)
     if fenced:
         text = fenced.group(1).strip()
     try:
-        data = json.loads(text)
+        data = json.loads(text, object_pairs_hook=_unique_object)
     except (ValueError, RecursionError):
         return False, {"json": False}
     checks: dict[str, bool] = {}
@@ -353,7 +363,7 @@ def _check_structured(response: str, expected: dict[str, str]) -> tuple[bool, di
         if key not in data:
             checks[key] = False
             continue
-        checks[key] = _structured_value_matches(data[key], wanted)
+        checks[key] = data[key] == wanted if key == "source" else _structured_value_matches(data[key], wanted)
     if fenced:
         return False, {**checks, "fenced": True, "values_correct": all(checks.values())}
     return all(checks.values()), checks
@@ -703,6 +713,12 @@ def _summary(results: list[dict[str, Any]], configs: list[StudyConfig]) -> dict[
             "correct": len(all_correct_set & set(graded_cases)),
             "correct_any_run": len(any_correct_set & set(any_graded_cases)),
             "incorrect": len(incorrect_cases),
+            "fenced_correct_values_trials": sum(
+                row["status"] == "incorrect"
+                and row.get("details", {}).get("fenced") is True
+                and row["details"].get("values_correct") is True
+                for row in case_rows
+            ),
             "capacity_limited": len(capacity_cases),
             "incomplete": len(incomplete_cases),
             "errors": len(error_cases),
@@ -853,7 +869,7 @@ def run_study(
     problems = validate_fixtures()
     if problems:
         raise ValueError("Invalid fixtures: " + "; ".join(problems))
-    selected = list(all_cases()) if cases is None else cases
+    selected = list(DEFAULT_CASES) if cases is None else cases
     if not selected or len({case.id for case in selected}) != len(selected):
         raise ValueError("Select distinct cases.")
     report: dict[str, Any] = {
@@ -979,12 +995,14 @@ def _outcome(summary: dict[str, Any]) -> str:
         return "no results"
     lines = []
     for config_id, data in configs.items():
+        fenced = data.get("fenced_correct_values_trials", 0)
         lines.append(
             f"{config_id}: {data['correct']}/{data['cases']} cases all runs correct, "
             f"{data['correct_any_run']}/{data['cases']} any run correct, "
             f"{data['incorrect']} cases with an incorrect run, "
             f"{data['capacity_limited']} capacity-limited, {data['incomplete']} incomplete, "
             f"{data['errors']} errors, {data['launch_errors']} launch failures"
+            + (f", {fenced} failed trials with correct values in Markdown fences" if fenced else "")
         )
     return "; ".join(lines)
 

@@ -23,6 +23,7 @@ from benchlm.long_context import (
     StudyConfig,
 )
 from benchlm.long_context_data import (
+    DEFAULT_CASES,
     all_cases,
     build_corpus,
     case_by_id,
@@ -40,9 +41,11 @@ class FixtureTests(unittest.TestCase):
 
     def test_case_counts_and_packs(self):
         cases = all_cases()
-        self.assertEqual(len(cases), 18)
-        self.assertEqual(set(packs()), {"mountain_rescue", "railway", "space_mission"})
-        self.assertEqual(len({case.id for case in cases}), 18)
+        self.assertEqual(len(DEFAULT_CASES), 18)
+        self.assertEqual(DEFAULT_CASES, tuple(c for c in cases if c.pack != "reef"))
+        self.assertEqual(len(cases), 21)
+        self.assertEqual(set(packs()), {"mountain_rescue", "railway", "space_mission", "reef"})
+        self.assertEqual(len({case.id for case in cases}), 21)
         coding = [case for case in cases if case.check == "coding"]
         self.assertEqual(len(coding), 1)
         self.assertIsNotNone(coding[0].coding)
@@ -57,7 +60,7 @@ class FixtureTests(unittest.TestCase):
             small = build_corpus(pack, 8192)
             large = build_corpus(pack, 16384)
             self.assertLess(len(small), len(large))
-            core_ids = {doc.doc_id for doc in first if not doc.doc_id.startswith(("MF-", "RF-", "SF-"))}
+            core_ids = {doc.doc_id for doc in first if not doc.doc_id.startswith(("MF-", "RF-", "SF-", "CF-"))}
             self.assertTrue(core_ids.issubset({doc.doc_id for doc in large}))
 
     def test_corpus_has_no_unfilled_placeholders(self):
@@ -226,6 +229,16 @@ The longest window is 1.75 hours."""
         for bad in ("2,850 m MR-010", "2,850 km MR-01", "2,850 m MR-02", "2,850 m"):
             self.assertFalse(grade_response(case, bad)[1], bad)
 
+    def test_reef_requires_final_values_page_and_explicit_null(self):
+        valid = '{"source":"CR-02","tiles":61,"depth_m":18,"visibility_m":null,"page":27}'
+        for position in ("beginning", "middle", "end"):
+            case = case_by_id("reef-" + position)
+            self.assertTrue(grade_response(case, valid)[1])
+            for bad in (valid.replace("CR-02", "CR-01"), valid.replace("61", "74"), valid.replace("27", "32"),
+                        valid.replace("null", "9"), valid.replace("null", '"null"'),
+                        valid.replace("61", '74,"tiles":61')):
+                self.assertFalse(grade_response(case, bad)[1])
+
     def test_no_prose_or_invalid_units_for_json(self):
         case = case_by_id("sm-structured")
         valid = '{"pressure":2.9,"propellant_kg":1840,"orbit_km":412}'
@@ -314,6 +327,17 @@ class ReportTests(unittest.TestCase):
             "prompt_tokens": prompt_tokens,
             "timings": {"total_ms": total_ms},
         }
+
+    def test_fenced_values_never_win_on_speed(self):
+        rows = [self._row("a", "short-f16", "incorrect") for _ in range(2)]
+        for row, correct in zip(rows, (True, False)):
+            row["details"] = {"fenced": True, "values_correct": correct}
+        summary = _summary(rows, resolve_configs("short-f16"))
+        config = summary["by_config"]["short-f16"]
+        self.assertEqual(config["fenced_correct_values_trials"], 1)
+        self.assertEqual(config["successful_trials"], 0)
+        self.assertIsNone(config["median_total_ms"])
+        self.assertIn("Markdown fences", _outcome(summary))
 
     def test_summary_separates_capacity_from_incorrect(self):
         results = [
@@ -415,8 +439,8 @@ class CliTests(unittest.TestCase):
         summary = fixture_summary()
         self.assertEqual(summary["schema"], "benchlm-long-context-fixtures-v1")
         self.assertEqual(summary["problems"], [])
-        self.assertEqual(summary["case_count"], 18)
-        self.assertEqual(len(summary["cases"]), 18)
+        self.assertEqual(summary["case_count"], 21)
+        self.assertEqual(len(summary["cases"]), 21)
 
     def test_config_resolution(self):
         configs = resolve_configs("full-8k,hybrid-16k")

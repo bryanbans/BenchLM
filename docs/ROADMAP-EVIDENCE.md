@@ -243,3 +243,17 @@ Median paired extra time at 16K was 1,287 ms. Session medians were 1,229 and 1,3
 **Studio Stop (development source, FP16 8K, one GPU, headless Edge).** The two checks above disconnected directly from llama.cpp. Stopping from Studio exposed two defects. First, Stop during prompt ingestion did not reach the engine. No bytes flow back while the prompt is read, so BenchLM's proxy only noticed the departure when a write failed. The slot stayed busy for 2.8 s in the first sample. The proxy now watches the client socket and closes the engine connection. Three later samples took 1.32, 1.37 and 1.45 s, still slower than the 0.26–0.31 s direct disconnects. This test used a longer prompt and a different path, so the residual gap is unexplained. Treat it as unverified. Generation Stop reached observed idle in 0.22–0.35 s. Second, Studio saved the display note “(Generation stopped)” inside the stored answer and sent it to the model on the next turn. A stopped reply is now stored as its partial text with a `stopped` flag. The model is told that the reply was cut short. An answer stopped before any text appeared is stored empty. Each run then sent a new request that returned `OK`, kept the earlier turns and unsent draft and showed the stop note again after reopening the chat. Slot polling cannot prove GPU work stopped. Responses API streaming and sessions after an app restart were not tested.
 
 **Earlier trials.** An exploratory Q8 run with different reserves recorded 12 passes, five wrong and one ungraded per plan. The initial harness misclassified an output limit as capacity, missed valid abstention and arithmetic wording, and paired the coding question with the wrong archive. Later Q8 work included an interrupted CPU-only launch and a retry with different reserves. The Q8 retry passed 48 of 54 trials per plan with 0 and 8.5 GiB extra reserve respectively. Other local work overlapped. These runs do not qualify as matched FP16 evidence. An overlapping FP16 smoke run was excluded from timing. The corrected study uses runtime tokenization for each turn, explicit source requirements, strict JSON, varied executable inputs and separate failure categories.
+
+## Reef survey
+
+December 15, 2026 (Windows 11, RTX 5070 Ti). [Replay commands](GUIDE.md#reproduce-the-windows-context-study) and [sanitized trial records](benchmarks/reef-screen.jsonl). Source still carried 0.18.1 during measurement. The released 0.18.1 lacks these fixtures. A preliminary run used an incomplete grader update and omitted the required source field from the requested schema. All 12 failed and are excluded from comparison.
+
+Qwen2.5 Coder 7B Q4_K_M, FP16 KV, simulated 6.4 GiB free on the same physical card, zero extra reserve, eight threads. Two fresh launches per plan per size in reversed order. The 8K plan requested full offload and 16K requested 22 layers with explicit batching. Compare whole plans. One synthetic question moved the final log between three positions.
+
+| Input tokens | 8K | 16K |
+| --- | --- | --- |
+| 2,052 | 6 format failures | 6 format failures |
+| 6,788 | 6 format failures | 6 format failures |
+| 13,280 | 6 rejected before generation | 6 format failures |
+
+All 30 completed responses had the correct source, page, measurements and null inside Markdown fences. None satisfied the JSON contract. No speed ranking or change to placement follows. The extended session overlapped test preparation. Repeat across days with independent questions before generalizing.

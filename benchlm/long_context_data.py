@@ -13,7 +13,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-SCHEMA = "benchlm-long-context-cases-v2"
+SCHEMA = "benchlm-long-context-cases-v3"
 SYSTEM_PROMPT = (
     "You are a careful analysis assistant. Use only the supplied documents. "
     "If a fact is not present, say that it cannot be determined from the supplied documents. "
@@ -71,6 +71,16 @@ class Case:
 # ---------------------------------------------------------------------------
 
 _CORE: dict[str, list[Document]] = {
+    "reef": [
+        Document("CR-01", "Dive proposal, page 11",
+                 "Provisional plan for Lantern Reef: deploy 74 tiles at 13 metres. "
+                 "The dive leader must confirm counts after surfacing."),
+        Document("CR-02", "Signed dive log, page 27",
+                 "Lantern Reef final deployment supersedes the proposal. Divers installed "
+                 "61 tiles at 18 metres. Visibility was not measured."),
+        Document("CR-03", "Signed dive log, page 32",
+                 "At Candle Reef divers installed 86 tiles at 21 metres. Visibility was 9 metres."),
+    ],
     "mountain_rescue": [
         Document(
             "MR-01",
@@ -426,7 +436,8 @@ def _filler_document(pack: str, index: int) -> Document:
         + "\n\n".join(paragraphs)
         + "\n\nThis note is routine background for the archive. It does not change the facts in the incident reports."
     )
-    return Document(f"{'MF' if pack == 'mountain_rescue' else 'RF' if pack == 'railway' else 'SF'}-{index + 1:03d}", f"Archive Note {index + 1}", body, kind="filler")
+    prefix = {"mountain_rescue": "MF", "railway": "RF", "reef": "CF", "space_mission": "SF"}[pack]
+    return Document(f"{prefix}-{index + 1:03d}", f"Archive Note {index + 1}", body, kind="filler")
 
 
 def _estimate_tokens(text: str) -> int:
@@ -722,6 +733,21 @@ _CASES: tuple[Case, ...] = (
         ),
         note="Growing conversation with a cached follow-up.",
     ),
+)
+
+
+# Keep the original suite as the default so historical runs remain reproducible.
+DEFAULT_CASES = _CASES
+_CASES += tuple(
+    Case(
+        f"reef-{position}", "reef", "structured",
+        "From the final Lantern Reef dive log, return only a JSON object with exactly "
+        "these keys: source, tiles, depth_m, visibility_m, page. Use the document ID for source, "
+        "numbers for measurements, count and page, and null for unrecorded measurements.",
+        "structured", expected={"source": "CR-02", "tiles": 61, "depth_m": 18, "visibility_m": None, "page": 27},
+        position=position, focus_doc="CR-02",
+    )
+    for position in ("beginning", "middle", "end")
 )
 
 

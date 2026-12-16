@@ -1038,7 +1038,9 @@ def _cmd_long_context(args: argparse.Namespace) -> int:
             raise ValueError("Choose a new report path.")
         configs = resolve_configs(args.configs or ("short-f16" if args.cancellation else None))
         selected = None
-        if args.cases != "all":
+        if args.cases == "all":
+            selected = list(all_cases())
+        elif args.cases is not None:
             wanted = {item.strip() for item in args.cases.split(",") if item.strip()}
             if not wanted:
                 raise ValueError("Choose at least one case.")
@@ -1333,7 +1335,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     long_context.add_argument("--budget-gib", type=float, help="Simulate the same free GPU memory for every accuracy trial")
     long_context.add_argument("--runs", type=int, default=1, help="Repeated runs per case and config (default: 1)")
-    long_context.add_argument("--cases", default="all", help="Comma-separated case IDs or 'all'")
+    long_context.add_argument("--cases", help="Comma-separated case IDs or 'all' including reef (default: original 18)")
     long_context.add_argument("--export", type=Path, required=True, help="New local JSON report")
     long_context.add_argument("--include-responses", action="store_true", help="Include up to 1,200 characters of each synthetic response")
     long_context.add_argument("--cancellation", action="store_true", help="Run cancellation/recovery instead of the accuracy matrix")

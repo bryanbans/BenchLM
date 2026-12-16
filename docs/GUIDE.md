@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.18.1 is unsigned.
+1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.18.2 is unsigned.
 2. Open **BenchLM.exe**. Follow the setup guide to install the local engine and download a model.
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -130,7 +130,7 @@ Warnings, such as very low precision or running partly from SSD, don't block a l
 
 If the engine still refuses a file, the recovery panel translates the engine log into a reason and a next step, such as an unsupported architecture or pre-tokenizer.
 
-**Available in v0.18.1.** After a completed local Studio reply, BenchLM can save the launch settings and local model, projector and runtime fingerprints. **Restore last working launch** rechecks those artifacts, the hardware and available memory before starting. Desktop restart uses that record when the saved preferences still match; if preferences were changed, it starts from the current defaults instead. Private Session never updates the record. The record is stored locally without prompts or replies. Hashing large model and runtime files can take time. An automatic placement is planned again against current resources; review its displayed effective settings after recovery.
+**Available since v0.18.1.** After a completed local Studio reply, BenchLM can save the launch settings and local model, projector and runtime fingerprints. **Restore last working launch** rechecks those artifacts, the hardware and available memory before starting. Desktop restart uses that record when the saved preferences still match; if preferences were changed, it starts from the current defaults instead. Private Session never updates the record. The record is stored locally without prompts or replies. Hashing large model and runtime files can take time. An automatic placement is planned again against current resources; review its displayed effective settings after recovery.
 
 From the terminal:
 
@@ -396,6 +396,14 @@ Both counts must be positive. An insufficient window returns exit code 2. Consid
 
 ### Reproduce the Windows context study
 
+Version 0.18.2 adds three optional positions for one fictional reef survey. The model must ignore a superseded proposal and a nearby reef, cite the final log and page, and leave missing visibility null. Duplicate keys fail. Correct values inside Markdown fences still fail strict JSON and appear separately in the summary. Omit `--cases` for the original 18 or use `--cases all` for all 21.
+
+```powershell
+foreach ($size in "control","matched","extended") {
+    python -m benchlm.cli long-context qwen2.5-coder-7b --budget-gib 6.4 --cases reef-beginning,reef-middle,reef-end --windows $size --runs 2 --export "reef-$size.json"
+}
+```
+
 Use an installed catalog model with a known SHA-256 and a local llama.cpp server supporting `/apply-template`, `/tokenize` and `/slots`. Close other inference jobs first. The following comparison needs one GPU with at least 6.4 GiB free. This value limits the planner's view of free memory. It does not enforce a hardware limit. Omit the budget for physical planning. Each export needs a new filename.
 
 ```powershell
@@ -411,7 +419,7 @@ python -m benchlm.cli long-context $model --configs max-f16 --windows scale --ca
 python -m benchlm.cli long-context $model --cancellation --iterations 2 --export stop.json
 ```
 
-The 18 cases span rescue, railway and spacecraft records. One coding task runs in the Windows AppContainer sandbox. The default pair requests 8,192 and 16,384 tokens with FP16 KV, zero added reserve and the same hardware snapshot. Inspect the recorded launch flags and tier for each session. A configuration name cannot establish placement. The 32K check runs separately on available hardware. The runner caps requests at 32K and checks the model limit.
+The default 18 cases span rescue, railway and spacecraft records. One coding task runs in the Windows AppContainer sandbox. The default pair requests 8,192 and 16,384 tokens with FP16 KV, zero added reserve and the same hardware snapshot. Inspect the recorded launch flags and tier for each session. A configuration name cannot establish placement. The 32K check runs separately on available hardware. The runner caps requests at 32K and checks the model limit.
 
 Control, medium, matched and extended use fixed fictional archives targeting roughly 2K, 4K, 8K and 16K. Read actual rendered counts in each turn. Scale builds different archives for different windows. The runner never trims an archive to fit. The v3 summary counts each case once and reports both all-run and any-run passes alongside trial totals. A correct abstention counts as a pass. Launch errors are listed separately. Only successful pairs with identical turn fingerprints, matching precision, thread settings and GPU reserve enter paired timing. Different reserves appear separately in `different_reserve_pairs` with both values recorded. Positive deltas mean the longer plan took more time. Check all failures and ungraded rows before interpreting those deltas. Follow-up latency measures the last turn. Time through grading also includes earlier turns and harness overhead.
 
