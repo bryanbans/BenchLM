@@ -853,7 +853,7 @@ def _create_handler(
             if not self._check_auth():
                 return
 
-            if path in ("/api/projects", "/api/memory", "/api/knowledge", "/api/workflows", "/api/optimize"):
+            if path in ("/api/projects", "/api/memory", "/api/knowledge", "/api/workflows", "/api/optimize", "/api/plan/count"):
                 nonlocal projects
                 authority = self.headers.get("Host", "")
                 allowed = {f"{name}:{self._bound_port()}" for name in ("localhost", "127.0.0.1", "[::1]")}
@@ -866,6 +866,34 @@ def _create_handler(
                 try:
                     if not 0 < int(self.headers.get("Content-Length", "0")) <= 160000:
                         raise ValueError("Invalid request size.")
+                    if path == "/api/plan/count":
+                        from benchlm.long_context import _runtime_json
+                        data = self._read_json()
+                        state = engine.state
+                        if (not isinstance(data, dict) or state.lifecycle != "ready"
+                                or state.backend_mode != "llama-server" or not state.active_model
+                                or state.active_model.id != data.get("model_id")):
+                            self._send_json({"error": "Load this model for a tokenizer count."}, 409)
+                            return
+                        messages = data.get("messages")
+                        if not isinstance(messages, list) or not messages or any(
+                            not isinstance(m, dict) or m.get("role") not in ("user", "assistant", "system")
+                            or not isinstance(m.get("content"), str) for m in messages
+                        ):
+                            raise ValueError("Expected text messages.")
+                        try:
+                            clean = [{"role": m["role"], "content": m["content"]} for m in messages]
+                            rendered = _runtime_json(engine, "/apply-template", {
+                                "messages": clean, "add_generation_prompt": True})
+                            tokens = _runtime_json(engine, "/tokenize", {
+                                "content": rendered["prompt"], "parse_special": True, "add_special": True})["tokens"]
+                            if engine.state is not state or not isinstance(tokens, list) or not tokens:
+                                raise ValueError("Count unavailable")
+                        except (OSError, ValueError, KeyError, TypeError):
+                            self._send_json({"error": "Local tokenizer unavailable."}, 503)
+                            return
+                        self._send_json({"tokens": len(tokens)})
+                        return
                     if path == "/api/optimize":
                         request = self._read_json()
                         if request.get("action") in ("start", "apply", "native", "restore_preset") and (

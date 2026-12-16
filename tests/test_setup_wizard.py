@@ -44,6 +44,38 @@ class WizardTests(unittest.TestCase):
             receipt.write_text('{"backend":"cuda"}')
             self.assertIs(engine_hardware(hw), hw)
 
+    def test_count_is_local_and_requires_the_loaded_model(self):
+        with tempfile.TemporaryDirectory() as td:
+            engine = BenchEngine(hardware=_mock_hw(4, 10), config=BenchConfig(models_dir=td))
+            target = "qwen2.5-coder-7b"
+            engine.state.active_model = get_model(target)
+            engine.state.lifecycle = "ready"
+            engine.state.backend_mode = "llama-server"
+            server, _ = create_server(port=0, engine=engine, spaces_root=Path(td) / "spaces")
+            root = "http://127.0.0.1:" + str(server.server_port)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+
+            def count(model, origin):
+                req = urllib.request.Request(root + "/api/plan/count", data=json.dumps({
+                    "model_id": model, "messages": [{"role": "user", "content": "private"}]
+                }).encode(), headers={"Content-Type": "application/json", "Origin": origin})
+                with urllib.request.urlopen(req) as result:
+                    return json.load(result)
+
+            try:
+                with patch("benchlm.long_context._runtime_json") as runtime:
+                    for model, origin, status in [(target, "https://example.com", 403), ("other", root, 409)]:
+                        with self.assertRaises(urllib.error.HTTPError) as bad:
+                            count(model, origin)
+                        self.assertEqual(bad.exception.code, status)
+                    runtime.assert_not_called()
+                    runtime.side_effect = [{"prompt": "rendered"}, {"tokens": [1, 2, 3]}]
+                    self.assertEqual(count(target, root), {"tokens": 3})
+                    self.assertEqual(runtime.call_args.args[2]["content"], "rendered")
+            finally:
+                server.shutdown()
+                server.server_close()
+
     def test_model_choice_and_finish_require_real_ready_model(self):
         with tempfile.TemporaryDirectory() as td, patch("benchlm.server.save_config") as save:
             cfg = BenchConfig(models_dir=td, default_model="original")

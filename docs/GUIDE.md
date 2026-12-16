@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.20.0 is unsigned.
+1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.21.0 is unsigned.
 2. Open **BenchLM.exe**. Follow the setup guide to install the local engine and download a model.
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -398,7 +398,9 @@ Both counts must be positive. An insufficient window returns exit code 2. Consid
 
 ![Studio planning a 12,705-token prompt and 96-token answer on a local GPU](images/studio-context-020.png)
 
-In Studio, open **Settings** (or **Model settings** in Power mode) and choose **Plan context for a task**. Select an installed model and replace the example token counts. Studio estimates how many layers can run on your GPU using the active performance profile, GPU setting and reserve. The bar shows prompt, answer and remaining space. Counts are manual. The planner does not read your draft or files.
+In Studio, open **Settings** (or **Model settings** in Power mode) and choose **Plan context for a task**. Select an installed model. Studio counts the draft, instructions, applicable prior turns and available text pages with the loaded model’s local tokenizer. When that model is unavailable or the preview exceeds 160,000 JSON bytes, Studio shows a rough character estimate. Images require a manual budget. Retrieval can select fewer pages. Linked folder results and recalled memory are excluded. Leave extra room for them and for any change in model or formatting.
+
+Edit **Prompt tokens** to keep a manual override across previews in the current session. **Auto count** returns to the draft. Answer tokens stay under your control. Studio estimates how many layers can run on your GPU using the active performance profile, GPU setting and reserve. The bar shows prompt, answer and remaining space.
 
 **Cancel** or **Escape** dismisses the preview. **Start** replaces the running model with the selected model and context. Recheck as the conversation grows. For a fixed window, use the existing advanced context selector.
 

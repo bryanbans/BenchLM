@@ -4,7 +4,7 @@
 
 [Next Windows iteration](#next-windows-iteration) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.20.0) is **v0.20.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.21.0) is **v0.21.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -35,7 +35,7 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 
 ## Next Windows iteration
 
-**v0.20.0** adds [request-specific planning](GUIDE.md#plan-for-a-specific-request) to Studio, following the CLI and local API. The [13K comparison](ROADMAP-EVIDENCE.md#adaptive-context) tests the extra GPU layer under simulated pressure. The preview uses manual counts. Automatic counting and multi-day qualification remain open.
+**v0.21.0** adds [request-specific planning](GUIDE.md#plan-for-a-specific-request) to Studio, following the CLI and local API. The [13K comparison](ROADMAP-EVIDENCE.md#adaptive-context) tests the extra GPU layer under simulated pressure. Studio now counts drafts, eligible prior turns and text pages locally with manual overrides. Retrieval-aware counts, image costs and multi-day qualification remain open.
 
 **Decision to resolve:** When is a shorter GPU-resident context preferable to keeping a longer context with CPU assistance?
 
