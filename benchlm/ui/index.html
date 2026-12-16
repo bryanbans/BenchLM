@@ -3439,6 +3439,7 @@
       byId('budgetStart').disabled = true;
       const field = byId('budgetPrompt'), note = byId('countNote');
       field.value = '';
+      field.readOnly = true;
       note.textContent = 'Counting locally…';
       byId('budgetCard').textContent = 'Reading your draft and conversation…';
       const sources = [...allSources(), ...attachedContextFiles];
@@ -3447,6 +3448,7 @@
       const mode = byId('answerMode').value;
       if (pendingSources || preparingSources || activeAbort || chatHistory.some(m => Array.isArray(m.content) && m.content.some(p => p.type !== 'text')) || sources.some(s => !s.pages || s.kind === 'image') ||
           (mode === 'Strict' && !pages.length)) {
+        field.readOnly = false;
         note.textContent = 'Finish processing or enter a manual budget for images and unavailable text.';
         byId('budgetCard').textContent = 'Enter a prompt budget to continue.';
         return;
@@ -3469,6 +3471,7 @@
       }
       if (version !== countVersion) return;
       field.value = tokens;
+      field.readOnly = false;
       note.textContent = label + ' · ' + (mode === 'Research' || mode === 'Strict' ? mode + ' mode' :
         chatHistory.length + (chatHistory.length === 1 ? ' prior message' : ' prior messages')) +
         ' · ' + pages.length + (pages.length === 1 ? ' page' : ' pages') +
