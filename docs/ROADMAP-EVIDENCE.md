@@ -257,3 +257,9 @@ Qwen2.5 Coder 7B Q4_K_M, FP16 KV, simulated 6.4 GiB free on the same physical ca
 | 13,280 | 6 rejected before generation | 6 format failures |
 
 All 30 completed responses had the correct source, page, measurements and null inside Markdown fences. None satisfied the JSON contract. No speed ranking or change to placement follows. The extended session overlapped test preparation. Repeat across days with independent questions before generalizing.
+
+## Packaged upgrade
+
+The published 0.18.1 Windows ZIP matched its recorded SHA-256. Its desktop and the 0.18.2 candidate (ef60a75) ran sequentially with one fresh isolated home, a copied runtime and Qwen2.5 Coder 7B. Both returned exactly OK at 8,192 context tokens with Offline Lock enabled. Automatic startup in the new package restored the launch and the saved message list matched exactly. The machine remained connected. This exercised desktop HTTP endpoints with Studio headers, not UI clicks.
+
+A generic API probe did not create a Studio recovery record. A subsequent explicit restore during automatic loading was rejected as busy. The clean repeat waited for automatic startup. The extracted CLI reproduced the fenced JSON failure and passed AppContainer network and user-file isolation. The final CLI summary uses singular wording for a single failed trial.

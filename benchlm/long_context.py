@@ -996,13 +996,14 @@ def _outcome(summary: dict[str, Any]) -> str:
     lines = []
     for config_id, data in configs.items():
         fenced = data.get("fenced_correct_values_trials", 0)
+        unit = "trial" if fenced == 1 else "trials"
         lines.append(
             f"{config_id}: {data['correct']}/{data['cases']} cases all runs correct, "
             f"{data['correct_any_run']}/{data['cases']} any run correct, "
             f"{data['incorrect']} cases with an incorrect run, "
             f"{data['capacity_limited']} capacity-limited, {data['incomplete']} incomplete, "
             f"{data['errors']} errors, {data['launch_errors']} launch failures"
-            + (f", {fenced} failed trials with correct values in Markdown fences" if fenced else "")
+            + (f", {fenced} failed {unit} with correct values in Markdown fences" if fenced else "")
         )
     return "; ".join(lines)
 

@@ -337,7 +337,7 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(config["fenced_correct_values_trials"], 1)
         self.assertEqual(config["successful_trials"], 0)
         self.assertIsNone(config["median_total_ms"])
-        self.assertIn("Markdown fences", _outcome(summary))
+        self.assertIn("1 failed trial with correct values in Markdown fences", _outcome(summary))
 
     def test_summary_separates_capacity_from_incorrect(self):
         results = [
