@@ -319,3 +319,21 @@ Local discovery passed 317 tests before the input timing fix. Six focused tests 
 Published v0.22.0 at `c061abb`. Edge exercised the packaged desktop server with Qwen2.5 Coder 7B on Windows 11 and an RTX 5070 Ti. The first probe checked the plan before startup completed. The repeat waited for the restored 8K plan. With Offline Lock on and the network connected, the linked folder query counted 156 tokens. The follow-up counted 229 including two prior messages, one document passage, one folder match and one approved memory. Replaying the actual outbound messages through local inference matched both counts. The follow-up contained the selected memory and returned both expected facts, 17 coral samples and 61 tiles. The manual override survived reopening and Auto count restored the retrieved count. A separate manual launch reached 4K and answered OK. These checks cover one synthetic workspace. Changed search results or routing may change usage.
 
 All 317 local tests and three main CI jobs passed. The exact 17-package audit, packaged CLI extended eclipse check, AppContainer isolation and separate Python installs passed. After upload retries, the draft hashes matched before publication. All five downloaded files matched staging and all package checksums verified. Unsigned Windows ZIP SHA-256 `cdacdc9790a0a204071630c5bdf7a8131d84695a98d1f565fe6ed17a7e9a3fc7`.
+
+## Image budgets and routing
+
+Windows 11 RTX 5070 Ti, Qwen2.5-VL 7B Q4_K_M and Q8 projector, both matching catalog SHA-256. With an 8K window, each solid red PNG elicited Red. The text-only template for “Name this color in one word.” counted 26 tokens. Subtracting that baseline from reported usage gives the following incremental counts, including image delimiters.
+
+| Pixels | Added tokens | Pixels | Added tokens |
+| --- | ---: | --- | ---: |
+| 28×28 | 11 | 560×420 | 302 |
+| 56×56 | 11 | 700×1050 | 952 |
+| 100×100 | 18 | 1024×768 | 1001 |
+| 224×224 | 66 | 1280×720 | 1198 |
+| 512×512 | 326 | 1680×1050 | 2090 |
+| 1400×1400 | 2118 | 1920×1080 | 2076 |
+| 2048×2048 | 2118 | 3840×2160 | 2076 |
+
+These sizes informed the 28-pixel grid estimate. They are calibration data, not independent validation. Extreme shapes, other projectors and changed runtime settings remain unqualified.
+
+In Edge against the packaged Studio server, Automatic previewed vision for a 560×420 PNG while Qwen2.5 Coder 7B remained active. A 3,333-token override survived model selection. Auto count estimated 166 text plus 302 image tokens before routing. Send switched to vision and showed 411 reported prompt tokens, 57 fewer than the preview. With vision loaded, the same fresh request previewed 109 text plus 302 image tokens and reported 411. Offline Lock stayed enabled on a connected PC.
