@@ -3423,7 +3423,7 @@
       return JSON.stringify([selectedModelId, byId('budgetModel').value, runtimeProfile, reserveValue(), byId('gpuToggle').checked,
         byId('ggufInput').value, byId('budgetPrompt').value, byId('budgetAnswer').value]);
     }
-    let countVersion = 0, manualPrompt = false, retrievalWindow = 0;
+    let countVersion = 0, manualPrompt = false, retrievalWindow = 0, budgetPinned = false;
     function overridePrompt() {
       ++countVersion;
       manualPrompt = true;
@@ -3480,33 +3480,42 @@
       let recall, outbound, summary, windowUsed = 0;
       try {
         if (pendingSources || preparingSources || activeAbort) throw Error('Finish the current task before counting.');
-        if (chatHistory.some(m => Array.isArray(m.content) && m.content.some(p => p.type !== 'text')) ||
-            sources.some(s => !s.pages || s.kind === 'image')) throw Error('Enter a manual budget for images.');
         const linked = spaceId && airlockState.loopback_only && !airlockState.ephemeral_mode &&
           !temporaryChat && await knowledge.linked(spaceId);
         if (mode !== 'Strict' && mode !== 'Research') recall = await memoryPanel.recall();
         const parts = [];
+        let routed;
+        if (!budgetPinned && routingMode() !== 'manual' && question) {
+          const routingSources = linked ? [...sources, {name:'Linked folder', estimated_tokens:2400}] : sources;
+          routed = await routeChat(question, routingSources, sources.some(s => s.kind === 'image' || s.ocr_pages?.length),
+            false, recall?.context || '', true);
+          if (version !== countVersion) return;
+          const list = byId('budgetModel');
+          if (![...list.options].some(o => o.value === routed.model_id)) throw Error('Model list changed. Reopen settings.');
+          list.value = routed.model_id;
+          parts.push('Route preview');
+        }
         if (mode !== 'Strict' && mode !== 'Research' && chatHistory.length)
           parts.push(chatHistory.length + (chatHistory.length === 1 ? ' prior message' : ' prior messages'));
         let context = null;
         if (sources.length || linked) {
           const st = await localRequest('/api/status');
           const minimum = 2224 + chatTokens(question + (recall?.context || ''));
-          const current = Number(st.active_plan?.recommended_context || byId('ctxSelect').value || 8192);
+          const current = Number(routed?.context_length || st.active_plan?.recommended_context || byId('ctxSelect').value || 8192);
           windowUsed = current >= minimum ? current : Math.ceil(minimum / 1024) * 1024;
           const preview = {active_plan:{recommended_context:windowUsed}};
           const result = await retrieveForTurn(preview, sources, linked, spaceId, question, recall, mode, folderRefs);
           context = result.retrievedContext;
-          if (context.images?.length) throw Error('Enter a manual budget for images.');
+
           const docs = context.pages.length - folderRefs.length;
-          if (sources.length) parts.push(docs + (docs === 1 ? ' document passage' : ' document passages'));
+          if (sources.some(s => s.pages)) parts.push(docs + (docs === 1 ? ' document passage' : ' document passages'));
           if (linked) parts.push(folderRefs.length + (folderRefs.length === 1 ? ' folder match' : ' folder matches'));
           if (result.folder?.warning) parts.push('Folder warning: check sync');
         }
         if (recall) parts.push(recall.ids.length + (recall.ids.length === 1 ? ' memory' : ' memories'));
         if (session !== chatId || spaceId !== activeSpace?.id || (recall && !memoryPanel.current(recall)) ||
             (folderRefs.length && airlockState.ephemeral_mode)) throw Error('Selection changed. Count again.');
-        if (mode !== 'General' && !context?.pages.length) throw Error('Add a readable source or enter a manual budget.');
+        if (mode !== 'General' && !context?.pages.length && !context?.images?.length) throw Error('Add a readable source or enter a manual budget.');
         if (version !== countVersion) return;
         const history = [...chatHistory, {role:'user',content:question}];
         ({outbound} = studioMessages(history, question, sources, folderRefs, context, mode,
@@ -3520,11 +3529,21 @@
         byId('budgetCard').textContent = 'Retry Auto count or enter a manual prompt budget.';
         return;
       }
+      const modelId = byId('budgetModel').value;
+      const images = outbound.flatMap(m => Array.isArray(m.content) ?
+        m.content.filter(part => part.type === 'image_url') : []);
+      let visual = 0, rough = false;
+      for (const part of images) {
+        const estimate = await imageBudget(part.image_url?.url, modelId);
+        if (version !== countVersion) return;
+        visual += estimate.tokens;
+        rough ||= estimate.rough;
+      }
       const messages = outbound.map(m => ({role:m.role,content:typeof m.content === 'string' ?
         m.content : m.content.map(part => part.text || '').join('')}));
       let tokens, label;
       try {
-        const body = {model_id:byId('budgetModel').value,messages};
+        const body = {model_id:modelId,messages};
         if (new Blob([JSON.stringify(body)]).size > 160000) throw Error('Large draft');
         const result = await localRequest('/api/plan/count',body);
         tokens = result.tokens;
@@ -3535,7 +3554,13 @@
       }
       if (version !== countVersion) return;
       retrievalWindow = windowUsed;
-      field.value = tokens;
+      if (images.length) {
+        const name = images.length === 1 ? 'image' : 'images';
+        label = (label === 'Local tokenizer' ? 'Text ' : 'Text ≈ ') + tokens.toLocaleString() +
+          ' + ' + images.length + ' ' + name + ' ≈ ' + visual.toLocaleString() +
+          (rough ? ' (rough allowance)' : ' (estimated)');
+      }
+      field.value = tokens + visual;
       field.readOnly = false;
       note.textContent = summary ? label + ' · ' + summary : label;
       queueBudget();
@@ -3548,6 +3573,7 @@
         if (model.local_path || model.id === selectedModelId)
           list.add(new Option(model.name + (model.local_path ? '' : ' (not installed)'), model.id));
       }
+      budgetPinned = false;
       list.value = selectedModelId;
       byId('budgetDialog').showModal();
       if (manualPrompt) queueBudget(); else countDraft();
@@ -3591,6 +3617,11 @@
           detail.textContent = performanceProfiles[runtimeProfile].name + ' · ' + plan.fit_label + ' · ' + plan.vram_allocated_gb + ' GB GPU · ' + plan.ram_allocated_gb + ' GB RAM';
           detail.style.textWrap = 'balance';
           card.append(detail);
+          if ([...allSources(), ...attachedContextFiles].some(s => s.kind === 'image') &&
+              (!model.capabilities.includes('vision') || !model.local_mmproj_path)) {
+            detail.append(' · Choose an installed vision model with its projector to start.');
+            return;
+          }
           if (!model.local_path) { detail.append(' · Install this model to start.'); return; }
           budgetReady = {key,size};
           start.textContent = 'Start with ' + fmt(size) + ' tokens';
@@ -4169,7 +4200,12 @@
     }
 
     function updateStatusUI(st) {
+      const modelChanged = latestStatus?.active_model?.id !== st.active_model?.id ||
+        latestStatus?.lifecycle !== st.lifecycle ||
+        latestStatus?.active_plan?.recommended_context !== st.active_plan?.recommended_context;
       latestStatus = st;
+      if (modelChanged && byId('budgetDialog')?.open && !manualPrompt && st.lifecycle === 'ready')
+        countDraft();
       renderRuntimeProfile();
       if (autoTuningModel && autoTuningModel === st.active_model?.id && st.active_plan) {
         const context = String(st.active_plan.recommended_context);
@@ -5889,13 +5925,13 @@
       let stopped = false;
       const tStart = performance.now();
       let firstTokMs = null;
-      let tokenChunks = 0;
+      let tokenChunks = 0, promptUsage = null;
 
       try {
         const resp = await fetch('/v1/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-BenchLM-Client': 'desktop' },
-          body: JSON.stringify({ model: selectedModelId, messages: outbound, stream: true }),
+          body: JSON.stringify({ model: selectedModelId, messages: outbound, stream: true, stream_options: {include_usage:true} }),
           signal: activeAbort.signal,
         });
         if (!resp.ok) throw new Error(await resp.text());
@@ -5913,6 +5949,8 @@
             if (!line.startsWith('data:') || line === 'data: [DONE]') continue;
             try {
               const obj = JSON.parse(line.slice(5).trim());
+              if (Number.isSafeInteger(obj.usage?.prompt_tokens) && obj.usage.prompt_tokens > 0)
+                promptUsage = obj.usage.prompt_tokens;
               const delta = obj.choices?.[0]?.delta?.content || '';
               if (delta) {
                 if (firstTokMs === null) firstTokMs = Math.round(performance.now() - tStart);
@@ -5952,7 +5990,8 @@
       const footer = document.createElement('div');
       footer.className = 'msg-footer';
       const attribution = document.createElement('span');
-      attribution.textContent = modelLabel(runModelId);
+      attribution.textContent = modelLabel(runModelId) +
+        (promptUsage ? ' · ' + promptUsage.toLocaleString() + ' prompt tokens' : '');
       footer.appendChild(attribution);
       const copyBtn = document.createElement('button');
       copyBtn.className = 'msg-action-btn';
@@ -6030,7 +6069,7 @@
 <dialog id="budgetDialog" aria-labelledby="budgetTitle" onclose="byId('tuneToggle').focus()">
     <div class="budgetLine"><h2 id="budgetTitle">Plan your context</h2><span class="badge accent">Local estimate</span></div>
     <label style="display:block;margin:14px 0">Model
-      <select id="budgetModel" onchange="manualPrompt ? queueBudget() : countDraft()"></select>
+      <select id="budgetModel" onchange="budgetPinned = true; manualPrompt ? queueBudget() : countDraft()"></select>
     </label>
     <div class="budgetLine">
       <label>Prompt tokens<input type="number" id="budgetPrompt" min="1" oninput="overridePrompt()"></label>

@@ -1,5 +1,8 @@
 """Lightweight UI contracts for the packaged Studio and Projects workspace."""
 from html.parser import HTMLParser
+import shutil
+import subprocess
+from unittest import skipUnless
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import TestCase
@@ -24,6 +27,20 @@ class Markup(HTMLParser):
 
 
 class WorkspaceInterface(TestCase):
+    @skipUnless(shutil.which("node"), "Requires a JavaScript runtime")
+    def test_vision_grid_matches_windows_reference_sizes(self):
+        script = (Path(__file__).parents[1] / "benchlm/ui/documents.js").read_text(encoding="utf8")
+        grid = script[script.index("function visionGridTokens"):script.index("async function imageBudget")]
+        subprocess.run(["node", "-e", grid + """
+            const assert = require('node:assert/strict');
+            for (const [w,h,tokens] of [[28,28,11],[100,100,18],[224,224,66],[560,420,302],
+                 [512,512,326],[1024,768,1001],[1280,720,1198],[1920,1080,2076],
+                 [3840,2160,2076],[2048,2048,2118],[1680,1050,2090],[700,1050,952]]) {
+                assert.equal(visionGridTokens(w,h), tokens);
+                assert.equal(visionGridTokens(h,w), tokens);
+            }
+        """], check=True, timeout=10)
+
     def test_control_targets_and_accessible_names(self):
         for page, controls in [
             ("index.html", ("modelQuery", "modelTask", "modelOrder", "workspaceMode", "routingMode", "chatSearchInput")),

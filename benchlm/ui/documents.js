@@ -726,24 +726,59 @@ function chatTokens(question) {
     question.length + byId('sysPrompt').value.length + (activeSpace?.assistant_instructions?.length || 0));
   return Math.ceil(chars / 3);
 }
-async function routeChat(question, sources, vision, scan = false, memory = '') {
+// Empirical Qwen2.5-VL grid on the Windows runtime. Other projectors can differ.
+function visionGridTokens(width, height) {
+  const x = width / 28, y = height / 28;
+  const area = x * y;
+  if (area < 8 || area > 2048) {
+    const scale = Math.sqrt((area < 8 ? 8 : 2048) / area);
+    return Math.ceil(x * scale) * Math.ceil(y * scale) + 2;
+  }
+  return Math.max(1, Math.round(x)) * Math.max(1, Math.round(y)) + 2;
+}
+
+async function imageBudget(url, modelId) {
+  if (!modelId.startsWith('qwen2.5-vl-') || !/^data:image\/(png|jpeg|webp|gif|bmp);base64,/i.test(url))
+    return {tokens:1024, rough:true};
+  const image = new Image();
+  image.src = url;
+  try {
+    await image.decode();
+    if (image.naturalWidth && image.naturalHeight)
+      return {tokens:visionGridTokens(image.naturalWidth, image.naturalHeight), rough:false};
+  } catch {}
+  return {tokens:1024, rough:true};
+}
+
+async function routeChat(question, sources, vision, scan = false, memory = '', preview = false) {
   if (activeAbort || guideBenchmarkBusy || launchInProgress || byId('routingMode').disabled) throw Error('Wait for the current task before changing models.');
   const session = chatId, menu = byId('routingMode'), mode = menu.value;
   const info = byId('routeInfo');
-  const docs = sources.reduce((n, s) => n + (Number(s.estimated_tokens) ||
+  const docs = sources.filter(s => s.kind !== "image").reduce((n, s) => n + (Number(s.estimated_tokens) ||
     (s.pages || []).reduce((total, page) => total + Math.ceil(page.length / 4), 0)), 0);
-  menu.disabled = true;
-  info.hidden = true;
+  if (!preview) {
+    menu.disabled = true;
+    info.hidden = true;
+  }
   try {
+    let visual = 0;
+    for (const source of sources) {
+      if (source.kind === 'image') {
+        const estimate = await imageBudget(source.content, visionModel()?.id || '');
+        visual += estimate.tokens;
+      }
+    }
+    if (session !== chatId || mode !== routingMode()) throw Error('Routing changed. Try again.');
     const route = await localRequest('/api/route', {
-      mode, start:true, preset:scan ? 'vision' : byId('presetSelect').value,
+      mode, start:!preview, preset:scan ? 'vision' : byId('presetSelect').value,
       prompt:question.slice(0, 8000), vision, documents:!!sources.length, reserve_gb:reserveValue(),
       code_context:sources.some(s => /\.(py|js|ts|tsx|cpp|rs|go|java|sql)$/i.test(s.name)) ||
         (/\b(test|fix|change|update|rewrite|optimise|optimize|modify|extend)\b/i.test(question) &&
           /\x60{3}/.test(chatHistory.at(-1)?.content || '')),
-      input_tokens:scan ? 2048 : chatTokens(question + memory) + (vision ? 1024 : 0) + (sources.length ? 1200 : 0),
+      input_tokens:scan ? 2048 : chatTokens(question + memory) + (vision ? Math.max(1024, visual) : 0) + (sources.length ? 1200 : 0),
       document_tokens:docs
     });
+    if (preview) return route;
     const name = allModels.find(r => r.model.id === route.model_id)?.model.name || route.model_id;
     if (session !== chatId) throw Error('Chat changed during model selection.');
     sourceNotice((route.reused ? 'Using ' : 'Starting ') + name + ' locally…');
@@ -775,7 +810,7 @@ async function routeChat(question, sources, vision, scan = false, memory = '') {
       'Local only'].filter(Boolean).join(' · ');
     return st;
   } finally {
-    menu.disabled = false;
+    if (!preview) menu.disabled = false;
   }
 }
 
