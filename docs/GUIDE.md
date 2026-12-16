@@ -396,7 +396,7 @@ Both counts must be positive. An insufficient window returns exit code 2. Consid
 
 ### Plan for a specific request
 
-![Studio planning a 12,705-token prompt and 96-token answer on a local GPU](images/studio-context-020.png)
+![Studio counting a draft, two prior messages and a document page](images/studio-context-021.png)
 
 In Studio, open **Settings** (or **Model settings** in Power mode) and choose **Plan context for a task**. Select an installed model. Studio counts the draft, instructions, applicable prior turns and available text pages with the loaded model’s local tokenizer. When that model is unavailable or the preview exceeds 160,000 JSON bytes, Studio shows a rough character estimate. Images require a manual budget. Retrieval can select fewer pages. Linked folder results and recalled memory are excluded. Leave extra room for them and for any change in model or formatting.
 
