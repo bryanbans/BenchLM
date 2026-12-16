@@ -645,13 +645,17 @@ def _create_handler(
                         answer = int(query.get("output_tokens", ["0"])[0])
                         if min(prompt, answer) < 1:
                             raise ValueError("Enter positive counts for both prompt and answer.")
-                        if prompt + answer > model.context_length:
+                        minimum = int(query.get("min_context", ["0"])[0])
+                        if minimum < 0:
+                            raise ValueError("Minimum context cannot be negative.")
+                        required = max(prompt + answer, minimum)
+                        if required > model.context_length:
                             raise ValueError(f"This model supports {model.context_length:,} tokens. Reduce the budget or choose a larger window.")
                         engine.refresh_hardware()
                         hw = engine_hardware(engine.hardware)
                         if query.get("gpu", ["1"])[0] == "0":
                             hw = _cpu_only(hw, gpu_backend="cpu", gpu_vram_gb=0, gpus=[])
-                        plan = plan_workload(model, hw, prompt + answer,
+                        plan = plan_workload(model, hw, required,
                                              runtime_profile=engine.config.runtime_profile,
                                              reserve_gb=float(query.get("reserve_gb", ["0"])[0]))
                         self._send_json(plan.to_dict())

@@ -93,6 +93,12 @@ class WizardTests(unittest.TestCase):
                     preview = json.load(response)
                 self.assertGreaterEqual(preview["recommended_context"], 2100)
                 self.assertEqual(preview["gpu_layers"], 0)
+                with patch.object(engine, "refresh_hardware"), urllib.request.urlopen(
+                        url + "&output_tokens=600&min_context=8192") as response:
+                    self.assertGreaterEqual(json.load(response)["recommended_context"], 8192)
+                with self.assertRaises(urllib.error.HTTPError) as too_large:
+                    urllib.request.urlopen(url + "&output_tokens=600&min_context=99999999")
+                self.assertEqual(too_large.exception.code, 400)
                 self.assertEqual(cfg.default_model, "original")
                 save.assert_not_called()
                 with urllib.request.urlopen(root + "/api/recommend?workload=coding&model_id=" + target) as r:

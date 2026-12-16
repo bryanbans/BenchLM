@@ -3423,15 +3423,46 @@
       return JSON.stringify([selectedModelId, byId('budgetModel').value, runtimeProfile, reserveValue(), byId('gpuToggle').checked,
         byId('ggufInput').value, byId('budgetPrompt').value, byId('budgetAnswer').value]);
     }
-    let countVersion = 0, manualPrompt = false;
+    let countVersion = 0, manualPrompt = false, retrievalWindow = 0;
     function overridePrompt() {
       ++countVersion;
       manualPrompt = true;
+      retrievalWindow = 0;
       byId('countNote').textContent = 'Manual prompt budget · kept until you choose Auto count.';
       queueBudget();
     }
+    async function retrieveForTurn(st, sources, linked, spaceId, question, recall, answerMode, folderRefs) {
+      const strict = answerMode === 'Strict';
+      const hasImages = sources.some(s => s.kind === 'image');
+      const ctxBudget = Number(st.active_plan?.recommended_context || byId('ctxSelect').value || 8192);
+      const room = ctxBudget - 1024 - chatTokens(question + (recall?.context || ""));
+      if (room < 1200 && !hasImages) throw Error('Start a new chat or increase the context window to fit these sources.');
+      const docBudget = Math.max(1200, Math.min(room, Math.floor((ctxBudget - 1024) * 0.68)));
+      const folder = linked ? await knowledge.context(spaceId, question,
+        sources.length ? Math.floor(docBudget / 2) : docBudget, !sources.length) : null;
+      const chatOnlySources = [...chatHistory.flatMap(m => m.sources || []), ...attachedContextFiles];
+      const recentCtx = strict || answerMode === 'Research' ? "" : chatHistory.slice(-4).map(m => typeof m.content === 'string' ? m.content : '').join('\n');
+      const retrievedContext = sources.length ? await localRequest('/api/spaces/retrieve', {
+        space_id: activeSpace?.id || null,
+        sources: chatOnlySources,
+        query: question,
+        recent_context: recentCtx,
+        token_budget: docBudget - (folder?.tokens || 0),
+        linked_folder: !!folder?.hits.length,
+      }) : {pages:[], images:[]};
+      if (folder) {
+        for (const {name, page, body, ref, match} of folder.hits) {
+          const label = 'Folder/' + name;
+          folderRefs.push({space:spaceId, name:label, page, ref, match});
+          retrievedContext.pages.push({name:label, page, text:body});
+        }
+      }
+      return {retrievedContext, folder, ctxBudget};
+    }
+
     async function countDraft() {
       manualPrompt = false;
+      retrievalWindow = 0;
       const version = ++countVersion;
       clearTimeout(budgetTimer);
       ++budgetRevision;
@@ -3443,19 +3474,52 @@
       note.textContent = 'Counting locally…';
       byId('budgetCard').textContent = 'Reading your draft and conversation…';
       const sources = [...allSources(), ...attachedContextFiles];
-      const pages = sources.flatMap(s => (s.pages || []).map((text,i) => ({name:s.name,page:i+1,text})));
       const question = byId('promptInput').value.trim() || (sources.length ? 'Summarize the attached sources with citations.' : '');
-      const mode = byId('answerMode').value;
-      if (pendingSources || preparingSources || activeAbort || chatHistory.some(m => Array.isArray(m.content) && m.content.some(p => p.type !== 'text')) || sources.some(s => !s.pages || s.kind === 'image') ||
-          (mode === 'Strict' && !pages.length)) {
+      const mode = byId('answerMode').value, session = chatId, spaceId = activeSpace?.id;
+      const folderRefs = [];
+      let recall, outbound, summary, windowUsed = 0;
+      try {
+        if (pendingSources || preparingSources || activeAbort) throw Error('Finish the current task before counting.');
+        if (chatHistory.some(m => Array.isArray(m.content) && m.content.some(p => p.type !== 'text')) ||
+            sources.some(s => !s.pages || s.kind === 'image')) throw Error('Enter a manual budget for images.');
+        const linked = spaceId && airlockState.loopback_only && !airlockState.ephemeral_mode &&
+          !temporaryChat && await knowledge.linked(spaceId);
+        if (mode !== 'Strict' && mode !== 'Research') recall = await memoryPanel.recall();
+        const parts = [];
+        if (mode !== 'Strict' && mode !== 'Research' && chatHistory.length)
+          parts.push(chatHistory.length + (chatHistory.length === 1 ? ' prior message' : ' prior messages'));
+        let context = null;
+        if (sources.length || linked) {
+          const st = await localRequest('/api/status');
+          const minimum = 2224 + chatTokens(question + (recall?.context || ''));
+          const current = Number(st.active_plan?.recommended_context || byId('ctxSelect').value || 8192);
+          windowUsed = current >= minimum ? current : Math.ceil(minimum / 1024) * 1024;
+          const preview = {active_plan:{recommended_context:windowUsed}};
+          const result = await retrieveForTurn(preview, sources, linked, spaceId, question, recall, mode, folderRefs);
+          context = result.retrievedContext;
+          if (context.images?.length) throw Error('Enter a manual budget for images.');
+          const docs = context.pages.length - folderRefs.length;
+          if (sources.length) parts.push(docs + (docs === 1 ? ' document passage' : ' document passages'));
+          if (linked) parts.push(folderRefs.length + (folderRefs.length === 1 ? ' folder match' : ' folder matches'));
+          if (result.folder?.warning) parts.push('Folder warning: check sync');
+        }
+        if (recall) parts.push(recall.ids.length + (recall.ids.length === 1 ? ' memory' : ' memories'));
+        if (session !== chatId || spaceId !== activeSpace?.id || (recall && !memoryPanel.current(recall)) ||
+            (folderRefs.length && airlockState.ephemeral_mode)) throw Error('Selection changed. Count again.');
+        if (mode !== 'General' && !context?.pages.length) throw Error('Add a readable source or enter a manual budget.');
+        if (version !== countVersion) return;
+        const history = [...chatHistory, {role:'user',content:question}];
+        ({outbound} = studioMessages(history, question, sources, folderRefs, context, mode,
+          mode === 'Strict' ? evidence.passages(context.pages) : [], recall));
+        if (windowUsed) parts.push('Retrieval minimum ' + windowUsed.toLocaleString());
+        summary = parts.join(' · ');
+      } catch (error) {
+        if (version !== countVersion) return;
         field.readOnly = false;
-        note.textContent = 'Finish processing or enter a manual budget for images and unavailable text.';
-        byId('budgetCard').textContent = 'Enter a prompt budget to continue.';
+        note.textContent = error.message;
+        byId('budgetCard').textContent = 'Retry Auto count or enter a manual prompt budget.';
         return;
       }
-      const history = [...chatHistory, {role:'user',content:question}];
-      const {outbound} = studioMessages(history,question,sources,[],{pages},mode,
-        mode === 'Strict' ? evidence.passages(pages) : [],null);
       const messages = outbound.map(m => ({role:m.role,content:typeof m.content === 'string' ?
         m.content : m.content.map(part => part.text || '').join('')}));
       let tokens, label;
@@ -3470,13 +3534,10 @@
         label = 'Rough estimate · tokenizer unavailable';
       }
       if (version !== countVersion) return;
+      retrievalWindow = windowUsed;
       field.value = tokens;
       field.readOnly = false;
-      note.textContent = label + ' · ' + (mode === 'Research' || mode === 'Strict' ? mode + ' mode' :
-        chatHistory.length + (chatHistory.length === 1 ? ' prior message' : ' prior messages')) +
-        ' · ' + pages.length + (pages.length === 1 ? ' page' : ' pages') +
-        (pages.length ? '. Retrieval may send less.' : '') +
-        (activeSpace || memoryPanel.selection().length ? ' Extra memory and linked folders excluded.' : '');
+      note.textContent = summary ? label + ' · ' + summary : label;
       queueBudget();
     }
     function openBudgetPlanner() {
@@ -3512,7 +3573,7 @@
       budgetTimer = setTimeout(async () => {
         try {
           const params = new URLSearchParams({model_id:model.id, input_tokens:prompt,
-            output_tokens:answer, gpu:Number(byId('gpuToggle').checked), reserve_gb:reserveValue()});
+            output_tokens:answer, min_context:retrievalWindow, gpu:Number(byId('gpuToggle').checked), reserve_gb:reserveValue()});
           const plan = await localRequest('/api/plan?' + params);
           if (revision !== budgetRevision) return;
           const size = plan.recommended_context, fmt = n => n.toLocaleString();
@@ -5769,28 +5830,10 @@
             : await routeChat(question, routingSources, hasImages || sources.some(s => s.ocr_pages?.length), false, recall?.context || "");
           if (session !== chatId) return;
           if (sources.length || linked) {
-            const ctxBudget = Number(st.active_plan?.recommended_context || byId('ctxSelect').value || 8192);
-            const room = ctxBudget - 1024 - chatTokens(question + (recall?.context || ""));
-            if (room < 1200 && !hasImages) throw Error('Start a new chat or increase the context window to fit these sources.');
-            const docBudget = Math.max(1200, Math.min(room, Math.floor((ctxBudget - 1024) * 0.68)));
-            const folder = linked ? await knowledge.context(spaceId, question,
-              sources.length ? Math.floor(docBudget / 2) : docBudget, !sources.length) : null;
-            const chatOnlySources = [...chatHistory.flatMap(m => m.sources || []), ...attachedContextFiles];
-            const recentCtx = strict || answerMode === 'Research' ? "" : chatHistory.slice(-4).map(m => typeof m.content === 'string' ? m.content : '').join('\n');
-            retrievedContext = sources.length ? await localRequest('/api/spaces/retrieve', {
-              space_id: activeSpace?.id || null,
-              sources: chatOnlySources,
-              query: question,
-              recent_context: recentCtx,
-              token_budget: docBudget - (folder?.tokens || 0),
-              linked_folder: !!folder?.hits.length,
-            }) : {pages:[], images:[]};
+            const result = await retrieveForTurn(st, sources, linked, spaceId, question, recall, answerMode, folderRefs);
+            retrievedContext = result.retrievedContext;
+            const folder = result.folder;
             if (folder) {
-              for (const {name, page, body, ref, match} of folder.hits) {
-                const label = 'Folder/' + name;
-                folderRefs.push({space:spaceId, name:label, page, ref, match});
-                retrievedContext.pages.push({name:label, page, text:body});
-              }
               sourceNotice(folder.warning || ('Linked folder · ' + folderRefs.length + ' matching passages'));
             } else if (retrievedContext.retrieved) {
               sourceNotice(`Searched ${retrievedContext.total_pages} pages on this PC · Grounded in ${retrievedContext.selected_pages} most relevant pages.`);
