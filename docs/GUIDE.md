@@ -396,7 +396,7 @@ Both counts must be positive. An insufficient window returns exit code 2. Consid
 
 ### Plan for a specific request
 
-![Studio counting a draft, two prior messages and a document page](images/studio-context-021.png)
+![Studio counts 229 tokens with conversation history, document and folder passages and a selected memory](images/studio-context-022.png)
 
 In Studio, open **Settings** (or **Model settings** in Power mode) and choose **Plan context for a task**. Select an installed model. Studio runs the same local retrieval step as Send. It counts your draft, instructions, applicable prior turns, selected document passages, linked folder matches and memory you chose for this turn. Previewing keeps one-time selections available. Strict and Research exclude recalled memory. Paused links and Private Session restrictions still apply.
 
