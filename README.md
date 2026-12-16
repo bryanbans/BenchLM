@@ -54,9 +54,9 @@
 
 ## Why BenchLM?
 
-**Do I need a dedicated graphics card?** Many PCs can run a small AI model using the main processor (CPU). A graphics processor (GPU) can speed up replies. BenchLM checks how much memory is available and suggests a model for your task before you download it.
+**llama.cpp runs the model. BenchLM helps you choose one and put it to work on Windows.** The setup wizard checks available memory and suggests a model for your task before you download it. Many PCs can run a small model on the CPU. A dedicated GPU can speed up replies.
 
-A model is the part that reads your question and generates a reply. Keeping it on your PC means you can ask about a private document without uploading it to an AI service.
+**Try it with the [sample files](examples/README.md).** Open **Chat → Sample files**, choose the construction documents and ask *“Why do crews arrive at 6:30 without materials? Show me the purchasing rule that would prevent it.”* Follow the citations back to the original files. Once the engine and model are installed, you can do this offline without a BenchLM account.
 
 | What would you like to do? | Try this in BenchLM |
 | --- | --- |
@@ -105,18 +105,19 @@ Initial downloads need an internet connection. Once the engine and model are ins
 
 **See if it lasts.** Run a one- or five-minute test. Compare the beginning, middle and end, then use **Benchmark history** to revisit up to 100 local runs or [restore a verified preset](docs/guide/models.md#compare-placement-and-restore-a-preset).
 
-**Compare presets** · [Compare your preset with llama.cpp’s automatic settings](docs/GUIDE.md#local-placement-screening) using the same model five times on each side. For a deeper look, the [command-line study](docs/GUIDE.md#independently-tuned-native-comparisons) tests processor threads and batch sizes and shows how much results vary across sessions.
+### Does BenchLM beat llama.cpp auto-fit?
 
-**New in 0.18.0** · [Check how much context your task needs](docs/GUIDE.md#long-context-accuracy-and-capacity) before running a model. The CLI can also compare the same documents at two context sizes. In the [first Windows study](docs/ROADMAP-EVIDENCE.md#windows-context-screen), the shorter setup answered faster but missed a requested section title and could not fit the longest documents.
+**Neither setup won on our test PC.** We ran the same Qwen2.5 Coder 7B file through the same llama.cpp build, changing only the placement policy. The faster median switched sides between chat and coding. Both setups missed the same checks, so the benchmark withheld a winner.
 
-**New in 0.23.0 · Budget for images before you send.** Attach a picture and open **Settings → Plan context for a task**. Studio previews the local route, separates image estimates from text and shows reported prompt usage with the reply. [Try the planner](docs/GUIDE.md#plan-for-a-specific-request)
+![Five launches per setup on an RTX 5070 Ti. Both passed 9 of 10 chat checks and 9 of 15 coding checks.](docs/images/placement-023.png)
 
+[Reproduce the comparison and inspect all 20 launches](docs/benchmarks/placement-023.md) · [Compare your own preset](docs/GUIDE.md#local-placement-screening) · [Test independently tuned native settings](docs/GUIDE.md#independently-tuned-native-comparisons)
 
+**Can you help test another PC?** These measurements come from one Windows 11 desktop. A [reviewed, redacted Quick result](docs/guide/models.md#share-a-physical-pc-result) from a CPU-only laptop, integrated GPU, AMD card or 4–8 GB GPU would help fill the biggest gap in our coverage.
 
+**Budget for text and images.** Open **Settings → Plan context for a task** to preview the local model, count retrieved passages and estimate image costs. [Try the planner](docs/GUIDE.md#plan-for-a-specific-request) or [see what changes at 8K and 16K](docs/ROADMAP-EVIDENCE.md#windows-context-screen).
 
-
-
-**Since 0.18.1** · [Restore a working Studio launch](docs/guide/help.md#setup-and-launch) after a startup failure. BenchLM checks the saved model, engine, hardware and available memory before retrying, and can reopen the launch after a desktop restart.
+**Recover a working launch.** After a startup failure, BenchLM can [restore a previously working model](docs/guide/help.md#setup-and-launch) after checking its files, runtime and available memory.
 
 ![Benchmark history compares quick runs across builds with separate timings, memory readings, and checks.](docs/images/benchmark-history.png)
 
@@ -301,7 +302,7 @@ Verified with Codex CLI reading a Python file, editing it, and passing its unit 
 
 **Start with the memory you have available.** The Setup wizard shows how much is free. RAM is the working space your apps share. Many graphics cards have their own memory, called VRAM. A longer conversation also takes up space, so leave room for the other apps you use.
 
-The numbers in names like 1.5B and 7B describe model size in billions of parameters. Smaller models generally need less memory. Here are starting points to try on your PC.
+The numbers in names like 1.5B and 7B describe model size in billions of parameters. The suggestions below are estimates. We have yet to verify them on physical laptops and smaller GPUs.
 
 | Your PC or task | Where to start |
 | --- | --- |

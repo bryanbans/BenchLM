@@ -1,0 +1,785 @@
+{
+  "schema": 1,
+  "workload": "chat-placement-v2",
+  "sha256": "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c",
+  "protocol": {
+    "candidate": "plan",
+    "runtime_sha256": "c484c804a09e2c671dee3a92ee429f81d05ee36c7e65b06550e3a5e7f07573e1",
+    "fixtures_sha256": "9ea8de20fe37010288f75ace55d4e9ab5b4c6e6b3e7c9fabf60757a6232b7052"
+  },
+  "order_seed": 724,
+  "order": [
+    [
+      "candidate",
+      "stock"
+    ],
+    [
+      "candidate",
+      "stock"
+    ],
+    [
+      "stock",
+      "candidate"
+    ],
+    [
+      "candidate",
+      "stock"
+    ],
+    [
+      "stock",
+      "candidate"
+    ]
+  ],
+  "requested": {
+    "model_id": "qwen2.5-coder-7b",
+    "context_length": 8192,
+    "kv_quant": "f16",
+    "_threads": 8
+  },
+  "build": "b13171",
+  "backend": "cuda",
+  "sampling": {
+    "temperature": 0,
+    "seed": 7,
+    "enable_thinking": false,
+    "cache_prompt": false
+  },
+  "pairs": [
+    {
+      "candidate": {
+        "events": [
+          {
+            "limit": 32,
+            "first_ms": 88.5,
+            "visible_ms": 88.5,
+            "total_ms": 112.2,
+            "prompt_tokens": 52,
+            "generated": 3,
+            "finish": "stop",
+            "prefill": 595.8178172443426,
+            "decode": 84.8032564450475,
+            "check": "Fact lookup",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 32,
+            "first_ms": 32.5,
+            "visible_ms": 32.5,
+            "total_ms": 49.5,
+            "prompt_tokens": 52,
+            "generated": 3,
+            "finish": "stop",
+            "prefill": 3013.4445989800647,
+            "decode": 118.962645729241,
+            "check": "Arithmetic",
+            "result": "mismatch",
+            "passed": false
+          },
+          {
+            "limit": 80,
+            "first_ms": 18.3,
+            "visible_ms": 18.3,
+            "total_ms": 546.5,
+            "prompt_tokens": 44,
+            "generated": 80,
+            "finish": "length",
+            "prefill": 2840.7256762863967,
+            "decode": 149.6149781637886
+          }
+        ],
+        "launch": {
+          "context": "8192",
+          "threads": "8",
+          "layers": "999",
+          "cache_k": "f16",
+          "cache_v": "f16",
+          "attention": "on",
+          "batch": null,
+          "microbatch": null,
+          "fit": null,
+          "margin_mib": null,
+          "experts": null,
+          "observed_layers": null,
+          "jinja": true,
+          "retries": 0
+        },
+        "load_s": 2.72,
+        "checks": 1,
+        "ram": 20.2,
+        "vram": 6.56,
+        "outcomes": {
+          "Fact lookup": true,
+          "Arithmetic": false
+        },
+        "mode": "plan",
+        "min_available_gib": 42.9
+      },
+      "stock": {
+        "events": [
+          {
+            "limit": 32,
+            "first_ms": 99.0,
+            "visible_ms": 99.0,
+            "total_ms": 122.5,
+            "prompt_tokens": 52,
+            "generated": 3,
+            "finish": "stop",
+            "prefill": 627.9055726619574,
+            "decode": 85.42627712284299,
+            "check": "Fact lookup",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 32,
+            "first_ms": 20.1,
+            "visible_ms": 20.1,
+            "total_ms": 36.0,
+            "prompt_tokens": 52,
+            "generated": 3,
+            "finish": "stop",
+            "prefill": 3100.0357696434958,
+            "decode": 127.03252032520325,
+            "check": "Arithmetic",
+            "result": "mismatch",
+            "passed": false
+          },
+          {
+            "limit": 80,
+            "first_ms": 40.4,
+            "visible_ms": 40.4,
+            "total_ms": 568.2,
+            "prompt_tokens": 44,
+            "generated": 80,
+            "finish": "length",
+            "prefill": 2734.957732471407,
+            "decode": 149.73436365738505
+          }
+        ],
+        "launch": {
+          "context": "8192",
+          "threads": "8",
+          "layers": "auto",
+          "cache_k": "f16",
+          "cache_v": "f16",
+          "attention": "on",
+          "batch": null,
+          "microbatch": null,
+          "fit": "on",
+          "margin_mib": "1024",
+          "experts": null,
+          "observed_layers": null,
+          "jinja": true,
+          "retries": 0
+        },
+        "load_s": 2.12,
+        "checks": 1,
+        "ram": 20.0,
+        "vram": 6.6,
+        "outcomes": {
+          "Fact lookup": true,
+          "Arithmetic": false
+        },
+        "mode": "stock",
+        "min_available_gib": 43.1
+      }
+    },
+    {
+      "candidate": {
+        "events": [
+          {
+            "limit": 32,
+            "first_ms": 113.9,
+            "visible_ms": 113.9,
+            "total_ms": 130.5,
+            "prompt_tokens": 53,
+            "generated": 2,
+            "finish": "stop",
+            "prefill": 543.7793692159318,
+            "decode": 59.998800023999515,
+            "check": "Ferry manifest",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 32,
+            "first_ms": 20.7,
+            "visible_ms": 20.7,
+            "total_ms": 31.2,
+            "prompt_tokens": 51,
+            "generated": 2,
+            "finish": "stop",
+            "prefill": 2983.8520945471564,
+            "decode": 96.59969088098917,
+            "check": "Spare seats",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 80,
+            "first_ms": 42.0,
+            "visible_ms": 42.0,
+            "total_ms": 574.4,
+            "prompt_tokens": 44,
+            "generated": 80,
+            "finish": "length",
+            "prefill": 2741.4330218068535,
+            "decode": 148.453267287289
+          }
+        ],
+        "launch": {
+          "context": "8192",
+          "threads": "8",
+          "layers": "999",
+          "cache_k": "f16",
+          "cache_v": "f16",
+          "attention": "on",
+          "batch": null,
+          "microbatch": null,
+          "fit": null,
+          "margin_mib": null,
+          "experts": null,
+          "observed_layers": null,
+          "jinja": true,
+          "retries": 0
+        },
+        "load_s": 2.75,
+        "checks": 2,
+        "ram": 19.9,
+        "vram": 6.6,
+        "outcomes": {
+          "Ferry manifest": true,
+          "Spare seats": true
+        },
+        "mode": "plan",
+        "min_available_gib": 43.2
+      },
+      "stock": {
+        "events": [
+          {
+            "limit": 32,
+            "first_ms": 101.8,
+            "visible_ms": 101.8,
+            "total_ms": 118.2,
+            "prompt_tokens": 53,
+            "generated": 2,
+            "finish": "stop",
+            "prefill": 624.359442553041,
+            "decode": 61.519532451553374,
+            "check": "Ferry manifest",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 32,
+            "first_ms": 45.0,
+            "visible_ms": 45.0,
+            "total_ms": 54.8,
+            "prompt_tokens": 51,
+            "generated": 2,
+            "finish": "stop",
+            "prefill": 2919.7916070304004,
+            "decode": 103.20982557539477,
+            "check": "Spare seats",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 80,
+            "first_ms": 36.2,
+            "visible_ms": 36.2,
+            "total_ms": 560.0,
+            "prompt_tokens": 44,
+            "generated": 80,
+            "finish": "length",
+            "prefill": 2648.6876956417054,
+            "decode": 150.88573747791622
+          }
+        ],
+        "launch": {
+          "context": "8192",
+          "threads": "8",
+          "layers": "auto",
+          "cache_k": "f16",
+          "cache_v": "f16",
+          "attention": "on",
+          "batch": null,
+          "microbatch": null,
+          "fit": "on",
+          "margin_mib": "1024",
+          "experts": null,
+          "observed_layers": null,
+          "jinja": true,
+          "retries": 0
+        },
+        "load_s": 2.72,
+        "checks": 2,
+        "ram": 19.6,
+        "vram": 6.65,
+        "outcomes": {
+          "Ferry manifest": true,
+          "Spare seats": true
+        },
+        "mode": "stock",
+        "min_available_gib": 43.5
+      }
+    },
+    {
+      "stock": {
+        "events": [
+          {
+            "limit": 32,
+            "first_ms": 83.8,
+            "visible_ms": 83.8,
+            "total_ms": 107.1,
+            "prompt_tokens": 49,
+            "generated": 3,
+            "finish": "stop",
+            "prefill": 593.3927533423756,
+            "decode": 86.28127696289906,
+            "check": "Sensor lookup",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 32,
+            "first_ms": 19.8,
+            "visible_ms": 19.8,
+            "total_ms": 29.6,
+            "prompt_tokens": 52,
+            "generated": 2,
+            "finish": "stop",
+            "prefill": 3166.2911770078554,
+            "decode": 103.18852543597151,
+            "check": "Alert rule",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 80,
+            "first_ms": 19.1,
+            "visible_ms": 19.1,
+            "total_ms": 543.5,
+            "prompt_tokens": 44,
+            "generated": 80,
+            "finish": "length",
+            "prefill": 2729.1899268080883,
+            "decode": 150.7055499703358
+          }
+        ],
+        "launch": {
+          "context": "8192",
+          "threads": "8",
+          "layers": "auto",
+          "cache_k": "f16",
+          "cache_v": "f16",
+          "attention": "on",
+          "batch": null,
+          "microbatch": null,
+          "fit": "on",
+          "margin_mib": "1024",
+          "experts": null,
+          "observed_layers": null,
+          "jinja": true,
+          "retries": 0
+        },
+        "load_s": 2.12,
+        "checks": 2,
+        "ram": 19.4,
+        "vram": 6.64,
+        "outcomes": {
+          "Sensor lookup": true,
+          "Alert rule": true
+        },
+        "mode": "stock",
+        "min_available_gib": 43.7
+      },
+      "candidate": {
+        "events": [
+          {
+            "limit": 32,
+            "first_ms": 90.2,
+            "visible_ms": 90.2,
+            "total_ms": 114.1,
+            "prompt_tokens": 49,
+            "generated": 3,
+            "finish": "stop",
+            "prefill": 551.0757223028216,
+            "decode": 83.9560070523046,
+            "check": "Sensor lookup",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 32,
+            "first_ms": 45.1,
+            "visible_ms": 45.1,
+            "total_ms": 55.8,
+            "prompt_tokens": 52,
+            "generated": 2,
+            "finish": "stop",
+            "prefill": 2928.5875197116466,
+            "decode": 94.02030838661152,
+            "check": "Alert rule",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 80,
+            "first_ms": 31.7,
+            "visible_ms": 31.7,
+            "total_ms": 556.0,
+            "prompt_tokens": 44,
+            "generated": 80,
+            "finish": "length",
+            "prefill": 2808.450884023744,
+            "decode": 150.73488024209163
+          }
+        ],
+        "launch": {
+          "context": "8192",
+          "threads": "8",
+          "layers": "999",
+          "cache_k": "f16",
+          "cache_v": "f16",
+          "attention": "on",
+          "batch": null,
+          "microbatch": null,
+          "fit": null,
+          "margin_mib": null,
+          "experts": null,
+          "observed_layers": null,
+          "jinja": true,
+          "retries": 0
+        },
+        "load_s": 2.12,
+        "checks": 2,
+        "ram": 19.3,
+        "vram": 6.65,
+        "outcomes": {
+          "Sensor lookup": true,
+          "Alert rule": true
+        },
+        "mode": "plan",
+        "min_available_gib": 43.8
+      }
+    },
+    {
+      "candidate": {
+        "events": [
+          {
+            "limit": 32,
+            "first_ms": 102.2,
+            "visible_ms": 102.2,
+            "total_ms": 119.5,
+            "prompt_tokens": 59,
+            "generated": 2,
+            "finish": "stop",
+            "prefill": 688.6650403277579,
+            "decode": 58.45902022682099,
+            "check": "Log order",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 32,
+            "first_ms": 40.6,
+            "visible_ms": 40.6,
+            "total_ms": 57.9,
+            "prompt_tokens": 58,
+            "generated": 3,
+            "finish": "stop",
+            "prefill": 3465.3761128039673,
+            "decode": 116.32641191182456,
+            "check": "Elapsed time",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 80,
+            "first_ms": 43.9,
+            "visible_ms": 43.9,
+            "total_ms": 576.2,
+            "prompt_tokens": 44,
+            "generated": 80,
+            "finish": "length",
+            "prefill": 2664.4059585805985,
+            "decode": 148.50936078939307
+          }
+        ],
+        "launch": {
+          "context": "8192",
+          "threads": "8",
+          "layers": "999",
+          "cache_k": "f16",
+          "cache_v": "f16",
+          "attention": "on",
+          "batch": null,
+          "microbatch": null,
+          "fit": null,
+          "margin_mib": null,
+          "experts": null,
+          "observed_layers": null,
+          "jinja": true,
+          "retries": 0
+        },
+        "load_s": 2.12,
+        "checks": 2,
+        "ram": 19.2,
+        "vram": 6.64,
+        "outcomes": {
+          "Log order": true,
+          "Elapsed time": true
+        },
+        "mode": "plan",
+        "min_available_gib": 43.9
+      },
+      "stock": {
+        "events": [
+          {
+            "limit": 32,
+            "first_ms": 86.5,
+            "visible_ms": 86.5,
+            "total_ms": 102.5,
+            "prompt_tokens": 59,
+            "generated": 2,
+            "finish": "stop",
+            "prefill": 693.0983847283408,
+            "decode": 62.49609399412536,
+            "check": "Log order",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 32,
+            "first_ms": 36.7,
+            "visible_ms": 36.7,
+            "total_ms": 54.4,
+            "prompt_tokens": 58,
+            "generated": 3,
+            "finish": "stop",
+            "prefill": 3422.8385954558867,
+            "decode": 114.36413540713633,
+            "check": "Elapsed time",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 80,
+            "first_ms": 18.9,
+            "visible_ms": 18.9,
+            "total_ms": 539.6,
+            "prompt_tokens": 44,
+            "generated": 80,
+            "finish": "length",
+            "prefill": 2730.714330044064,
+            "decode": 151.7608095958936
+          }
+        ],
+        "launch": {
+          "context": "8192",
+          "threads": "8",
+          "layers": "auto",
+          "cache_k": "f16",
+          "cache_v": "f16",
+          "attention": "on",
+          "batch": null,
+          "microbatch": null,
+          "fit": "on",
+          "margin_mib": "1024",
+          "experts": null,
+          "observed_layers": null,
+          "jinja": true,
+          "retries": 0
+        },
+        "load_s": 2.34,
+        "checks": 2,
+        "ram": 19.1,
+        "vram": 6.66,
+        "outcomes": {
+          "Log order": true,
+          "Elapsed time": true
+        },
+        "mode": "stock",
+        "min_available_gib": 44.0
+      }
+    },
+    {
+      "stock": {
+        "events": [
+          {
+            "limit": 32,
+            "first_ms": 85.0,
+            "visible_ms": 85.0,
+            "total_ms": 101.1,
+            "prompt_tokens": 56,
+            "generated": 2,
+            "finish": "stop",
+            "prefill": 667.3896721448235,
+            "decode": 62.16972334473111,
+            "check": "Parcel filter",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 32,
+            "first_ms": 18.9,
+            "visible_ms": 18.9,
+            "total_ms": 51.3,
+            "prompt_tokens": 45,
+            "generated": 5,
+            "finish": "stop",
+            "prefill": 2880.184331797235,
+            "decode": 124.00409213504047,
+            "check": "Route code",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 80,
+            "first_ms": 39.2,
+            "visible_ms": 39.2,
+            "total_ms": 580.0,
+            "prompt_tokens": 44,
+            "generated": 80,
+            "finish": "length",
+            "prefill": 2737.6804380288704,
+            "decode": 146.12473503331273
+          }
+        ],
+        "launch": {
+          "context": "8192",
+          "threads": "8",
+          "layers": "auto",
+          "cache_k": "f16",
+          "cache_v": "f16",
+          "attention": "on",
+          "batch": null,
+          "microbatch": null,
+          "fit": "on",
+          "margin_mib": "1024",
+          "experts": null,
+          "observed_layers": null,
+          "jinja": true,
+          "retries": 0
+        },
+        "load_s": 2.14,
+        "checks": 2,
+        "ram": 19.0,
+        "vram": 6.66,
+        "outcomes": {
+          "Parcel filter": true,
+          "Route code": true
+        },
+        "mode": "stock",
+        "min_available_gib": 44.1
+      },
+      "candidate": {
+        "events": [
+          {
+            "limit": 32,
+            "first_ms": 100.2,
+            "visible_ms": 100.2,
+            "total_ms": 115.8,
+            "prompt_tokens": 56,
+            "generated": 2,
+            "finish": "stop",
+            "prefill": 670.8113223368192,
+            "decode": 64.68305304010349,
+            "check": "Parcel filter",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 32,
+            "first_ms": 41.4,
+            "visible_ms": 41.4,
+            "total_ms": 73.1,
+            "prompt_tokens": 45,
+            "generated": 5,
+            "finish": "stop",
+            "prefill": 2816.725087631447,
+            "decode": 126.8955015544699,
+            "check": "Route code",
+            "result": "pass",
+            "passed": true
+          },
+          {
+            "limit": 80,
+            "first_ms": 31.1,
+            "visible_ms": 31.1,
+            "total_ms": 565.2,
+            "prompt_tokens": 44,
+            "generated": 80,
+            "finish": "length",
+            "prefill": 2726.1462205700122,
+            "decode": 147.96418143030792
+          }
+        ],
+        "launch": {
+          "context": "8192",
+          "threads": "8",
+          "layers": "999",
+          "cache_k": "f16",
+          "cache_v": "f16",
+          "attention": "on",
+          "batch": null,
+          "microbatch": null,
+          "fit": null,
+          "margin_mib": null,
+          "experts": null,
+          "observed_layers": null,
+          "jinja": true,
+          "retries": 0
+        },
+        "load_s": 2.11,
+        "checks": 2,
+        "ram": 19.0,
+        "vram": 6.63,
+        "outcomes": {
+          "Parcel filter": true,
+          "Route code": true
+        },
+        "mode": "plan",
+        "min_available_gib": 44.1
+      }
+    }
+  ],
+  "outcome": "complete",
+  "verdict": "Accuracy check missed",
+  "stock": {
+    "missed": [
+      "Arithmetic"
+    ],
+    "correct_ms": 101.1,
+    "failed_ms": 36.0,
+    "min_available_gib": 43.1,
+    "visible_ms": 36.2,
+    "decode": 150.7055499703358,
+    "mad_ms": 16.5,
+    "median_ms": 560.0,
+    "low_ms": 539.6,
+    "high_ms": 580.0,
+    "passed": 9,
+    "ram": 20.0,
+    "vram": 6.66
+  },
+  "candidate": {
+    "missed": [
+      "Arithmetic"
+    ],
+    "correct_ms": 112.2,
+    "failed_ms": 49.5,
+    "min_available_gib": 42.9,
+    "visible_ms": 31.7,
+    "decode": 148.50936078939307,
+    "mad_ms": 9.2,
+    "median_ms": 565.2,
+    "low_ms": 546.5,
+    "high_ms": 576.2,
+    "passed": 9,
+    "ram": 20.2,
+    "vram": 6.65
+  }
+}
