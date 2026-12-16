@@ -337,3 +337,5 @@ Windows 11 RTX 5070 Ti, Qwen2.5-VL 7B Q4_K_M and Q8 projector, both matching cat
 These sizes informed the 28-pixel grid estimate. They are calibration data, not independent validation. Extreme shapes, other projectors and changed runtime settings remain unqualified.
 
 In Edge against the packaged Studio server, Automatic previewed vision for a 560×420 PNG while Qwen2.5 Coder 7B remained active. A 3,333-token override survived model selection. Auto count estimated 166 text plus 302 image tokens before routing. Send switched to vision and showed 411 reported prompt tokens, 57 fewer than the preview. With vision loaded, the same fresh request previewed 109 text plus 302 image tokens and reported 411. Offline Lock stayed enabled on a connected PC.
+
+Published v0.23.0 at `2c9315a`. All 318 local tests and three Windows main CI jobs passed. The exact 17-package audit, extended eclipse CLI task, AppContainer checks and both Python package installs passed. All five downloaded assets matched staging and all package checksums verified. Unsigned Windows ZIP SHA-256 `d59db797158568b6b10baa09f3e716ac56bda41d7437cb8f80a5ef7e1c507276`.
