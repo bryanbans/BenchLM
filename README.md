@@ -11,7 +11,7 @@
 <p align="center">
   Let BenchLM guide you through setup, then explore your files and build software on Windows.<br>
   You choose the model, what gets saved and when to work offline.<br>
-  <strong>Free and open source. No BenchLM account required.</strong>
+  <strong>Free and open source. No account required.</strong>
 </p>
 
 <p align="center">
@@ -35,13 +35,13 @@
 <a id="see-it-in-action"></a>
 
 <p align="center">
-  <strong>Plan before you send.</strong> See how much room your files and conversation need, reserve space for the reply and check the answer against the original page.
+  <strong>No terminal required.</strong> Choose a task, review the suggested model and ask your first question.
 </p>
 
-![BenchLM Studio previews a PDF question, answers it locally and opens the cited page of a meteor watch field guide.](docs/images/plan-before-send.gif)
+![The Windows setup wizard checks the engine, recommends a coding model, tests it and opens Studio for a first conversation about Python lists.](docs/images/setup-231.gif)
 
 <p align="center">
-  <em>Studio v0.23.1 on Windows with Offline Lock enabled. The planner counted 192 prompt tokens, matching the model’s reported usage on this request.</em>
+  <em>BenchLM v0.23.1 on Windows. This walkthrough uses an installed engine and model. On a new PC, the wizard guides you through the downloads.</em>
 </p>
 
 <a id="why-benchlm"></a>
@@ -58,7 +58,6 @@ Start in **Basic** for everyday work. Switch to **Power** when you want to fine-
 | [Choose a model](#model-fit) | See what fits your hardware before downloading. |
 | [Research a question](#document-analysis) | Search across files and follow citations back to the source. |
 | [Build software](#build-and-test) | Preview an app beside your conversation and test generated Python in isolation. |
-| [Plan a complex request](#model-routing) | Check how much room your files, images and reply will need before you send. |
 | [Choose what gets saved](#smart-secure-safe) | Use Private Session to keep new messages out of saved chat history. |
 | [Customize your setup](#benchmarks) | Try different settings with your own tasks and restore a verified preset. |
 
@@ -118,9 +117,9 @@ Start with a question, add a scanned page, then ask for a summary. Automatic rou
 
 Ask what changed in a scanned notice, which expense exceeded its budget or where two policies disagree. Open a citation to review the original evidence.
 
-[Watch Studio read a scanned PDF and open the cited page](docs/images/offline-pdf-demo.gif) · Earlier Studio interface
+![Studio answers a question about a meteor watch, then opens the cited page in the field guide.](docs/images/document-231.gif)
 
-For ongoing work, group related documents in **Private Spaces**, link a folder and review what Studio remembers. Use a **Working Brief** to keep key decisions close at hand.
+A **Private Space** groups documents Studio can search together. Link a folder to include files you update regularly. Use a **Working Brief** to collect your notes and pin useful answers in one place.
 
 [Try a sample workspace](examples/README.md) · [Connect a local folder or MCP server](docs/GUIDE.md#use-an-mcp-connector)
 
@@ -130,7 +129,7 @@ For ongoing work, group related documents in **Private Spaces**, link a folder a
 
 Describe a change and see the result beside your chat. With the [Nightshift camera planner](examples/nightshift/README.md), you can adjust exposure times, inspect the calculation and turn a timing bug into a repeatable test.
 
-[Watch the interactive camera planner demo](docs/images/nightshift-demo.gif) · Earlier Studio interface
+![The Nightshift preview updates from 50 complete frames at 10 seconds to 6 at 90 seconds as the exposure changes.](docs/images/nightshift-231.gif)
 
 Run generated Python in a Windows AppContainer. For work across a repository, use [Projects](docs/PROJECTS.md) to inspect changes and review proposed actions.
 
@@ -143,6 +142,10 @@ Run generated Python in a Windows AppContainer. For work across a repository, us
 Connect Claude Code, Codex CLI or a compatible editor to BenchLM’s local API. Follow requests, tool calls and resource use in Studio while you work.
 
 BenchLM supports OpenAI-compatible Chat Completions and Responses, plus Anthropic-compatible Messages. External clients retain their own permissions and network settings.
+
+In **Power** mode, open **Monitor & Logs** to see which local model handled a request. Expand the Codex CLI entry to check its status, timing and available memory.
+
+![Studio logs a Codex CLI request through the local Responses API and displays the model and request details.](docs/images/codex-231.gif)
 
 [Connection guide](docs/GUIDE.md#connect-coding-tools) · [Projects guide](docs/PROJECTS.md)
 
@@ -177,7 +180,7 @@ The Windows download includes a standalone command-line interface. Use it to lau
 
 [User guide](docs/README.md) · [CLI and API reference](docs/GUIDE.md) · [Roadmap](docs/ROADMAP.md) · [Platform status](docs/PLATFORM-VALIDATION.md)
 
-*Demos use sample data and may show earlier versions with shortened waits. Results depend on your hardware, model and task.*
+*The walkthroughs use selected frames from BenchLM v0.23.1 on Windows with sample data and shortened waits. Answers vary by model and task.*
 
 ## Support BenchLM
 
