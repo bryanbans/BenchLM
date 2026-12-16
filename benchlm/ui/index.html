@@ -1102,6 +1102,8 @@
     #routeInfo summary {cursor:pointer;color:var(--accent-text);font-weight:600}
     #routeReason {margin:4px 0 0}
     @media(max-width:650px){#composerRuntimeHint {display:none}.composer-tools-left {gap:4px}}
+    #planDraft {color:var(--accent-text);cursor:pointer;font-weight:600;min-height:28px}
+    #planDraft:hover, #planDraft:focus-visible {outline:2px solid currentColor;outline-offset:2px}
     .tool-pill-select {
       background: var(--bg-subtle);
       border: 1px solid var(--border);
@@ -2326,6 +2328,8 @@
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
                 </button>
 
+                <button type="button" class="tool-pill-select" id="planDraft" aria-haspopup="dialog" aria-controls="budgetDialog"
+                  title="Plan space for this draft, files and reply" onclick="openBudgetPlanner(this)">Plan</button>
                 <label class="route-picker">Model
                   <select id="routingMode" class="tool-pill-select" aria-label="Model routing" onchange="setRoutingMode(this.value)">
                     <option value="automatic">Automatic</option>
@@ -3565,7 +3569,9 @@
       note.textContent = summary ? label + ' · ' + summary : label;
       queueBudget();
     }
-    function openBudgetPlanner() {
+    let plannerReturn;
+    function openBudgetPlanner(trigger) {
+      plannerReturn = trigger || byId('tuneToggle');
       closeAllMenus();
       const list = byId('budgetModel');
       list.replaceChildren();
@@ -6066,7 +6072,7 @@
       button.classList.remove('hidden');
     });
   </script>
-<dialog id="budgetDialog" aria-labelledby="budgetTitle" onclose="byId('tuneToggle').focus()">
+<dialog id="budgetDialog" aria-labelledby="budgetTitle" onclose="plannerReturn?.focus()">
     <div class="budgetLine"><h2 id="budgetTitle">Plan your context</h2><span class="badge accent">Local estimate</span></div>
     <label style="display:block;margin:14px 0">Model
       <select id="budgetModel" onchange="budgetPinned = true; manualPrompt ? queueBudget() : countDraft()"></select>
@@ -6079,7 +6085,7 @@
       <button type="button" class="btn" id="autoCount" onclick="countDraft()">Auto count</button></div>
     <div id="budgetCard" role="status"></div>
     <p style="font-size:13px">Starting replaces the running model. Your conversation stays open.</p>
-    <div class="budgetLine"><button class="btn" onclick="byId('budgetDialog').close()">Cancel</button>
+    <div class="budgetLine"><button class="btn" onclick="plannerReturn = byId('promptInput'); byId('budgetDialog').close()">Back to draft</button>
     <button class="btn primary" id="budgetStart" onclick="startBudget()" disabled>Start with plan</button></div>
   </dialog>
   </body>

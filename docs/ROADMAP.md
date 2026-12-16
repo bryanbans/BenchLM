@@ -4,7 +4,7 @@
 
 [Next Windows iteration](#next-windows-iteration) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.23.0) is **v0.23.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.23.1) is **v0.23.1**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -34,6 +34,8 @@ macOS and Linux remain paused. Preserve their code, validation history and [resu
 See the [user guide](README.md) for available workflows, [technical guide](GUIDE.md) for commands and [evidence record](ROADMAP-EVIDENCE.md) for results and limitations. Architecture recognition alone does not establish that a model runs correctly.
 
 ## Next Windows iteration
+
+**v0.23.1** brings the context planner directly to the Studio composer. [Plan a draft](GUIDE.md#plan-for-a-specific-request) and return to editing without starting a model. [Windows checks](ROADMAP-EVIDENCE.md#studio-draft-planning).
 
 The [v0.23.0 same-model screen](benchmarks/placement-023.md) retained all 20 launches and found matching failures. Neither placement qualified. We still need physical laptop and lower-VRAM results.
 

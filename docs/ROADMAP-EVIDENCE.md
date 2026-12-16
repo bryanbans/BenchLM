@@ -4,6 +4,14 @@
 
 This is a historical record of the first optimization work, Windows releases and subsequent source experiments. It retains the original findings, failed attempts and follow-up notes. The [active roadmap](ROADMAP.md#next-windows-iteration) sets priorities. Stage identifiers here refer to the [engineering checks](ROADMAP-VALIDATION.md). Later entries may resolve earlier failures. Source checks do not establish packaged behavior.
 
+## Studio draft planning
+
+Windows x64 v0.23.1 on Windows 11 with an RTX 5070 Ti. The extracted desktop package restored the saved chat and Offline Lock in an isolated home. The network remained connected. The first test assumed a coding model would resume, but the previous working launch was vision. The repeat explicitly started Qwen2.5 Coder 7B before testing the route to Qwen2.5 VL 7B.
+
+In Edge against the packaged app, attach a 560 × 420 solid red PNG and ask “Name the dominant color in one word.” Open Plan with Enter and check that Escape returns focus to Plan. Reopen and choose Back to draft. Check focus and text, set a manual 3,333-token input, switch planner models, verify the override and resume automatic counting. Review at 390 pixels and in both Basic and Power. The preview must leave the running model alone until send.
+
+The first repeat incorrectly required the loaded count before loading. With the coding model active, the vision preview estimated 468 tokens. After routing, the server reported 411. With vision already loaded, the preview and server both showed 411. These are two requests with one fixture, not an accuracy guarantee. The local source suite passed 318 tests.
+
 ## December 15 · Routed process reuse (source)
 
 A routed request could reuse an automatic launch with matching effective context, reserve and profile even when other launch inputs differed. The source now also compares the remaining launch inputs and file identities before reuse. A simulated process regression checks both reuse of a matching automatic plan and replacement when GPU offload differs. This does not validate physical inference, failed-launch recovery or packaged behavior; those checks remain open.

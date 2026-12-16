@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.23.0 is unsigned.
+1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.23.1 is unsigned.
 2. Open **BenchLM.exe**. Follow the setup guide to install the local engine and download a model.
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -398,7 +398,7 @@ Both counts must be positive. An insufficient window returns exit code 2. Consid
 
 ![Studio estimates 302 image tokens alongside 109 text tokens](images/studio-context-023.png)
 
-In Studio, open **Settings** (or **Model settings** in Power mode) and choose **Plan context for a task**. Select an installed model. Studio runs the same local retrieval step as Send. It counts your draft, instructions, applicable prior turns, selected document passages, linked folder matches and memory you chose for this turn. Previewing keeps one-time selections available. Strict and Research exclude recalled memory. Paused links and Private Session restrictions still apply.
+Select **Plan** beside your draft in Studio or choose **Plan context for a task** in Settings. **Back to draft** returns to your message without starting a model. Escape returns to the control that opened the planner. Select an installed model. Studio runs the same local retrieval step as Send. It counts your draft, instructions, applicable prior turns, selected document passages, linked folder matches and memory you chose for this turn. Previewing keeps one-time selections available. Strict and Research exclude recalled memory. Paused links and Private Session restrictions still apply.
 
 The retrieval minimum keeps the window used to select passages, expanding it if the current window lacks retrieval space. Count again after changing the model, context, draft, sources or memory. Routing, folder updates and changes in the selected passages can change final usage. The loaded model provides the tokenizer. Studio labels rough character estimates when it is unavailable or the preview exceeds 160,000 JSON bytes. For Qwen2.5-VL, Studio estimates each supported local image from its dimensions using a 28-pixel grid calibrated on the Windows runtime. Other projectors or unreadable dimensions use a rough 1,024-token allowance per image. These estimates can differ from actual encoding costs.
 
