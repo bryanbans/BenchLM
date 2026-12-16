@@ -9,8 +9,9 @@
 <h1 align="center">Turn your PC into a private AI powerhouse</h1>
 
 <p align="center">
-  Choose the right model, work with your files, build software, and optimize performance.<br>
-  <strong>All on your own hardware. Free and open source.</strong>
+  Let BenchLM guide you through setup, then explore your files and build software on Windows.<br>
+  You choose the model, what gets saved and when to work offline.<br>
+  <strong>Free and open source. No BenchLM account required.</strong>
 </p>
 
 <p align="center">
@@ -25,6 +26,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#why-benchlm">Why BenchLM</a> ·
   <a href="#model-fit">What can I run?</a> ·
+  <a href="#smart-secure-safe">Privacy</a> ·
   <a href="#coding-tools">Integrations</a> ·
   <a href="docs/README.md">User Guide</a> ·
   <a href="docs/ROADMAP.md">Roadmap</a>
@@ -47,7 +49,9 @@
 <a id="what-you-can-do"></a>
 ## Why BenchLM?
 
-BenchLM is a private AI workspace for Windows. It checks your PC, recommends a model and brings your documents, conversations and development tools into one application. Once your model and engine are installed, you can work offline without a BenchLM account or subscription.
+BenchLM is a private AI workspace for Windows. Start with what you want to do. The setup wizard checks your PC, recommends a model and shows the download size. You can go from setup to your first conversation without opening a terminal.
+
+Start in **Basic** for everyday work. Switch to **Power** when you want to fine-tune model settings, review code changes or work with agents.
 
 | Your goal | How BenchLM helps |
 | --- | --- |
@@ -55,7 +59,8 @@ BenchLM is a private AI workspace for Windows. It checks your PC, recommends a m
 | [Research a question](#document-analysis) | Search across files and follow citations back to the source. |
 | [Build software](#build-and-test) | Preview an app beside your conversation and test generated Python in isolation. |
 | [Plan a complex request](#model-routing) | Check how much room your files, images and reply will need before you send. |
-| [Improve performance](#benchmarks) | Compare settings on tasks you actually do and return to a verified setup. |
+| [Choose what gets saved](#smart-secure-safe) | Use Private Session to keep new messages out of saved chat history. |
+| [Customize your setup](#benchmarks) | Try different settings with your own tasks and restore a verified preset. |
 
 <a id="quick-start"></a>
 <a id="guided-workflows"></a>
@@ -67,6 +72,19 @@ BenchLM is a private AI workspace for Windows. It checks your PC, recommends a m
 3. **Open a workspace.** Choose **Save and open chat**, then try the [sample files](examples/README.md) or bring your own document.
 
 Initial downloads require internet access. Already have a model? [Open a compatible GGUF file](docs/GUIDE.md#open-your-own-gguf).
+
+<a id="smart-secure-safe"></a>
+## Choose what stays private
+
+Once the engine and model are installed, you can disconnect from the internet and keep working. Open **Privacy & network** in Studio to choose how BenchLM handles connections and chat history.
+
+- **Offline Lock** blocks remote connections from BenchLM. Other apps and external coding tools have their own network permissions.
+- **Private Session** keeps new messages out of saved chat history. Earlier conversations and files stay where they are.
+- **Windows AppContainer** isolates generated Python when you run it in Studio’s sandbox.
+
+Saved local databases, including chats, memory and benchmark history, are unencrypted on disk. Protect access to your Windows account and storage.
+
+[Review privacy, storage and security controls](docs/guide/privacy.md)
 
 <a id="model-fit"></a>
 ## A model that fits your PC
@@ -135,11 +153,14 @@ BenchLM supports OpenAI-compatible Chat Completions and Responses, plus Anthropi
 <a id="what-can-my-pc-run"></a>
 <a id="models"></a>
 <a id="coding-results"></a>
-## Optimize for your workload
+## Make the setup your own
 
-**Benchmark My PC** measures how quickly an answer starts, how fast it continues and how accurately the model handles sample tasks. **Optimize My PC** helps you balance speed, memory and room for longer conversations.
+Want more room for long conversations? Try **Context & Precision** in **Optimize My PC**. In Power mode, choose whether to use GPU acceleration and how much conversation the model can use at once.
 
-Use a question from your own documents or a coding challenge as a repeatable test. Compare results over time and restore a verified preset when you want to return to a familiar setup.
+Use **Benchmark My PC** to compare configurations. Turn a question about your documents or a coding challenge into a repeatable test, review the answers and restore a verified preset when you want to go back.
+
+<details>
+<summary>See the settings, Windows benchmarks and test hardware</summary>
 
 ![Optimize My PC compares three configurations of one local model on an RTX 5070 Ti.](docs/images/optimize-my-pc.png)
 
@@ -147,14 +168,7 @@ Both studies below used one Windows desktop with an RTX 5070 Ti. The 8 and 12 Gi
 
 [Compare settings on your PC](docs/guide/models.md#compare-placement-and-restore-a-preset) · [Explore 20 Windows test runs](docs/benchmarks/placement-023.md) · [Review coding benchmarks](docs/benchmarks/8-12-gib.md)
 
-<a id="smart-secure-safe"></a>
-## Control what stays on your PC
-
-Local inference runs on your hardware. **Offline Lock** restricts BenchLM’s external connections. Use **Private Session** for work you want to keep out of saved chat history.
-
-Saved local databases, including chat, memory and benchmark history, are unencrypted on disk. Protect access to your Windows account and storage. Offline Lock applies to BenchLM, not to other applications.
-
-[Privacy, storage and security controls](docs/guide/privacy.md)
+</details>
 
 <a id="terminal-workspace"></a>
 ## For developers
