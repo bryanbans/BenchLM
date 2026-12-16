@@ -54,19 +54,16 @@
 
 ## Why BenchLM?
 
-**llama.cpp runs the model. BenchLM helps you choose one and put it to work on Windows.** The setup wizard checks available memory and suggests a model for your task before you download it. Many PCs can run a small model on the CPU. A dedicated GPU can speed up replies.
+**BenchLM brings your models, files and coding tools together on your Windows PC.** Tell the setup wizard what you want to do. It checks available memory and suggests a model before you download it. Many PCs can start with a small model on the CPU.
+
+- **Work with your own files.** Ask a question about a workbook or a scanned page, then open the citation to check the answer against the original.
+- **Keep the conversation going.** Switch from text to a vision model in the same chat. Studio helps you plan room for the conversation, relevant passages and images.
+- **See your code in action.** Preview a web app beside the chat, run Python in Windows isolation or connect Claude Code and Codex CLI to your local model.
+- **Tune for the work you do.** Turn a document question or coding task into a repeatable test. Compare answer quality, memory use and speed, then save the settings you prefer.
 
 **Try it with the [sample files](examples/README.md).** Open **Chat → Sample files**, choose the construction documents and ask *“Why do crews arrive at 6:30 without materials? Show me the purchasing rule that would prevent it.”* Follow the citations back to the original files. Once the engine and model are installed, you can do this offline without a BenchLM account.
 
-| What would you like to do? | Try this in BenchLM |
-| --- | --- |
-| **[See what your PC can run](#model-fit)** | Open the Setup wizard and choose Everyday chat. Check the suggested model’s size and memory needs. |
-| **[Find an answer in a file](#document-analysis)** | Ask which expense went over budget in a sample workbook. Open the citation to check the numbers yourself. |
-| **[Get quicker replies](#benchmarks)** | Compare how long you wait for the first words and how fast the rest of the answer appears. Save the settings you prefer. |
-| **[Try a coding idea](#build-and-test)** | Preview a small web app or run Python in an isolated Windows environment. |
-| **[Use your coding tools](#coding-tools)** | Connect Claude Code, Codex CLI or an editor to a model running on your PC through the local API. |
-
-[How local privacy works](#smart-secure-safe) · [Explore the demos](examples/README.md)
+[Model fit](#model-fit) · [Documents](#document-analysis) · [Live preview](#build-and-test) · [Coding tools](#coding-tools) · [Local privacy](#smart-secure-safe) · [Benchmarks](#benchmarks)
 
 ---
 
@@ -105,36 +102,25 @@ Initial downloads need an internet connection. Once the engine and model are ins
 
 **See if it lasts.** Run a one- or five-minute test. Compare the beginning, middle and end, then use **Benchmark history** to revisit up to 100 local runs or [restore a verified preset](docs/guide/models.md#compare-placement-and-restore-a-preset).
 
-### Does BenchLM beat llama.cpp auto-fit?
+### Plan a long conversation before you start
 
-**Neither setup won on our test PC.** We ran the same Qwen2.5 Coder 7B file through the same llama.cpp build, changing only the placement policy. The faster median switched sides between chat and coding. Both setups missed the same checks, so the benchmark withheld a winner.
+**How much room will your files take?** Open **Settings → Plan context for a task**. Studio previews the model it would use, counts the text in your prompt, conversation and retrieved passages, and estimates the space images will need. Review the recommendation or keep your own settings. [Try the planner](docs/GUIDE.md#plan-for-a-specific-request) · [Explore 8K and 16K examples](docs/ROADMAP-EVIDENCE.md#windows-context-screen)
 
-![Five launches per setup on an RTX 5070 Ti. Both passed 9 of 10 chat checks and 9 of 15 coding checks.](docs/images/placement-023.png)
-
-[Reproduce the comparison and inspect all 20 launches](docs/benchmarks/placement-023.md) · [Compare your own preset](docs/GUIDE.md#local-placement-screening) · [Test independently tuned native settings](docs/GUIDE.md#independently-tuned-native-comparisons)
-
-**Can you help test another PC?** These measurements come from one Windows 11 desktop. A [reviewed, redacted Quick result](docs/guide/models.md#share-a-physical-pc-result) from a CPU-only laptop, integrated GPU, AMD card or 4–8 GB GPU would help fill the biggest gap in our coverage.
-
-**Budget for text and images.** Open **Settings → Plan context for a task** to preview the local model, count retrieved passages and estimate image costs. [Try the planner](docs/GUIDE.md#plan-for-a-specific-request) or [see what changes at 8K and 16K](docs/ROADMAP-EVIDENCE.md#windows-context-screen).
-
-**Recover a working launch.** After a startup failure, BenchLM can [restore a previously working model](docs/guide/help.md#setup-and-launch) after checking its files, runtime and available memory.
+**Return to a setup you trust.** BenchLM checks the model files, runtime and available memory before it [restores a working launch](docs/guide/help.md#setup-and-launch).
 
 ![Benchmark history compares quick runs across builds with separate timings, memory readings, and checks.](docs/images/benchmark-history.png)
 
 <a id="coding-results"></a>
 
-### When the faster model misses a task
+### Choose a model for the coding job
 
-In this [published coding comparison](docs/benchmarks/8-12-gib.md), the smaller model generated code faster. The larger one completed a refactor without breaking the code that called it.
+**Would you use the same model for a quick snippet and a multi-file refactor?** BenchLM lets you test both on your PC. See how fast each model writes code, how much GPU memory it uses and which changes pass the tests.
 
-| Model with BenchLM placement | VRAM budget | Peak VRAM | Generation speed | Coding tasks passed | Multi-file refactor |
-| --- | ---: | ---: | ---: | ---: | --- |
-| Qwen 2.5 Coder 7B | 8 GiB | 7.40 GiB | **140.7 tokens/s** | 1/3 | Missed |
-| Qwen 3 30B-A3B | 12 GiB | 9.92 GiB | 42.8 tokens/s | **2/3** | **Passed** |
+In our [Windows coding example](docs/benchmarks/8-12-gib.md), Qwen 2.5 Coder 7B generated **140.7 tokens per second**. Qwen 3 30B-A3B completed a **multi-file refactor** while preserving the calling code. The 7B model also passed that refactor when we switched to llama.cpp auto-fit. We used software memory budgets on one 16 GiB RTX 5070 Ti.
 
-Placement mattered, too. In the same comparison, the **7B passed the multi-file task with llama.cpp auto-fit**. That's a good reason to try another configuration before downloading a bigger model.
+**Try another configuration with the model you already have.** [Compare your preset with llama.cpp auto-fit](docs/GUIDE.md#local-placement-screening) or [test independently tuned settings](docs/GUIDE.md#independently-tuned-native-comparisons). BenchLM records timing and checks the answers across repeated runs. [Explore all 20 launches from our chat and coding comparison](docs/benchmarks/placement-023.md).
 
-These were single runs with software VRAM budgets on one 16 GiB RTX 5070 Ti and 64 GB of RAM. Both used Q4_K_M weights and FP16 cache. [Compare all four runs and inspect the raw results](docs/benchmarks/8-12-gib.md).
+**Share your PC’s results.** Help other people choose a model for their hardware by [sharing a reviewed, redacted Quick result](docs/guide/models.md#share-a-physical-pc-result). We especially welcome CPU-only laptops, integrated graphics, AMD cards and GPUs with 4–8 GB of memory.
 
 <details>
 <summary><strong>CLI benchmarking, sustained tests &amp; custom model comparisons</strong></summary>

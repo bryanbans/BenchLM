@@ -1,6 +1,6 @@
 # BenchLM placement versus llama.cpp auto-fit
 
-**Neither placement earned a speed win.** The same model missed the same checks on both sides. A smaller median on one timed reply is a poor reason to change your settings.
+**Compare placement settings on the same model.** Across 20 launches, BenchLM recorded reply times and checked chat answers and generated code. Both configurations produced identical pass counts and similar median times. The accuracy checks must pass before BenchLM recommends a faster configuration.
 
 ![Each dot is one timed reply. The reply times overlap on both tasks.](../images/placement-023.png)
 
