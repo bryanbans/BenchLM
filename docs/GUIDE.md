@@ -396,6 +396,8 @@ Both counts must be positive. An insufficient window returns exit code 2. Consid
 
 ### Plan for a specific request
 
+![Studio planning a 12,705-token prompt and 96-token answer on a local GPU](images/studio-context-020.png)
+
 In Studio, open **Settings** (or **Model settings** in Power mode) and choose **Plan context for a task**. Select an installed model and replace the example token counts. Studio estimates how many layers can run on your GPU using the active performance profile, GPU setting and reserve. The bar shows prompt, answer and remaining space. Counts are manual. The planner does not read your draft or files.
 
 **Cancel** or **Escape** dismisses the preview. **Start** replaces the running model with the selected model and context. Recheck as the conversation grows. For a fixed window, use the existing advanced context selector.
