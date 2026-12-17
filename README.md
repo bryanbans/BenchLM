@@ -39,6 +39,12 @@
   <a href="docs/ROADMAP.md">Roadmap</a>
 </p>
 
+<h2 align="center">Who is BenchLM for?</h2>
+
+<p align="center">
+  Anyone getting started with local AI, people who work with private documents, and developers who want control over their models and tools.
+</p>
+
 <a id="see-it-in-action"></a>
 
 <p align="center">
@@ -57,8 +63,6 @@
 ## Why BenchLM?
 
 **More than a local AI chatbot.** Ask about a report and open the cited page. Turn a calculation into Python and test it in a sandbox. Use the same local model in your editor, all from one Windows app.
-
-**Who is BenchLM for?** Anyone getting started with local AI, people who work with private documents, and developers who want control over their models and tools.
 
 | What you want to do | How BenchLM helps |
 | --- | --- |
