@@ -115,7 +115,7 @@ Start with a question, add a scanned page, then ask for a summary. Automatic rou
 <a id="automated-ai-workflows"></a>
 ## Follow an answer back to the source
 
-Ask what changed in a scanned notice, which expense exceeded its budget or where two policies disagree. Open a citation to review the original evidence.
+Ask what changed in a scanned notice, which expense exceeded its budget or where two policies disagree. Select a citation to open the original page and check the answer yourself. [How Studio links answers to pages](docs/guide/files.md#check-a-citation)
 
 ![Studio answers a question about a meteor watch, then opens the cited page in the field guide.](docs/images/document-231.gif)
 

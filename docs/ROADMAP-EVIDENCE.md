@@ -4,6 +4,20 @@
 
 This is a historical record of the first optimization work, Windows releases and subsequent source experiments. It retains the original findings, failed attempts and follow-up notes. The [active roadmap](ROADMAP.md#next-windows-iteration) sets priorities. Stage identifiers here refer to the [engineering checks](ROADMAP-VALIDATION.md). Later entries may resolve earlier failures. Source checks do not establish packaged behavior.
 
+## Document page identifiers
+
+Windows x64 v0.23.2, Windows 11, RTX 5070 Ti. Offline Lock was enabled on a connected PC. Edge exercised Studio served by the extracted desktop executable in an isolated home. The prior conversation remained intact.
+
+Qwen2.5 Coder 7B previously wrote `Field guide. pdf` for `Field guide.pdf`. Studio correctly withheld the link. A first short-ID prototype produced all requested links in only 3 of 6 runs. Outputs included parentheses, omitted IDs and a different citation prefix. We kept exact matching and placed the question and permitted labels after the passages. Strict extractive verification is unchanged.
+
+| PDF fixture and question | Qwen2.5 Coder 7B, Basic | Qwen2.5 VL 7B, Power |
+| --- | --- | --- |
+| Field guide.pdf, meeting place and time | Pine Ridge overlook, 9:15 PM, page 1 | Pine Ridge overlook, 9:15 PM, page 1 |
+| Ferry.v2.pdf, last Westport departure | 6:45 PM, Pier 17, page 2 | 6:45 PM, Pier 17, page 2 |
+| Both files, ask for both times with citations | Both times and both pages | Both times and both pages |
+
+The revised source and packaged runs each completed six questions. In the packaged run all eight links opened the expected file and page, the extracted passages contained the expected times, and all six saved answers contained the expanded citations. The ferry PDF had an unrelated first page. These are small synthetic fixtures, one run per case per build. Link checks establish navigation, not factual accuracy across arbitrary documents.
+
 ## Studio draft planning
 
 Windows x64 v0.23.1 on Windows 11 with an RTX 5070 Ti. The extracted desktop package restored the saved chat and Offline Lock in an isolated home. The network remained connected. The first test assumed a coding model would resume, but the previous working launch was vision. The repeat explicitly started Qwen2.5 Coder 7B before testing the route to Qwen2.5 VL 7B.

@@ -6,6 +6,14 @@
 
 For a single question, use **+** beside the message box. For files you expect to revisit, create a **Private Space**. A Space keeps sources locally across conversations. [Private Session](privacy.md) is a separate history setting.
 
+## Check a citation
+
+Select the filename and page after an answer. Studio opens the cited passage so you can check the wording and figures. For a PDF, choose **View original PDF page** to see the layout.
+
+Studio gives each supplied document page a short identifier for that request. It expands a recognized identifier into the original filename and page before saving the answer. This helps models cite files with spaces and multiple dots. A link identifies a page. It does not establish that the page supports the claim.
+
+If you see **unverified reference**, check the filename and page yourself. Give different files distinct names. Studio does not guess at spelling corrections or silently repair old conversations. Use Strict mode when you need exact passages.
+
 ## Living knowledge base
 
 ### Basic walkthrough

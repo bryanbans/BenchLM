@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.23.1 is unsigned.
+1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.23.2 is unsigned.
 2. Open **BenchLM.exe**. Follow the setup guide to install the local engine and download a model.
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 

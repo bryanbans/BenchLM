@@ -613,10 +613,39 @@ function inspectSource(source, page, claim = '') {
   if (!dialog.open) dialog.showModal();
 }
 
+// Only issue labels for pages passed to this turn. Never repair a guessed filename.
+function pageCitations(pages, sources) {
+  const names = new Map();
+  const labels = new Map();
+  for (const {name, page} of pages) {
+    if (!Number.isSafeInteger(page) || page < 1 || !name || /[\[\]\r\n]/.test(name)) continue;
+    const candidates = sources.filter(s => s.name === name && (!s.ref || s.page === page));
+    if (candidates.length !== 1) continue;
+    const source = candidates[0];
+    if (!source.ref && (!Array.isArray(source.pages) || page > source.pages.length)) continue;
+    if (!names.has(name)) names.set(name, names.size + 1);
+    labels.set('[D' + names.get(name) + 'P' + page + ']', '[Source: ' + name + ', p. ' + page + ']');
+  }
+  return {
+    instruction: labels.size ? '\nAfter each document fact, copy the supporting page ID including square brackets. Use only the relevant IDs from this list: ' + [...labels.keys()].join(' ') + '. Never cite unrelated pages.' : '',
+    header({name, page}) {
+      const key = '[D' + names.get(name) + 'P' + page + ']';
+      return labels.has(key) ? key + ' ' + name : 'Unlabeled passage';
+    },
+    expand(text) {
+      if (!labels.size) return text;
+      // Keep examples, code and existing source tags literal. Never expand partial streamed labels.
+      return text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*(?:`|$)|\[Source:[^\]\n]*\]|\[D\d+P\d+\]/g,
+        token => labels.get(token) || token);
+    }
+  };
+}
+
 function appendCitations(parent, text, sources) {
-  for (const token of text.split(/(\[Source:\s*[^\]\n]+\])/gi)) {
+  for (const token of text.split(/(\[Source:\s*[^\]\n]+\]|\[D\d+P\d+\])/gi)) {
     const match = /^\[Source:\s*(.+?)(?:,\s*p\.\s*(\d+))?\]$/i.exec(token);
-    const source = match && sources.find(s => s.name === match[1] && (!s.ref || s.page === Number(match[2])));
+    const matches = match && sources.filter(s => s.name === match[1] && (!s.ref || s.page === Number(match[2])));
+    const source = matches?.length === 1 ? matches[0] : null;
     const page = Number(match?.[2] || 1);
     if (source?.ref && match[2] && page === source.page) {
       const b = document.createElement('button');
@@ -633,7 +662,7 @@ function appendCitations(parent, text, sources) {
         inspectSource(source, page, line.replace(token, ''));
       };
       parent.append(button);
-    } else if (match && sources.length) {
+    } else if (sources.length && (match || /^\[D\d+P\d+\]$/i.test(token))) {
       const unresolved = document.createElement('span');
       unresolved.className = 'unresolved-source';
       unresolved.textContent = token + ' (unverified reference)';
@@ -2253,7 +2282,7 @@ function buildSecondOpinionDiffSummary(primaryText, secondText, primaryModelName
   return line;
 }
 
-async function triggerSecondOpinion(msgRowEl, outboundSnapshot, primaryText, primaryModelId, folderRefs = []) {
+async function triggerSecondOpinion(msgRowEl, outboundSnapshot, primaryText, primaryModelId, folderRefs = [], citations) {
   if (activeAbort || preparingSources || launchInProgress) {
     return sourceNotice('Wait for the current generation to finish before running a second opinion.');
   }
@@ -2347,12 +2376,13 @@ async function triggerSecondOpinion(msgRowEl, outboundSnapshot, primaryText, pri
             const delta = obj.choices?.[0]?.delta?.content || '';
             if (delta) {
               acc2 += delta;
-              renderFormattedInto(body, acc2);
+              renderFormattedInto(body, citations.expand(acc2));
               scrollChatBottom();
             }
           } catch {}
         }
       }
+      acc2 = citations.expand(acc2);
       const elapsedS = ((performance.now() - t0) / 1000).toFixed(1);
       const pName = primaryModel?.name?.replace(/\s+Instruct$/i, '') || primaryModelId;
       const sName = secondModel.name.replace(/\s+Instruct$/i, '');
