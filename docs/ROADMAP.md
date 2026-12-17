@@ -35,6 +35,10 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 
 ## Next Windows iteration
 
+**Windows first-use checks.** Measure the path from download to a correct first reply on a clean Windows account, including the publisher warning, engine and model downloads, cancellation and resume. Repeat after a packaged upgrade and offline restart. Preserve user files and explicit settings. Report hands-on steps separately from download time.
+
+**Client coverage.** [OpenCode 1.19.6](../examples/opencode/README.md) reached the packaged v0.23.2 loopback API with no tool calls. Verify authenticated requests, invalid keys and cancellation before offering a guided client setup. Keep arbitrary command execution out of the connectivity test.
+
 **v0.23.2** improves [document citations](guide/files.md#check-a-citation) in Studio. [Packaged checks](ROADMAP-EVIDENCE.md#document-page-identifiers) cover two local models, two PDFs and questions spanning both documents.
 
 **v0.23.1** brings the context planner directly to the Studio composer. [Plan a draft](GUIDE.md#plan-for-a-specific-request) and return to editing without starting a model. [Windows checks](ROADMAP-EVIDENCE.md#studio-draft-planning).

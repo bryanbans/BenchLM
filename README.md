@@ -139,7 +139,7 @@ Run generated Python in a Windows AppContainer. For work across a repository, us
 <a id="codex-cli"></a>
 ## Bring local AI to your development tools
 
-Connect Claude Code, Codex CLI or a compatible editor to BenchLM’s local API. Follow requests, tool calls and resource use in Studio while you work.
+Connect Claude Code, Codex CLI, [OpenCode](examples/opencode/README.md) or a compatible editor to BenchLM’s local API. Follow requests, tool calls and resource use in Studio while you work.
 
 BenchLM supports OpenAI-compatible Chat Completions and Responses, plus Anthropic-compatible Messages. External clients retain their own permissions and network settings.
 

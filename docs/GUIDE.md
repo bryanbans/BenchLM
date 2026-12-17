@@ -153,6 +153,10 @@ Switch to **Power**, then open **Coding tools & API** for endpoint details and c
 
 <img src="images/activity.png" width="952" alt="BenchLM API activity card showing local request timing and GPU headroom">
 
+### OpenCode
+
+[Try a local request on Windows](../examples/opencode/README.md) with a separate provider configuration and tool use denied. Studio reports these requests as **External client**.
+
 ### Codex CLI
 
 1. Start a tool-capable local model in BenchLM. The Responses API requires llama.cpp build b13041 or a compatible build.
