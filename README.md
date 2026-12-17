@@ -9,8 +9,8 @@
 <h1 align="center">Turn your PC into a private AI powerhouse</h1>
 
 <p align="center">
-  <strong>BenchLM finds a model that fits your PC and walks you through setup.</strong><br>
-  Chat offline, get answers with citations from your files, and build software with local AI.<br>
+  BenchLM recommends an AI model for your Windows PC and guides you through setup.<br>
+  Chat offline, check answers against your files, and build software with local AI.<br>
   <strong>Free, secure and open source. No account or subscription required.</strong>
 </p>
 
@@ -21,11 +21,18 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/bryanbans/BenchLM?color=8957e5" alt="MIT License"></a>
 </p>
 
+<h3 align="center">
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.27.0/BenchLM-0.27.0-windows-x64-setup.exe">Download BenchLM for Windows x64</a>
+</h3>
+
 <p align="center">
-  <strong><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.27.0/BenchLM-0.27.0-windows-x64-setup.exe">Download for Windows x64</a></strong> ·
+  <strong>No terminal required.</strong> · Current release <strong>v0.27.0</strong> · <a href="docs/guide/start.md#verify-the-windows-download">Verify the unsigned installer</a> · <a href="https://github.com/bryanbans/BenchLM/releases/latest">Portable ZIP</a>
+</p>
+
+<p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#why-benchlm">Why BenchLM</a> ·
-  <a href="#model-fit">What can I run?</a> ·
+  <a href="#hardware">Will it run on my PC?</a> ·
   <a href="#smart-secure-safe">Privacy</a> ·
   <a href="#coding-tools">Integrations</a> ·
   <a href="docs/README.md">User Guide</a> ·
@@ -35,14 +42,13 @@
 <a id="see-it-in-action"></a>
 
 <p align="center">
-  <strong>No terminal required.</strong> Choose a task and the setup wizard checks your PC,<br>
-  recommends a model and guides you to your first answer.
+  <strong>From setup to your first answer</strong>
 </p>
 
 ![The Windows setup wizard checks the engine, recommends a coding model, tests it and opens Studio for a first conversation about Python lists.](docs/images/setup-240.gif)
 
 <p align="center">
-  <em>BenchLM v0.24.0 on Windows. This walkthrough uses an installed engine and model. On a new PC, the wizard guides you through the downloads.</em>
+  <em>This demo uses an installed engine and model. On a new PC, the wizard guides you through both downloads.</em>
 </p>
 
 <a id="why-benchlm"></a>
@@ -50,7 +56,9 @@
 <a id="what-you-can-do"></a>
 ## Why BenchLM?
 
-Once you’ve downloaded the engine and a model, you can chat, research documents and write code offline. Start in **Basic** for everyday work. Switch to **Power** for more control over memory, model settings and developer tools.
+**More than a local AI chatbot.** Ask about a report and open the cited page. Turn a calculation into Python and test it in a sandbox. Use the same local model in your editor, all from one Windows app.
+
+**Who is BenchLM for?** Anyone getting started with local AI, people who work with private documents, and developers who want control over their models and tools.
 
 | What you want to do | How BenchLM helps |
 | --- | --- |
@@ -61,20 +69,41 @@ Once you’ve downloaded the engine and a model, you can chat, research document
 | [Use your coding tools](#coding-tools) | Connect Claude Code, Codex CLI or OpenCode to a model running on your PC. |
 | [Customize your setup](#benchmarks) | Compare settings on the same task, review the answers and restore a verified preset. |
 
+<a id="hardware"></a>
+## Will it run on my PC?
+
+**Windows x64 is required. A dedicated GPU is optional.** Check **Task Manager → Performance → Memory → Available** with your usual apps open.
+
+| Your PC | Where to start |
+| --- | --- |
+| Around 4 GiB of available RAM | Try Qwen2.5 Coder 1.5B for short chats or code on a CPU-only laptop. |
+| 8 GiB or more available | Try a 3B or 7B model. Larger models may handle more complex tasks but respond more slowly on a CPU. |
+| Dedicated graphics card | BenchLM checks free graphics memory and can share the work between your GPU and CPU. |
+
+The CPU examples are planner estimates for a 4,096-token conversation window. Longer conversations and images can require more memory. [See what ran on a 16 GB graphics card](#model-fit).
+
 <a id="quick-start"></a>
 <a id="guided-workflows"></a>
 <a id="up-and-running-in-3-steps"></a>
 ## Get started on Windows
 
 1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.27.0/BenchLM-0.27.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
-2. **Select Install and open.** BenchLM adds a Start menu shortcut for your account and opens Studio. Choose Everyday chat, Coding or Images and review the recommended downloads.
-3. **Try your first question.** Choose **Save and open chat**. For chat or coding, you can start with an editable example. Nothing in your draft is sent until you choose Send.
+2. **Select Install and open.** Choose chat, coding or images. Review the suggested model and download size.
+3. **Select Save and open chat.** Type a question or edit the starter prompt, then choose **Send**.
 
-Initial downloads require internet access. Already have a model? [Open a compatible GGUF file](docs/GUIDE.md#open-your-own-gguf).
+The first downloads need internet access. Once the engine and model are installed, you can work offline. [Already have a GGUF model?](docs/GUIDE.md#open-your-own-gguf)
 
-**Already using BenchLM?** In v0.26.0 or later, open **Privacy & network** and choose **Check and install on exit** or turn on **Automatic updates**. BenchLM verifies the download and tests the new desktop before switching. Your models, chats and settings stay in place.
+### Basic or Power?
 
-[Upgrade or reopen the previous version](docs/guide/start.md#upgrade-or-uninstall) · [Portable ZIP and checksums](https://github.com/bryanbans/BenchLM/releases/latest)
+| Start in Basic | Additional controls in Power |
+| --- | --- |
+| Get guided model recommendations | Adjust GPU and memory settings |
+| Ask questions about files and write code | Review Git changes and work with external agents |
+| Benchmark and tune your PC | Inspect API requests and runtime logs |
+
+Switch modes in the Studio header. Your models and conversations stay in place.
+
+**Already installed?** In v0.26.0 or later, open **Privacy & network** to enable verified updates on exit. For older versions, [upgrade manually](docs/guide/start.md#upgrade-or-uninstall).
 
 <a id="smart-secure-safe"></a>
 ## Choose what stays private
@@ -92,9 +121,7 @@ Saved local databases, including chats, memory and benchmark history, are unencr
 <a id="model-fit"></a>
 ## A model that fits your PC
 
-Open **Models**, choose a task and select **Recommend**. BenchLM checks available memory and suggests a model for chat, coding, images or long documents. The built-in catalog works offline, even on a CPU-only PC.
-
-Choose from families including **Qwen, Llama, Gemma and DeepSeek**, or [search Hugging Face](docs/guide/models.md#discover-models) for more options. Compare file sizes and estimated memory needs before you download. BenchLM checks the downloaded file against the publisher’s SHA-256.
+In **Models**, choose a task and select **Recommend**. Browse Qwen, Llama, Gemma and DeepSeek offline, or [search Hugging Face](docs/guide/models.md#discover-models) for more choices. Compare download sizes and estimated memory needs before you decide.
 
 **Can you run a model larger than your GPU’s memory?** On a Windows PC with a 16 GB RTX 5070 Ti, BenchLM ran a 17.28 GiB Qwen3 30B-A3B model by sharing the work between the GPU and CPU. It answered short questions with both 16K and 32K context settings. [See the measured results and tradeoffs](docs/ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270).
 
@@ -103,9 +130,9 @@ Choose from families including **Qwen, Llama, Gemma and DeepSeek**, or [search H
 <a id="model-routing"></a>
 ## Plan before you send
 
-Switch from drafting a report to reading a scanned page in the same conversation. Automatic routing can choose an installed model for each task. Choose **Manual** to keep your preferred model.
+Studio can switch installed models as you move from writing to reading a scan. Choose **Manual** to stay with your preferred model.
 
-Select **Plan** beside your draft to see which model will answer and how much room remains for its reply. Studio counts your draft, relevant chat history, passages from documents and linked folders, and any memory selected for this turn. It estimates image tokens separately. Adjust the budget yourself or choose **Back to draft** to keep editing.
+Select **Plan** to see how much room your draft, chat history, relevant passages and selected memory leave for the reply. Studio estimates image tokens separately. Adjust the budget or go **Back to draft**.
 
 <p align="center">
   <img src="docs/images/studio-plan.png" width="458" alt="Studio counts one PDF passage in a 192-token prompt, reserves 1,024 tokens for the reply and shows 6,976 tokens free.">
@@ -149,7 +176,7 @@ Connect Claude Code, Codex CLI, [OpenCode](examples/opencode/README.md) or a com
 
 BenchLM supports OpenAI-compatible Chat Completions and Responses, plus Anthropic-compatible Messages. External clients retain their own permissions and network settings.
 
-In **Power** mode, open **Monitor & Logs** to see which local model handled a request. Expand the Codex CLI entry to check its status, timing and available memory.
+In **Power**, open **Monitor & Logs** to see which model answered, how long it took and how much memory was available.
 
 ![Studio logs a Codex CLI request through the local Responses API and displays the model and request details.](docs/images/codex-231.gif)
 
@@ -186,7 +213,7 @@ The Windows download includes a standalone command-line interface. Use it to lau
 
 [User guide](docs/README.md) · [CLI and API reference](docs/GUIDE.md) · [Roadmap](docs/ROADMAP.md) · [Platform status](docs/PLATFORM-VALIDATION.md)
 
-*The walkthroughs use selected frames from BenchLM v0.23.1 and v0.24.0 on Windows with sample data and shortened waits. Answers vary by model and task.*
+**Demo versions.** The setup GIF shows v0.24.0. The document, Nightshift and Codex GIFs show v0.23.1. These Windows demos use sample data and shortened waits. Answers vary by model and task.
 
 ## Support BenchLM
 
