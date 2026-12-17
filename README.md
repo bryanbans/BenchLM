@@ -11,7 +11,7 @@
 <p align="center">
   <strong>BenchLM finds a model that fits your PC and walks you through setup.</strong><br>
   Chat offline, get answers with citations from your files, and build software with local AI.<br>
-  <strong>Free and open source. No account or subscription required.</strong>
+  <strong>Free, secure and open source. No account or subscription required.</strong>
 </p>
 
 <p align="center">
