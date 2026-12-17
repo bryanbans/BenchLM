@@ -1604,6 +1604,20 @@
       .composer-region{padding:6px 10px 10px}
       .preview-pane,aside.brief-pane{top:91px}
     }
+    #discover {border:1px solid var(--border-strong);border-radius:14px;padding:18px;margin-bottom:20px;background:var(--bg-card);overflow-wrap:anywhere}
+    #discover .catalog-tools {margin:0;gap:10px}
+    #discover h3 {font-size:16px;margin:0 auto 0 0;letter-spacing:-.3px}
+    #discover p {font-size:13px;line-height:1.55;color:var(--text-secondary);margin:8px 0}
+    #discover summary {cursor:pointer;font-weight:600;color:var(--accent-text);font-size:13px}
+    #discover details {border-top:1px solid var(--border);padding-top:12px;margin-top:14px}
+    #discover .hubRow {display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;font-size:13px;padding:12px 0;border-top:1px solid var(--border)}
+    #discover .hubRow span {flex:1;min-width:min(100%,230px);line-height:1.55}
+    #discover .hubRow b {display:block}
+    #discover .hubRow:first-child:has(button:enabled) {color:var(--accent-text)}
+    #discover :focus-visible {outline:2px solid var(--accent-text);outline-offset:3px}
+    #discover .hubRow code {display:block;user-select:text;font-size:11px}
+    #discover button {white-space:normal}
+    #discover #hubQuery {flex:1;min-width:min(240px,100%)}
     .catalog-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 18px}
     .catalog-tools :is(select,input){min-height:38px;background:var(--bg-card);color:var(--text);border:1px solid var(--border-strong);font:inherit;font-size:13px;border-radius:8px;padding:6px 12px;max-width:100%}
     .catalog-tools input{flex:1 1 200px;min-width:0}
@@ -2381,6 +2395,29 @@
               </div>
             </div>
 
+            <section id="discover" aria-label="Model discovery">
+              <div class="catalog-tools">
+                <h3>Find a fit for this PC</h3>
+                <select id="pickGoal" aria-label="What do you want to do?">
+                  <option value="chat">Everyday chat</option><option value="coding">Write code</option>
+                  <option value="vision">Images and scans</option><option value="long">Long documents</option>
+                  <option value="light">Use less memory</option>
+                </select>
+                <button type="button" class="btn primary" onclick="suggestFit()">Recommend</button>
+              </div>
+              <p id="pickNote" role="status">Compare local and curated models using available memory. Your current model stays running.</p>
+              <button class="btn" id="showPick" type="button" hidden>See model</button>
+              <details id="hubPanel">
+                <summary>Explore Hugging Face</summary>
+                <p>Search public text models. Only your search or selected repository goes to Hugging Face. Your chats, files and hardware stay here.</p>
+                <form class="catalog-tools" onsubmit="event.preventDefault();hubSearch()">
+                  <input id="hubQuery" type="search" aria-label="Search Hugging Face" minlength="2" maxlength="96" placeholder="Try Qwen2.5 or Llama" required>
+                  <button class="btn" id="hubSubmit">Search online</button>
+                </form>
+                <p id="hubNote" role="status"></p>
+                <div id="hubRows"></div>
+              </details>
+            </section>
             <div class="catalog-tools">
               <input type="search" aria-label="Search local model catalog" placeholder="Search models…" id="modelQuery" oninput="renderModelsCatalog()">
               <select aria-label="Filter models by task" id="modelTask" onchange="renderModelsCatalog()">
@@ -3747,6 +3784,97 @@
       }
     }
 
+    let pickVersion = 0, hubVersion = 0;
+    byId('pickGoal').onchange = () => {
+      ++pickVersion;
+      byId('showPick').hidden = true;
+      byId('pickNote').textContent = 'Choose Recommend to check this PC.';
+    };
+    async function suggestFit() {
+      const goal = byId('pickGoal').value, ticket = ++pickVersion;
+      const note = byId('pickNote'), show = byId('showPick');
+      show.hidden = true;
+      note.textContent = 'Checking available memory…';
+      try {
+        const params = new URLSearchParams({discover:1, light:Number(goal==='light'), workload: ['light','long'].includes(goal) ? 'chat' : goal,
+          reserve_gb:reserveValue(), kv_quant:byId('kvSelect').value, gpu:Number(byId('gpuToggle').checked)});
+        if (goal === 'long') { params.set('input_tokens',12288); params.set('output_tokens',1024); }
+        const rec = await localRequest('/api/recommend?' + params);
+        if (ticket !== pickVersion) return;
+        let m = rec.model, plan = rec.plan;
+        if (!rec.can_start) throw Error('No ready fit for this task. Check free memory and disk space.');
+        const reason = goal === 'light' ? 'Lowest estimated memory for chat' :
+          goal === 'long' ? 'Room for 12,288 input and 1,024 reply tokens' : 'Estimated fit for ' + byId('pickGoal').selectedOptions[0].text;
+        note.textContent = m.name + ' · ' + m.quantization + ' · ' + (m.local_path ? 'Installed' : rec.download_gb + ' GiB download') +
+          '. ' + reason + ' · ' + plan.fit_label + ' · ' + plan.total_required_gb + ' GiB estimated.';
+        show.hidden = false;
+        show.onclick = () => {
+          byId('modelTask').value = ''; byId('modelQuery').value = m.id;
+          renderModelsCatalog();
+          const card = [...byId('modelsCatalogGrid').children].find(c => c.dataset.modelId === m.id);
+          if (card) { card.tabIndex=-1; card.focus(); card.scrollIntoView({block:'nearest'}); }
+        };
+      } catch (err) { if (ticket === pickVersion) note.textContent = err.message; }
+    }
+    function hubPrivacy(state) {
+      const locked = state.airlock_locked || state.loopback_only === false;
+      const submit = byId('hubSubmit');
+      if (locked) {
+        ++hubVersion;
+        byId('hubRows').replaceChildren();
+        byId('hubNote').textContent = 'Online search is off. Use the local catalog below.';
+      } else if (submit.disabled) byId('hubNote').textContent = '';
+      submit.disabled = byId('hubQuery').disabled = !!locked;
+    }
+    function hubRow(title, detail, action, click) {
+      const row = document.createElement('div'), copy = document.createElement('span');
+      row.className = 'hubRow';
+      const heading = document.createElement('b');
+      heading.textContent = title;
+      copy.append(heading,detail);
+      const btn = document.createElement('button');
+      btn.type='button'; btn.className='btn'; btn.textContent=action;
+      btn.disabled = !click; btn.onclick = click;
+      row.append(copy,btn); byId('hubRows').append(row);
+      return copy;
+    }
+    async function hubSearch(repo) {
+      const list=byId('hubRows'), note=byId('hubNote'), ticket=++hubVersion;
+      list.replaceChildren();
+      note.textContent = repo ? 'Checking file sizes and memory…' : 'Searching Hugging Face…';
+      try {
+        const data = repo ? await localRequest('/api/discovery/review',{repo,reserve:reserveValue(),gpu:byId('gpuToggle').checked})
+          : await localRequest('/api/discovery/search',{query:byId('hubQuery').value.trim()});
+        if (ticket !== hubVersion) return;
+        if (!repo) {
+          note.textContent = data.repos.length ? 'Public repositories · Review files before downloading.' : 'No public GGUF matches. Try a shorter model name.';
+          for (const name of data.repos) hubRow(name,'','Review files',() => hubSearch(name));
+        } else {
+          note.textContent = repo + ' · License: ' + data.license + ' · Revision ' + data.revision +
+            '. Available after reserves: ' + data.gpu + ' GiB GPU, ' + data.ram + ' GiB RAM. Disk: ' + data.disk + ' GiB. ' +
+            (data.files.length ? 'Estimates favor GPU fit and Q4_K_M balance. Allow more for long chats. Community files may be incompatible. Download only from publishers you trust.' :
+            'No eligible single-file text models with a published checksum.');
+          for (const [i,f] of data.files.entries()) {
+            const copy = hubRow(f.name,(i===0 && f.available ? 'Suggested · ' : '') + f.size + ' GiB · ' + (f.reason || f.tier + ' estimate'),
+              f.available ? 'Download' : 'Unavailable',f.available ? () => hubDownload(f.id) : null);
+            const hash = document.createElement('code'); hash.textContent = 'SHA-256 ' + f.sha256;
+            const verify = document.createElement('details'), label = document.createElement('summary');
+            label.textContent = 'View SHA-256';
+            verify.append(label,hash);
+            copy.append(verify);
+          }
+        }
+      } catch (err) { if (ticket === hubVersion) note.textContent=err.message; }
+    }
+    async function hubDownload(id) {
+      const note=byId('hubNote');
+      try {
+        await localRequest('/api/discovery/download',{id});
+        note.textContent='Queued. Studio will check the file before adding it to On this PC.';
+        await pollDownloads();
+      } catch (err) { byId('hubPanel').open=true; note.textContent=err.message; }
+    }
+
     function renderModelsCatalog() {
       const grid = document.getElementById('modelsCatalogGrid');
       grid.replaceChildren();
@@ -3780,6 +3908,7 @@
         const total = Math.max(0.1, p.total_required_gb);
 
         const card = document.createElement('div');
+        card.dataset.modelId = m.id;
         card.className = 'model-card' + (isActive ? ' active-card' : m.id === recommendedId ? ' recommended' : '');
 
         const tuned = m.id === recommendedId && chatRecommendation?.measurement;
@@ -4429,6 +4558,7 @@
     }
 
     async function resumeDownload(modelId) {
+      if (modelId.startsWith('hub:')) return hubDownload(modelId);
       await fetch('/api/downloads/resume', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

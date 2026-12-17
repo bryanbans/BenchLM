@@ -9,6 +9,7 @@ import os
 import secrets
 import select
 import shutil
+from http.client import HTTPException
 import socket
 import subprocess
 import sys
@@ -138,6 +139,8 @@ def _create_handler(
     knowledge=None,
     workflows=None,
 ):
+    from benchlm.discovery import Discovery, search
+    discovery = Discovery()
     local_only = host in _LOOPBACK_HOSTS
 
     projects = None
@@ -425,7 +428,19 @@ def _create_handler(
                 try:
                     reserve = float(query.get("reserve_gb", ["0"])[0])
                     selected = query.get("model_id", [""])[0]
-                    if "input_tokens" in query or "output_tokens" in query:
+                    if query.get("discover") == ["1"]:
+                        from dataclasses import replace as _adjust
+                        hw = engine_hardware(engine.hardware)
+                        if query.get("gpu") == ["0"]:
+                            hw = _adjust(hw, gpu_backend="cpu", gpu_vram_gb=0, gpus=[])
+                        space = shutil.disk_usage(engine.config.models_dir).free / 2**30
+                        hw = _adjust(hw, disk_free_gb=space)
+                        rec = recommend_for_hardware(hw, wl, kv_q, models=engine.all_models(wl),
+                              runtime_profile=engine.config.runtime_profile, reserve_gb=reserve,
+                              prefer_small=query.get("light") == ["1"],
+                              input_tokens=int(query["input_tokens"][0]) if "input_tokens" in query else None,
+                              output_tokens=int(query["output_tokens"][0]) if "output_tokens" in query else None)
+                    elif "input_tokens" in query or "output_tokens" in query:
                         rec = recommendation(engine, wl, kv_q, reserve, model_id=selected,
                                              input_tokens=int(query.get("input_tokens", ["0"])[0]),
                                              output_tokens=int(query.get("output_tokens", ["0"])[0]))
@@ -970,7 +985,7 @@ def _create_handler(
                     self._send_json({"error": "Use BenchLM's own page to perform this action."}, 403)
                     return
 
-            if path.startswith("/api/spaces/mcp/"):
+            if path.startswith(("/api/spaces/mcp/", "/api/discovery/")):
                 origin = self.headers.get("Origin")
                 authority = self.headers.get("Host", "")
                 local = False
@@ -1007,6 +1022,30 @@ def _create_handler(
                     raise ValueError("Expected a JSON object.")
             except (ValueError, UnicodeError):
                 self._send_json({"error": "Invalid JSON body"}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path.startswith("/api/discovery/"):
+                if AIRLOCK.locked:
+                    self._send_json({"error": "Offline Lock is on. Use the local catalog."}, 403)
+                    return
+                try:
+                    if path == "/api/discovery/search":
+                        result = {"repos": search(payload.get("query"))}
+                    elif path == "/api/discovery/review":
+                        engine.refresh_hardware()
+                        result = discovery.review(payload.get("repo"), engine_hardware(engine.hardware),
+                                                  Path(engine.config.models_dir), payload.get("reserve", 0),
+                                                  payload.get("gpu", True) is True)
+                    elif path == "/api/discovery/download":
+                        selected = discovery.selected(payload.get("id"))
+                        result = engine.downloads.start(selected).to_dict()
+                    else:
+                        raise ValueError("Unknown discovery request.")
+                    self._send_json(result)
+                except (OSError, HTTPException, UnicodeError, RecursionError, json.JSONDecodeError):
+                    self._send_json({"error": "Hugging Face is unavailable or returned incomplete metadata. Try again."}, 502)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, 400)
                 return
 
             if path.startswith("/api/cases/"):

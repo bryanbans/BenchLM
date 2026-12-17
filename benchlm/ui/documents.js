@@ -1479,6 +1479,7 @@ async function refreshAirlockUI() {
 }
 
 function renderAirlockBadge(snap) {
+  if (typeof hubPrivacy === "function") hubPrivacy(snap);
   if (snap.ephemeral_mode) benchHistory.privateMode();
   memoryPanel.privateMode(snap.ephemeral_mode);
   workflows.privacy(snap);

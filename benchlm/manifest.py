@@ -43,6 +43,7 @@ def recommend_for_hardware(
     runtime_profile: str = DEFAULT_RUNTIME_PROFILE,
     reserve_gb: float = 0.0,
     explicit_model: bool = False,
+    prefer_small: bool = False,
     input_tokens: int | None = None,
     output_tokens: int | None = None,
 ) -> Recommendation:
@@ -91,6 +92,8 @@ def recommend_for_hardware(
             rank == PLACEMENT_RANK["hybrid_gpu_ram"] and spec.is_moe and plan.vram_allocated_gb >= 4,
             installed, spec.size_gb if rank == PLACEMENT_RANK["gpu_only"] else -spec.size_gb,
         )
+        if prefer_small:
+            score = (can_start, -plan.total_required_gb, installed, rank)
         candidates.append((score, spec, plan, support_tier, installed, can_start, download_gb, total_disk))
 
     if not candidates and required:

@@ -373,3 +373,11 @@ Published v0.23.0 at `2c9315a`. All 318 local tests and three Windows main CI jo
 ## Launch review of v0.23.0
 
 [Stock comparison and raw reports](benchmarks/placement-023.md). The chat and coding screens each ran five pairs. Neither qualified. The published Windows ZIP matched SHA-256 `d59db797158568b6b10baa09f3e716ac56bda41d7437cb8f80a5ef7e1c507276`. Edge exercised the extracted desktop server using fresh settings and copies of the local CUDA runtime and verified 7B GGUF. The first wizard test received a response and saved the default, but the immediate automated chat check timed out. Two repeats waited for wizard dismissal, the second without an added delay. Both saved the choice, received OK and reported 40 prompt tokens. The first timeout remains unexplained. This checks a fresh data directory with preinstalled dependencies on the existing PC. It does not cover downloads, a clean OS or a different GPU.
+
+## Windows model discovery in v0.25.0
+
+On one Windows 11 RTX 5070 Ti PC, upgraded an isolated per-user v0.24.0 installation to v0.25.0. All 80 files matched each corresponding portable archive. Reused an existing runtime and catalog model. Checked the Models screen at 1240 and 430 pixels wide and exercised all five task choices. Offline Lock disabled search. With the lock off, searched Hugging Face and reviewed bartowski/Qwen2.5-0.5B-Instruct-GGUF at revision 41ba88dbac95fed2528c92514c131d73eb5a174b.
+
+The initial source run picked Q4_0 because duplicate hashes suppressed Q4_K_M. After the fix, the installed app suggested and downloaded Q4_K_M. Independently hashed 397,808,192 bytes as SHA-256 6eb923e7d26e9cea28811e1a8e852009b21242fb157b26149d3b188f3a8c8653. With Offline Lock enabled, Qwen2.5 Coder 7B and the downloaded 0.5B model each returned exactly 5 for 2 plus 3 through llama-server with a 4096-token context. These are startup and inference checks on a connected machine. Physical disconnection, additional publishers and other GPUs remain open.
+
+Packaged CLI paired coding run, Qwen2.5 Coder 7B, 8192 context, f16 cache, seed 723. Both policies passed 9/15 strict checks and 5/5 behavior tests with 0/5 unfenced functions. Both missed Signal peaks, Counter resets, Packet runs, Replace once, Missing IDs and Rolling sums. Median latency was 551.3 ms stock and 556.7 ms planned. No speed claim.

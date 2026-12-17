@@ -86,3 +86,11 @@ For **Fastest**, measure model speed in **Power → Hardware & benchmarks → Me
 ---
 
 [← Files](files.md) · [All topics](../README.md) · [Next → Build an app and review code](code.md)
+
+## Discover models
+
+In **Models**, choose a task and select **Recommend**. Try **Use less memory** on a busy PC. Recommendations use the built-in catalog and work with Offline Lock enabled. Review the suggestion before choosing a download or changing the running model.
+
+For more options, open the Hugging Face search and enter a public model name. Online search sends your query to Hugging Face. Reviewing a repository requests its file metadata. BenchLM compares sizes locally against free disk space, available RAM and dedicated GPU memory after reserves. Shared GPU memory counts only once. The suggested file favors GPU fit and Q4_K_M. Actual capacity depends on context, cache and runtime overhead. Check the Studio planner after download.
+
+Review the publisher and license before downloading. Only selected single-file text GGUFs with size and SHA-256 metadata are listed. Gated models, adapters, split files and image projectors are excluded. BenchLM pins the repository revision, checks the SHA-256 and reads the GGUF architecture before adding a file. These checks establish consistency with the publisher’s metadata. Choose publishers you trust. Use the built-in vision catalog for images.

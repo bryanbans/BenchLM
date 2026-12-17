@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Callable
 
 from benchlm.models import ModelSpec
+from benchlm.discovery import HubModel
+from benchlm.airlock import AIRLOCK
 
 
 @dataclass
@@ -82,10 +84,16 @@ def download_file(
     expected_sha256: str | None = None,
     retry_corrupt: bool = True,
     on_corrupt_recovered: Callable[[], None] | None = None,
+    hub: HubModel | None = None,
 ) -> Path:
     """Download a file with HTTP Range resume, speed/ETA telemetry, SHA-256 verification, and corrupt-partial recovery."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_suffix(dest.suffix + ".part")
+    if hub:
+        if AIRLOCK.locked:
+            raise ValueError("Offline Lock is on.")
+        if dest.exists() or dest.is_symlink() or part.is_symlink() or (part.exists() and part.stat().st_nlink > 1):
+            raise ValueError("Existing model or linked partial file. Choose another file.")
     had_existing_part = part.exists() and part.stat().st_size > 0
     existing = part.stat().st_size if had_existing_part else 0
 
@@ -111,7 +119,7 @@ def download_file(
                 on_progress=on_progress,
                 cancel_event=cancel_event,
                 expected_sha256=expected_sha256,
-                retry_corrupt=False,
+                retry_corrupt=False, hub=hub,
             )
         raise
 
@@ -133,6 +141,8 @@ def download_file(
                 chunk = resp.read(1024 * 512)
                 if not chunk:
                     break
+                if hub and (AIRLOCK.locked or downloaded + len(chunk) > hub.file_bytes):
+                    raise ValueError("Transfer stopped by Offline Lock or unexpected file size.")
                 out.write(chunk)
                 downloaded += len(chunk)
                 bytes_this_session += len(chunk)
@@ -158,11 +168,19 @@ def download_file(
                     on_progress=on_progress,
                     cancel_event=cancel_event,
                     expected_sha256=expected_sha256,
-                    retry_corrupt=False,
+                    retry_corrupt=False, hub=hub,
                 )
             raise ValueError(f"SHA-256 mismatch for {dest.name} (corrupt partial discarded)")
 
-    part.replace(dest)
+    if hub:
+        from benchlm.gguf import inspect_gguf
+        if part.stat().st_size != hub.file_bytes or inspect_gguf(part).architecture != hub.family:
+            raise ValueError("File does not match the reviewed GGUF metadata.")
+        # Publish atomically without overwriting a file created during the transfer.
+        dest.hardlink_to(part)
+        part.unlink()
+    else:
+        part.replace(dest)
     return dest
 
 
@@ -208,7 +226,8 @@ class DownloadManager:
             )
 
         artifacts = model_artifacts(model)
-        url = hf_resolve_url(model.hf_repo, model.default_filename)
+        hub = model if isinstance(model, HubModel) else None
+        url = hub.url if hub else hf_resolve_url(model.hf_repo, model.default_filename)
         initial_done = part.stat().st_size if part.is_file() else 0
         job = DownloadJob(
             model_id=model.id,
@@ -238,6 +257,8 @@ class DownloadManager:
                         if cancel_ev.is_set():
                             raise RuntimeError("Download interrupted")
                         art_dest = self.models_dir / fname
+                        if hub and (art_dest.exists() or art_dest.is_symlink()):
+                            raise ValueError("This model already exists on disk.")
                         if art_dest.is_file():
                             if sha:
                                 with self._lock:
@@ -249,7 +270,7 @@ class DownloadManager:
                             else:
                                 continue
 
-                        art_url = hf_resolve_url(model.hf_repo, fname)
+                        art_url = hub.url if hub else hf_resolve_url(model.hf_repo, fname)
                         with self._lock:
                             job.current_artifact = fname
                             job.status = "downloading"
@@ -273,6 +294,7 @@ class DownloadManager:
                             cancel_event=cancel_ev,
                             expected_sha256=sha,
                             on_corrupt_recovered=_on_recovered,
+                            **({"hub": hub} if hub else {}),
                         )
 
                     with self._lock:
