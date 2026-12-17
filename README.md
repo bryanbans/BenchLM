@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.25.0/BenchLM-0.25.0-windows-x64-setup.exe">Download for Windows x64</a></strong> ·
+  <strong><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.26.0/BenchLM-0.26.0-windows-x64-setup.exe">Download for Windows x64</a></strong> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#why-benchlm">Why BenchLM</a> ·
   <a href="#model-fit">What can I run?</a> ·
@@ -66,11 +66,11 @@ Start in **Basic** for everyday work. Switch to **Power** when you want to fine-
 <a id="up-and-running-in-3-steps"></a>
 ## Get started on Windows
 
-1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.25.0/BenchLM-0.25.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
+1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.26.0/BenchLM-0.26.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
 2. **Select Install and open.** BenchLM adds a Start menu shortcut for your account and opens Studio. Choose Everyday chat, Coding or Images and review the recommended downloads.
 3. **Try your first question.** Choose **Save and open chat**. For chat or coding, you can start with an editable example. Nothing in your draft is sent until you choose Send.
 
-**Already using BenchLM?** Close the app and CLI, then run the installer. Your models, chats and settings stay in place. [Upgrade guide](docs/guide/start.md#upgrade-or-uninstall) · [Portable ZIP and checksums](https://github.com/bryanbans/BenchLM/releases/latest)
+**Already using BenchLM?** Close the app and CLI, then run the installer. Your models, chats and settings stay in place. Starting with v0.26.0, turn on **Automatic updates** in **Privacy & network** to get verified releases when you close the app. Setup tests the new desktop before switching. You can still open the previous version from Start. [Upgrade guide](docs/guide/start.md#upgrade-or-uninstall) · [Portable ZIP and checksums](https://github.com/bryanbans/BenchLM/releases/latest)
 
 Initial downloads require internet access. Already have a model? [Open a compatible GGUF file](docs/GUIDE.md#open-your-own-gguf).
 

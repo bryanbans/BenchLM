@@ -4,7 +4,7 @@
 
 [Next Windows iteration](#next-windows-iteration) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.25.0) is **v0.25.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.26.0) is **v0.26.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -38,14 +38,14 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 **Windows competitive gaps and acceptance checks**
 
 - Discovery in v0.25.0 covers local recommendations and selected public, single-file text GGUFs. Extend coverage only after validating more model families, split downloads, license visibility, cancellation and recovery on constrained disks.
-- Deliver signed Windows updates with explicit consent, staged verification, rollback on failed startup and offline recovery. Test settings, models and conversation preservation on a clean account.
+- v0.26.0 adds opt-in updates, signed checksums, a pre-activation startup check and a previous-version shortcut. Validate a live published upgrade from v0.26.0 on a clean Windows account. Extend recovery to post-activation failures and test profile compatibility after data migrations.
 - Measure large and mixture-of-experts models under memory pressure. Compare adaptive placement, cache choices and CPU fallback with pinned baselines and retained accuracy failures.
 - Qualify Radeon HIP and shared memory on Ryzen AI Max, Arc Vulkan, older RTX cards and low-memory laptops with physical inference, cancellation and restart tests. Publish separate results by device.
 - Show memory history, queue state, utilization, temperature and power when measurable. Check overhead, missing sensors and keyboard access.
 - Validate guided local connections with Claude Code, Codex CLI and OpenCode. Check concurrent requests, cancellation isolation and optional Docker Desktop connectivity on Windows without exposing the service to the LAN.
 
 
-**Windows first-use checks.** [v0.24.0](guide/start.md#upgrade-or-uninstall) adds an unsigned per-user installer and an optional starter draft. [Validation](ROADMAP-EVIDENCE.md#windows-installer) used isolated profiles and existing runtime files. Signing, staged rollback and clean-machine checks remain open. Measure the path from download to a correct first reply on a clean Windows account, including the publisher warning, engine and model downloads, cancellation and resume. Repeat after a packaged upgrade and offline restart. Preserve user files and explicit settings. Report hands-on steps separately from download time.
+**Windows first-use checks.** [v0.24.0](guide/start.md#upgrade-or-uninstall) adds an unsigned per-user installer and an optional starter draft. [Validation](ROADMAP-EVIDENCE.md#windows-installer) used isolated profiles and existing runtime files. Authenticode signing, full post-activation rollback and clean-machine checks remain open. Measure the path from download to a correct first reply on a clean Windows account, including the publisher warning, engine and model downloads, cancellation and resume. Repeat after a packaged upgrade and offline restart. Preserve user files and explicit settings. Report hands-on steps separately from download time.
 
 **Client coverage.** [OpenCode 1.19.6](../examples/opencode/README.md) reached the packaged v0.23.2 loopback API with no tool calls. Verify authenticated requests, invalid keys and cancellation before offering a guided client setup. Keep arbitrary command execution out of the connectivity test.
 

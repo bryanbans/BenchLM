@@ -1539,7 +1539,7 @@
     .active-space-bar {width:100%;max-width:780px;margin:0 auto 14px auto;padding:10px 14px;background:var(--bg-subtle);border:1px solid var(--accent-border);border-radius:12px;display:flex;flex-direction:column;gap:8px}
     .space-bar-top {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
     .space-bar-title-wrap {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-    .airlock-popover {width:330px;padding:13px;display:flex;flex-direction:column;gap:11px}
+    .airlock-popover {width:350px;max-height:calc(100dvh - 90px);overflow:auto;padding:13px;display:flex;flex-direction:column;gap:11px}
     .airlock-fact-grid {background:var(--bg-subtle);border:1px solid var(--border);border-radius:9px;padding:9px 10px;display:grid;gap:5px;font-size:11.5px}
     .airlock-fact-row {display:flex;justify-content:space-between;gap:8px;color:var(--muted)}
     .airlock-fact-row strong {color:var(--text);font-weight:600;text-align:right;overflow-wrap:anywhere}
@@ -2176,6 +2176,20 @@
                 <span class="slider"></span>
               </label>
             </div>
+            <section id="windowsUpdates" hidden style="border-top:1px solid var(--border);padding-top:10px">
+              <div class="tune-label">
+                <div><strong style="color:var(--text)">Automatic updates</strong>
+                  <div id="updateVersion" style="font-size:11px"></div>
+                </div>
+                <label class="switch">
+                  <input id="updateAuto" type="checkbox" aria-label="Automatic updates" aria-describedby="updateHint" onchange="updateControl(this.checked?'enable':'disable')" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <p id="updateHint" style="font-size:12px;line-height:1.45">When enabled, check GitHub at startup and install verified updates on exit.</p>
+              <button class="btn" type="button" id="updateAction" onclick="updateControl(this.dataset.action)">Check and install</button>
+              <div role="status" id="updateMessage" style="font-size:12px;line-height:1.45;margin-top:7px"></div>
+            </section>
             <div class="airlock-fact-grid">
               <div class="airlock-fact-row"><span>Engine bind</span><strong id="airlockBindFact">127.0.0.1 (this PC only)</strong></div>
               <div class="airlock-fact-row"><span>PC network</span><strong id="airlockNetFact">Checking…</strong></div>
@@ -3304,6 +3318,7 @@
       closeAllMenus();
       if (wasHidden) {
         el.classList.remove('hidden');
+        if (id === 'airlockPopover') updateControl();
         if (id === 'tunePopover') byId('tuneToggle').setAttribute('aria-expanded', 'true');
       }
     }
@@ -3816,7 +3831,31 @@
         };
       } catch (err) { if (ticket === pickVersion) note.textContent = err.message; }
     }
+    let updateTimer;
+    async function updateControl(action='status') {
+      clearTimeout(updateTimer);
+      const toggle=byId('updateAuto'), button=byId('updateAction'), msg=byId('updateMessage');
+      try {
+        const info=await localRequest('/api/updates/control',{action});
+        if (!info.available) return;
+        byId('windowsUpdates').hidden=false;
+        const offline=byId('airlockLockToggle').checked;
+        byId('updateVersion').textContent='Windows · v'+info.version;
+        toggle.checked=info.auto;
+        toggle.disabled=offline && !info.auto;
+        button.disabled=info.busy || (offline && !info.pending);
+        button.dataset.action=info.pending?'cancel':'check';
+        button.textContent=info.pending?'Cancel update':info.busy?'Checking…':'Check and install on exit';
+        msg.textContent=offline?'Offline Lock pauses updates.':info.message;
+        if (info.busy) updateTimer=setTimeout(()=>updateControl(),1000);
+      } catch (err) {
+        if (action==='enable'||action==='disable') toggle.checked=!toggle.checked;
+        msg.textContent=err.message;
+      }
+    }
+
     function hubPrivacy(state) {
+      if (!byId('airlockPopover').classList.contains('hidden')) updateControl();
       const locked = state.airlock_locked || state.loopback_only === false;
       const submit = byId('hubSubmit');
       if (locked) {

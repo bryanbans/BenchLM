@@ -985,7 +985,7 @@ def _create_handler(
                     self._send_json({"error": "Use BenchLM's own page to perform this action."}, 403)
                     return
 
-            if path.startswith(("/api/spaces/mcp/", "/api/discovery/")):
+            if path.startswith(("/api/spaces/mcp/", "/api/discovery/", "/api/updates/")):
                 origin = self.headers.get("Origin")
                 authority = self.headers.get("Host", "")
                 local = False
@@ -1022,6 +1022,17 @@ def _create_handler(
                     raise ValueError("Expected a JSON object.")
             except (ValueError, UnicodeError):
                 self._send_json({"error": "Invalid JSON body"}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/updates/control":
+                if origin != f"http://{authority}":
+                    self._send_json({"error": "Use the desktop app to manage updates."}, 403)
+                    return
+                from benchlm.updates import updates
+                try:
+                    self._send_json(updates.request(payload.get("action")))
+                except OSError:
+                    self._send_json({"error": "Could not save your update preference."}, 400)
                 return
 
             if path.startswith("/api/discovery/"):

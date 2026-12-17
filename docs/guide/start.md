@@ -8,18 +8,30 @@ Start in **Basic** on Windows x64. You need a connection for the initial engine 
 
 ## Verify the Windows download
 
-The Windows x64 installer and ZIP for [v0.25.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.25.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
+The Windows x64 installer and ZIP for [v0.26.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.26.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
 
-Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.25.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
+Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.26.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
 
 ```powershell
-Get-FileHash .\BenchLM-0.25.0-windows-x64-setup.exe -Algorithm SHA256
-Get-FileHash .\BenchLM-0.25.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\BenchLM-0.26.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\BenchLM-0.26.0-windows-x64.zip -Algorithm SHA256
 ```
 
 Compare the entire hash with the line for that filename before opening it. If they differ, stop and download the matching files again.
 
 ## Upgrade or uninstall
+
+**From v0.25.0 or earlier**, run the new installer once. Automatic updates are optional and available only in the installed Windows desktop app. The portable ZIP and Python packages stay manual.
+
+**For future releases**, open the privacy button in Studio’s top bar (for example, **Local**). In **Privacy & network**, select **Check and install on exit** once or enable **Automatic updates** to check at startup. This contacts GitHub for the latest stable release, its signed Windows checksums and the installer. No prompts, models or files are uploaded. Offline Lock pauses updates.
+
+Wait for the verified message. You can cancel a staged update here. Close the CLI and exit Studio when ready. Setup runs without administrator privileges. Once it finishes, open BenchLM from Start. If a download was interrupted, check again.
+
+**Recovery.** Setup opens the new desktop invisibly with an empty temporary profile before switching versions. A failed startup check leaves the current installation active. If an attempted automatic installation did not complete, check manually to retry that release. For a problem you notice later, open **BenchLM (previous version)** from Start. This runs the earlier app against your existing data. It does not revert conversations or change the primary shortcut. Close one version before opening another. Back up important work before upgrading.
+
+**Verification.** The installed updater checks the detached RSA signature on `windows-SHA256SUMS.txt` with a built-in public key and verifies the exact versioned installer’s SHA-256 again before running it. The signature file ends in `.sig`. This protects updates after the first installation. The installer itself has no Authenticode signature.
+
+### Manual installation
 
 Close BenchLM and its CLI before running the new installer. Choose **Install and open**. Setup installs under `%LOCALAPPDATA%\Programs\BenchLM` for the current account. Each release gets its own folder under `versions`. The Start menu shortcut points to the new version. Earlier installed versions use disk space until uninstall. Setup blocks downgrades and refuses an unrelated nonempty destination.
 

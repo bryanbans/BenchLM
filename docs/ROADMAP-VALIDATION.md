@@ -192,3 +192,9 @@ Use the [Windows context protocol](GUIDE.md#reproduce-the-windows-context-study)
 3. For performance changes, attach matched results and limitations. For UI changes, verify Basic and Power visually. For documentation, check links, examples and the staged diff.
 4. Update the [active roadmap](ROADMAP.md) in the same commit. Keep the [README](../README.md), [user guide](README.md), [setup walkthrough](guide/start.md#setup-wizard) and [technical reference](GUIDE.md) aligned with shipped behavior. Lead major updates with benefits and a reproducible walkthrough.
 5. Commit and push each verified iteration to `main`, confirm the remote revision and review relevant CI. Keep private measurements and identifying details out of public artifacts.
+
+## Windows update release gate
+
+After auditing the ZIP and building the installer, run `packaging/sign_updates.ps1 -Directory <absolute release directory>` with the original publisher’s Windows profile. The non-exportable per-user RSA key must match the public key in `benchlm/updates.py`. Never initialize a replacement during release packaging. A lost key requires a separate trust transition or a manual reinstall.
+
+Verify the signature and both Windows hashes. Publish `windows-SHA256SUMS.txt.sig` beside the unchanged checksum file. Download and recheck all seven assets. Exercise Offline Lock, stable version ordering, altered bytes, failed startup, retained settings and conversations, previous-version launch and reinstallation. Keep the initial Authenticode status distinct from update verification.

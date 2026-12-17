@@ -43,12 +43,27 @@ Source: "{#Payload}\*"; DestDir: "{app}\versions\{#Release}"; Flags: ignoreversi
 [Icons]
 Name: "{userprograms}\BenchLM"; Filename: "{app}\versions\{#Release}\BenchLM.exe"; WorkingDir: "{app}\versions\{#Release}"
 
+Name: "{userprograms}\BenchLM (previous version)"; Filename: "{app}\versions\{code:PreviousBuild}\BenchLM.exe"; WorkingDir: "{app}\versions\{code:PreviousBuild}"; Check: HasPreviousBuild
+
 [Run]
 Filename: "{app}\versions\{#Release}\BenchLM.exe"; WorkingDir: "{app}\versions\{#Release}"; Flags: nowait skipifsilent
 
 [Code]
 const
   RegistryKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\BenchLM.Windows.x64_is1';
+
+var
+  Fallback: String;
+
+function PreviousBuild(Param: String): String;
+begin
+  Result := Fallback;
+end;
+
+function HasPreviousBuild: Boolean;
+begin
+  Result := Fallback <> '';
+end;
 
 procedure InitializeWizard;
 var
@@ -122,6 +137,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Previous, Location, Root: String;
   OldVersion, NewVersion: Int64;
+  Attempt, ProbeExit: Integer;
 begin
   Result := 'Close BenchLM and its command-line tools, then retry. Your work has not been changed.';
   Root := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
@@ -136,7 +152,20 @@ begin
       Result := 'A newer version of BenchLM is already installed.';
       exit;
     end;
+    if ExpandConstant('{param:BENCHLMAUTO|no}') = 'yes' then
+      for Attempt := 1 to 40 do begin
+        if not Busy(Root + '\versions\' + Previous) then break;
+        Sleep(250);
+      end;
     if Busy(Root + '\versions\' + Previous) then exit;
+    if ComparePackedVersion(OldVersion, NewVersion) < 0 then begin
+      Result := 'The new desktop could not start. Your existing version remains active. Open BenchLM from Start.';
+      ExtractTemporaryFile('BenchLM.exe');
+      if not Exec(ExpandConstant('{tmp}\BenchLM.exe'), '--update-probe',
+                  ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ProbeExit) or
+         (ProbeExit <> 0) then exit;
+      if FileExists(Root + '\versions\' + Previous + '\BenchLM.exe') then Fallback := Previous;
+    end;
   end else if DirExists(Root) and HasFiles(Root) then begin
     Result := 'The destination already contains files. Move them to a safe location before installing BenchLM.';
     exit;

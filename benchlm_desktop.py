@@ -66,9 +66,51 @@ class DesktopApi:
         return str(chosen[0] if isinstance(chosen, (list, tuple)) else chosen)
 
 
+def probe_update() -> int:
+    """Exercise the packaged server and WebView in a disposable profile before activation."""
+    import os
+    import tempfile
+    import webview
+    watchdog = threading.Timer(45, os._exit, args=(1,))
+    watchdog.daemon = True
+    watchdog.start()
+    with tempfile.TemporaryDirectory() as profile:
+        os.environ["BENCHLM_HOME"] = profile
+        server, engine = create_server(host="127.0.0.1", port=0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        ok = threading.Event()
+        try:
+            window = webview.create_window("BenchLM update check",
+                                           f"http://127.0.0.1:{server.server_port}", hidden=True)
+
+            def ready():
+                try:
+                    if window.evaluate_js("document.readyState === 'complete' && typeof localRequest === 'function' && !!document.getElementById('nav-models')"):
+                        ok.set()
+                finally:
+                    window.destroy()
+
+            window.events.loaded += ready
+            webview.start(gui="edgechromium", private_mode=True, storage_path=profile)
+        finally:
+            engine.stop()
+            server.shutdown()
+            server.server_close()
+    watchdog.cancel()
+    return 0 if ok.is_set() else 1
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--update-probe"]:
+        try:
+            return probe_update()
+        except Exception:
+            return 1
+    from benchlm.updates import updates
     port = _pick_port(4141)
     server, engine = create_server(host="127.0.0.1", port=port)
+
+    updates.start()
 
     # Reserve the initial state while verification runs. A later user action
     # replaces this state and takes precedence over the background startup.
@@ -131,6 +173,10 @@ def main() -> int:
         server.shutdown()
         server.server_close()
 
+    try:
+        updates.finish()
+    except (OSError, ValueError):
+        pass  # Fail closed if the staged installer changed.
     return 0
 
 
