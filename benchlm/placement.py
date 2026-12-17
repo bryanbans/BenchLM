@@ -61,6 +61,10 @@ def placement_eligible(plan: ExecutionPlan, gpu_backend: str) -> tuple[bool, str
         return False, "The model runs on the CPU, so there is no GPU placement to compare."
     if plan.tier_mode == "gpu_only" and not plan.moe_offload_pattern and plan.gpu_layers >= plan.total_layers:
         return False, "The whole model fits in VRAM, so both placements are the same."
+    # Native fit removes tensor overrides. A timing win alone does not prove
+    # that it kept a requested reserve or the memory-pressure placement.
+    if plan.reserve_gb > 0 or (plan.moe_offload_pattern and plan.ubatch_size != plan.batch_size):
+        return False, "Keeping the memory plan to protect GPU headroom."
     return True, ""
 
 

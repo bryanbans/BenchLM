@@ -94,3 +94,17 @@ In **Models**, choose a task and select **Recommend**. Try **Use less memory** o
 For more options, open the Hugging Face search and enter a public model name. Online search sends your query to Hugging Face. Reviewing a repository requests its file metadata. BenchLM compares sizes locally against free disk space, available RAM and dedicated GPU memory after reserves. Shared GPU memory counts only once. The suggested file favors GPU fit and Q4_K_M. Actual capacity depends on context, cache and runtime overhead. Check the Studio planner after download.
 
 Review the publisher and license before downloading. Only selected single-file text GGUFs with size and SHA-256 metadata are listed. Gated models, adapters, split files and image projectors are excluded. BenchLM pins the repository revision, checks the SHA-256 and reads the GGUF architecture before adding a file. These checks establish consistency with the publisher’s metadata. Choose publishers you trust. Use the built-in vision catalog for images.
+
+## Large models across GPU and system memory
+
+A mixture-of-experts (MoE) model routes each token through a subset of its weights. BenchLM reads the installed GGUF to measure expert blocks. When the full model exceeds GPU memory, it can keep attention on the GPU and assign some expert blocks to the CPU. The plan shows the estimated split. Free memory can change between preview and launch.
+
+On a single dedicated CUDA GPU, the planner considers a smaller prompt processing batch when you set a GPU reserve, usable RAM is smaller than the model, or a memory retry is in progress. It uses the smaller batch only if another complete expert block fits on the GPU. The context and cache precision stay the same. Long prompts may take longer to process. The planner requires tensor and attention metadata for this choice.
+
+A GPU reserve also skips the automatic speed comparison, including previously saved results. This keeps a faster launch from silently replacing the memory plan. The reserve is a planning target. Other applications and runtime overhead affect actual free memory.
+
+On a qualifying hybrid CUDA startup failure due to GPU memory, BenchLM tries a GPU budget 1 GiB below the failed estimate before moving all routed experts to RAM. This temporary limit does not change the saved GPU reserve. An explicit CPU-only launch remains on the CPU. See the [Windows measurements](../ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270).
+
+### Quick inference check
+
+Run `benchlm-cli.exe bench qwen3-30b-a3b --json` from the installed version folder with that model and the local runtime available. Substitute your installed model ID as needed. The command waits for startup, then measures two short coding turns. It requests non-thinking mode, temperature zero and up to 1,024 generated tokens per turn. An error, incomplete reply or missing token count stops the benchmark. The reported rate includes prompt processing time. These timings do not grade the generated code.

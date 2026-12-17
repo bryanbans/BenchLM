@@ -391,3 +391,23 @@ Since v0.25.0 has no updater, the harness supplied v0.26.0 metadata and local re
 With Offline Lock enabled, Qwen2.5 Coder 7B and Qwen2.5 0.5B returned exactly 5 for 2 plus 3 through the installed desktop at 4096 context. The previous-version Start shortcut targeted the v0.25.0 executable. Running that target against the same profile also returned 5 with the 0.5B model. This is application fallback, with no reversal of data changes. A public automatic upgrade from v0.26.0, post-activation crash recovery, clean-account testing and physical disconnection remain open.
 
 Packaged CLI AppContainer checks blocked network and user files. Paired coding benchmark with Qwen2.5 Coder 7B, 8192 context, f16 cache, seed 723. Each policy passed 9/15 strict and 5/5 behavior checks with 0/5 unfenced functions. Both missed Signal peaks, Counter resets, Packet runs, Replace once, Missing IDs and Rolling sums. Median latency was 540.7 ms stock and 557.1 ms planned.
+
+## Adaptive expert placement in v0.27.0
+
+One Windows 11 RTX 5070 Ti with 16 GiB VRAM. Qwen3-30B-A3B-Q4_K_M.gguf (18,556,686,912 bytes, catalog SHA-256 9f1a24700a339b09c06009b729b5c809e0b64c213b8af5b711b3dbdfd0c5ba48), CUDA llama-server build 13171, executable SHA-256 8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9. Isolated data directory with verified existing model and runtime.
+
+The controlled comparison used **simulated 14 GiB free** for planning, a 1.25 GiB reserve, 16,384 context, FP16 cache, eight CPU threads and a 2,048-token logical batch. All three plans ran on the physical GPU. Temperature zero, thinking off. Each answered the arithmetic, identifier retrieval and exact JSON prompts correctly. Single samples from runtime logs, with no speed claim.
+
+| Plan | GPU expert blocks | Microbatch | GPU model buffer | GPU compute buffer | 1,399-token prompt |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v0.26.0 | 27/48 | 2,048 | 10,175.93 MiB | 461.55 MiB | 751 ms |
+| v0.27.0 | 28/48 | 1,024 | 10,301.93 MiB | 317.53 MiB | 1,028 ms |
+| Retry budget | 24/48 | 2,048 | 9,104.93 MiB | 477.55 MiB | 858 ms |
+
+The GPU KV buffer was 1,536 MiB throughout. The compact plan spent most of its compute-buffer savings on another expert block. Long prompt processing was slower. The retry used an injected allocation ceiling 1 GiB below the failed-plan estimate. The out-of-memory event was simulated in a separate test. No physical out-of-memory event was required.
+
+An initial packaged 32K launch chose native fit after comparing speeds. A sample showed 1,300 MiB free against a 2 GiB reserve. The final version bypasses that comparison for explicit reserves and compact expert placements.
+
+On the final Windows package with the saved native speed results still present, both launches retained the requested FP16 cache and BenchLM placement. At 16,384 context and 1.25 GiB reserve the plan put 28 expert blocks on the GPU. At 32,768 context and 2 GiB reserve it put 21 there. Both used the larger microbatch with live memory readings. NVIDIA free memory sampled after replies was 1,762 and 2,574 MiB respectively. Both returned the correct arithmetic result and exact JSON with Offline Lock enabled on a connected PC. Prompts were only 30 and 33 tokens. These runs verify launch capacity, not full-window accuracy or minimum free memory.
+
+The original CLI quick benchmark timed loading notices at 1 ms and reported 10,000 tokens/s. Those results are invalid. A subsequent incomplete run was rejected. With the final readiness and completion checks, the packaged CLI reported 215 and 273 generated tokens in 2,793.4 and 3,333.8 ms on the two turns. These are raw end-to-end times without a correctness grade. Windows AppContainer blocked network and user files. An isolated v0.26.0 upgrade matched all 80 ZIP entries. The full local suite passed 340 tests.

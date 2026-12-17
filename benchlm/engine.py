@@ -302,6 +302,7 @@ class BenchEngine:
         _threads: int | None = None,
         _native_batch: tuple[int, int] | None = None,
         _remember: bool = False,
+        _moe_limit_gb: float | None = None,
     ) -> dict[str, Any]:
         """Launch a model with llama-server (with readiness polling & automatic OOM step-down) or Demo Runtime.
 
@@ -362,7 +363,7 @@ class BenchEngine:
         # fallback launches must still start with a fresh process.
         key_inputs = (model.id, context_length, self.config.default_context, kv_quant,
                       gpu_offload, reserve_gb, automatic, profile, placement,
-                      _gpu_layers_override, _force_full_moe_cpu, _oom_retries, _threads, _native_batch)
+                      _gpu_layers_override, _force_full_moe_cpu, _oom_retries, _threads, _native_batch, _moe_limit_gb)
         def identity():
             binary = self.hardware.llama_server_path
             try:
@@ -418,6 +419,8 @@ class BenchEngine:
                 "context_length": context_length or self.config.default_context,
                 "gpu_layers_override": _gpu_layers_override,
                 "force_full_moe_cpu": _force_full_moe_cpu,
+                "moe_limit_gb": _moe_limit_gb,
+                "adaptive_batch": _native_batch is None,
                 "reserve_gb": reserve_gb,
             }
             if kv_quant:
@@ -749,7 +752,16 @@ class BenchEngine:
                         )
                         return
                     if model.is_moe and plan.moe_offload_pattern != r"\.ffn_.*_exps\.=CPU":
-                        self._log("Detected VRAM OOM on MoE model; retrying with all routed experts on CPU RAM (-ot).")
+                        # Cap the retry against the failed allocation, even if
+                        # free VRAM rises after the failed process exits.
+                        partial = (not retries and self.hardware.gpu_backend == "cuda"
+                                   and bool(model.routed_expert_bytes) and plan.moe_offload_pattern
+                                   and plan.vram_allocated_gb >= 5)
+                        limit = plan.vram_allocated_gb - 1.0 if partial else None
+                        if partial:
+                            self._log(f"GPU memory exhausted. Retrying with a {limit:.2f} GiB GPU budget and more experts in RAM.")
+                        else:
+                            self._log("GPU memory exhausted. Retrying with all routed experts in RAM.")
                         self.launch(
                             model_id=launch_ctx["model_id"],
                             gguf_path=launch_ctx["gguf_path"],
@@ -758,7 +770,8 @@ class BenchEngine:
                             kv_quant=launch_ctx["kv_quant"],
                             reserve_gb=launch_ctx["reserve_gb"],
                             gpu_offload=True,
-                            _force_full_moe_cpu=True,
+                            _force_full_moe_cpu=not partial,
+                            _moe_limit_gb=limit,
                             runtime_profile=launch_ctx["runtime_profile"],
                             _oom_retries=retries + 1,
                         )

@@ -58,6 +58,22 @@ class ExecutionPlan:
         return asdict(self)
 
 
+def _expert_window(sizes: list[float], budget: float) -> tuple[int, int, float, int]:
+    """Maximize resident expert blocks with a single contiguous GPU interval."""
+    first = end = left = count = best_count = 0
+    used = best = 0.0
+    for right, size in enumerate(sizes, 1):
+        used += size
+        count += size > 0
+        while left < right and used > budget:
+            used -= sizes[left]
+            count -= sizes[left] > 0
+            left += 1
+        if count > best_count:
+            first, end, best, best_count = left, right, used, count
+    return first, end, best, best_count
+
+
 def _build_moe_offload_pattern(cpu_blocks: list[str], total_layers: int) -> str:
     """Match only routed experts in blocks assigned to RAM."""
     if len(cpu_blocks) == total_layers:
@@ -89,6 +105,9 @@ def plan_execution(
     gpu_layers_override: int | None = None,
     force_full_moe_cpu: bool = False,
     reserve_gb: float = 0.0,
+    *,
+    moe_limit_gb: float | None = None,
+    adaptive_batch: bool = True,
 ) -> ExecutionPlan:
     """Compute an optimal GPU + RAM + SSD memory plan (with MoE tensor offloading when applicable)."""
     kv_q = kv_quant if kv_quant in _KV_FACTORS else "q8_0"
@@ -150,6 +169,10 @@ def plan_execution(
     if measured_cuda and len(hw.gpus) == 1 and not reserve_gb:
         moe_budget = min(hw.gpu_vram_gb - 1.2, free_vram - 0.5)
 
+    if model.is_moe and moe_limit_gb is not None:
+        usable_vram = min(usable_vram, moe_limit_gb)
+        moe_budget = min(moe_budget, moe_limit_gb)
+
     # 1. Allocate hot tensors/layers to GPU VRAM first
     batch_size: int | None = None
     ubatch_size: int | None = None
@@ -182,16 +205,18 @@ def plan_execution(
         gpu_used_gb = base_gpu_gb + batch_vram_gb
         first = end = 0
         if not force_full_moe_cpu:
-            # Keep the earliest longest run to avoid scattered CPU/GPU switches.
-            left = 0
-            used = best = 0.0
-            for right, size in enumerate(expert_sizes, 1):
-                used += size
-                while left < right and gpu_used_gb + used > moe_budget:
-                    used -= expert_sizes[left]
-                    left += 1
-                if right - left > end - first:
-                    first, end, best = left, right, used
+            first, end, best, count = _expert_window(expert_sizes, moe_budget - gpu_used_gb)
+            # Keep the logical batch. A smaller CUDA compute buffer is worth
+            # splitting prompt work only if it buys another whole expert block.
+            pressure = reserve_gb > 0 or moe_limit_gb is not None or usable_ram < model.size_gb
+            if (pressure and adaptive_batch and measured_cuda and len(hw.gpus) == 1 and not shared_gpu
+                    and batch_vram_gb > 0 and target_batch > 1024):
+                compact = _expert_window(expert_sizes, moe_budget - base_gpu_gb)
+                if compact[3] > count:
+                    first, end, best, count = compact
+                    ubatch_size = 1024
+                    batch_vram_gb = 0.0
+                    gpu_used_gb = base_gpu_gb
             gpu_used_gb += best
         vram_alloc = round(min(moe_budget, gpu_used_gb), 2)
         gpu_layers = model.layers
@@ -251,10 +276,14 @@ def plan_execution(
         tier_mode = "hybrid_gpu_ram"
         fit_label = "MoE Hybrid (GPU + RAM)"
         estimated_speed = "25–60 tok/s"
+        resident = sum(size > 0 for size in expert_sizes[first:end])
+        blocks = sum(size > 0 for size in expert_sizes)
         notes = (
-            f"Keeps all attention & shared layers on {hw.gpu_name} ({vram_alloc:.1f} GB) "
-            f"and offloads cold MoE experts ({ram_alloc:.1f} GB) to system RAM via `-ot`."
+            f"Attention and {resident} of {blocks} expert blocks run on {hw.gpu_name}. "
+            f"The CPU handles the rest. Estimated use: {vram_alloc:.2f} GiB GPU and {ram_alloc:.2f} GiB RAM."
         )
+        if ubatch_size != batch_size:
+            notes += " Smaller prompt batches keep more experts on the GPU. Long prompts may take longer."
     elif gpu_layers > 0 and ssd_mmap == 0.0:
         tier_mode = "hybrid_gpu_ram"
         fit_label = "Hybrid (GPU + RAM)"

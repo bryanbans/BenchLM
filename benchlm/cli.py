@@ -451,7 +451,10 @@ def _cmd_recommend(args: argparse.Namespace) -> int:
 def _cmd_bench(args: argparse.Namespace) -> int:
     eng = BenchEngine()
     try:
-        result = run_benchmark(eng, model_id=args.model_id)
+        result = run_benchmark(eng, model_id=args.model_id, require_live=True)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"Benchmark stopped: {exc}", file=sys.stderr)
+        return 1
     finally:
         eng.stop()
     if args.json:

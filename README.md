@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.26.0/BenchLM-0.26.0-windows-x64-setup.exe">Download for Windows x64</a></strong> ·
+  <strong><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.27.0/BenchLM-0.27.0-windows-x64-setup.exe">Download for Windows x64</a></strong> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#why-benchlm">Why BenchLM</a> ·
   <a href="#model-fit">What can I run?</a> ·
@@ -66,7 +66,7 @@ Start in **Basic** for everyday work. Switch to **Power** when you want to fine-
 <a id="up-and-running-in-3-steps"></a>
 ## Get started on Windows
 
-1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.26.0/BenchLM-0.26.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
+1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.27.0/BenchLM-0.27.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
 2. **Select Install and open.** BenchLM adds a Start menu shortcut for your account and opens Studio. Choose Everyday chat, Coding or Images and review the recommended downloads.
 3. **Try your first question.** Choose **Save and open chat**. For chat or coding, you can start with an editable example. Nothing in your draft is sent until you choose Send.
 
@@ -95,6 +95,8 @@ Open **Models** and choose what you want to do. BenchLM checks available memory 
 Want more choices? Search public GGUF models on **Hugging Face**, compare file sizes and estimated memory fit, then choose a version. BenchLM checks the file against the publisher’s SHA-256 before adding it to your library. [How discovery works](docs/guide/models.md#discover-models).
 
 A dedicated graphics card is optional. Many PCs can run a small model on the CPU. With more memory or a capable GPU, you can explore larger models and faster replies. BenchLM checks available memory and lets you review its recommendation before you commit to a download.
+
+**Run a model larger than your graphics card’s memory.** For supported mixture-of-experts models, BenchLM shares the work between your GPU and CPU. See [how memory is allocated](docs/guide/models.md#large-models-across-gpu-and-system-memory) and what to expect on long prompts.
 
 Choose from model families including Qwen, Llama, Gemma and DeepSeek. For image analysis, Studio helps you pair a vision model with its companion file.
 
