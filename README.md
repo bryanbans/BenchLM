@@ -9,8 +9,8 @@
 <h1 align="center">Turn your PC into a private AI powerhouse</h1>
 
 <p align="center">
-  <strong>BenchLM turns your Windows PC into a private AI workspace.</strong><br>
-  Find a model that fits your PC, check answers against your files and build software with local AI.<br>
+  <strong>BenchLM finds a model that fits your PC and walks you through setup.</strong><br>
+  Chat offline, get answers with citations from your files, and build software with local AI.<br>
   <strong>Free and open source. No account or subscription required.</strong>
 </p>
 
