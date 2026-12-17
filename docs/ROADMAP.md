@@ -4,7 +4,7 @@
 
 [Next Windows iteration](#next-windows-iteration) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.23.2) is **v0.23.2**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.24.0) is **v0.24.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -35,7 +35,7 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 
 ## Next Windows iteration
 
-**Windows first-use checks.** Measure the path from download to a correct first reply on a clean Windows account, including the publisher warning, engine and model downloads, cancellation and resume. Repeat after a packaged upgrade and offline restart. Preserve user files and explicit settings. Report hands-on steps separately from download time.
+**Windows first-use checks.** [v0.24.0](guide/start.md#upgrade-or-uninstall) adds an unsigned per-user installer and an optional starter draft. [Validation](ROADMAP-EVIDENCE.md#windows-installer) used isolated profiles and existing runtime files. Signing, staged rollback and clean-machine checks remain open. Measure the path from download to a correct first reply on a clean Windows account, including the publisher warning, engine and model downloads, cancellation and resume. Repeat after a packaged upgrade and offline restart. Preserve user files and explicit settings. Report hands-on steps separately from download time.
 
 **Client coverage.** [OpenCode 1.19.6](../examples/opencode/README.md) reached the packaged v0.23.2 loopback API with no tool calls. Verify authenticated requests, invalid keys and cancellation before offering a guided client setup. Keep arbitrary command execution out of the connectivity test.
 

@@ -4,6 +4,14 @@
 
 This is a historical record of the first optimization work, Windows releases and subsequent source experiments. It retains the original findings, failed attempts and follow-up notes. The [active roadmap](ROADMAP.md#next-windows-iteration) sets priorities. Stage identifiers here refer to the [engineering checks](ROADMAP-VALIDATION.md). Later entries may resolve earlier failures. Source checks do not establish packaged behavior.
 
+## Windows installer
+
+Windows x64 v0.24.0, Windows 11, RTX 5070 Ti. An interactive install into an isolated path with a space opened the desktop after a single confirmation. The first profile had no settings or chats. The verified engine and Qwen2.5 Coder 7B were already on disk. Edge exercised the installed Studio interface. The optional example appeared unsent in the composer and received a local answer after Send. The setup capture script initially matched the instruction label as well as the button. Selecting the exact button fixed the test.
+
+The upgrade fixture wrapped the published v0.23.2 payload in a test installer. There was no public v0.23.2 installer. The current installer blocked replacement while the old desktop was running, upgraded after exit and rejected a downgrade. All 80 installed payload files matched their ZIP entries. The earlier profile retained 32 conversations, its saved default and Offline Lock. The installer left 40 non-binary profile files byte-identical. Qwen2.5 VL 7B answered 23 × 17 with 391 before and after upgrade. Uninstall preserved the profile and a user-created file. A fresh installation refused the unrelated nonempty directory.
+
+The installed CLI completed five paired coding runs. All ten functions passed AppContainer behavior checks. Both configurations scored 9/15 overall, retaining formatting and replacement failures. The source suite passed 321 tests. This connected PC does not establish disconnected operation, clean OS prerequisite installation, fresh downloads, upgrade rollback or Windows 10 coverage.
+
 ## Document page identifiers
 
 Windows x64 v0.23.2, Windows 11, RTX 5070 Ti. Offline Lock was enabled on a connected PC. Edge exercised Studio served by the extracted desktop executable in an isolated home. The prior conversation remained intact.

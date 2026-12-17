@@ -8,11 +8,23 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 ZIP](https://github.com/bryanbans/BenchLM/releases/latest), [verify the checksum](guide/start.md#verify-the-windows-download) and extract it. Version 0.23.2 is unsigned.
-2. Open **BenchLM.exe**. Follow the setup guide to install the local engine and download a model.
+1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.24.0 is unsigned.
+2. Select **Install and open** or extract the ZIP and open **BenchLM.exe**. [Upgrade and uninstall](guide/start.md#upgrade-or-uninstall).
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
 The ZIP also includes the CLI, license notices, and **WINDOWS-NOTICES.md** with links to the Microsoft Visual C++ and WebView2 prerequisites. [Verify the ZIP’s SHA-256 checksum](https://github.com/bryanbans/BenchLM/releases/latest/download/windows-SHA256SUMS.txt).
+
+### Build the Windows installer
+
+Use a clean Windows x64 build checkout with Python 3.12 and [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7.3. Run these commands from the repository root, substituting the path to your compiler.
+
+~~~powershell
+.\packaging\build_exe.ps1
+.\.build-venv\Scripts\python.exe packaging\package_windows_release.py
+.\.build-venv\Scripts\python.exe packaging\build_installer.py "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+~~~
+
+The last step reads the audited ZIP in `dist/github`, checks its digest, packages its complete contents and adds the installer digest to the Windows manifest. It refuses to overwrite an existing installer. Verify installed files against the ZIP in a disposable Windows profile. Exercise a running-app upgrade, restart, downgrade rejection and uninstall before publication.
 
 ### Windows terminal
 

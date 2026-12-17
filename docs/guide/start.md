@@ -8,15 +8,24 @@ Start in **Basic** on Windows x64. You need a connection for the initial engine 
 
 ## Verify the Windows download
 
-The Windows x64 ZIP for [v0.23.2](https://github.com/bryanbans/BenchLM/releases/tag/v0.23.2) contains unsigned desktop and CLI executables. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
+The Windows x64 installer and ZIP for [v0.24.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.24.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
 
-Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.23.2/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run
+Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.24.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
 
 ```powershell
-Get-FileHash .\BenchLM-0.23.2-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\BenchLM-0.24.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\BenchLM-0.24.0-windows-x64.zip -Algorithm SHA256
 ```
 
-Compare the entire hash with the line for that filename before extracting. If they differ, stop and download the matching files again.
+Compare the entire hash with the line for that filename before opening it. If they differ, stop and download the matching files again.
+
+## Upgrade or uninstall
+
+Close BenchLM and its CLI before running the new installer. Choose **Install and open**. Setup installs under `%LOCALAPPDATA%\Programs\BenchLM` for the current account. Each release gets its own folder under `versions`. The Start menu shortcut points to the new version. Earlier installed versions use disk space until uninstall. Setup blocks downgrades and refuses an unrelated nonempty destination.
+
+Coming from a ZIP? Use the same Windows account and data location. BenchLM normally reads `%USERPROFILE%\.benchlm`. A temporary `BENCHLM_HOME` set in a terminal does not carry over to the Start menu. Keep using the same environment or set the variable for your account first. Back up important data and keep your ZIP folder until you check the new launch. Setup does not move existing files or rewrite custom paths.
+
+In **Windows Settings → Apps → Installed apps**, select **BenchLM → Uninstall** to remove the installed application and shortcut. Your models, chats, preferences and previous ZIP folders remain.
 
 ## Setup wizard
 
@@ -26,12 +35,12 @@ Studio opens the wizard on first use. Choose **Setup wizard** in the sidebar at 
 2. **Engine** reuses an existing installation. On a new PC, check the download size, then install the engine. Automatic uses detected hardware. CPU only is available when installing without GPU acceleration. The size covers compressed archives, including the CUDA runtime when needed. Allow extra space for unpacking.
 3. **Model** shows a suggestion and its estimated memory needs. Choose a different model from the list or open your own GGUF file. Download, pause or resume as needed. Keep Offline Lock on if you already have everything locally. Otherwise, exit setup and turn it off before downloading.
 4. **Test** starts your selection. Starting another model replaces the running one. Send the optional test prompt to confirm a local text reply, or skip it after the model loads. This basic check does not test image recognition or measure generation speed.
-5. **Finish** saves the running model as your default. Choose **Save and open chat** to start work. For an eligible catalog text model, choose **Save and benchmark** to [measure your baseline](models.md#benchmark-and-tune-your-pc). **Save and optimize** opens a settings comparison for chat or coding. Neither option starts timing until you press the run button.
+5. **Finish** saves the running model as your default. Choose **Save and open chat** to start work. For chat and coding, an optional checkbox adds an example if your draft is empty. Edit or discard it before sending. For an eligible catalog text model, choose **Save and benchmark** to [measure your baseline](models.md#benchmark-and-tune-your-pc). **Save and optimize** opens a settings comparison for chat or coding. Neither option starts timing until you press the run button.
 
 ## Set up Studio
 
-1. Open [Releases](https://github.com/bryanbans/BenchLM/releases/latest). Under **Assets**, choose the Windows x64 ZIP. The source archives are for developers.
-2. Extract the whole ZIP into a folder you can write to. Open **BenchLM.exe** from that folder. Python is included in the packaged app.
+1. Choose the [Windows installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and verify it.
+2. Run the installer and select **Install and open**, or extract the entire ZIP into a writable folder and open **BenchLM.exe**. Python is included.
 3. Follow the setup guide. Install the engine, then pick one recommended model that fits. Start with a small text model for writing or code. For photos and scans choose a vision model and its matching projector.
 4. Open **Chat**. Check the model name at the top. If you see **Demo**, open **Models** and start an installed model before testing.
 

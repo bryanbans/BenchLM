@@ -322,7 +322,7 @@ const setupGuide = (() => {
         add(reply,'code',fence[2]);
       } else reply.textContent = tested;
       status(task === 'vision' ? 'Text reply received. Attach an image in chat to try visual questions.' :
-        'Local reply received. Use Optimize My PC for a timed comparison.');
+        'Your model answered locally. Review your setup to start chatting.');
       primary('Review setup',() => show(5));
     }
   }
@@ -332,6 +332,16 @@ const setupGuide = (() => {
     if (!ready(st)) return show(4);
     const box = panel(model.name,tested ? 'Model loaded and test reply received.' : 'Model loaded. Prompt test skipped.');
     facts(box,[['Task',{chat:'Everyday chat',coding:'Coding',vision:'Images'}[task]],['Placement',st.active_plan.fit_label],['Cache',st.active_plan.kv_quant.toUpperCase()]]);
+    const starter = task === 'coding'
+      ? 'Explain a Python list using a shopping list as an analogy. Give one short example.'
+      : 'I have rice, eggs and frozen peas. What can I cook in one pan in 15 minutes?';
+    let suggest;
+    if (task !== 'vision' && !byId('promptInput').value.trim()) {
+      const option = add(body,'label',null,'guideHint');
+      suggest = add(option,'input');
+      suggest.type = 'checkbox';
+      add(option,'span',' Open chat with an editable example: “' + starter + '”');
+    }
     const save = async destination => {
       const chosen = model;
       await localRequest('/api/settings/finish-setup',{model_id:chosen.id,require_ready:true});
@@ -344,14 +354,18 @@ const setupGuide = (() => {
       updateStatusUI(st);
       if (destination === 'benchmark') nativeBench.forModel(chosen.id);
       else if (destination === 'optimize') tuning.forModel(chosen,task);
-      else {switchView('chat');byId('promptInput').focus();}
+      else {
+        switchView('chat');
+        if (suggest?.checked) useStarterPrompt(starter);
+        byId('promptInput').focus();
+      }
     };
     if (task === 'vision') {
       add(body,'p','In chat, use the attachment button to add a screenshot, then ask a question about it.','guideHint');
     } else {
       const eligible = model.sha256 && !model.mmproj_filename && model.capabilities.includes('chat');
       add(body,'p',eligible
-        ? 'Measure a baseline before tuning, or compare settings now. You choose when to start each test.'
+        ? 'Your model is ready offline. You can compare settings now or later.'
         : 'Compare settings for this model. You choose when to start the test.','guideHint');
       const actions = add(body,'div',null,'wizard-actions');
       if (eligible) extra(actions,'Save and benchmark',() => save('benchmark'));

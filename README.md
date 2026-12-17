@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/bryanbans/BenchLM/releases/latest">Download for Windows x64</a></strong> ·
+  <strong><a href="https://github.com/bryanbans/BenchLM/releases/download/v0.24.0/BenchLM-0.24.0-windows-x64-setup.exe">Download for Windows x64</a></strong> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#why-benchlm">Why BenchLM</a> ·
   <a href="#model-fit">What can I run?</a> ·
@@ -38,10 +38,10 @@
   <strong>No terminal required.</strong> Choose a task, review the suggested model and ask your first question.
 </p>
 
-![The Windows setup wizard checks the engine, recommends a coding model, tests it and opens Studio for a first conversation about Python lists.](docs/images/setup-231.gif)
+![The Windows setup wizard checks the engine, recommends a coding model, tests it and opens Studio for a first conversation about Python lists.](docs/images/setup-240.gif)
 
 <p align="center">
-  <em>BenchLM v0.23.1 on Windows. This walkthrough uses an installed engine and model. On a new PC, the wizard guides you through the downloads.</em>
+  <em>BenchLM v0.24.0 on Windows. This walkthrough uses an installed engine and model. On a new PC, the wizard guides you through the downloads.</em>
 </p>
 
 <a id="why-benchlm"></a>
@@ -66,9 +66,11 @@ Start in **Basic** for everyday work. Switch to **Power** when you want to fine-
 <a id="up-and-running-in-3-steps"></a>
 ## Get started on Windows
 
-1. **[Download BenchLM for Windows x64](https://github.com/bryanbans/BenchLM/releases/latest)** and [verify the ZIP](docs/guide/start.md#verify-the-windows-download). The Windows executables are unsigned, so Windows may show an unknown publisher warning.
-2. **Extract the ZIP and open `BenchLM.exe`.** Choose Everyday chat, Coding or Images. Review the suggested model and download size, then install the engine and model.
-3. **Open a workspace.** Choose **Save and open chat**, then try the [sample files](examples/README.md) or bring your own document.
+1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.24.0/BenchLM-0.24.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
+2. **Select Install and open.** BenchLM adds a Start menu shortcut for your account and opens Studio. Choose Everyday chat, Coding or Images and review the recommended downloads.
+3. **Try your first question.** Choose **Save and open chat**. For chat or coding, you can start with an editable example. Nothing in your draft is sent until you choose Send.
+
+**Already using BenchLM?** Close the app and CLI, then run the installer. Your models, chats and settings stay in place. [Upgrade guide](docs/guide/start.md#upgrade-or-uninstall) · [Portable ZIP and checksums](https://github.com/bryanbans/BenchLM/releases/latest)
 
 Initial downloads require internet access. Already have a model? [Open a compatible GGUF file](docs/GUIDE.md#open-your-own-gguf).
 
@@ -180,7 +182,7 @@ The Windows download includes a standalone command-line interface. Use it to lau
 
 [User guide](docs/README.md) · [CLI and API reference](docs/GUIDE.md) · [Roadmap](docs/ROADMAP.md) · [Platform status](docs/PLATFORM-VALIDATION.md)
 
-*The walkthroughs use selected frames from BenchLM v0.23.1 on Windows with sample data and shortened waits. Answers vary by model and task.*
+*The walkthroughs use selected frames from BenchLM v0.23.1 and v0.24.0 on Windows with sample data and shortened waits. Answers vary by model and task.*
 
 ## Support BenchLM
 
