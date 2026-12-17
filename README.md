@@ -9,9 +9,9 @@
 <h1 align="center">Turn your PC into a private AI powerhouse</h1>
 
 <p align="center">
-  BenchLM recommends an AI model for your Windows PC and guides you through setup.<br>
+  BenchLM recommends an AI model for your Windows PC and helps you set it up. <strong>No terminal required.</strong><br>
   Chat offline, check answers against your files, and build software with local AI.<br>
-  <strong>Free, secure and open source. No account or subscription required.</strong>
+  <strong>Free, private and open source. No account or subscription required.</strong>
 </p>
 
 <p align="center">
@@ -22,21 +22,16 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.27.0/BenchLM-0.27.0-windows-x64-setup.exe">Download BenchLM for Windows x64</a>
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.27.0/BenchLM-0.27.0-windows-x64-setup.exe">Download for Windows x64</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.27.0/BenchLM-0.27.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="docs/guide/start.md#verify-the-windows-download">Verify download (SHA-256)</a>
 </h3>
 
 <p align="center">
-  <strong>No terminal required.</strong> · Current release <strong>v0.27.0</strong> · <a href="docs/guide/start.md#verify-the-windows-download">Verify the unsigned installer</a> · <a href="https://github.com/bryanbans/BenchLM/releases/latest">Portable ZIP</a>
-</p>
-
-<p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="#why-benchlm">Why BenchLM</a> ·
   <a href="#hardware">Will it run on my PC?</a> ·
   <a href="#smart-secure-safe">Privacy</a> ·
-  <a href="#coding-tools">Integrations</a> ·
-  <a href="docs/README.md">User Guide</a> ·
-  <a href="docs/ROADMAP.md">Roadmap</a>
+  <a href="docs/README.md">User Guide</a>
 </p>
 
 <h2 align="center">Who is BenchLM for?</h2>
