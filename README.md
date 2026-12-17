@@ -9,9 +9,9 @@
 <h1 align="center">Turn your PC into a private AI powerhouse</h1>
 
 <p align="center">
-  Let BenchLM guide you through setup, then explore your files and build software on Windows.<br>
-  You choose the model, what gets saved and when to work offline.<br>
-  <strong>Free and open source. No account required.</strong>
+  <strong>BenchLM turns your Windows PC into a private AI workspace.</strong><br>
+  Find a model that fits your PC, check answers against your files and build software with local AI.<br>
+  <strong>Free and open source. No account or subscription required.</strong>
 </p>
 
 <p align="center">
@@ -35,7 +35,8 @@
 <a id="see-it-in-action"></a>
 
 <p align="center">
-  <strong>No terminal required.</strong> Choose a task, review the suggested model and ask your first question.
+  <strong>No terminal required.</strong> Choose a task and the setup wizard checks your PC,<br>
+  recommends a model and guides you to your first answer.
 </p>
 
 ![The Windows setup wizard checks the engine, recommends a coding model, tests it and opens Studio for a first conversation about Python lists.](docs/images/setup-240.gif)
@@ -49,17 +50,16 @@
 <a id="what-you-can-do"></a>
 ## Why BenchLM?
 
-BenchLM is a private AI workspace for Windows. Start with what you want to do. The setup wizard checks your PC, recommends a model and shows the download size. You can go from setup to your first conversation without opening a terminal.
+Once you’ve downloaded the engine and a model, you can chat, research documents and write code offline. Start in **Basic** for everyday work. Switch to **Power** for more control over memory, model settings and developer tools.
 
-Start in **Basic** for everyday work. Switch to **Power** when you want to fine-tune model settings, review code changes or work with agents.
-
-| Your goal | How BenchLM helps |
+| What you want to do | How BenchLM helps |
 | --- | --- |
-| [Choose a model](#model-fit) | See what fits your hardware before downloading. |
-| [Research a question](#document-analysis) | Search across files and follow citations back to the source. |
-| [Build software](#build-and-test) | Preview an app beside your conversation and test generated Python in isolation. |
-| [Choose what gets saved](#smart-secure-safe) | Use Private Session to keep new messages out of saved chat history. |
-| [Customize your setup](#benchmarks) | Try different settings with your own tasks and restore a verified preset. |
+| [Find a model that fits](#model-fit) | Compare recommendations for your task and available memory before downloading. |
+| [Work privately](#smart-secure-safe) | Block BenchLM’s remote connections with Offline Lock or start a Private Session to keep new messages out of chat history. |
+| [Check an answer against your files](#document-analysis) | Search a folder of reports, open the cited passage and check the original PDF page. |
+| [Build and test software](#build-and-test) | Preview an app beside your chat, review proposed changes and run Python in a Windows sandbox. |
+| [Use your coding tools](#coding-tools) | Connect Claude Code, Codex CLI or OpenCode to a model running on your PC. |
+| [Customize your setup](#benchmarks) | Compare settings on the same task, review the answers and restore a verified preset. |
 
 <a id="quick-start"></a>
 <a id="guided-workflows"></a>
@@ -70,17 +70,19 @@ Start in **Basic** for everyday work. Switch to **Power** when you want to fine-
 2. **Select Install and open.** BenchLM adds a Start menu shortcut for your account and opens Studio. Choose Everyday chat, Coding or Images and review the recommended downloads.
 3. **Try your first question.** Choose **Save and open chat**. For chat or coding, you can start with an editable example. Nothing in your draft is sent until you choose Send.
 
-**Already using BenchLM?** Close the app and CLI, then run the installer. Your models, chats and settings stay in place. Starting with v0.26.0, turn on **Automatic updates** in **Privacy & network** to get verified releases when you close the app. Setup tests the new desktop before switching. You can still open the previous version from Start. [Upgrade guide](docs/guide/start.md#upgrade-or-uninstall) · [Portable ZIP and checksums](https://github.com/bryanbans/BenchLM/releases/latest)
-
 Initial downloads require internet access. Already have a model? [Open a compatible GGUF file](docs/GUIDE.md#open-your-own-gguf).
+
+**Already using BenchLM?** In v0.26.0 or later, open **Privacy & network** and choose **Check and install on exit** or turn on **Automatic updates**. BenchLM verifies the download and tests the new desktop before switching. Your models, chats and settings stay in place.
+
+[Upgrade or reopen the previous version](docs/guide/start.md#upgrade-or-uninstall) · [Portable ZIP and checksums](https://github.com/bryanbans/BenchLM/releases/latest)
 
 <a id="smart-secure-safe"></a>
 ## Choose what stays private
 
-Once the engine and model are installed, you can disconnect from the internet and keep working. Open **Privacy & network** in Studio to choose how BenchLM handles connections and chat history.
+Studio runs downloaded models on your PC. Open **Privacy & network** to control what connects and what gets saved.
 
 - **Offline Lock** blocks remote connections from BenchLM. Other apps and external coding tools have their own network permissions.
-- **Private Session** keeps new messages out of saved chat history. Earlier conversations and files stay where they are.
+- **Private Session** starts a fresh chat with memory off. New messages stay out of saved history. Earlier chats and files you explicitly save remain on disk.
 - **Windows AppContainer** isolates generated Python when you run it in Studio’s sandbox.
 
 Saved local databases, including chats, memory and benchmark history, are unencrypted on disk. Protect access to your Windows account and storage.
@@ -90,24 +92,20 @@ Saved local databases, including chats, memory and benchmark history, are unencr
 <a id="model-fit"></a>
 ## A model that fits your PC
 
-Open **Models** and choose what you want to do. BenchLM checks available memory and suggests a model from its built-in catalog, even offline. You decide what to download.
+Open **Models**, choose a task and select **Recommend**. BenchLM checks available memory and suggests a model for chat, coding, images or long documents. The built-in catalog works offline, even on a CPU-only PC.
 
-Want more choices? Search public GGUF models on **Hugging Face**, compare file sizes and estimated memory fit, then choose a version. BenchLM checks the file against the publisher’s SHA-256 before adding it to your library. [How discovery works](docs/guide/models.md#discover-models).
+Choose from families including **Qwen, Llama, Gemma and DeepSeek**, or [search Hugging Face](docs/guide/models.md#discover-models) for more options. Compare file sizes and estimated memory needs before you download. BenchLM checks the downloaded file against the publisher’s SHA-256.
 
-A dedicated graphics card is optional. Many PCs can run a small model on the CPU. With more memory or a capable GPU, you can explore larger models and faster replies. BenchLM checks available memory and lets you review its recommendation before you commit to a download.
-
-**Run a model larger than your graphics card’s memory.** For supported mixture-of-experts models, BenchLM shares the work between your GPU and CPU. See [how memory is allocated](docs/guide/models.md#large-models-across-gpu-and-system-memory) and what to expect on long prompts.
-
-Choose from model families including Qwen, Llama, Gemma and DeepSeek. For image analysis, Studio helps you pair a vision model with its companion file.
+**Can you run a model larger than your GPU’s memory?** On a Windows PC with a 16 GB RTX 5070 Ti, BenchLM ran a 17.28 GiB Qwen3 30B-A3B model by sharing the work between the GPU and CPU. It answered short questions with both 16K and 32K context settings. [See the measured results and tradeoffs](docs/ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270).
 
 [Explore model selection and hardware guidance](docs/guide/models.md)
 
 <a id="model-routing"></a>
 ## Plan before you send
 
-Start with a question, add a scanned page, then ask for a summary. Automatic routing can select an installed model for the next step while keeping the conversation together. Choose **Manual** to stay with your preferred model.
+Switch from drafting a report to reading a scanned page in the same conversation. Automatic routing can choose an installed model for each task. Choose **Manual** to keep your preferred model.
 
-**Select Plan beside your draft** to preview the model and review the space needed for your prompt, conversation and relevant passages. Studio estimates image costs separately. Reserve room for the answer, adjust the numbers yourself or return to editing with **Back to draft**.
+Select **Plan** beside your draft to see which model will answer and how much room remains for its reply. Studio counts your draft, relevant chat history, passages from documents and linked folders, and any memory selected for this turn. It estimates image tokens separately. Adjust the budget yourself or choose **Back to draft** to keep editing.
 
 <p align="center">
   <img src="docs/images/studio-plan.png" width="458" alt="Studio counts one PDF passage in a 192-token prompt, reserves 1,024 tokens for the reply and shows 6,976 tokens free.">
@@ -123,7 +121,7 @@ Start with a question, add a scanned page, then ask for a summary. Automatic rou
 <a id="automated-ai-workflows"></a>
 ## Follow an answer back to the source
 
-Ask what changed in a scanned notice, which expense exceeded its budget or where two policies disagree. Select a citation to open the original page and check the answer yourself. [How Studio links answers to pages](docs/guide/files.md#check-a-citation)
+Ask “Which expenses went over budget?” or “How did the cancellation policy change?” Select the filename and page in a citation to read the passage behind the answer. For a PDF, choose **View original PDF page** to check the figures in their original layout. [How citations work](docs/guide/files.md#check-a-citation)
 
 ![Studio answers a question about a meteor watch, then opens the cited page in the field guide.](docs/images/document-231.gif)
 
