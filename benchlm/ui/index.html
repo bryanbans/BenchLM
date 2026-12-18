@@ -624,6 +624,11 @@
     .runtime-profile-control {min-width:0}
     .runtime-profile-control p {margin:0;color:var(--muted);font-size:12px;line-height:1.45}
     .runtime-profile-control .runtime-active {color:var(--text-secondary);font-weight:600}
+    .update-check {border-left:4px solid var(--status-info, #2563eb);padding-left:12px;margin:10px 0}
+    .update-check.slower {border-left-color:var(--status-warning, #b45309)}
+    .update-check h4 {margin:0 0 4px}
+    .update-check table {border-collapse:collapse;margin-top:6px;font-size:12.5px}
+    .update-check th, .update-check td {padding:2px 10px 2px 0;text-align:left}
     .active-settings {margin:6px 0 10px;font-size:12px}
     .active-settings ul {list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}
     .active-settings li {display:flex;flex-wrap:wrap;gap:3px 6px;align-items:baseline}
@@ -2633,6 +2638,7 @@
                 <pre id="benchTrace" style="max-height:300px;overflow:auto" tabindex="0"></pre>
               </details>
             </section>
+            <div class="stat-card update-check" id="benchUpdatePending" role="status" hidden></div>
             <div class="stat-card" id="benchGuide">
               <h3>What the test measures</h3>
               <div class="benchSteps">
@@ -2644,6 +2650,7 @@
             <div class="stat-card" id="benchResults" hidden>
               <div class="optHeading"><h3 id="benchHeading">Latest result</h3><span id="benchDelta"></span></div>
               <div class="optMetrics" id="benchMetrics"></div>
+              <section id="benchUpdate" class="update-check" aria-label="Comparison with an earlier version" hidden></section>
               <aside id="benchAdvice" aria-label="Performance findings for the displayed run" hidden></aside>
               <table id="benchCompare" aria-label="Performance comparison" hidden></table>
               <p id="benchContext"></p>
@@ -3531,6 +3538,7 @@
       setupDropzones();
       if (!cfg.setup_complete) openSetupWizard();
 
+      checkAfterUpdate();
       setInterval(pollDownloads, 1200);
       setInterval(pollStatus, 2000);
       setInterval(pollLiveHardware, 15000);
@@ -4579,6 +4587,28 @@
     async function pollStatus() {
       const st = await fetch('/api/status').then(r => r.json());
       updateStatusUI(st);
+    }
+
+    // After an update or engine change, offer to re-run a benchmark measured on the earlier version.
+    async function checkAfterUpdate() {
+      try {
+        const info = await fetch('/api/update-check').then(r => r.json());
+        const first = info.pending?.[0];
+        const key = 'benchlm.updateCheck.' + info.app + '.' + info.build;
+        if (!first || localStorage.getItem(key)) return;
+        localStorage.setItem(key, '1');
+        showActionBanner(`BenchLM ${info.app}${info.build ? ' with engine ' + info.build : ''} is running. ` +
+          `Your last benchmark of ${first.model_id} was on ${first.app}. Run it again to check nothing got slower.`,
+          'Open Benchmark My PC', () => {
+            byId('statusBanner').classList.add('hidden');
+            switchView('benchmark');
+            const select = byId('benchModel');
+            if (select && [...select.options].some(o => o.value === first.model_id)) {
+              select.value = first.model_id;
+              select.dispatchEvent(new Event('change'));
+            }
+          }, true);
+      } catch (_) { /* The check is optional. */ }
     }
 
     function showActionBanner(message, btnLabel, onClickFn, isInfo = false) {

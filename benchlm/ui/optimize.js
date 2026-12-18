@@ -479,6 +479,49 @@ const nativeBench = (() => {
     } else change.textContent = 'Too few early or late replies to judge a speed change.';
     root.append(title,change,table,note);
   }
+  function versionLabel(side) {
+    return 'BenchLM '+(side.app || '?')+(side.build ? ' · engine '+side.build : '');
+  }
+  function updateCheck(result, pending, latest) {
+    const box = el('Update'), notice = el('UpdatePending');
+    box.replaceChildren();
+    notice.replaceChildren();
+    const shown = result && latest;
+    box.hidden = !shown;
+    box.classList.toggle('slower', result?.verdict === 'slower');
+    notice.hidden = !pending || shown;
+    if (pending && !shown) {
+      const title = document.createElement('h4'), text = document.createElement('p');
+      title.textContent = 'Check this setup after the update';
+      text.textContent = 'You last measured this model on BenchLM '+pending.app+(pending.build ? ' with engine '+pending.build : '')+
+        ' at '+fmt(pending.decode_tok_s)+' tok/s. Run the same test now to see whether anything changed.';
+      notice.append(title,text);
+    }
+    if (!shown) return;
+    const title = document.createElement('h4'), text = document.createElement('p');
+    title.textContent = {slower:'Slower than before the update', faster:'Faster than before the update', same:'Same speed as before the update'}[result.verdict];
+    text.textContent = result.summary;
+    const table = document.createElement('table'), head = table.createTHead().insertRow();
+    for (const name of ['', versionLabel(result.before), versionLabel(result.now)]) {
+      const th = document.createElement('th'); th.scope = 'col'; th.textContent = name; head.append(th);
+    }
+    const body = table.createTBody();
+    const rows = [['Generation (tok/s)','decode_tok_s'],['First token (ms)','first_token_ms'],['Model load (s)','load_s'],['Chat checks (/2)','chat_checks_passed']];
+    for (const [name,key] of rows) {
+      const row = body.insertRow(), th = document.createElement('th');
+      th.scope = 'row'; th.textContent = name; row.append(th);
+      row.insertCell().textContent = result.before[key] ?? 'N/A';
+      row.insertCell().textContent = result.now[key] ?? 'N/A';
+    }
+    for (const [key,change] of Object.entries(result.planned_changes || {})) {
+      const row = body.insertRow(), th = document.createElement('th');
+      th.scope = 'row'; th.textContent = key.replace(/_/g,' ').replace(/^./, c => c.toUpperCase());
+      row.append(th);
+      row.insertCell().textContent = change.before ?? 'N/A';
+      row.insertCell().textContent = change.now ?? 'N/A';
+    }
+    box.append(title,text,table);
+  }
   function results([r, previous], findings=[]) {
     el('Results').hidden = !r;
     el('Guide').hidden = !!r;
@@ -620,6 +663,7 @@ const nativeBench = (() => {
     el('Duration').disabled = el('Model').disabled = true;
     el('Review').open = false;
     results([]);
+    updateCheck(null, null);
     try {
       const preset = target && (action === 'paired' || (action === 'native' && retest))
         ? {task:target.task,choice:target.choice,timestamp:target.timestamp} : undefined;
@@ -674,6 +718,7 @@ const nativeBench = (() => {
       }
       if (busy || data.tuning) timer = setTimeout(()=>refresh(),700);
       if (!busy) results(data.history,data.findings);
+      if (!busy) updateCheck(data.update_check, data.update_pending, data.history?.[0]);
     } catch(e) {
       if (id !== generation) return;
       stopping = false;

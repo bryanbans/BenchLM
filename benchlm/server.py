@@ -617,6 +617,18 @@ def _create_handler(
                 self._send_json({"evals": enriched})
                 return
 
+            if path == "/api/update-check":
+                from benchlm import __version__, benchmark_history, update_check
+                build = benchmark_history.engine_build(engine.hardware.llama_server_path)
+                try:
+                    runs = [] if AIRLOCK.ephemeral_mode else benchmark_history.entries(benchlm_home())
+                except (OSError, sqlite3.Error, ValueError):
+                    runs = []
+                machine = benchmark_history.machine_id(engine.hardware)
+                self._send_json({"app": __version__, "build": build,
+                                 "pending": update_check.pending(runs, __version__, build, machine)})
+                return
+
             if path == "/api/benchmarks":
                 from benchlm.storage import evals_dir
                 params = {k: v[0] for k, v in query.items() if v}

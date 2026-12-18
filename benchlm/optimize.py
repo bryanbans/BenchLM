@@ -8,7 +8,7 @@ import time
 import uuid
 from statistics import median
 
-from benchlm import benchmark_history
+from benchlm import benchmark_history, update_check
 from benchlm.airlock import AIRLOCK
 from benchlm.calibrate import ResourceSampler, _stream_timed_turn
 from benchlm.engine import BenchEngine
@@ -315,6 +315,7 @@ class Optimizer:
         self.screens = {}
         self.screen_session = uuid.uuid4().hex
         self.native_findings = {}
+        self.update_comparisons = {}
         self.baseline_stamps = {}
         self.native_status = {}
         self.worker = None
@@ -473,6 +474,8 @@ class Optimizer:
                         phase=status.get("phase") if status.get("key") == key else None,
                         screen=self.screens.get(screen_key) if not active and not duration else None,
                         findings=self.native_findings.get(key, []),
+                        update_check=self.update_comparisons.get(key),
+                        update_pending=None if active else self.update_pending(model_id, duration),
                         completed=status.get("completed", 0), history=self.native_history.get(key, []))
         if action == "native_cancel":
             if self.state.get("native") and self.state["running"]:
@@ -581,6 +584,21 @@ class Optimizer:
             if not started:
                 self.lock.release()
 
+    def update_pending(self, model_id, duration):
+        """This model's quick or timed baseline, when it was last measured on another version or engine."""
+        if AIRLOCK.ephemeral_mode:
+            return None
+        try:
+            runs = benchmark_history.entries(benchlm_home())
+        except (OSError, sqlite3.Error, ValueError):
+            return None
+        hw = self.engine.hardware
+        build = benchmark_history.engine_build(hw.llama_server_path)
+        from benchlm import __version__
+        return next((p for p in update_check.pending(runs, __version__, build, benchmark_history.machine_id(hw))
+                     if p["model_id"] == model_id and (p["duration_s"] or 0) == (duration or 0) and not p["preset"]),
+                    None)
+
     def run_native(self, model_id, target, private, duration, paired=False):
         key = (model_id, duration)
         from benchlm.community_bench import benchmark
@@ -649,7 +667,11 @@ class Optimizer:
                 message = "Benchmark complete. Private runs stay out of history."
             else:
                 try:
-                    benchmark_history.record(benchlm_home(), dict(report, evidence=evidence) if evidence else report, stamp, hw)
+                    home = benchlm_home()
+                    benchmark_history.record(home, dict(report, evidence=evidence) if evidence else report, stamp, hw)
+                    runs = benchmark_history.entries(home)
+                    earlier = update_check.baseline_for(runs, runs[0]) if runs else None
+                    self.update_comparisons[key] = update_check.compare(runs[0], earlier) if earlier else None
                 except (OSError, sqlite3.Error, ValueError):
                     message = "Benchmark complete. Could not save history. Save a JSON copy before closing."
         except InterruptedError:

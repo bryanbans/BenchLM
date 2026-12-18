@@ -36,11 +36,15 @@ def _open(home):
     return db
 
 
+def machine_id(hw):
+    machine = (hw.cpu_name, hw.cpu_cores, hw.gpu_name, hw.gpu_backend, hw.gpu_vram_gb, hw.ram_total_gb)
+    return hashlib.sha256(repr(machine).encode()).hexdigest()
+
+
 def record(home, report, stamp, hw):
     data = {key: report[key] for key in FIELDS if key in report}
-    machine = (hw.cpu_name, hw.cpu_cores, hw.gpu_name, hw.gpu_backend, hw.gpu_vram_gb, hw.ram_total_gb)
     data.update(stamp=stamp, recorded=int(time.time()), app=__version__, build=engine_build(hw.llama_server_path),
-                machine=hashlib.sha256(repr(machine).encode()).hexdigest())
+                machine=machine_id(hw))
     with closing(_open(home)) as db, db:
         db.execute("INSERT INTO runs(data) VALUES (?)", (json.dumps(data, allow_nan=False),))
         db.execute("DELETE FROM runs WHERE id NOT IN (SELECT id FROM runs ORDER BY id DESC LIMIT ?)", (LIMIT,))

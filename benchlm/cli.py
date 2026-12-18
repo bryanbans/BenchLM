@@ -370,6 +370,52 @@ def _print_settings(info: dict, title: str) -> None:
     print(info["guarantees"])
 
 
+def _cmd_update_check(args: argparse.Namespace) -> int:
+    from benchlm import __version__, benchmark_history, update_check
+    from benchlm.hardware import detect_hardware
+    hw = detect_hardware(load_config().models_dir)
+    build = benchmark_history.engine_build(hw.llama_server_path)
+    try:
+        runs = benchmark_history.entries(benchlm_home())
+    except Exception as exc:  # noqa: BLE001 - report any unreadable history plainly
+        print(f"Could not read benchmark history: {exc}")
+        return 1
+    machine = benchmark_history.machine_id(hw)
+    runs = [r for r in runs if r.get("machine") == machine]
+    print(f"BenchLM {__version__}, engine {build or 'not installed'}")
+    if not runs:
+        print("No benchmarks on this PC yet. Run one in Benchmark My PC to compare future updates against it.")
+        return 0
+    shown: list[dict] = []
+    status = 0
+    for run in runs:
+        if any(update_check.same_setup(run, other) for other in shown):
+            continue
+        shown.append(run)
+        label = f"{run.get('model_id')} ({'quick' if not run.get('duration_s') else str(run['duration_s'] // 60) + '-minute'}"
+        label += f", {run['preset']}" if run.get("preset") else ""
+        label += ")"
+        if (run.get("app"), run.get("build")) != (__version__, build):
+            print(f"\n{label}: last measured on BenchLM {run.get('app')} with engine {run.get('build')}. "
+                  "Run it again in Benchmark My PC to compare with this version.")
+            continue
+        earlier = update_check.baseline_for(runs, run)
+        if not earlier:
+            print(f"\n{label}: measured on this version. No earlier version to compare with.")
+            continue
+        result = update_check.compare(run, earlier)
+        print(f"\n{label}: {result['summary']}")
+        b, n = result["before"], result["now"]
+        print(f"  Generation  {b['decode_tok_s']} -> {n['decode_tok_s']} tok/s")
+        print(f"  First token {b['first_token_ms']} -> {n['first_token_ms']} ms")
+        print(f"  Load        {b['load_s']} -> {n['load_s']} s")
+        for key, change in result["planned_changes"].items():
+            print(f"  {key.replace('_', ' ').capitalize()} {change['before']} -> {change['now']}")
+        if result["verdict"] == "slower":
+            status = 2
+    return status
+
+
 def _cmd_status(args: argparse.Namespace) -> int:
     eng = BenchEngine()
     req = urllib.request.Request(f"http://127.0.0.1:{args.port}/api/status")
@@ -1441,6 +1487,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_plan.add_argument("--input-tokens", type=int, help="Rendered input size, including history and template")
     p_plan.add_argument("--output-tokens", type=int, help="Tokens to reserve for the answer")
     p_plan.set_defaults(func=_cmd_plan)
+
+    p_update = sub.add_parser("update-check", help="Compare your benchmarks with the same setup on an earlier version or engine")
+    p_update.set_defaults(func=_cmd_update_check)
 
     p_status = sub.add_parser("status", help="Show the running model, its exact engine command and each setting's effect")
     p_status.add_argument("--port", type=int, default=4141, help="Port of the running BenchLM server")

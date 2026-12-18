@@ -106,7 +106,7 @@ The first downloads need internet access. Once the engine and model are installe
 
 Switch modes in the Studio header. Your models and conversations stay in place.
 
-**Already installed?** In v0.26.0 or later, open **Privacy & network** to enable verified updates on exit. For older versions, [upgrade manually](docs/guide/start.md#upgrade-or-uninstall).
+**Already installed?** In v0.26.0 or later, open **Privacy & network** to enable verified updates on exit. For older versions, [upgrade manually](docs/guide/start.md#upgrade-or-uninstall). Each update keeps the earlier version one click away as **BenchLM (previous version)**, and **Benchmark My PC** can [check whether an update made your setup slower](docs/guide/start.md#upgrade-or-uninstall) by comparing it with your last run on the earlier version (in the next release).
 
 <a id="smart-secure-safe"></a>
 ## Choose what stays private
