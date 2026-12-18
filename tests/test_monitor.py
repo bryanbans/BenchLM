@@ -240,6 +240,16 @@ class PromptSpeedTests(unittest.TestCase):
         activity.finish(activity.begin(), {**row, "id": 0})
         self.assertEqual(activity.snapshot()["median_prompt_tok_s"], 319.0)
 
+    def test_speculative_acceptance_from_engine_timings(self):
+        metrics = RequestMetrics()
+        metrics.observe_upstream({"timings": {"predicted_per_second": 900.0, "draft_n": 701, "draft_n_accepted": 649}})
+        row = metrics.row("/v1/chat/completions", {"messages": []}, "m", "External client", False, "ok", 0.1, None)
+        self.assertEqual((row["draft_tokens"], row["draft_accepted"]), (701, 649))
+        plain = RequestMetrics()
+        plain.observe_upstream({"timings": {"predicted_per_second": 150.0}})
+        row = plain.row("/v1/chat/completions", {"messages": []}, "m", "External client", False, "ok", 0.1, None)
+        self.assertIsNone(row["draft_tokens"])
+
     def test_invalid_prompt_rates_ignored(self):
         metrics = RequestMetrics()
         for bad in (float("nan"), float("inf"), -1, 0, "fast"):

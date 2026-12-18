@@ -94,7 +94,7 @@ from benchlm.models import load_catalog
 from benchlm.planner import plan_execution, plan_workload
 from benchlm.profiles import list_profiles
 from benchlm.setup_engine import bootstrap_llama_server
-from benchlm.storage import REASONING_CHOICES, delete_chat, list_chats, load_chat, save_chat, save_config
+from benchlm.storage import REASONING_CHOICES, SPECULATIVE_CHOICES, delete_chat, list_chats, load_chat, save_chat, save_config
 from benchlm import acceleration
 from benchlm.monitor import ResourceMonitor
 from benchlm.scheduler import Admission, QueueFull
@@ -1877,7 +1877,7 @@ def _create_handler(
                 "/api/settings/reset", "/api/settings/finish-setup",
                 "/api/settings/workspace-mode", "/api/settings/runtime-profile",
                 "/api/settings/placement-check", "/api/settings/parallel-requests",
-                "/api/settings/reasoning",
+                "/api/settings/reasoning", "/api/settings/speculative",
             ):
                 origin = self.headers.get("Origin")
                 if origin and origin != f"http://{self.headers.get('Host', '')}":
@@ -1922,6 +1922,12 @@ def _create_handler(
                         self._send_json({"error": "Choose model default, off, or a 1,024, 4,096 or 16,384 token limit."}, 400)
                         return
                     updated = replace(config, reasoning=choice)
+                elif path.endswith("/speculative"):
+                    choice = payload.get("speculative")
+                    if choice not in SPECULATIVE_CHOICES:
+                        self._send_json({"error": "Choose off or reuse repeated text."}, 400)
+                        return
+                    updated = replace(config, speculative=choice)
                 else:
                     active = engine.state.active_model
                     chosen = payload.get("model_id")

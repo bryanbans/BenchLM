@@ -102,6 +102,7 @@ class RequestMetrics:
         self.calls = set()
         self.rate = None
         self.prompt_rate = None
+        self.draft = None
         self.input_tokens = None
         self.error = False
         self.complete = False
@@ -135,6 +136,9 @@ class RequestMetrics:
         rate = timings.get("predicted_per_second")
         if isinstance(rate, (int, float)) and math.isfinite(rate) and rate > 0:
             self.rate = rate
+        drafted, accepted = timings.get("draft_n"), timings.get("draft_n_accepted")
+        if type(drafted) is int and type(accepted) is int and drafted > 0:
+            self.draft = (drafted, accepted)
         prompt_rate = timings.get("prompt_per_second")
         if isinstance(prompt_rate, (int, float)) and math.isfinite(prompt_rate) and prompt_rate > 0:
             self.prompt_rate = prompt_rate
@@ -233,6 +237,8 @@ class RequestMetrics:
             "generation_tok_s": round(rate, 1) if real and rate is not None else None,
             "generation_estimated": self.rate is None,
             "prompt_tok_s": round(self.prompt_rate, 1) if real and self.prompt_rate is not None else None,
+            "draft_tokens": self.draft[0] if real and self.draft else None,
+            "draft_accepted": self.draft[1] if real and self.draft else None,
             "elapsed_ms": round(elapsed * 1000, 1),
             "outcome": outcome,
             "vram_free_gib": vram,

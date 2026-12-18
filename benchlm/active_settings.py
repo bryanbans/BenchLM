@@ -36,6 +36,13 @@ def reasoning_flags(choice: str | None) -> list[str]:
     return []
 
 
+def speculative_flags(choice: str | None) -> list[str]:
+    """Engine flags for the saved speculative decoding choice. Off adds nothing."""
+    if choice == "repeat":
+        return ["--spec-type", "ngram-map-k"]
+    return []
+
+
 def _flags(cmd: list[str]) -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     i = 1
@@ -132,10 +139,11 @@ def describe(cmd: list[str] | None) -> list[dict[str, Any]]:
     else:
         add("Reasoning", "Unrestricted (model default)", FULL,
             "Models that think can reason until they finish. BenchLM never stops them early.")
-    draft = first("-md", "--model-draft")
-    if draft:
-        add("Speculative decoding", "Draft model", FULL,
-            "A small model proposes tokens and the main model checks every one, so results match the main model.")
+    draft, spec = first("-md", "--model-draft"), first("--spec-type")
+    if draft or (spec and spec != "none"):
+        add("Speculative decoding", "Draft model" if draft else "Reuse repeated text", VARIES,
+            "Tokens are proposed ahead and the model checks every one, keeping only what it would have written. "
+            "Checking several tokens at once can shift rounding, so long replies may differ late in the text.")
     return out
 
 

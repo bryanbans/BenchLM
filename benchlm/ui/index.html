@@ -2192,6 +2192,16 @@
               <p id="reasoningNote" style="font-size:11px;color:var(--muted);margin:4px 0 0"></p>
             </div>
 
+            <div class="tune-row">
+              <label class="tune-label" for="speculativeSelect"
+                title="Proposes the next tokens from text already in the conversation and lets the model check them in one step. Takes effect when the model next starts.">Speculative decoding</label>
+              <select id="speculativeSelect" onchange="saveSpeculative(this)">
+                <option value="off">Off</option>
+                <option value="repeat">Reuse repeated text · faster edits</option>
+              </select>
+              <p id="speculativeNote" style="font-size:11px;color:var(--muted);margin:4px 0 0"></p>
+            </div>
+
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div class="tune-row">
                 <label class="tune-label" for="ctxSelect">Context Window</label>
@@ -3427,6 +3437,22 @@
       } finally {select.disabled = false;}
     }
 
+    async function saveSpeculative(select) {
+      const previous = select.dataset.saved || 'off';
+      select.disabled = true;
+      try {
+        await localRequest('/api/settings/speculative', {speculative: select.value});
+        select.dataset.saved = select.value;
+        byId('speculativeNote').textContent = select.value === 'off'
+          ? 'Saved. Applies the next time a model starts.'
+          : 'Saved. Much faster when replies repeat text from the conversation, such as editing code you pasted. '
+            + 'Long replies may word things slightly differently late in the text. Applies the next time a model starts.';
+      } catch (error) {
+        select.value = previous;
+        showActionBanner('Could not save the speculative decoding setting. ' + error.message, 'Dismiss', () => byId('statusBanner').classList.add('hidden'));
+      } finally {select.disabled = false;}
+    }
+
     function placementComparing(st) {
       return st?.lifecycle === 'loading' && st?.placement?.phase === 'comparing';
     }
@@ -3515,6 +3541,7 @@
       byId('placementToggle').checked = cfg.placement_check !== false;
       byId('parallelSelect').value = byId('parallelSelect').dataset.saved = cfg.parallel_requests || 'auto';
       byId('reasoningSelect').value = byId('reasoningSelect').dataset.saved = cfg.reasoning || 'default';
+      byId('speculativeSelect').value = byId('speculativeSelect').dataset.saved = cfg.speculative || 'off';
       runtimeProfile = performanceProfiles[cfg.runtime_profile] ? cfg.runtime_profile : 'quality';
       byId('runtimeProfileSelect').value = runtimeProfile;
       byId('kvSelect').value = performanceProfiles[runtimeProfile].kv;

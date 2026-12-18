@@ -116,3 +116,45 @@ class ReasoningSettingTests(unittest.TestCase):
             self.assertEqual(load_config().reasoning, "default")
             Path(td, "config.json").write_text(json.dumps({"reasoning": "4096"}))
             self.assertEqual(load_config().reasoning, "4096")
+
+
+class SpeculativeSettingTests(unittest.TestCase):
+    def by_name(self, cmd):
+        return {item["name"]: item for item in active_settings.describe(cmd)}
+
+    def test_off_by_default_and_adds_nothing(self):
+        from benchlm.storage import BenchConfig
+        self.assertEqual(BenchConfig(models_dir=".").speculative, "off")
+        self.assertEqual(active_settings.speculative_flags("off"), [])
+        self.assertNotIn("Speculative decoding", self.by_name(BASE))
+
+    def test_repeat_is_labelled_as_wording_may_vary(self):
+        cmd = [*BASE, *active_settings.speculative_flags("repeat")]
+        self.assertEqual(active_settings.speculative_flags("repeat"), ["--spec-type", "ngram-map-k"])
+        item = self.by_name(cmd)["Speculative decoding"]
+        self.assertEqual(item["value"], "Reuse repeated text")
+        self.assertEqual(item["effect"], active_settings.VARIES)
+        self.assertTrue(active_settings.summary(cmd)["full_quality"])
+
+    def test_engine_adds_the_saved_choice_and_validates_it(self):
+        import json, os
+        from pathlib import Path
+        from benchlm.planner import plan_execution
+        from benchlm.models import load_catalog
+        from benchlm.storage import BenchConfig, load_config
+        from tests.test_benchlm import _mock_hw
+        spec = next(s for s in load_catalog() if s.id == "qwen2.5-coder-1.5b")
+        plan = plan_execution(spec, _mock_hw(vram=8, ram_avail=16))
+        with mock.patch.object(BenchEngine, "__init__", lambda self: None):
+            eng = BenchEngine()
+        eng.upstream_port = 5555
+        for choice, present in (("off", False), ("repeat", True)):
+            eng.config = BenchConfig(models_dir=".", speculative=choice)
+            with tempfile.TemporaryDirectory() as td, mock.patch("benchlm.engine.benchlm_home", return_value=Path(td)):
+                cmd = eng._launch_command("llama-server", plan, Path("m.gguf"), None)
+            self.assertEqual("--spec-type" in cmd, present, choice)
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ, {"BENCHLM_HOME": td}):
+            Path(td, "config.json").write_text(json.dumps({"speculative": "draft-eagle3"}))
+            self.assertEqual(load_config().speculative, "off")
+            Path(td, "config.json").write_text(json.dumps({"speculative": "repeat"}))
+            self.assertEqual(load_config().speculative, "repeat")

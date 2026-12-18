@@ -607,3 +607,25 @@ v0.36.1 subtracts the planned pinned experts before applying the 1 GiB spill thr
 
 Published v0.36.1 at `8b5f228`, which changed only the README after `6151d64`. Source Tests, Workspace Performance and Python Release Packages passed at `6151d64`, Python Release Packages passed at `8b5f228`, and 432 source tests passed locally. An isolated v0.36.0-to-v0.36.1 installer upgrade matched all 80 ZIP entries for each version, with current and previous-version shortcuts. The installed CLI reported 0.36.1, the sandbox check passed, the installed app answered 17+25 correctly, and uninstalling removed the scratch installation, its shortcuts and its temporary extraction folders. All seven published files matched the local build byte for byte, and the signed checksum file verified while a tampered copy was rejected. SHA-256: ZIP `b404eb5eb2c7e90daa6a99addfd61c66ca55e0e2051e635c601e9afaf7290285`, installer `b4bb3d4d65f57eba907ea1e0e60986c16db8adfacc7828e041372df153267ede`, wheel `82c8040977522271d4bac553565786f6e8ff90f555dd4847fb33e80a0eb3dd1c`, sdist `26301fca6976c607a78dabff495199aa2740f6ea13f3ea9aff8c0486170f07fe`.
 
+## Speculative decoding in v0.37.0
+
+Engine b13171 offers draft-model and draft-free speculative decoding. A draft model must share the main model's tokenizer and needs a separate download, so v0.37.0 evaluated the draft-free modes, which propose tokens from n-grams already in the conversation. Each mode was launched with BenchLM's own plan for a 16K context on an RTX 5070 Ti, then given three temperature-0 tasks of up to 700 tokens with prompt caching off: return `benchlm/update_check.py` with one function renamed ("edit"), write an LRU cache with five tests ("new code"), and explain hash maps in about 300 words ("prose"). There were two rounds, the second in reverse order. Speeds are the engine's own generation timings, as medians. Every run of a given mode and task produced the same text in both rounds.
+
+| Model | Mode | Edit | New code | Prose | Same text as normal decoding |
+| --- | --- | ---: | ---: | ---: | --- |
+| Qwen 2.5 Coder 7B | off | 147.6 | 154.0 | 154.3 | — |
+| | ngram-simple | 1,200.3 (+713%) | 153.2 | 152.3 | all tasks |
+| | **ngram-map-k** | 1,250.1 (+747%) | 155.2 | 153.9 | all tasks |
+| | ngram-mod | 883.5 (+499%) | 155.8 | 153.7 | all tasks |
+| | ngram-cache | 605.7 (+310%) | 155.4 | 140.5 (−9%) | edit only |
+| Qwen 3 30B-A3B | off | 81.1 | 83.8 | 82.0 | — |
+| | ngram-simple | 286.9 (+254%) | 78.3 (−7%) | 83.7 | edit, prose |
+| | **ngram-map-k** | 285.6 (+252%) | 80.7 (−4%) | 83.7 | edit, prose |
+| | ngram-mod | 269.6 (+233%) | 81.8 (−2%) | 82.3 | edit, prose |
+
+The engine accepted 649 of 701 proposed tokens in every edit run except ngram-mod (616 of 706) and ngram-cache (585 of 700). On the 30B model's new-code task, all three modes changed the reply late in the text, after character 2,733–2,883 of 2,937, in the closing sentence about running the tests, and did so identically in both rounds. The weights and cache precision are unchanged. Checking a batch of proposed tokens rounds differently from generating one at a time, which can flip a near-tie between two tokens. The guarantee that speculative decoding always reproduces normal output therefore does not hold on this engine, so BenchLM labels it **Wording may vary**, like parallel requests and prompt-cache reuse. v0.37.0 also relabels a draft model, if one appears in an engine command, from Full quality to Wording may vary for the same reason.
+
+v0.37.0 adds **Model settings → Speculative decoding**, off by default, whose **Reuse repeated text** choice adds `--spec-type ngram-map-k`. That mode was fastest on edits for both models and reproduced normal output on all 7B tasks. Benchmark My PC and placement checks always run with it off. Each API request records the engine's proposed and accepted token counts. Through BenchLM with the setting on, the 7B edit task ran at 1,227.6 tok/s with 649 of 701 accepted. An identical streamed request right after it reported 649 of 649 at 1,108.6 tok/s. Running the same pair directly against the engine gave the same counts, so the n-gram history the engine keeps between requests made its proposals more precise.
+
+Not measured: a draft model, multi-request load with speculation on, contexts beyond 16K, or other GPUs. The 30B new-code slowdown (2–7%) shows that turning it on costs a little when replies don't repeat the prompt.
+

@@ -1432,9 +1432,11 @@ function buildActivityRow(row) {
     row.prompt_tok_s == null ? 'Prompt —' : 'Prompt ' + row.prompt_tok_s + ' tok/s',
     row.generation_tok_s == null ? 'Generation —'
       : (row.generation_estimated ? '≈' : '') + row.generation_tok_s + ' tok/s',
+    row.draft_tokens ? 'Speculative ' + row.draft_accepted + '/' + row.draft_tokens + ' accepted ('
+      + Math.round(row.draft_accepted / row.draft_tokens * 100) + '%)' : null,
     row.elapsed_ms + ' ms total',
     row.vram_free_gib == null ? 'VRAM unavailable' : row.vram_free_gib.toFixed(2) + ' GiB free',
-  ].join(' · ');
+  ].filter(Boolean).join(' · ');
   details.append(heading, request, timings);
   return details;
 }

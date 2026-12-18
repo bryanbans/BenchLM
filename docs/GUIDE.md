@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.36.1 is unsigned.
+1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.37.0 is unsigned.
 2. Select **Install and open** or extract the ZIP and open **BenchLM.exe**. [Upgrade and uninstall](guide/start.md#upgrade-or-uninstall).
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -619,11 +619,22 @@ Below the profile, **Model settings** lists each engine setting from the command
 | Label | Meaning |
 | --- | --- |
 | Full quality | Placement, flash attention, batch size, threads, chat template, context size. These change speed or memory, not the model's math. |
-| Wording may vary | Parallel requests and prompt-cache reuse. Precision is unchanged, but batched or cached work can round differently, so identical temperature-0 prompts may be worded slightly differently. |
+| Wording may vary | Parallel requests, prompt-cache reuse and speculative decoding. Precision is unchanged, but batched or cached work can round differently, so identical temperature-0 prompts may be worded slightly differently. |
 | Reduced precision | Q8_0 or Q4_0 KV cache from **Balanced** or **Max Speed**. |
 | Can change answers | A reasoning limit you chose: **Off** or a token budget. |
 
 **Reasoning.** Models that think before answering reason until they finish by default. BenchLM never stops them early or adds "wrap up" text. In **Model settings → Reasoning** you can turn thinking off or cap it at 1,024, 4,096 or 16,384 tokens for every model at once. A cap ends the thinking at that length and the model then answers. It can still work through the problem in the visible reply. The choice applies the next time a model starts and shows in the settings list. On Qwen3 30B-A3B with a long counting question, the default thought for all 2,998 tokens allowed, a 1,024 cap stopped thinking at 1,023 tokens, and Off answered with no thinking.
+
+**Speculative decoding.** Off by default. In **Model settings → Speculative decoding**, **Reuse repeated text** lets the engine propose the next tokens from text already in the conversation and check them in one step. It needs no extra model or download. The model checks every proposed token and keeps only what it would have written, so it helps most when a reply repeats what you sent, such as returning a pasted file with a small edit, and does little for new text. Checking several tokens at once can round differently, so long replies may be worded slightly differently late in the text. Each request in **API activity** shows how many proposed tokens were accepted. The setting applies the next time a model starts, and Benchmark My PC always measures with it off.
+
+| Measured on an RTX 5070 Ti, temperature 0 | Normal | Reuse repeated text | Accepted |
+| --- | ---: | ---: | ---: |
+| Qwen 2.5 Coder 7B, return a 150-line file with one rename | 148 tok/s | 1,250 tok/s | 649 of 701 |
+| Qwen 2.5 Coder 7B, write new code or prose | 154 tok/s | 154–155 tok/s | few or none |
+| Qwen 3 30B-A3B, return a 150-line file with one rename | 81 tok/s | 286 tok/s | 649 of 701 |
+| Qwen 3 30B-A3B, write new code | 84 tok/s | 81 tok/s | 38 of 242 |
+
+[Method, all modes tried and where answers differed](ROADMAP-EVIDENCE.md#speculative-decoding-in-v0370)
 
 BenchLM never skips experts or layers, changes sampling settings or caps reply length. API requests reach the model as sent; the Anthropic adapter only translates the format. Studio chat adds the assistant style you pick and, when sources are attached, citation instructions. Prompts longer than the context are rejected rather than cut, because context shifting stays off.
 

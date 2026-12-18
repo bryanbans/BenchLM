@@ -350,7 +350,9 @@ def _cmd_plan(args: argparse.Namespace) -> int:
     print(f"Notes:            {plan.notes}")
     print("\nEquivalent llama-server command:")
     print("  " + " ".join(plan.llama_server_args))
-    planned = [*plan.llama_server_args, *active_settings.reasoning_flags(load_config().reasoning)]
+    saved = load_config()
+    planned = [*plan.llama_server_args, *active_settings.reasoning_flags(saved.reasoning),
+               *active_settings.speculative_flags(saved.speculative)]
     _print_settings(active_settings.summary(planned), "Settings this plan would use")
     return 0
 

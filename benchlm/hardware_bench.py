@@ -180,7 +180,7 @@ def compare_hardware(
                 raise ValueError("Close GPU workloads and retry. Too little free VRAM for a matched budget.")
             reserve = max(0.0, free_gib - allocation_limit - 0.8)
             engine = _PlacementBenchmarkEngine(
-                hardware=detected, config=replace(config, api_key="", reasoning="default"), upstream_port=_free_port(),
+                hardware=detected, config=replace(config, api_key="", reasoning="default", speculative="off"), upstream_port=_free_port(),
             )
             if policy == "llama_cpp_auto_fit":
                 engine.fit_margin_mib = round((free_gib - allocation_limit) * 1024)
