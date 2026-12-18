@@ -101,9 +101,10 @@ def placement_key(
     launch, so those values are left out. Otherwise the saved result would rarely match.
     """
     settings = [arg for arg in command[1:]]
-    if "-ot" in settings:
-        index = settings.index("-ot")
-        del settings[index:index + 2]
+    for flag in ("-ot", "--slot-save-path"):  # the slot folder does not change placement
+        if flag in settings:
+            index = settings.index(flag)
+            del settings[index:index + 2]
     for flag in ("-m", "--port", "--mmproj", "-ngl"):
         if flag in settings:
             settings[settings.index(flag) + 1] = ""

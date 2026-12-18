@@ -53,6 +53,9 @@ class ExecutionPlan:
     batch_size: int | None = None
     ubatch_size: int | None = None
     placement_advice: str = ""
+    # Independent engine slots. Each slot keeps the full context of recommended_context.
+    parallel_slots: int = 1
+    parallel_note: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -108,22 +111,25 @@ def plan_execution(
     *,
     moe_limit_gb: float | None = None,
     adaptive_batch: bool = True,
+    parallel_slots: int = 1,
 ) -> ExecutionPlan:
     """Compute an optimal GPU + RAM + SSD memory plan (with MoE tensor offloading when applicable)."""
     kv_q = kv_quant if kv_quant in _KV_FACTORS else "q8_0"
     if hw.gpu_backend == "vulkan" and not _supports_flash(hw, model):
         kv_q = "f16"
     ctx = max(1, min(context_length or 8192, model.context_length))
+    if parallel_slots not in (1, 2, 4):
+        raise ValueError("Parallel requests must be 1, 2 or 4.")
     if model.head_count and model.head_count_kv and model.embedding_length:
         head_dim = max(64, model.embedding_length // max(1, model.head_count))
         bytes_per_elem = 2.0 * _KV_FACTORS[kv_q]
         key_dim = model.attention_key_length or head_dim
         value_dim = model.attention_value_length or head_dim
-        kv_bytes = model.layers * model.head_count_kv * (key_dim + value_dim) * ctx * bytes_per_elem
+        kv_bytes = model.layers * model.head_count_kv * (key_dim + value_dim) * ctx * bytes_per_elem * parallel_slots
         kv_cache_gb = round(0.35 + kv_bytes / (1024**3), 2)
     else:
         scale = max(0.5, model.size_gb / 10.0)
-        kv_cache_gb = round((0.45 + (ctx / 8192.0) * 0.95 * scale) * _KV_FACTORS[kv_q], 2)
+        kv_cache_gb = round((0.45 + (ctx / 8192.0) * 0.95 * scale * parallel_slots) * _KV_FACTORS[kv_q], 2)
     projector_gb = model.mmproj_size_gb or (model.scratch_gb if model.mmproj_filename else 0.0)
     runtime_gb = kv_cache_gb + projector_gb
     total_required = round(model.size_gb + runtime_gb, 2)
@@ -243,7 +249,8 @@ def plan_execution(
         )
 
     if hw.gpu_backend == "vulkan" and not gpu_layers and kv_q != "f16":
-        return plan_execution(model, hw, ctx, "f16", gpu_layers_override, force_full_moe_cpu, reserve_gb)
+        return plan_execution(model, hw, ctx, "f16", gpu_layers_override, force_full_moe_cpu, reserve_gb,
+                              moe_limit_gb=moe_limit_gb, adaptive_batch=adaptive_batch, parallel_slots=parallel_slots)
     if batch_vram_gb > 0.0:
         total_required = round(total_required + batch_vram_gb, 2)
     remaining_gb = round(max(0.0, total_required - vram_alloc), 2)
@@ -330,9 +337,9 @@ def plan_execution(
         "--port",
         "4142",
         "-c",
-        str(ctx),
+        str(ctx * parallel_slots),
         "-np",
-        "1",
+        str(parallel_slots),
         "--cache-reuse",
         "256",
         "-ngl",
@@ -383,7 +390,39 @@ def plan_execution(
         llama_server_args=llama_args,
         batch_size=batch_size,
         ubatch_size=ubatch_size,
+        parallel_slots=parallel_slots,
     )
+
+
+PARALLEL_CHOICES = ("auto", "1", "2", "4")
+
+
+def choose_parallel(base: ExecutionPlan, requested: str, make) -> ExecutionPlan:
+    """Add engine slots only when every request keeps the same context, cache and placement.
+
+    ``make(slots)`` re-plans with the same inputs. Automatic mode adds a second slot only when the
+    whole model stays on the GPU. More slots never take layers or context from a single request.
+    """
+    requested = str(requested)
+    if requested not in PARALLEL_CHOICES:
+        raise ValueError("Parallel requests must be Auto, 1, 2 or 4.")
+    if requested == "1":
+        return base
+    if requested == "auto" and base.tier_mode != "gpu_only":
+        base.parallel_note = "One request at a time. Parallel requests need the whole model on the GPU."
+        return base
+    for slots in ((2,) if requested == "auto" else tuple(n for n in (4, 2) if n <= int(requested))):
+        plan = make(slots)
+        if (plan.tier_mode == base.tier_mode and plan.gpu_layers == base.gpu_layers
+                and plan.recommended_context == base.recommended_context and plan.kv_quant == base.kv_quant
+                and plan.ssd_mmap_gb <= base.ssd_mmap_gb and plan.moe_offload_pattern == base.moe_offload_pattern):
+            extra = max(0.0, plan.kv_cache_gb - base.kv_cache_gb)
+            plan.parallel_note = (f"{slots} requests can run at once, each with {plan.recommended_context:,} tokens "
+                                  f"of context. Uses about {extra:.1f} GiB more memory.")
+            plan.placement_advice = base.placement_advice
+            return plan
+    base.parallel_note = "One request at a time. More would take memory from this model's context or GPU layers."
+    return base
 
 
 def plan_with_profile(
@@ -405,6 +444,7 @@ def plan_automatic(
     kv_quant: str | None = None,
     runtime_profile: str | None = None,
     reserve_gb: float = 0.0,
+    parallel_slots: int = 1,
 ) -> ExecutionPlan:
     """Prefer GPU residency, then keep the largest practical context within that tier."""
     ceiling = max(1, min(context_limit or model.default_context, model.context_length))
@@ -419,9 +459,11 @@ def plan_automatic(
     for context in contexts:
         for precision in precisions:
             if runtime_profile and kv_quant is None:
-                plan = plan_with_profile(model, hw, runtime_profile, context_length=context, reserve_gb=reserve_gb)
+                plan = plan_with_profile(model, hw, runtime_profile, context_length=context, reserve_gb=reserve_gb,
+                                         parallel_slots=parallel_slots)
             else:
-                plan = plan_execution(model, hw, context_length=context, kv_quant=precision, reserve_gb=reserve_gb)
+                plan = plan_execution(model, hw, context_length=context, kv_quant=precision, reserve_gb=reserve_gb,
+                                      parallel_slots=parallel_slots)
             if runtime_profile is None and kv_quant is None and precision != "f16" and not plan.flash_attn:
                 continue
             # Dense CPU layers participate in every decoded token. Keep explicit context,
@@ -436,7 +478,8 @@ def plan_automatic(
                         if shorter < max(4096, (ceiling + 1) // 2):
                             break
                         alternative = plan_execution(model, hw, context_length=shorter,
-                                                     kv_quant=plan.kv_quant, reserve_gb=reserve_gb)
+                                                     kv_quant=plan.kv_quant, reserve_gb=reserve_gb,
+                                                     parallel_slots=parallel_slots)
                         if alternative.tier_mode == "gpu_only" and alternative.kv_quant == plan.kv_quant:
                             alternative.placement_advice = (
                                 f"Using {shorter:,} instead of {ceiling:,} context tokens keeps all layers on "

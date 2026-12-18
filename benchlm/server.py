@@ -96,6 +96,7 @@ from benchlm.profiles import list_profiles
 from benchlm.setup_engine import bootstrap_llama_server
 from benchlm.storage import delete_chat, list_chats, load_chat, save_chat, save_config
 from benchlm.monitor import ResourceMonitor
+from benchlm.scheduler import Admission, QueueFull
 from benchlm.telemetry import API_PATHS, RequestMetrics, client_label, current_request
 from benchlm.verify_tools import verify_external_coding_workflows
 
@@ -170,6 +171,7 @@ def _create_handler(
     }
 
     monitor = ResourceMonitor(engine)
+    admission = getattr(engine, "admission", None) or Admission(lambda: None)
 
     if workflows:
         workflows.busy = lambda: bool(eval_lock.locked() or coding_job["running"] or
@@ -247,9 +249,11 @@ def _create_handler(
             self._send_json({"error": "Unauthorized"}, HTTPStatus.UNAUTHORIZED)
             return False
 
-        def _send_json(self, data: Any, status: int = HTTPStatus.OK) -> None:
+        def _send_json(self, data: Any, status: int = HTTPStatus.OK, extra_headers: dict | None = None) -> None:
             body = json.dumps(data).encode("utf-8")
             self.send_response(status)
+            for name, value in (extra_headers or {}).items():
+                self.send_header(name, value)
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -465,6 +469,13 @@ def _create_handler(
                 except ValueError:
                     since = 0
                 self._send_json(monitor.snapshot(since))
+                return
+
+            if path == "/api/requests":
+                if self._check_auth() and self._local_admin():
+                    plan = engine.state.active_plan if engine.state.backend_mode == "llama-server" else None
+                    self._send_json({**admission.snapshot(), "setting": engine.config.parallel_requests,
+                                     "note": plan.parallel_note if plan else ""})
                 return
 
             if path in ("/api/activity", "/api/activity/summary"):
@@ -735,6 +746,32 @@ def _create_handler(
                     metrics.abandon()
                     return
 
+        def _local_admin(self) -> bool:
+            """Administration answers only this computer, and only same-origin pages when a browser asks."""
+            origin = self.headers.get("Origin")
+            port = self._bound_port()
+            pages = {f"http://{name}:{port}" for name in ("localhost", "127.0.0.1", "[::1]")}
+            if (self.client_address[0] not in ("127.0.0.1", "::1")
+                    or (origin is not None and origin not in pages)
+                    or self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none")):
+                self._send_json({"error": "Manage requests from this computer in BenchLM."}, HTTPStatus.FORBIDDEN)
+                return False
+            return True
+
+        def _is_desktop(self) -> bool:
+            return (self.headers.get("X-BenchLM-Client") == "desktop"
+                    and self.headers.get("Sec-Fetch-Site") == "same-origin")
+
+        def _client_name(self) -> str:
+            return client_label(self.headers.get("User-Agent", ""), self._is_desktop())
+
+        def _send_cancelled(self) -> None:
+            try:
+                self._send_json({"error": {"type": "cancelled", "message": "The request was cancelled in BenchLM."}},
+                                HTTPStatus.BAD_REQUEST)
+            except ConnectionError:
+                pass
+
         def _serve_inference(self, path: str) -> None:
             metrics = RequestMetrics()
             generation = engine.api_activity.begin()
@@ -745,6 +782,8 @@ def _create_handler(
             outcome = "error"
             headers_started = False
             model = None
+            ticket = None
+            watching = threading.Event()
 
             def deliver(data):
                 nonlocal outcome
@@ -783,6 +822,28 @@ def _create_handler(
                 count_only = path in ("/v1/messages/count_tokens", "/v1/responses/input_tokens")
                 anthropic = API_PATHS[path] == "anthropic"
                 streaming = bool(payload.get("stream")) and not count_only
+                if not count_only:
+                    # Watch the socket for the whole request: a client that leaves gives up its place in
+                    # the queue, or stops its own reply at the engine. Other requests are unaffected.
+                    threading.Thread(target=self._release_when_client_leaves, args=(metrics, watching),
+                                     daemon=True).start()
+                    try:
+                        ticket = admission.enter(
+                            self._client_name(), path, str(payload.get("model") or "") or None, streaming,
+                            metrics.abandon, metrics.abandoned,
+                            key=self._client_name() + "|" + self.headers.get("User-Agent", "")[:200])
+                    except QueueFull as exc:
+                        headers_started = True
+                        outcome = "rejected"
+                        self._send_json({"error": {"type": "rate_limit_error", "message": str(exc)}},
+                                        HTTPStatus.TOO_MANY_REQUESTS, {"Retry-After": str(exc.retry_after)})
+                        return
+                    if ticket is None:
+                        outcome = "cancelled"
+                        if not metrics.abandoned.is_set():
+                            headers_started = True
+                            self._send_cancelled()
+                        return
                 if API_PATHS[path] == "responses":
                     try:
                         upstream = engine.open_responses(path, payload)
@@ -821,16 +882,11 @@ def _create_handler(
                     if not start_sse():
                         return
                     generate = engine.stream_anthropic_messages if anthropic else engine.stream_chat_completions
-                    watching = threading.Event()
-                    threading.Thread(target=self._release_when_client_leaves, args=(metrics, watching), daemon=True).start()
-                    try:
-                        with contextlib.closing(generate(payload)) as stream:
-                            for chunk in stream:
-                                if not deliver(chunk):
-                                    return
-                                metrics.observe_sse(chunk)
-                    finally:
-                        watching.set()
+                    with contextlib.closing(generate(payload)) as stream:
+                        for chunk in stream:
+                            if not deliver(chunk):
+                                return
+                            metrics.observe_sse(chunk)
                     if metrics.abandoned.is_set() and outcome == "error":
                         outcome = "cancelled"
                         return
@@ -856,19 +912,26 @@ def _create_handler(
                     outcome = "cancelled"
                 if not headers_started:
                     try:
-                        self._send_json({"error": "Local inference failed."}, HTTPStatus.BAD_GATEWAY)
+                        if ticket is not None and ticket.cancelled_by_admin:
+                            self._send_cancelled()
+                        else:
+                            self._send_json({"error": "Local inference failed."}, HTTPStatus.BAD_GATEWAY)
                     except ConnectionError:
                         outcome = "cancelled"
             finally:
+                watching.set()
+                if ticket is not None:
+                    admission.leave(ticket)
+                    if ticket.cancelled_by_admin:
+                        outcome = "cancelled"
                 elapsed = time.perf_counter() - metrics.started
                 current_request.reset(context)
                 if engine.state.active_model and path != "/v1/messages/count_tokens":
                     model = engine.state.active_model.id
                 else:
                     model = next((m.id for m in load_catalog() if m.id == payload.get("model")), None)
-                desktop = (self.headers.get("X-BenchLM-Client") == "desktop"
-                           and self.headers.get("Sec-Fetch-Site") == "same-origin")
-                client = client_label(self.headers.get("User-Agent", ""), desktop)
+                desktop = self._is_desktop()
+                client = self._client_name()
                 row = metrics.row(path, payload, model, client, streaming, outcome, elapsed, engine.api_vram_free())
                 engine.api_activity.finish(generation, row)
                 if (desktop and served_process is not None and outcome == "ok" and metrics.complete
@@ -1198,6 +1261,7 @@ def _create_handler(
                         reserve_gb=float(payload.get("reserve_gb", 0)),
                         gpu_offload=bool(payload.get("gpu_offload", True)),
                         automatic=payload.get("automatic") is True,
+                        parallel=engine.config.parallel_requests,
                         runtime_profile=payload.get("runtime_profile"),
                         placement=engine.placement_mode(),
                     )
@@ -1789,7 +1853,7 @@ def _create_handler(
             if path in (
                 "/api/settings/reset", "/api/settings/finish-setup",
                 "/api/settings/workspace-mode", "/api/settings/runtime-profile",
-                "/api/settings/placement-check",
+                "/api/settings/placement-check", "/api/settings/parallel-requests",
             ):
                 origin = self.headers.get("Origin")
                 if origin and origin != f"http://{self.headers.get('Host', '')}":
@@ -1822,6 +1886,12 @@ def _create_handler(
                     if payload.get("clear_results") is True:
                         clear_placement_results()
                     updated = replace(config, placement_check=enabled)
+                elif path.endswith("/parallel-requests"):
+                    choice = payload.get("parallel")
+                    if choice not in ("auto", "1", "2", "4"):
+                        self._send_json({"error": "Choose Auto, 1, 2 or 4 parallel requests."}, 400)
+                        return
+                    updated = replace(config, parallel_requests=choice)
                 else:
                     active = engine.state.active_model
                     chosen = payload.get("model_id")
@@ -1843,6 +1913,28 @@ def _create_handler(
                 if path.endswith("/reset"):
                     engine.stop()
                 self._send_json({"ok": True})
+                return
+
+            if path.startswith("/api/requests/") and path.endswith("/cancel"):
+                if not self._local_admin():
+                    return
+                try:
+                    ident = int(path.split("/")[3])
+                except ValueError:
+                    ident = 0
+                if admission.cancel(ident):
+                    self._send_json({"ok": True})
+                else:
+                    self._send_json({"error": "That request has already finished."}, HTTPStatus.NOT_FOUND)
+                return
+
+            if path == "/api/engine/cache/clear":
+                if not self._local_admin():
+                    return
+                try:
+                    self._send_json(engine.clear_slot_caches())
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.CONFLICT)
                 return
 
             if path == "/api/config":
@@ -1936,6 +2028,7 @@ def serve_benchlm(
         kv_quant=kv_quant, reserve_gb=reserve_gb,
         automatic=context_length is None and kv_quant is None,
         placement=engine.placement_mode(),
+        parallel=engine.config.parallel_requests,
     )
 
     ui_url = f"http://{host}:{port}"

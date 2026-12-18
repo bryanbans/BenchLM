@@ -1493,6 +1493,7 @@
     .activity-rows {display:grid; gap:6px; max-height:370px; overflow:auto; min-width:0}
     .activity-row {border-top:1px solid var(--border); padding:8px 0; overflow-wrap:anywhere; font-size:12.5px}
     .activity-row summary {cursor:pointer; font-weight:600}
+    .request-row {display:flex; align-items:center; justify-content:space-between; gap:12px}
     .activity-row p {margin:6px 0 0 16px}
     @media (max-width:520px) {
       #caseDialog {padding:14px}
@@ -2144,6 +2145,18 @@
                 </label>
               </div>
               <p id="placementNote" style="font-size:11px;color:var(--muted);margin:4px 0 0"></p>
+            </div>
+
+            <div class="tune-row">
+              <label class="tune-label" for="parallelSelect"
+                title="Run more than one chat or coding request at once. Each request keeps its own context. Takes effect when the model next starts.">Parallel requests</label>
+              <select id="parallelSelect" onchange="saveParallelRequests(this)">
+                <option value="auto">Auto · 2 when they fit on the GPU</option>
+                <option value="1">1 · one at a time</option>
+                <option value="2">Up to 2</option>
+                <option value="4">Up to 4</option>
+              </select>
+              <p id="parallelNote" style="font-size:11px;color:var(--muted);margin:4px 0 0"></p>
             </div>
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -2844,6 +2857,16 @@
               <p class="monitor-note" id="monitorSensors"></p>
             </section>
 
+            <section class="api-activity" aria-labelledby="requestsHeading">
+              <div class="activity-heading">
+                <h3 id="requestsHeading">Requests in progress</h3>
+                <button class="btn" id="clearCacheBtn" type="button" onclick="clearEngineCache()" disabled
+                  title="Erase the saved prompts of idle engine slots. The next request reads its prompt again.">Clear prompt cache</button>
+              </div>
+              <p id="requestsState" role="status">Loading requests…</p>
+              <div id="requestRows" class="activity-rows"></div>
+            </section>
+
             <section class="api-activity" aria-labelledby="activityHeading">
               <div class="activity-heading">
                 <h3 id="activityHeading">Recent API &amp; Coding-Client Activity</h3>
@@ -3322,6 +3345,19 @@
       } finally {input.disabled = false;}
     }
 
+    async function saveParallelRequests(select) {
+      const previous = select.dataset.saved || 'auto';
+      select.disabled = true;
+      try {
+        await localRequest('/api/settings/parallel-requests', {parallel: select.value});
+        select.dataset.saved = select.value;
+        byId('parallelNote').textContent = 'Saved. Applies the next time a model starts.';
+      } catch (error) {
+        select.value = previous;
+        showActionBanner('Could not save parallel requests. ' + error.message, 'Dismiss', () => byId('statusBanner').classList.add('hidden'));
+      } finally {select.disabled = false;}
+    }
+
     function placementComparing(st) {
       return st?.lifecycle === 'loading' && st?.placement?.phase === 'comparing';
     }
@@ -3408,6 +3444,7 @@
       initRouting();
       applyWorkspaceMode(cfg.workspace_mode);
       byId('placementToggle').checked = cfg.placement_check !== false;
+      byId('parallelSelect').value = byId('parallelSelect').dataset.saved = cfg.parallel_requests || 'auto';
       runtimeProfile = performanceProfiles[cfg.runtime_profile] ? cfg.runtime_profile : 'quality';
       byId('runtimeProfileSelect').value = runtimeProfile;
       byId('kvSelect').value = performanceProfiles[runtimeProfile].kv;
@@ -4483,6 +4520,7 @@
       renderLocalSetup();
 
       byId('placementNote').textContent = st.placement?.summary || '';
+      if (st.active_plan && st.backend_mode === 'llama-server') byId('parallelNote').textContent = st.active_plan.parallel_note || '';
       sSub.title = st.placement?.summary || '';
       if (st.logs) {
         document.getElementById('logOutput').textContent = st.logs.join('\n') || '(no logs yet)';

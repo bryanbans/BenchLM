@@ -8,13 +8,13 @@ Start in **Basic** on Windows x64. You need a connection for the initial engine 
 
 ## Verify the Windows download
 
-The Windows x64 installer and ZIP for [v0.30.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.30.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
+The Windows x64 installer and ZIP for [v0.31.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.31.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
 
-Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.30.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
+Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.31.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
 
 ```powershell
-Get-FileHash .\BenchLM-0.30.0-windows-x64-setup.exe -Algorithm SHA256
-Get-FileHash .\BenchLM-0.30.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\BenchLM-0.31.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\BenchLM-0.31.0-windows-x64.zip -Algorithm SHA256
 ```
 
 Compare the entire hash with the line for that filename before opening it. If they differ, stop and download the matching files again.

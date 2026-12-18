@@ -211,7 +211,7 @@ class MonitorLifecycleTests(unittest.TestCase):
             monitor = M.ResourceMonitor(engine)
             monitor._open_sensors()
             sample = monitor.sample()
-        self.assertEqual(sample["queue"], {"active": 2, "processing": 0, "waiting": 1})
+        self.assertEqual(sample["queue"], {"active": 2, "processing": 0, "waiting": 1, "slots": None})
 
     def test_sensor_fault_is_recorded_not_raised(self):
         monitor = M.ResourceMonitor(_engine())

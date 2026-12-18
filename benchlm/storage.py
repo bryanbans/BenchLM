@@ -28,6 +28,8 @@ class BenchConfig:
     runtime_profile: str = DEFAULT_RUNTIME_PROFILE
     # Time BenchLM placement against llama.cpp fit on first launch and keep the faster.
     placement_check: bool = True
+    # "auto" adds a second engine slot only when it fits without reducing the model's plan.
+    parallel_requests: str = "auto"
     # GGUF files opened from disk: [{"path": str, "mmproj_path": str | None}]
     imported_models: list[dict[str, Any]] = field(default_factory=list)
 
@@ -102,6 +104,8 @@ def load_config() -> BenchConfig:
             api_key=str(raw.get("api_key") or ""),
             airlock_locked=raw.get("airlock_locked") is True,
             placement_check=raw.get("placement_check") is not False,
+            parallel_requests=str(raw.get("parallel_requests", "auto"))
+            if str(raw.get("parallel_requests", "auto")) in ("auto", "1", "2", "4") else "auto",
             imported_models=_clean_imports(raw.get("imported_models")),
         )
     except (OSError, ValueError, TypeError):

@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.30.0 is unsigned.
+1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.31.0 is unsigned.
 2. Select **Install and open** or extract the ZIP and open **BenchLM.exe**. [Upgrade and uninstall](guide/start.md#upgrade-or-uninstall).
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -132,7 +132,7 @@ In **Power**, open **Monitor & Logs**. **Live resources** samples this PC every 
 | GPU load, VRAM, temperature and power | NVIDIA driver (NVML) | Temperature and power are unavailable for GPUs whose driver does not report them to BenchLM |
 | Dedicated and shared GPU memory, GPU load for other vendors | Windows GPU performance counters | Unavailable when Windows counters are disabled |
 | Engine dedicated and shared GPU memory, working set, CPU | The running llama-server process | Hidden until a model is loaded |
-| Context in use, prompt progress and generation | llama-server slot state | Shown after a model is loaded |
+| Context in use, prompt progress and generation | llama-server slot state. With several slots, the fullest one | Shown after a model is loaded |
 | Running and waiting requests | BenchLM's local API | Always available |
 | Prompt and generation speed | llama-server timing for each completed request | A dash when the engine reports no timing |
 
@@ -152,6 +152,32 @@ Warnings appear when the measured value crosses a threshold:
 | Power limit, CPU busy | Three samples at 97% of the power limit; five samples at 95% CPU |
 
 `GET /api/monitor?since=<sequence>` returns the same samples, sensor status and warnings as JSON from the loopback server. Each sample reports how long it took to collect.
+
+## Parallel requests
+
+BenchLM can run more than one chat or coding request at once. Each running request has its own engine slot with the full context window, so two conversations never share or cut into each other's context. In **Power**, **Parallel requests** sets how many:
+
+| Setting | What BenchLM does |
+| --- | --- |
+| Auto (default) | Adds a second slot only when the whole model stays on the GPU and the single-request plan keeps the same context, cache precision and GPU layers. Otherwise one request runs at a time. |
+| 1 | One request at a time, as in earlier versions. |
+| Up to 2, Up to 4 | Uses the most slots, up to that number, that fit under the same rule. |
+
+The setting takes effect the next time a model starts. The model status explains the choice and the extra memory it uses. If the engine runs out of GPU memory at startup, BenchLM retries with one slot before changing anything else. Benchmarks, studies and saved-launch recovery always use one slot.
+
+Requests beyond the free slots wait in BenchLM's queue. When a slot frees, the next request comes from the client whose last turn was longest ago, so one tool sending many requests cannot hold up another. Clients are told apart by their User-Agent. The queue holds up to 32 requests and 16 from one client. A request that does not fit, or that waits 10 minutes, gets HTTP 429 with a `Retry-After` header. A client that disconnects while it waits gives up its place without reaching the engine. One that disconnects during a reply stops only its own request.
+
+**Requests in progress** on the Monitor page lists running and waiting requests. **Cancel** stops one at once: a waiting request gets HTTP 400 with error type `cancelled`, and a running one stops at the engine. **Clear prompt cache** erases the saved prompts of idle slots, so the next request reads its whole prompt again. Running requests keep theirs.
+
+These administration endpoints answer only this computer, and same-origin BenchLM pages when a browser asks. When BenchLM has an API key, they also need it.
+
+| Endpoint | Action |
+| --- | --- |
+| `GET /api/requests` | Slots, running and waiting requests in turn order, and how many were turned away |
+| `POST /api/requests/<id>/cancel` | Cancel one request |
+| `POST /api/engine/cache/clear` | Clear the prompt cache of idle slots |
+
+At temperature 0, a reply's wording can change with whether the engine reused a cached prompt. This also happens with one slot. On an RTX 5070 Ti, replies sent together matched the same request sent alone when the cache state was the same. See the [measurements](ROADMAP-EVIDENCE.md#parallel-requests-in-v0310).
 
 ## Open your own GGUF
 

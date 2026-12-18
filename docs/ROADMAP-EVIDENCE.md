@@ -453,3 +453,28 @@ Windows 11, AMD Ryzen 7 7800X3D, 63.1 GiB RAM, RTX 5070 Ti 16 GiB. Source build 
 Published v0.30.0 at `b731952`. All three Windows main CI workflows passed and 368 source tests passed locally. The existing build environment was used without reinstalling packages and the exact 17-package Windows audit passed. The installer was built with Inno Setup 6.7.3 from its official release (Authenticode valid). The unsigned Windows ZIP SHA-256 is `25b567e9f865212887f50de6f230e3033100eab2dc4097894fc77f82f5dfe8fd` and the installer SHA-256 is `284525de3b2eb12a48e39f257780c7264c6f0868977b5ace2b8d1d10a0f1e6ee`. The checksums were signed in a separate release directory with the existing publisher key and verified by the client verification code, which rejected a modified copy.
 
 An isolated v0.29.0-to-v0.30.0 installer upgrade matched all 80 ZIP entries for each version, with current and previous-version shortcuts. At 8,192 context with Offline Lock enabled, the installed CLI server answered 5 for 2 plus 3 (43 prompt and 2 completion tokens). Its monitor reported 4.87 GiB dedicated and 0.11 GiB shared engine GPU memory, context and NVIDIA sensors, and the Monitor page rendered in Edge. The extracted ZIP passed AppContainer start, network and user-file isolation. Uninstall removed the program files and shortcuts and kept the test chat. The CI wheel and source distribution installed in separate fresh virtual environments with the monitor assets. All seven independently downloaded public release assets matched staging byte for byte, all four package hashes and the RSA update signature verified.
+
+## Parallel requests in v0.31.0
+
+Same PC, engine build, model and isolated profile as the live monitor measurements, at 8,192 context per slot with FP16 cache. All readings below are physical measurements on this PC. Replies are temperature 0.
+
+**Engine slots.** Direct llama-server runs, three single 512-token replies and three rounds of concurrent fixed-length replies per setting:
+
+| Slots | Added engine VRAM | One reply | Concurrent replies | Combined generation | Time for the round |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 4,966 MiB | 156.1 tok/s | 2 (second waits) | 155.5 tok/s | 6.59 s |
+| 2, separate caches | 5,446 MiB | 155.4 tok/s | 2 | 290.3 tok/s | 3.53 s |
+| 2, one shared cache | 4,990 MiB | 153.5 tok/s | 2 | 294.8 tok/s | 3.47 s |
+| 4, separate caches | 6,391 MiB | 156.7 tok/s | 4 | 541.0 tok/s | 3.79 s |
+
+A shared cache uses less memory, but one long conversation can then take context from another. BenchLM gives each slot its own full context instead.
+
+**Through BenchLM.** With Parallel requests on Auto, BenchLM chose two slots for this model. Two 400-token replies sent together finished in 2.78 s, against 2.67–2.69 s for one reply alone (287.6 tok/s combined). With one slot, the same pair finished at 2.57 s and 5.14 s (155.7 tok/s combined). The engine held 5.31 GiB dedicated GPU memory with two slots and 4.87 GiB with one. The planner estimated the difference as 0.44 GiB, which matches the measurement.
+
+**Queue and cancellation.** With both slots busy, one client sent four requests and a second client sent one 0.4 s later. The second client's request started next, ahead of the first client's remaining two. One client sending 20 requests at once had 18 served and 2 refused with HTTP 429 and `Retry-After: 1`, the 16-request limit for one client. A streaming client that disconnected after 20 chunks stopped only its own reply; the other reply completed. Cancelling a running streamed request from the requests list stopped it after 596–612 characters, and it was recorded as cancelled. Testing found that a cancelled or disconnected non-streamed request still ran to the end at the engine. Those requests now hold their engine connection like streamed ones: a cancel returned `cancelled` 3.05 s after the request started and freed its slot, and a client that disconnected freed its slot within 3 s. Clearing the prompt cache erased both idle slots. The list now updates rows in place, so a Cancel click is not lost when the list refreshes.
+
+**Independent conversations.** Two different conversations sent together returned the same text as each sent alone. Repeating one request, streamed or not, returned identical text when the engine's cached prompt was in the same state. After the cache was cleared, the same request returned different but consistent wording. This also happens with one slot, so comparisons should note whether the prompt was cached.
+
+**Planning fix.** Starting the server with `--gguf` and no model name previously labelled and planned the file as the first catalog model. On this PC, that planned a 7B file as the 1.5B model and underestimated its cache memory by half. A named model is now used only with its own file, and other files are planned from their own GGUF metadata.
+
+**System stability.** This PC stopped responding about 90 seconds after an earlier build of this release started the app with two slots, and was restarted. Windows recorded no blue screen, crash dump, GPU driver reset or hardware error. Windows had recorded similar unclean shutdowns on this PC in August and November, before this work. All later live runs used a separate sensor log written every second. They completed with at least 45 GiB of RAM available, at most 7.2 of 15.9 GiB VRAM in use and at most 65 °C on the GPU. The cause of the hang is not established.

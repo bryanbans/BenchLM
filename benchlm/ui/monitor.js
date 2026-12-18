@@ -29,6 +29,7 @@ async function pollMonitor() {
     renderHeadroom(monitorState.latest);
     if (typeof currentView !== 'undefined' && currentView === 'monitor') {
       renderMonitor(data);
+      pollRequests();
     }
   } catch {
     if (byId('monitorSampling')) byId('monitorSampling').textContent = 'Monitor unavailable';
@@ -136,10 +137,12 @@ function renderTiles(sample) {
   }
   const ctx = sample.context;
   if (ctx && ctx.context_limit) {
-    const slot = ctx.slots?.[0] || {};
-    const phase = slot.phase === 'prompt'
+    const slots = ctx.slots || [];
+    const slot = slots.find(s => s.id === ctx.context_slot) || slots[0] || {};
+    let phase = slot.phase === 'prompt'
       ? `Reading prompt · ${(slot.prompt_tokens_processed ?? 0).toLocaleString()} processed`
       : slot.phase === 'generating' ? `Generating · ${(slot.decoded_tokens ?? 0).toLocaleString()} tokens so far` : 'Idle · cached for the next turn';
+    if (slots.length > 1) phase = `Fullest of ${slots.length} slots · ${ctx.processing || 0} busy`;
     tiles.push(tile('Context & KV cache', `${(ctx.context_tokens ?? 0).toLocaleString()} / ${ctx.context_limit.toLocaleString()}`,
       phase, (ctx.context_tokens ?? 0) / ctx.context_limit * 100, 'Tokens'));
   } else {
@@ -147,7 +150,8 @@ function renderTiles(sample) {
   }
   const queue = sample.queue || {};
   tiles.push(tile('Requests', `${queue.processing || 0} running · ${queue.waiting || 0} waiting`,
-    loaded ? `Engine ${engine.lifecycle} · serves one request at a time` : `Engine ${engine.lifecycle || 'idle'}`, null, 'Queue'));
+    loaded ? `Engine ${engine.lifecycle} · ${(queue.slots || 1) > 1 ? `serves ${queue.slots} requests at once` : 'serves one request at a time'}`
+      : `Engine ${engine.lifecycle || 'idle'}`, null, 'Queue'));
   byId('monitorTiles').replaceChildren(...tiles);
 }
 
@@ -426,4 +430,109 @@ function renderMonitor(data) {
     .map(([k, v]) => `${{windows_counters: 'Windows counters', nvidia: 'NVIDIA sensors'}[k] || k}: ${v.detail || 'unavailable'}`);
   byId('monitorSensors').textContent = (notes.length ? notes.join(' · ') + '. ' : '') +
     'Readings are measured on this PC. Shared GPU memory is system memory the graphics driver has mapped. Request speeds come from the engine’s own timings.';
+}
+
+/* ---------- Requests in progress (local administration) ---------- */
+let requestsBusy = false;
+let requestsNotice = {text: '', until: 0};
+
+// The status line is announced. Change it only when its words change, and keep a notice briefly.
+function setRequestsState(text, notice = false) {
+  if (notice) requestsNotice = {text, until: Date.now() + 8000};
+  else if (Date.now() < requestsNotice.until) text = requestsNotice.text;
+  const node = byId('requestsState');
+  if (node.textContent !== text) node.textContent = text;
+}
+
+async function pollRequests() {
+  if (requestsBusy || !byId('requestRows')) return;
+  requestsBusy = true;
+  try {
+    const response = await fetch('/api/requests');
+    if (!response.ok) {
+      setRequestsState(response.status === 401
+        ? 'Requests are protected by the BenchLM API key on this server.' : 'Could not read requests.');
+      byId('requestRows').replaceChildren(); requestRows.clear();
+      return;
+    }
+    renderRequests(await response.json());
+  } catch {
+    setRequestsState('Could not read requests.');
+  } finally {
+    requestsBusy = false;
+  }
+}
+
+const requestRows = new Map();
+
+// Rows are kept by request so a Cancel button stays in place while the list refreshes.
+function requestRow(item) {
+  let row = requestRows.get(item.id);
+  if (row) {
+    const label = requestLabel(item);
+    if (row.firstChild.textContent !== label) row.firstChild.textContent = label;
+    return row;
+  }
+  row = document.createElement('div');
+  row.className = 'activity-row request-row';
+  const text = document.createElement('span');
+  text.textContent = requestLabel(item);
+  const cancel = document.createElement('button');
+  cancel.className = 'btn';
+  cancel.type = 'button';
+  cancel.textContent = 'Cancel';
+  cancel.setAttribute('aria-label', `Cancel request from ${item.client}`);
+  cancel.onclick = async () => {
+    cancel.disabled = true;
+    try {
+      await localRequest(`/api/requests/${item.id}/cancel`, {});
+    } catch (error) {
+      setRequestsState(error.message, true);
+    }
+    pollRequests();
+  };
+  row.append(text, cancel);
+  requestRows.set(item.id, row);
+  return row;
+}
+
+function requestLabel(item) {
+  const what = `${item.client} · ${item.path}${item.model ? ' · ' + item.model : ''}${item.streaming ? ' · streaming' : ''}`;
+  return item.state === 'running'
+    ? `Running ${fmtNum(item.running_s)} s · ${what}${item.waited_s >= 0.5 ? ` · waited ${fmtNum(item.waited_s)} s` : ''}`
+    : `Waiting #${item.position} · ${fmtNum(item.waited_s)} s · ${what}`;
+}
+
+function renderRequests(data) {
+  const running = data.running || [], waiting = data.waiting || [];
+  const slots = data.slots;
+  const capacity = slots == null ? 'No model is serving requests' : slots > 1
+    ? `The engine runs up to ${slots} requests at once` : 'The engine runs one request at a time';
+  const counts = running.length || waiting.length
+    ? ` · ${running.length} running · ${waiting.length} waiting` : ' · Idle';
+  const rejected = data.rejected ? ` · ${data.rejected} turned away while the queue was full` : '';
+  setRequestsState(capacity + counts + rejected + (data.note ? `. ${data.note}` : '.'));
+  const items = [...running, ...waiting];
+  const ids = new Set(items.map(item => item.id));
+  for (const [id, row] of requestRows) if (!ids.has(id)) { row.remove(); requestRows.delete(id); }
+  const list = byId('requestRows');
+  items.forEach((item, index) => {
+    const row = requestRow(item);
+    if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
+  });
+  byId('clearCacheBtn').disabled = slots == null;
+}
+
+async function clearEngineCache() {
+  const button = byId('clearCacheBtn');
+  button.disabled = true;
+  try {
+    const result = await localRequest('/api/engine/cache/clear', {});
+    setRequestsState(`Cleared the prompt cache of ${result.erased} idle slot${result.erased === 1 ? '' : 's'}` +
+      (result.busy ? `. ${result.busy} busy slot${result.busy === 1 ? '' : 's'} kept theirs.` : '.'), true);
+  } catch (error) {
+    setRequestsState(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
 }

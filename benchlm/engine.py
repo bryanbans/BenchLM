@@ -28,9 +28,11 @@ from benchlm.placement import (
     BENCHLM, NATIVE_FIT, choose_winner, forget_result, load_results, measure_upstream,
     NATIVE_BATCHES, native_fit_command, new_result, placement_eligible, placement_key, save_result, summarize,
 )
-from benchlm.planner import ExecutionPlan, plan_automatic, plan_execution, plan_with_profile
+from benchlm.planner import (PARALLEL_CHOICES, ExecutionPlan, choose_parallel, plan_automatic, plan_execution,
+                             plan_with_profile)
 from benchlm.runtime_profiles import RUNTIME_PROFILES, profile_for_cache
-from benchlm.storage import BenchConfig, load_config
+from benchlm.storage import BenchConfig, benchlm_home, load_config
+from benchlm.scheduler import Admission
 from benchlm.telemetry import ApiActivity, current_request
 
 
@@ -80,6 +82,17 @@ def _serialized_lifecycle(fn):
     return locked
 
 
+def _is_own_file(model: ModelSpec, path: Path) -> bool:
+    """True when ``path`` is the file this catalog or imported model describes."""
+    path = path.expanduser()
+    if model.local_path:
+        try:
+            return Path(model.local_path).resolve() == path.resolve()
+        except OSError:
+            return False
+    return bool(model.default_filename) and model.default_filename.lower() == path.name.lower()
+
+
 class BenchEngine:
     """Coordinates model lifecycle, local GGUF discovery, and OpenAI/Anthropic inference."""
 
@@ -108,10 +121,45 @@ class BenchEngine:
         self._recovery_thread = None
         self._recovery_recorded_process = None
         self.api_activity = ApiActivity()
+        self.admission = Admission(self.request_capacity)
         self._ocr_lock = threading.Lock()
         self._api_vram_lock = threading.Lock()
         self._api_vram_sample_at = float("-inf")
         self._api_vram_free = None
+
+    def request_capacity(self) -> int | None:
+        """Requests the engine can run at once. None admits everything (Demo Runtime, loading or failed)."""
+        state = self.state
+        if state.backend_mode == "llama-server" and state.lifecycle == "ready" and state.active_plan:
+            return state.active_plan.parallel_slots
+        return None
+
+    def clear_slot_caches(self) -> dict[str, int]:
+        """Erase the saved prompt of every idle engine slot. Running requests keep theirs."""
+        state = self.state
+        if state.backend_mode != "llama-server" or state.lifecycle != "ready" or not state.upstream_url:
+            raise ValueError("Start a model before clearing its cache.")
+        try:
+            with urllib.request.urlopen(state.upstream_url + "/slots", timeout=5) as response:
+                slots = json.load(response)
+        except (OSError, ValueError) as exc:
+            raise ValueError("The engine did not report its slots. Try again in a moment.") from exc
+        erased = busy = 0
+        for slot in slots if isinstance(slots, list) else []:
+            if not isinstance(slot, dict) or type(slot.get("id")) is not int:
+                continue
+            if slot.get("is_processing"):
+                busy += 1
+                continue
+            request = urllib.request.Request(f"{state.upstream_url}/slots/{slot['id']}?action=erase", data=b"{}",
+                                             headers={"Content-Type": "application/json"}, method="POST")
+            try:
+                with urllib.request.urlopen(request, timeout=5):
+                    erased += 1
+            except urllib.error.HTTPError as exc:
+                raise ValueError("This engine cannot clear its cache. Start the model again, then retry.") from exc
+        self._log(f"Cleared the prompt cache of {erased} idle slot(s); {busy} busy slot(s) kept theirs.")
+        return {"erased": erased, "busy": busy}
 
     def placement_mode(self) -> str:
         """User-facing launches start with the faster measured placement unless the check is turned off."""
@@ -276,7 +324,7 @@ class BenchEngine:
         status = self.launch(
             choice["model_id"], context_length=choice["context_length"],
             runtime_profile=choice["runtime_profile"], reserve_gb=choice["reserve_gb"],
-            placement=self.placement_mode(), reuse=True, _routed=True)
+            placement=self.placement_mode(), reuse=True, _routed=True, parallel=self.config.parallel_requests)
         if status["lifecycle"] == "error" or status["backend_mode"] != "llama-server":
             raise ValueError(status.get("last_error") or "Check your installed model and engine.")
         return bool(status.get("reused"))
@@ -303,6 +351,7 @@ class BenchEngine:
         _native_batch: tuple[int, int] | None = None,
         _remember: bool = False,
         _moe_limit_gb: float | None = None,
+        parallel: str | None = None,
     ) -> dict[str, Any]:
         """Launch a model with llama-server (with readiness polling & automatic OOM step-down) or Demo Runtime.
 
@@ -320,6 +369,10 @@ class BenchEngine:
             raise ValueError("Unsupported native study batch.")
         if _threads is not None and not 1 <= _threads <= self.hardware.cpu_cores:
             raise ValueError("Invalid CPU thread count.")
+        # Studies, benchmarks and recovery keep one slot unless a caller asks for more.
+        parallel = "1" if parallel is None else str(parallel)
+        if parallel not in PARALLEL_CHOICES:
+            raise ValueError("Parallel requests must be Auto, 1, 2 or 4.")
         # An explicit path is a user choice, not permission to fall back to a
         # different file (or Demo Runtime). Preserve the current process if it
         # has gone missing, including removable drives and projectors.
@@ -333,6 +386,9 @@ class BenchEngine:
         model = self.resolve_model(
             gguf_path if (gguf_path and Path(gguf_path).is_file() and not get_model(model_id)) else model_id
         )
+        if gguf_path and Path(gguf_path).expanduser().is_file() and not _is_own_file(model, Path(gguf_path)):
+            # A named model with someone else's file would be planned and labelled as the wrong model.
+            model = self.resolve_model(gguf_path)
 
         resolved_gguf: Path | None = None
         if gguf_path:
@@ -363,7 +419,8 @@ class BenchEngine:
         # fallback launches must still start with a fresh process.
         key_inputs = (model.id, context_length, self.config.default_context, kv_quant,
                       gpu_offload, reserve_gb, automatic, profile, placement,
-                      _gpu_layers_override, _force_full_moe_cpu, _oom_retries, _threads, _native_batch, _moe_limit_gb)
+                      _gpu_layers_override, _force_full_moe_cpu, _oom_retries, _threads, _native_batch, _moe_limit_gb,
+                      parallel)
         def identity():
             binary = self.hardware.llama_server_path
             try:
@@ -414,12 +471,12 @@ class BenchEngine:
             gpu_offload = False
         elif not gpu_offload:
             effective_hw = replace(effective_hw, gpu_vram_gb=0.0, gpu_backend="cpu", gpus=[])
-        if automatic:
-            plan = plan_automatic(
-                model, effective_hw, context_limit=context_length, kv_quant=kv_quant,
-                runtime_profile=profile, reserve_gb=reserve_gb,
-            )
-        else:
+        def make_plan(slots: int = 1):
+            if automatic:
+                return plan_automatic(
+                    model, effective_hw, context_limit=context_length, kv_quant=kv_quant,
+                    runtime_profile=profile, reserve_gb=reserve_gb, parallel_slots=slots,
+                )
             settings = {
                 "context_length": context_length or self.config.default_context,
                 "gpu_layers_override": _gpu_layers_override,
@@ -427,11 +484,15 @@ class BenchEngine:
                 "moe_limit_gb": _moe_limit_gb,
                 "adaptive_batch": _native_batch is None,
                 "reserve_gb": reserve_gb,
+                "parallel_slots": slots,
             }
             if kv_quant:
-                plan = plan_execution(model, effective_hw, kv_quant=kv_quant, **settings)
-            else:
-                plan = plan_with_profile(model, effective_hw, profile, **settings)
+                return plan_execution(model, effective_hw, kv_quant=kv_quant, **settings)
+            return plan_with_profile(model, effective_hw, profile, **settings)
+
+        plan = make_plan()
+        if parallel != "1" and _native_batch is None and _threads is None:
+            plan = choose_parallel(plan, parallel, make_plan)
 
         if _native_batch is not None:
             args = plan.llama_server_args
@@ -570,6 +631,7 @@ class BenchEngine:
                 "oom": oom,
                 "reserve_gb": reserve_gb,
                 "placement_key": key,
+                "parallel": parallel,
                 "placement_policy": policy,
                 "placement_race": race,
                 "benchlm_cmd": benchlm_cmd,
@@ -699,6 +761,14 @@ class BenchEngine:
         command[command.index("--port") + 1] = str(self.upstream_port)
         if mmproj:
             command.extend(["--mmproj", str(mmproj)])
+        # The engine accepts slot actions, including clearing a slot's cache, only with a slot folder.
+        # BenchLM never saves slots, so the folder stays empty.
+        slots = benchlm_home() / "slots"
+        try:
+            slots.mkdir(parents=True, exist_ok=True)
+            command.extend(["--slot-save-path", str(slots)])
+        except OSError:
+            pass
         return command
 
     def _drain_proc_logs(self, proc: subprocess.Popen, oom: threading.Event) -> None:
@@ -735,11 +805,23 @@ class BenchEngine:
                         mmproj_path=launch_ctx["mmproj_path"], context_length=launch_ctx["context_length"],
                         kv_quant=launch_ctx["kv_quant"], reserve_gb=launch_ctx["reserve_gb"],
                         runtime_profile=launch_ctx["runtime_profile"], placement="plan",
+                        parallel=launch_ctx["parallel"],
                     )
                     return
                 retries = int(launch_ctx.get("oom_retries", 0))
                 plan = self.state.active_plan
                 model = self.state.active_model
+                if launch_ctx["oom"].is_set() and plan and plan.parallel_slots > 1:
+                    # Extra slots are the first thing to give up. Keep the model's own plan.
+                    self._log(f"GPU memory exhausted with {plan.parallel_slots} parallel requests. Retrying with one.")
+                    self.launch(
+                        model_id=launch_ctx["model_id"], gguf_path=launch_ctx["gguf_path"],
+                        mmproj_path=launch_ctx["mmproj_path"], context_length=launch_ctx["context_length"],
+                        kv_quant=launch_ctx["requested_kv_quant"], reserve_gb=launch_ctx["reserve_gb"],
+                        gpu_offload=launch_ctx["gpu_offload"], automatic=launch_ctx["automatic"],
+                        runtime_profile=launch_ctx["runtime_profile"], parallel="1", _oom_retries=retries,
+                    )
+                    return
                 if launch_ctx["oom"].is_set() and retries < 2 and plan and model and plan.gpu_layers > 0:
                     if (launch_ctx["automatic"] and launch_ctx["runtime_profile"] != "quality"
                             and plan.tier_mode == "gpu_only" and plan.recommended_context > 4096):
@@ -1019,7 +1101,7 @@ class BenchEngine:
             return
         catalog = load_catalog()
         target = requested_model if (requested_model and get_model(requested_model)) else catalog[0].id
-        self.launch(target, automatic=True, placement=self.placement_mode())
+        self.launch(target, automatic=True, placement=self.placement_mode(), parallel=self.config.parallel_requests)
 
     def _extract_tool_calls_from_text(
         self, content: str, tools: list[dict[str, Any]] | None
@@ -1170,7 +1252,7 @@ class BenchEngine:
             headers={"Content-Type": "application/json"},
         )
         try:
-            return urllib.request.urlopen(request, timeout=180)
+            return self._open_upstream(request, timeout=180, metrics=current_request.get())
         except urllib.error.HTTPError as exc:
             return exc
 
@@ -1727,7 +1809,8 @@ class BenchEngine:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            # Track the socket so a cancelled or departed request stops at the engine, not after it.
+            with self._open_upstream(req, timeout=timeout, metrics=current_request.get()) as resp:
                 result = json.loads(resp.read().decode("utf-8"))
                 if (metrics := current_request.get()) is not None:
                     metrics.observe_upstream(result)

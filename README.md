@@ -22,8 +22,8 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.30.0/BenchLM-0.30.0-windows-x64-setup.exe">Download for Windows x64</a> ·
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.30.0/BenchLM-0.30.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.31.0/BenchLM-0.31.0-windows-x64-setup.exe">Download for Windows x64</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.31.0/BenchLM-0.31.0-windows-x64.zip">Portable ZIP</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify download (SHA-256)</a>
 </h3>
 
@@ -89,7 +89,7 @@ AMD Radeon and Ryzen AI Max users can [try experimental native HIP acceleration]
 <a id="up-and-running-in-3-steps"></a>
 ## Get started on Windows
 
-1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.30.0/BenchLM-0.30.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
+1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.31.0/BenchLM-0.31.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
 2. **Select Install and open.** Choose chat, coding or images. Review the suggested model and download size.
 3. **Select Save and open chat.** Type a question or edit the starter prompt, then choose **Send**.
 
@@ -140,6 +140,10 @@ In **Power**, open **Monitor & Logs** to watch your hardware while a model works
 Warnings explain what to change, for example when GPU memory is nearly full or a model spills into slower shared memory. Readings your PC does not provide are marked unavailable, never estimated. On an RTX 5070 Ti, running the monitor had no measurable effect on generation speed.
 
 [How the monitor works](docs/GUIDE.md#live-resource-monitor)
+
+When your editor, a coding agent and a chat all send requests, BenchLM can answer two at once if the model fits on your GPU with its full context for each. On an RTX 5070 Ti with a 7B model, two replies took about as long as one. Other requests wait their turn fairly, one client at a time, and you can cancel any of them from **Requests in progress**.
+
+[How parallel requests work](docs/GUIDE.md#parallel-requests)
 
 <a id="model-routing"></a>
 ## Plan before you send

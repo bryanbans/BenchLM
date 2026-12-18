@@ -265,13 +265,16 @@ def slot_state(slots) -> dict | None:
             "prompt_tokens_cached": slot.get("n_prompt_tokens_cache"),
             "decoded_tokens": decoded if processing else None,
         })
-    used = [r["context_tokens"] for r in rows if r["context_tokens"] is not None]
+    # Each slot has its own context window. Report the fullest one, which fills first.
+    sized = [r for r in rows if r["context_tokens"] is not None and r["context_limit"]]
+    fullest = max(sized, key=lambda r: r["context_tokens"] / r["context_limit"], default=None)
     limits = [r["context_limit"] for r in rows if r["context_limit"]]
     return {
         "slots": rows,
         "processing": sum(r["phase"] != "idle" for r in rows),
-        "context_tokens": sum(used) if used else None,
-        "context_limit": sum(limits) if limits else None,
+        "context_tokens": fullest["context_tokens"] if fullest else None,
+        "context_limit": fullest["context_limit"] if fullest else (limits[0] if limits else None),
+        "context_slot": fullest["id"] if fullest and len(rows) > 1 else None,
     }
 
 
@@ -370,7 +373,7 @@ def warnings_for(history: list[dict], gpu_profile: list) -> list[dict]:
     if len(history) >= 2 and all((s.get("queue") or {}).get("waiting", 0) > 0 for s in history[-2:]):
         waiting = now["queue"]["waiting"]
         add("queue_wait", "info", f"{waiting} request{'s' if waiting != 1 else ''} waiting for the engine",
-            "The engine serves one request at a time. Waiting requests start when the current one finishes.")
+            "Every engine slot is busy. Waiting requests start in turn, one client at a time, as slots free.")
     cpu = [s.get("cpu_pct") for s in history[-5:]]
     if len(cpu) == 5 and all(v is not None and v >= CPU_BUSY_PCT for v in cpu):
         add("cpu_busy", "info", "The CPU has been fully busy for 10 seconds",
@@ -491,6 +494,11 @@ class ResourceMonitor:
         activity = self.engine.api_activity
         active = activity.active
         processing = context["processing"] if context else 0
+        admission = getattr(self.engine, "admission", None)
+        if admission is not None:
+            waiting = admission.counts()[1]
+        else:
+            waiting = max(0, active - max(processing, 1 if active else 0))
         sample = {
             "time": time.time(),
             "cpu_pct": _round(min(100.0, cpu), 1) if cpu is not None else None,
@@ -498,7 +506,8 @@ class ResourceMonitor:
             "gpus": gpus,
             "engine": engine,
             "context": context,
-            "queue": {"active": active, "processing": processing, "waiting": max(0, active - max(processing, 1 if active else 0))},
+            "queue": {"active": active, "processing": processing, "waiting": waiting,
+                      "slots": len(context["slots"]) if context else None},
         }
         sample["sample_ms"] = round((time.perf_counter() - begun) * 1000, 2)
         return sample
