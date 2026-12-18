@@ -35,7 +35,7 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 
 ## Next Windows iteration
 
-**[Windows competitive gaps and acceptance checks](COMPETITIVE-GAPS.md)**
+**[Windows feature acceptance checks](WINDOWS-ACCEPTANCE.md)**
 
 - Discovery in v0.25.0 covers local recommendations and selected public, single-file text GGUFs. Extend coverage only after validating more model families, split downloads, license visibility, cancellation and recovery on constrained disks.
 - v0.26.0 adds opt-in updates, signed checksums, a pre-activation startup check and a previous-version shortcut. Validate a live published upgrade from v0.26.0 on a clean Windows account. Extend recovery to post-activation failures and test profile compatibility after data migrations.
