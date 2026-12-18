@@ -57,18 +57,20 @@
 <a id="what-you-can-do"></a>
 ## Why BenchLM?
 
-**More than a local AI chatbot.** Ask about a report and open the cited page. Turn a calculation into Python and test it in a sandbox. Use the same local model in your editor, all from one Windows app.
+**Local AI should be fast, private and predictable.** People who run models on their own PCs ask for the same things: the full quality of the model they chose, real speed on the GPU they already own, the files they already downloaded, and updates that never break a working setup. BenchLM is built around those needs, and it shows its measurements so you can check.
 
-| What you want to do | How BenchLM helps |
+| What you want | How BenchLM delivers |
 | --- | --- |
-| [Find a model that fits](#model-fit) | Compare recommendations for your task and available memory before downloading. |
-| [Keep full model quality](#full-quality) | Run every model at full precision by default and see each setting in effect, labelled by whether it can change answers. |
-| [Work privately](#smart-secure-safe) | Block BenchLM’s remote connections with Offline Lock or start a Private Session to keep new messages out of chat history. |
+| [The model's full quality, with no hidden shortcuts](#full-quality) | Lossless by default: every expert and layer, a full-precision cache and unrestricted reasoning. Every setting in effect is listed and labelled by whether it can change answers. |
+| [Large models on an 8–12 GB GPU](#model-fit) | Shares mixture-of-experts models between the GPU and CPU. Qwen3 30B-A3B generated 42–47 tok/s on 8 and 12 GiB budgets, and v0.36.0 processes long prompts up to 39% faster with identical answers. |
+| [The models you already have](#your-own-models) | Opens any GGUF where it is, with no copying, converting, repacking or surprise downloads. |
+| [Updates that keep a working setup](#safe-updates) | Verified updates, the previous version one click away, and a benchmark that shows whether an update made your setup slower. |
+| [Proof, not promises](#benchmarks) | Measure speed alongside coding and tool-call pass rates on your own PC before you change a setting. |
+| [See what your PC is doing](#monitor) | Watch prompt and generation speed, CPU, GPU, memory and temperature live, with warnings that tell you what to change. |
+| [Find a model that fits](#hardware) | Get a recommendation for your task and free memory before downloading anything. |
+| [Work privately](#smart-secure-safe) | Block BenchLM's remote connections with Offline Lock or start a Private Session to keep new messages out of chat history. |
 | [Check an answer against your files](#document-analysis) | Search a folder of reports, open the cited passage and check the original PDF page. |
-| [Build and test software](#build-and-test) | Preview an app beside your chat, review proposed changes and run Python in a Windows sandbox. |
-| [Use your coding tools](#coding-tools) | Connect your editor, coding agent or compatible chat app to a model running on your PC. |
-| [Customize your setup](#benchmarks) | Compare settings on the same task, review the answers and restore a verified preset. |
-| [See what your PC is doing](#monitor) | Watch CPU, GPU, memory, temperature and context while the model works, with warnings that tell you what to change. |
+| [Build with your coding tools](#coding-tools) | Connect your editor or coding agent to a model on your PC, preview apps beside your chat and run Python in a Windows sandbox. |
 
 <a id="hardware"></a>
 ## Will it run on my PC?
@@ -106,7 +108,16 @@ The first downloads need internet access. Once the engine and model are installe
 
 Switch modes in the Studio header. Your models and conversations stay in place.
 
-**Already installed?** In v0.26.0 or later, open **Privacy & network** to enable verified updates on exit. For older versions, [upgrade manually](docs/guide/start.md#upgrade-or-uninstall). Each update keeps the earlier version one click away as **BenchLM (previous version)**, and **Benchmark My PC** can [check whether an update made your setup slower](docs/guide/start.md#upgrade-or-uninstall) by comparing it with your last run on the earlier version.
+<a id="safe-updates"></a>
+### Update without losing a working setup
+
+Updates are your choice. In v0.26.0 or later, open **Privacy & network** to turn on verified updates, which install when you close BenchLM. Each download is checked against a signed checksum, and the new version is started in the background before it replaces yours. If it doesn't start, your current version stays in place.
+
+- **The previous version stays one click away.** Open **BenchLM (previous version)** from the Start menu. It uses your existing models, chats and settings.
+- **Check speed after an update.** After an update, **Benchmark My PC** offers to rerun your last test and shows the earlier and current results side by side, saying whether this version is slower, the same or faster. `benchlm-cli update-check` does the same from the command line.
+- **Release notes state measured changes**, including the tests that were not run.
+
+For older versions, [upgrade manually](docs/guide/start.md#upgrade-or-uninstall).
 
 <a id="smart-secure-safe"></a>
 ## Choose what stays private
@@ -124,7 +135,10 @@ Saved local databases, including chats, memory and benchmark history, are unencr
 <a id="model-fit"></a>
 ## A model that fits your PC
 
-Already have models? **Open GGUF from disk** uses the file where it is, from any folder, with no copying, converting or repacking. A quick check of the file header catches incomplete downloads and missing parts before launch.
+<a id="your-own-models"></a>
+**Already have models? Use them as they are.** **Open GGUF from disk** runs the file where it is, from any folder, with no copying, converting or repacking. A quick check of the file header catches incomplete downloads and missing parts before launch. BenchLM recognizes every tensor format its engine supports, including NVFP4, and lets the engine decide on formats newer than that instead of refusing the file.
+
+**Your disk stays yours.** BenchLM downloads a model only when you choose one, and changing settings never downloads anything. Catalog downloads are pinned to the exact version BenchLM verified, so a later re-upload can't make them fail their checksum, and a damaged download is deleted with a clear message. Temporary files left by a forced close are removed the next time BenchLM starts, and uninstalling removes them too.
 
 In **Models**, choose a task and select **Recommend**. Browse Qwen, Llama, Gemma and DeepSeek offline, or [search Hugging Face](docs/guide/models.md#discover-models) for more choices. Compare download sizes and estimated memory needs before you decide.
 
