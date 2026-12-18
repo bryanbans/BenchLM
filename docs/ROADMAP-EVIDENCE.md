@@ -482,3 +482,24 @@ A shared cache uses less memory, but one long conversation can then take context
 Published v0.31.0 at `3fd5f07`. All three Windows main CI workflows passed there, and 382 source tests passed locally. The Windows executables were built from `df2e9e4`, which differs from the tag only in a test file. The existing build environment was used without reinstalling packages, and the exact 17-package Windows audit passed. The unsigned Windows ZIP SHA-256 is `f806fbb3c298e9985aec0c3af7305986a2294ce7caafd90526204e78206d2006` and the installer SHA-256 is `d31d408f2060eb4f2d20f74e91dffec044aee42d3b5a8de727da331f46ed6a39`. The checksums were signed with the existing publisher key and verified by the client verification code, which rejected a modified copy.
 
 An isolated v0.30.0-to-v0.31.0 installer upgrade matched all 80 ZIP entries for each version, with current and previous-version shortcuts. With Offline Lock enabled, the installed CLI server chose two slots for the 7B model, answered 5 for 2 plus 3 (43 prompt and 2 completion tokens), ran two requests at once, and the Monitor page showed the requests list and setting. The extracted ZIP passed AppContainer start, network and user-file isolation. Uninstall removed the program files, shortcuts and uninstall entry, and kept the test chat. The CI wheel installed in a fresh virtual environment with the scheduler and requests panel. The source distribution's 81 package files matched the wheel byte for byte. All seven independently downloaded public release assets matched staging byte for byte, all four package hashes and the RSA update signature verified.
+
+## Acceleration check in v0.32.0
+
+Same Windows 11 PC: Ryzen 7 7800X3D with its integrated AMD Radeon (driver 31.0.22044.1), GeForce RTX 5070 Ti 16 GiB (driver 32.0.16.1088) and 63.1 GiB RAM. Engines were the installed CUDA 12.4 build 13171 and the official `llama-b13171-bin-win-vulkan-x64.zip` (39,010,051 bytes, SHA-256 `71436f810fce3195ce5f90603184cc14da31f5401c60d1624ef8c723ff74a0cd`, verified independently and again by the BenchLM installer). Model: Qwen2.5 Coder 7B Instruct Q4_K_M at 2,048 context, one slot, FP16 cache. Every reading is a physical measurement from the engine's own timings. Each check ran under a resource watchdog. Readings from the check started in the app:
+
+| Device | Engine | Layers on the device | 17 + 25 | Prompt (451 tokens) | Generation (128 tokens) | Compared with the CPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| RTX 5070 Ti (CUDA0) | CUDA | 29 of 29 | 42 | 6,664.6 tok/s | 147.4 tok/s | 12.7× |
+| RTX 5070 Ti (Vulkan0) | Vulkan | 29 of 29 | 42 | 5,467.9 tok/s | 146.4 tok/s | 12.6× |
+| Integrated Radeon (Vulkan1) | Vulkan | 29 of 29 | 42 | 35.7 tok/s | 3.7 tok/s | 0.3× |
+| CPU, 8 threads | CUDA build, `--device none` | 0 | 42 | 116.5 tok/s | 11.6 tok/s | — |
+
+All four were verified. The integrated Radeon placed the 4,168 MiB of model weights in shared memory, and BenchLM flags it as slower than the CPU for this model. An earlier run from the terminal gave the same results to within 3% (151.3, 149.3, 3.7 and 11.4 tok/s generation). These numbers describe one small model on one PC. They are not a ranking of GPU families.
+
+**Placement evidence.** Build 13171 prints layer placement and per-device buffer sizes only at log level 4. At the default level, the first run had no placement evidence and the check correctly refused to verify any GPU. Checks now request level 4. A GPU without placement evidence is never reported as verified.
+
+**Engine folder.** With the Vulkan folder as the working directory, the CUDA engine also listed the Vulkan devices. ggml loads backend libraries from the working directory as well as the engine folder. Every BenchLM engine start, version check and device probe now runs from the engine's own folder, so it loads only that engine's backends.
+
+**Cancel.** Cancelling one second into a check stopped it within one second and kept the four earlier results. A cancelled check is never saved.
+
+Remaining: discrete Radeon with HIP and Vulkan, Ryzen AI Max shared memory, Intel Arc, 4–8 GiB NVIDIA cards, larger models and longer contexts. No lower-memory or non-NVIDIA discrete result is claimed.

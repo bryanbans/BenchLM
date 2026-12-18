@@ -40,6 +40,12 @@ _POSIX_FILES = {
     "cudart-llama-b13041-bin-ubuntu-cuda-13.5-arm64.tar.gz": (559873942, "ca4d32cb558f53188ec86ef158aeb00dd5c40f27c5a447d788f52a354ade78b3"),
 }
 _ENGINE_INSTALL_LOCK = threading.Lock()
+# Extra engines for the acceleration check, pinned to the same build as the verified HIP engine.
+EXTRA_ENGINE_TAG = "b13171"
+EXTRA_ENGINES = {
+    "vulkan": ("llama-b13171-bin-win-vulkan-x64.zip", 39010051,
+               "71436f810fce3195ce5f90603184cc14da31f5401c60d1624ef8c723ff74a0cd"),
+}
 
 
 @dataclass
@@ -250,7 +256,7 @@ def _verify_engine(executable: Path) -> str:
     try:
         result = subprocess.run(
             [str(executable), "--version"], capture_output=True, text=True, errors="replace",
-            timeout=15, env=native_subprocess_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            timeout=15, cwd=executable.parent, env=native_subprocess_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError(f"The downloaded engine could not run: {exc}") from exc
@@ -343,3 +349,35 @@ def bootstrap_llama_server(
         "llama_server_path": str(install_dir / server_exe.name),
         "version_output": version,
     }
+
+
+def install_extra_engine(backend: str, *, dry_run: bool = False) -> dict[str, Any]:
+    """Install a pinned engine beside the main one, for checking other devices. The main engine is unchanged."""
+    from benchlm.acceleration import engines_dir
+
+    if platform.system() != "Windows" or platform.machine().lower() not in ("amd64", "x86_64"):
+        raise RuntimeError("Extra engines are available for Windows x64 only.")
+    if backend not in EXTRA_ENGINES:
+        raise RuntimeError(f"Choose one of: {', '.join(EXTRA_ENGINES)}.")
+    name, size, digest = EXTRA_ENGINES[backend]
+    install_dir = engines_dir() / f"{backend}-{EXTRA_ENGINE_TAG}"
+    asset = {"name": name, "size": size, "digest": "sha256:" + digest,
+             "browser_download_url": f"https://github.com/ggml-org/llama.cpp/releases/download/{EXTRA_ENGINE_TAG}/{name}"}
+    info = {"backend": backend, "tag": EXTRA_ENGINE_TAG, "asset_name": name, "size_mb": round(size / 1e6, 1),
+            "sha256": digest, "download_url": asset["browser_download_url"]}
+    if dry_run:
+        return {"dry_run": True, "installed": False, "asset": info, "dest_dir": str(install_dir)}
+    install_dir.parent.mkdir(parents=True, exist_ok=True)
+    with _ENGINE_INSTALL_LOCK, tempfile.TemporaryDirectory(dir=install_dir.parent) as td:
+        temp = Path(td)
+        archive = temp / name
+        _download_asset(asset, archive, require_digest=True)
+        server_exe = _extract_archive(archive, temp / "engine")
+        version = _verify_engine(server_exe)
+        (temp / "engine" / "benchlm-engine.json").write_text(
+            json.dumps({"backend": backend, "version": version}), encoding="utf-8")
+        if install_dir.exists():
+            shutil.rmtree(install_dir)
+        (temp / "engine").rename(install_dir)
+    return {"dry_run": False, "installed": True, "asset": info, "llama_server_path": str(install_dir / server_exe.name),
+            "version_output": version}

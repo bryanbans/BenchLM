@@ -145,7 +145,7 @@ def compare_hardware(
     exe = exe.resolve()
     try:
         version = subprocess.run(
-            [str(exe), "--version"], capture_output=True, text=True, timeout=10, check=True,
+            [str(exe), "--version"], capture_output=True, text=True, timeout=10, check=True, cwd=exe.parent,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except subprocess.SubprocessError as exc:

@@ -95,6 +95,7 @@ from benchlm.planner import plan_execution, plan_workload
 from benchlm.profiles import list_profiles
 from benchlm.setup_engine import bootstrap_llama_server
 from benchlm.storage import delete_chat, list_chats, load_chat, save_chat, save_config
+from benchlm import acceleration
 from benchlm.monitor import ResourceMonitor
 from benchlm.scheduler import Admission, QueueFull
 from benchlm.telemetry import API_PATHS, RequestMetrics, client_label, current_request
@@ -171,6 +172,7 @@ def _create_handler(
     }
 
     monitor = ResourceMonitor(engine)
+    accel_job = acceleration.CheckJob()
     admission = getattr(engine, "admission", None) or Admission(lambda: None)
 
     if workflows:
@@ -469,6 +471,15 @@ def _create_handler(
                 except ValueError:
                     since = 0
                 self._send_json(monitor.snapshot(since))
+                return
+
+            if path == "/api/acceleration":
+                if self._check_auth() and self._local_admin():
+                    names = [g.name for g in engine.hardware.gpus]
+                    if os.name == "nt":
+                        names += [n for n in acceleration.driver_versions() if "basic display" not in n.lower()]
+                    self._send_json({**acceleration.summary(names), "job": accel_job.state,
+                                     "engines": acceleration.find_engines(engine.hardware.llama_server_path)})
                 return
 
             if path == "/api/requests":
@@ -1926,6 +1937,49 @@ def _create_handler(
                     self._send_json({"ok": True})
                 else:
                     self._send_json({"error": "That request has already finished."}, HTTPStatus.NOT_FOUND)
+                return
+
+            if path in ("/api/acceleration/check", "/api/acceleration/cancel", "/api/acceleration/install"):
+                if not self._local_admin():
+                    return
+                if path.endswith("/cancel"):
+                    accel_job.cancel.set()
+                    self._send_json({"ok": True})
+                    return
+                if path.endswith("/install"):
+                    if AIRLOCK.locked:
+                        self._send_json({"error": "Offline Lock is ON. Turn it off before downloading an engine."},
+                                        HTTPStatus.FORBIDDEN)
+                        return
+                    if accel_job.state["running"]:
+                        self._send_json({"error": "Wait for the acceleration check to finish."}, HTTPStatus.CONFLICT)
+                        return
+                    try:
+                        from benchlm.setup_engine import install_extra_engine
+                        self._send_json(install_extra_engine(str(payload.get("backend") or ""),
+                                                             dry_run=payload.get("dry_run") is True))
+                    except AirlockBlockedError as exc:
+                        self._send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
+                    except Exception as exc:
+                        self._send_json({"error": str(exc)}, HTTPStatus.BAD_GATEWAY)
+                    return
+                if engine.api_activity.active or engine.state.lifecycle == "loading" or optimizer.state["running"]:
+                    self._send_json({"error": "Wait for running requests and model loading to finish."},
+                                    HTTPStatus.CONFLICT)
+                    return
+                # Check with the model in use, so the results describe it; otherwise the smallest installed one.
+                loaded = Path(engine.state.gguf_path) if engine.state.gguf_path else None
+                model = (Path(payload["model_path"]) if payload.get("model_path") else
+                         loaded if loaded and loaded.is_file() else acceleration.default_model(engine.config.models_dir))
+                if not model or not model.is_file() or model.suffix.lower() != ".gguf":
+                    self._send_json({"error": "Install a model first, or choose a GGUF file."}, HTTPStatus.BAD_REQUEST)
+                    return
+                # Each check needs the device to itself. Stop the current model first.
+                engine.stop()
+                if not accel_job.start(engine.hardware.llama_server_path, model):
+                    self._send_json({"error": "An acceleration check is already running."}, HTTPStatus.CONFLICT)
+                    return
+                self._send_json({"ok": True, "model": model.name})
                 return
 
             if path == "/api/engine/cache/clear":

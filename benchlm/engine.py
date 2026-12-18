@@ -562,6 +562,8 @@ class BenchEngine:
             try:
                 proc = subprocess.Popen(
                     cmd,
+                    # Run from the engine's folder so it loads only its own ggml backends.
+                    cwd=str(Path(cmd[0]).parent),
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True,
@@ -936,7 +938,7 @@ class BenchEngine:
         self._log(f"Launching live engine: {' '.join(cmd)}")
         proc = subprocess.Popen(
             cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
-            env=native_subprocess_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            cwd=str(Path(cmd[0]).parent), env=native_subprocess_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         threading.Thread(target=self._drain_proc_logs, args=(proc, threading.Event()), daemon=True).start()
         return proc

@@ -1493,6 +1493,10 @@
     .activity-rows {display:grid; gap:6px; max-height:370px; overflow:auto; min-width:0}
     .activity-row {border-top:1px solid var(--border); padding:8px 0; overflow-wrap:anywhere; font-size:12.5px}
     .activity-row summary {cursor:pointer; font-weight:600}
+    .table-wrap {overflow-x:auto; max-width:100%}
+    .accel-table {width:100%; border-collapse:collapse; margin-top:10px; font-size:12.5px}
+    .accel-table th, .accel-table td {text-align:left; padding:6px 8px; border-top:1px solid var(--border); vertical-align:top}
+    .accel-table th {font-weight:600; color:var(--text-secondary)}
     .request-row {display:flex; align-items:center; justify-content:space-between; gap:12px}
     .activity-row p {margin:6px 0 0 16px}
     @media (max-width:520px) {
@@ -2682,6 +2686,25 @@
               </div>
             </div>
 
+            <section class="stat-card" id="accelCard" aria-labelledby="accelHeading">
+              <div class="vision-tools">
+                <div>
+                  <h3 id="accelHeading" style="font-size:13.5px;margin:0;">Acceleration on this PC</h3>
+                  <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Each check loads a model on one device, confirms every layer ran there and the answer is correct, and measures speed. Devices that were never checked are experimental.</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button id="accelInstallBtn" class="btn" type="button" onclick="installVulkanEngine()" hidden
+                    title="Downloads llama.cpp's official Vulkan engine (39 MB, pinned build b13171, SHA-256 checked) beside the main engine.">Add Vulkan engine</button>
+                  <button id="accelBtn" class="btn" type="button" onclick="startAccelCheck()">Check acceleration</button>
+                </div>
+              </div>
+              <p id="accelState" role="status" style="font-size:12.5px;color:var(--text-secondary);margin:8px 0 0"></p>
+              <div class="table-wrap"><table id="accelTable" class="accel-table" hidden>
+                <thead><tr><th scope="col">Device</th><th scope="col">Engine</th><th scope="col">Result</th><th scope="col">Prompt</th><th scope="col">Generation</th><th scope="col">Checked</th></tr></thead>
+                <tbody id="accelRows"></tbody>
+              </table></div>
+            </section>
+
             <div class="stat-card" id="lookupCard">
               <div class="vision-tools">
                 <div>
@@ -3407,7 +3430,7 @@
       if (view === 'benchmark') nativeBench.open();
       if (view === 'optimize') tuning.open();
       if (view === 'models') renderModelsCatalog();
-      if (view === 'finder') { loadLookup(); loadFinder(); loadEvalHistory(); loadLibrary(); }
+      if (view === 'finder') { loadLookup(); loadFinder(); loadEvalHistory(); loadLibrary(); loadAcceleration(); }
       if (view === 'monitor') { pollLiveHardware(); pollStatus(); pollMonitor(); }
       if (view === 'monitor' || view === 'connect') byId('advancedNav').open = true;
       if (view === 'connect') loadIntegrations();
@@ -4858,6 +4881,85 @@
       select.replaceChildren(...(first && first.value === '' ? [first] : []));
       for (const [value, label] of options) select.add(new Option(label, value));
       if ([...select.options].some(o => o.value === keep)) select.value = keep;
+    }
+
+    /* ---------- Acceleration on this PC ---------- */
+    let accelTimer = null;
+    const ACCEL_LABELS = {verified: 'Verified on this PC', partial: 'Partly on the GPU', failed: 'Failed'};
+
+    async function loadAcceleration() {
+      let data;
+      try {
+        const response = await fetch('/api/acceleration');
+        data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Could not read acceleration results.');
+      } catch (error) {
+        byId('accelState').textContent = error.message;
+        return;
+      }
+      const rows = data.results || [], job = data.job || {};
+      const body = byId('accelRows');
+      body.replaceChildren(...rows.map(r => {
+        const tr = document.createElement('tr');
+        const cells = [
+          r.device === r.device_name ? r.device_name : `${r.device_name} (${r.device})`,
+          `${r.engine === 'main' ? 'Main' : r.engine} · ${r.engine_build || 'unknown build'}`,
+          `${ACCEL_LABELS[r.status]}. ${r.reason}${r.advice ? ' ' + r.advice : ''}`,
+          r.prompt_tok_s != null ? `${r.prompt_tok_s} tok/s` : '—',
+          r.generation_tok_s != null ? `${r.generation_tok_s} tok/s` : '—',
+          r.checked_at ? new Date(r.checked_at).toLocaleString() : '—',
+        ];
+        for (const text of cells) { const td = document.createElement('td'); td.textContent = text; tr.append(td); }
+        tr.dataset.status = r.status;
+        return tr;
+      }), ...(data.not_checked || []).map(name => {
+        const tr = document.createElement('tr');
+        for (const text of [name, '—', 'Experimental. Not checked on this PC.', '—', '—', '—']) {
+          const td = document.createElement('td'); td.textContent = text; tr.append(td);
+        }
+        return tr;
+      }));
+      byId('accelTable').hidden = !body.children.length;
+      const hasVulkan = (data.engines || []).some(e => e.label.startsWith('vulkan-'));
+      byId('accelInstallBtn').hidden = hasVulkan || job.running;
+      byId('accelBtn').textContent = job.running ? 'Cancel check' : 'Check acceleration';
+      const model = rows[0]?.model ? ` Results use ${rows[0].model}.` : '';
+      const text = job.running ? `${job.message}…` : job.error ? `The check stopped: ${job.error}`
+        : job.message === 'Cancelled' ? 'Check cancelled. Earlier results are kept.'
+        : rows.length ? `${rows.filter(r => r.status === 'verified').length} of ${rows.length} checks verified.${model}`
+        : 'No checks yet. Checking stops the current model and takes a few minutes.';
+      if (byId('accelState').textContent !== text) byId('accelState').textContent = text;
+      clearTimeout(accelTimer);
+      if (job.running && currentView === 'finder') accelTimer = setTimeout(loadAcceleration, 2000);
+    }
+
+    async function startAccelCheck() {
+      const button = byId('accelBtn');
+      button.disabled = true;
+      try {
+        if (button.textContent === 'Cancel check') await localRequest('/api/acceleration/cancel', {});
+        else await localRequest('/api/acceleration/check', {});
+      } catch (error) {
+        byId('accelState').textContent = error.message;
+      } finally {
+        button.disabled = false;
+        loadAcceleration();
+      }
+    }
+
+    async function installVulkanEngine() {
+      const button = byId('accelInstallBtn');
+      button.disabled = true;
+      byId('accelState').textContent = 'Downloading the Vulkan engine (39 MB)…';
+      try {
+        await localRequest('/api/acceleration/install', {backend: 'vulkan'});
+        byId('accelState').textContent = 'Vulkan engine added. Check acceleration to test your other GPUs.';
+      } catch (error) {
+        byId('accelState').textContent = 'Could not add the Vulkan engine. ' + error.message;
+      } finally {
+        button.disabled = false;
+        loadAcceleration();
+      }
     }
 
     async function loadLookup() {

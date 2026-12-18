@@ -71,6 +71,59 @@ def _cmd_hardware(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_acceleration(rows: list[dict], not_checked: list[str]) -> None:
+    labels = {"verified": "Verified on this PC", "partial": "Partly on the GPU", "failed": "Failed"}
+    for row in rows:
+        speed = (f"prompt {row['prompt_tok_s']} tok/s, generation {row['generation_tok_s']} tok/s"
+                 if row.get("generation_tok_s") else "no speed")
+        print(f"{labels[row['status']]:<20} {row.get('device_name')} ({row.get('device')}, {row.get('engine')} engine "
+              f"{row.get('engine_build') or 'unknown build'}): {speed}")
+        print(f"{'':<21}{row.get('reason')}{' ' + row['advice'] if row.get('advice') else ''}")
+    for name in not_checked:
+        print(f"{'Experimental':<20} {name}: not checked on this PC")
+
+
+def _cmd_acceleration(args: argparse.Namespace) -> int:
+    from benchlm import acceleration
+    from benchlm.setup_engine import install_extra_engine
+
+    hw = detect_hardware()
+    if args.install:
+        if load_config().airlock_locked:
+            print("Blocked by Offline Lock. Turn it off in Studio before downloading an engine.", file=sys.stderr)
+            return 1
+        try:
+            res = install_extra_engine(args.install, dry_run=args.dry_run)
+        except Exception as exc:
+            print(f"Engine install failed: {exc}", file=sys.stderr)
+            return 1
+        asset = res["asset"]
+        print(f"{'Would install' if res['dry_run'] else 'Installed'} {asset['asset_name']} ({asset['size_mb']} MB, "
+              f"SHA-256 {asset['sha256']}) to {res.get('dest_dir') or res['llama_server_path']}")
+        if res["dry_run"]:
+            return 0
+    if args.check:
+        model = Path(args.model) if args.model else acceleration.default_model(
+            load_config().models_dir, None)
+        if not model or not model.is_file():
+            print("Choose a GGUF with --model. No installed model was found.", file=sys.stderr)
+            return 1
+        print(f"Checking each device with {model.name}. Each check loads the model once.")
+        acceleration.check_all(hw.llama_server_path, model, progress=print)
+    result = acceleration.summary([g.name for g in hw.gpus] + _other_adapters())
+    if not result["results"] and not result["not_checked"]:
+        print("No acceleration results yet. Run `benchlm acceleration --check`.")
+    _print_acceleration(result["results"], result["not_checked"])
+    return 0
+
+
+def _other_adapters() -> list[str]:
+    """Display adapters Windows lists that BenchLM's GPU detection leaves out, such as integrated graphics."""
+    from benchlm.acceleration import driver_versions
+
+    return [name for name in driver_versions() if "basic display" not in name.lower()]
+
+
 def _cmd_setup(args: argparse.Namespace) -> int:
     if load_config().airlock_locked:
         print("Setup blocked by Offline Lock. Turn it off in Studio before checking engine downloads.", file=sys.stderr)
@@ -1214,6 +1267,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_hw = sub.add_parser("hardware", help="Inspect local GPU(s), RAM, CPU, and SSD resources")
     p_hw.set_defaults(func=_cmd_hardware)
+
+    p_acc = sub.add_parser("acceleration", help="Check which GPUs and engines run models correctly on this PC")
+    p_acc.add_argument("--check", action="store_true", help="Load a model on each device and measure it")
+    p_acc.add_argument("--model", default=None, help="GGUF to check with (default: smallest installed model)")
+    p_acc.add_argument("--install", choices=["vulkan"], default=None,
+                       help="Install a pinned extra engine beside the main one, to check other GPUs")
+    p_acc.add_argument("--dry-run", action="store_true", help="With --install, show the download without starting it")
+    p_acc.set_defaults(func=_cmd_acceleration)
 
     p_setup = sub.add_parser("setup", help="Download and verify official llama-server binary for your GPU")
     p_setup.add_argument("--backend", choices=["auto", "cuda", "vulkan", "rocm", "metal", "cpu"], default="auto")

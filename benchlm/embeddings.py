@@ -8,6 +8,7 @@ import socket
 import subprocess
 import threading
 import time
+from pathlib import Path
 
 from benchlm.airlock import AIRLOCK
 from benchlm.downloader import download_file, verify_sha256
@@ -69,7 +70,7 @@ class Encoder:
              "--api-key", self.key, "--embedding", "--pooling", "mean", "-ngl", "0",
              "-t", "4", "-tb", "4", "-c", "4096", "-b", "2048", "-ub", "2048", "-np", "1"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-            env=native_subprocess_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            cwd=str(Path(binary).parent), env=native_subprocess_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         for _ in range(200):
             if self.process.poll() is not None:
                 break

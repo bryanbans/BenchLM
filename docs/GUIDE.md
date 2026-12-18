@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.31.0 is unsigned.
+1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.32.0 is unsigned.
 2. Select **Install and open** or extract the ZIP and open **BenchLM.exe**. [Upgrade and uninstall](guide/start.md#upgrade-or-uninstall).
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -98,7 +98,7 @@ The router checks the installation and GPU name before using results. It ignores
 | Platform | What you can use today |
 | --- | --- |
 | Windows x64 with NVIDIA CUDA | Downloadable app and CLI. Live inference, document chat, and API activity have been exercised on a GeForce RTX 5070 Ti. |
-| AMD and Intel | Vulkan is an engine path. Windows x64 also has an [experimental native AMD HIP setup](guide/models.md#try-native-amd-hip-on-windows). Physical qualification remains open. |
+| AMD and Intel | Vulkan is an engine path. Windows x64 also has an [experimental native AMD HIP setup](guide/models.md#try-native-amd-hip-on-windows). An integrated Radeon passed the [acceleration check](#acceleration-check) with Vulkan. Radeon discrete, Ryzen AI Max and Intel Arc are not yet checked. |
 | Apple Silicon | The repository includes a macOS build script and a Metal engine path. The current release’s desktop download is for Windows x64. |
 | CPU | A CPU backend is available for compatible models. Check the model’s RAM needs and expect speed to depend on the host. |
 
@@ -120,6 +120,34 @@ The check adds one or two extra model loads to that first start. Models that fit
 ```
 
 Benchmarks and evaluations always use BenchLM placement, so their results stay comparable.
+
+### Acceleration check
+
+An engine can list a GPU and still run slowly or wrongly on it. The acceleration check shows what works on your PC. Open **Hardware & benchmarks** and select **Check acceleration**. BenchLM stops the current model, then loads it on each device in turn: each GPU your engines can use, then the CPU. For each device it:
+
+- confirms every layer was placed on that device,
+- asks a question with one right answer (17 + 25), and
+- times a 128-token reply after a warm-up, using the engine's own timings.
+
+| Result | Meaning |
+| --- | --- |
+| Verified on this PC | Every layer ran on the device and the answer was correct. |
+| Partly on the GPU | The answer was correct, but some layers ran on the CPU. |
+| Failed | The engine did not start, gave a wrong answer or reported no GPU placement. The reason is shown. |
+| Experimental | Windows lists the adapter, but it has not been checked. |
+
+Each GPU result is compared with the CPU for the same model, so a GPU that works but is slower than the CPU is flagged. Results are saved per engine build, device and driver, so a driver or engine update shows up as a new row. Cancelling keeps earlier results. A check takes a few minutes. Most of that is the CPU and slower GPUs.
+
+The main engine sees the GPUs its backend supports. CUDA engines see NVIDIA GPUs only. To also check AMD, Intel and integrated GPUs on a PC with a CUDA engine, select **Add Vulkan engine**. This downloads llama.cpp's official Vulkan build b13171 (39 MB), checks its SHA-256 and installs it beside the main engine, which stays unchanged. Offline Lock blocks the download.
+
+```powershell
+.\benchlm-cli.exe acceleration                       # saved results
+.\benchlm-cli.exe acceleration --install vulkan      # add the pinned Vulkan engine
+.\benchlm-cli.exe acceleration --check               # check every device with the smallest model
+.\benchlm-cli.exe acceleration --check --model C:\Models\model.gguf
+```
+
+Results describe one model on one PC. A larger model can fail on a device where a small one passes.
 
 ## Live resource monitor
 
