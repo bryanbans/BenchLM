@@ -12,6 +12,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
+      # Keep the repository's LF line endings, as in the local release builds.
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
