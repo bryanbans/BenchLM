@@ -631,3 +631,16 @@ Not measured: a draft model, multi-request load with speculation on, contexts be
 
 Published v0.37.0 at `a49a11e`. Source Tests, Workspace Performance and Python Release Packages passed there, and 436 source tests passed locally. An isolated v0.36.1-to-v0.37.0 installer upgrade matched all 80 ZIP entries for each version, with current and previous-version shortcuts. With Reuse repeated text saved, the installed `plan` and the running app both listed Speculative decoding as Wording may vary, the sandbox check passed, the installed app answered 17+25 correctly, and uninstalling removed the scratch installation, its shortcuts and its temporary extraction folders. All seven published files matched the local build byte for byte, and the signed checksum file verified while a tampered copy was rejected. SHA-256: ZIP `37c817e7ce9c5564c2105eb9a23ebc5fd1fce1e739b2f90f17a13bce9800778a`, installer `d4dcc72ce329a141d3f9c4ca16a7c308376b9f4c6826f7dbfaecf35628efca4a`, wheel `901b441eff531736bf09b24549ee8366d5c3ec5153107a771a4ec14dc07c3d0d`, sdist `ec11dde709abfd1cd6ac2a074b04c818e557c11b15d1f5d69e958fe3f90e7765`.
 
+## Draft-model speculative decoding
+
+After v0.37.0, draft-model speculation was measured with Qwen3-0.6B Q8_0 from the Qwen/Qwen3-0.6B-GGUF repository (639,446,688 bytes, SHA-256 `9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031`, matching the repository's record). It used the same three tasks, two rounds in alternating order, engine b13171 and RTX 5070 Ti as the [v0.37.0 comparison](#speculative-decoding-in-v0370). Engine b13171 rejected it as a draft for Qwen 2.5 Coder 7B, reporting that the target and draft vocabularies are not compatible, so only Qwen 3 30B-A3B was measured. The draft model has no separate context setting, so its KV cache follows the 16K main context. Every arm, including the baseline, was planned with the same 2.8 GiB GPU reserve so the draft fit without a shared-memory spill. With the draft loaded, 15.05–15.15 GiB of the card was in use, against 12.49 GiB without it.
+
+| Arm | Edit | New code | Prose | Accepted (edit / new code / prose) | Same text as baseline |
+| --- | ---: | ---: | ---: | --- | --- |
+| Off (2.8 GiB reserve) | 60.6 | 62.8 | 62.7 | — | — |
+| Draft, 3 tokens | 74.2 (+22%) | 61.0 (−3%) | 44.3 (−29%) | 522/529, 480/655, 195/441 | edit only |
+| Draft, 8 tokens | 92.3 (+52%) | 55.9 (−11%) | 31.0 (−50%) | 620/625, 535/1,080, 248/1,224 | edit only |
+| Draft, 3 tokens + repeated text | 206.2 (+240%) | 58.1 (−7%) | 45.0 (−28%) | 675/728, 484/913, 195/441 | edit only |
+
+Each arm produced the same text in both rounds. The draft model was not adopted. It slowed new code and prose, the cases it was meant to speed up. Its roughly 2.5 GiB of VRAM also moves experts off the GPU: the reserve alone lowered the baseline from about 82 tok/s to 62 tok/s. On edits it was slower than the repeated-text mode alone at the normal reserve (286 tok/s). Qwen 3 30B-A3B activates only about 3B parameters per token, so a 0.6B draft is not much cheaper than the main model, and checking several proposed tokens at once touches more experts, many of them in system RAM. The draft model was deleted after testing. Not measured: dense main models with a compatible draft, or other GPUs.
+
