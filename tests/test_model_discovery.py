@@ -50,7 +50,8 @@ class SplitGgufTests(unittest.TestCase):
         paths = write_split(self.root)
         info = inspect_gguf(paths[0])
         self.assertEqual((info.split_count, info.split_no, info.split_missing), (3, 0, 0))
-        self.assertEqual(info.split_parts, tuple(str(p) for p in paths))
+        # The reader resolves paths, which expands short 8.3 folder names such as RUNNER~1.
+        self.assertEqual(info.split_parts, tuple(str(p.resolve()) for p in paths))
         self.assertEqual(info.architecture, "qwen2")
         self.assertEqual(info.size_gb, round(sum(p.stat().st_size for p in paths) / 2**30, 2))
         self.assertEqual(inspect_gguf(paths[1]).split_no, 1)
