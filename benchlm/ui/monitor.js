@@ -429,7 +429,7 @@ function renderMonitor(data) {
   const notes = Object.entries(sensors).filter(([, v]) => !v.available || v.detail)
     .map(([k, v]) => `${{windows_counters: 'Windows counters', nvidia: 'NVIDIA sensors'}[k] || k}: ${v.detail || 'unavailable'}`);
   byId('monitorSensors').textContent = (notes.length ? notes.join(' · ') + '. ' : '') +
-    'Readings are measured on this PC. Shared GPU memory is system memory the graphics driver has mapped. Request speeds come from the engine’s own timings.';
+    'Readings are measured on this PC. Shared GPU memory is system memory the graphics driver has mapped. With Model loading set to Copied into RAM, those experts count as shared memory too. Request speeds come from the engine’s own timings.';
 }
 
 /* ---------- Requests in progress (local administration) ---------- */

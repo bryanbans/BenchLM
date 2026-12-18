@@ -336,7 +336,8 @@ def warnings_for(history: list[dict], gpu_profile: list) -> list[dict]:
         label = gpu.get("name") or "GPU"
         if used is not None and total and gpu.get("name") not in integrated and used / total * 100 >= VRAM_FULL_PCT:
             add("vram_full", "critical", f"{label} memory is {used / total * 100:.0f}% full",
-                "Close other GPU apps, lower the context length or choose a smaller model.")
+                "Windows may move model data into much slower shared memory, which can slow prompts several times. "
+                "Close other GPU apps, then restart the model, lower the context length or choose a smaller model.")
         temp = gpu.get("temperature_c")
         if temp is not None and temp >= GPU_HOT_C:
             add("gpu_hot", "warning", f"{label} is at {temp:.0f} °C",
@@ -349,10 +350,12 @@ def warnings_for(history: list[dict], gpu_profile: list) -> list[dict]:
                 "Speed is capped by power. This is normal under sustained load on many laptops and small PCs.")
     engine = now.get("engine") or {}
     shared = (engine.get("gpu_memory") or {}).get("shared_gib")
+    pinned = engine.get("pinned_gib") or 0.0
     discrete = any(g.get("source") == "nvml" or (g.get("dedicated_total_gib") or 0) > 0 for g in now.get("gpus", []))
-    if shared is not None and shared >= ENGINE_SHARED_GIB and discrete and not integrated:
+    if shared is not None and shared - pinned >= ENGINE_SHARED_GIB and discrete and not integrated:
         add("engine_shared_memory", "warning",
-            f"The engine is using {shared:.1f} GiB of shared GPU memory",
+            (f"The engine is using {shared - pinned:.1f} GiB more shared GPU memory than its {pinned:.1f} GiB of "
+             "experts copied into RAM" if pinned else f"The engine is using {shared:.1f} GiB of shared GPU memory"),
             "Model data that spills into system memory runs much slower than VRAM. Lower the context or GPU "
             "layers. On NVIDIA, set CUDA System Fallback Policy to Prefer No Sysmem Fallback for llama-server.")
     memory = now.get("memory") or {}
@@ -480,6 +483,10 @@ class ResourceMonitor:
         if process is not None:
             if counters:
                 engine["gpu_memory"] = process_gpu_memory(counters, process.pid)
+            # Experts copied into pinned RAM are mapped for the GPU and count as shared GPU memory.
+            plan, command = state.active_plan, state.command or []
+            if plan is not None and getattr(plan, "pinned_experts", False) and "--load-mode" in command:
+                engine["pinned_gib"] = round(plan.ram_allocated_gb, 2)
             handle = getattr(process, "_handle", None)
             usage = _process_usage(int(handle)) if WINDOWS and handle is not None else None
             if usage:

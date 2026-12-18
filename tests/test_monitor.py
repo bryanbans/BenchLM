@@ -127,6 +127,13 @@ class WarningTests(unittest.TestCase):
         shared_gpu = types.SimpleNamespace(name="Test GPU", shared_memory=True)
         self.assertNotIn("engine_shared_memory", _codes([spill], [shared_gpu]))
 
+    def test_pinned_experts_are_not_a_spill(self):
+        pinned = _sample(engine={"pid": 1, "pinned_gib": 11.5, "gpu_memory": {"shared_gib": 11.7}})
+        self.assertNotIn("engine_shared_memory", _codes([pinned]))
+        spilled = _sample(engine={"pid": 1, "pinned_gib": 11.5, "gpu_memory": {"shared_gib": 11.5 + M.ENGINE_SHARED_GIB + 0.2}})
+        warning = next(w for w in M.warnings_for([spilled], []) if w["code"] == "engine_shared_memory")
+        self.assertIn("more shared GPU memory than its 11.5 GiB", warning["title"])
+
     def test_memory_temperature_and_context(self):
         sample = _sample(memory={"ram_total_gib": 64.0, "ram_used_gib": 62.5, "ram_available_gib": 1.5,
                                  "commit_limit_gib": 70.0, "commit_used_gib": 66.0},

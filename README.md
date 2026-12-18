@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20BenchLM-Windows%20x64-2563eb?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download BenchLM for Windows x64"></a>
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.1/BenchLM-0.36.1-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20BenchLM-Windows%20x64-2563eb?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download BenchLM for Windows x64"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64.zip">Portable ZIP</a> ·
-  <a href="https://github.com/bryanbans/BenchLM/releases/tag/v0.36.0">v0.36.0 release notes</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.1/BenchLM-0.36.1-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/tag/v0.36.1">v0.36.1 release notes</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify download</a>
 </p>
 
@@ -49,7 +49,7 @@ Install BenchLM and let the setup wizard do the groundwork. It checks your PC, i
   </picture>
 </p>
 
-1. [Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64-setup.exe) or [portable ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64.zip) and [verify your download](docs/guide/start.md#verify-the-windows-download).
+1. [Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.36.1/BenchLM-0.36.1-windows-x64-setup.exe) or [portable ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.36.1/BenchLM-0.36.1-windows-x64.zip) and [verify your download](docs/guide/start.md#verify-the-windows-download).
 2. Choose your task, review the engine and model, and approve the downloads you need.
 3. Test your model and open a chat, or start your first benchmark.
 
@@ -99,9 +99,12 @@ Catalog downloads are pinned to exact repository revisions, checked against thei
 <a id="full-quality-with-every-setting-shown"></a>
 <a id="your-model-your-quality-settings"></a>
 <a id="full-model-quality-comes-first"></a>
-## Full quality by default. Every setting explained.
+<a id="full-quality-by-default-every-setting-explained"></a>
+## Full quality by default. No hidden quality cuts.
 
-Whether you chose a recommendation or brought your own model, **Quality (lossless)** runs the model's published weights with every expert and layer, an FP16 KV cache, your app's sampling settings and unrestricted reasoning within the request's limits.
+Whether you chose a recommendation or brought your own model, **Quality (lossless)** uses the model's published weights, an FP16 KV cache and unrestricted reasoning within your request's limits.
+
+**BenchLM never uses hidden quality cuts to gain speed.** It won't skip experts or layers, silently lower cache precision, override the sampling settings sent by your app, or cut reasoning and replies short to report faster results. Prompts that exceed the context window are rejected.
 
 Open **Model settings** in Studio or run `benchlm-cli status` to inspect every engine setting in effect, including the actual runtime command in the CLI. Each is marked **Full quality**, **Wording may vary**, **Reduced precision** or **Can change answers**.
 
@@ -112,9 +115,9 @@ Open **Model settings** in Studio or run `benchlm-cli status` to inspect every e
   </picture>
 </p>
 
-If memory is tight, you can choose the Balanced (Q8_0 cache) or Max Speed (Q4_0 cache) profile, or set a reasoning limit. BenchLM shows these trade-offs and lets you benchmark their effects before deciding.
+Lower-precision caches and reasoning limits are your choice. Select Balanced (Q8_0 cache), Max Speed (Q4_0 cache) or a reasoning limit if you want to explore those trade-offs. BenchLM labels their quality impact and lets you compare coding and tool-call pass rates alongside speed before switching.
 
-[Performance profiles](docs/GUIDE.md#performance-profiles) · [Every effective setting](docs/GUIDE.md#see-every-setting-in-effect) · [Compare profiles on your PC](docs/GUIDE.md#compare-profiles-on-your-machine)
+[Quality guarantees and evidence](docs/ROADMAP-EVIDENCE.md#settings-in-effect-in-v0340) · [Performance profiles](docs/GUIDE.md#performance-profiles) · [Every effective setting](docs/GUIDE.md#see-every-setting-in-effect) · [Compare profiles on your PC](docs/GUIDE.md#compare-profiles-on-your-machine)
 
 <a id="benchmarks"></a>
 <a id="what-can-my-pc-run"></a>
@@ -123,7 +126,7 @@ If memory is tight, you can choose the Balanced (Q8_0 cache) or Max Speed (Q4_0 
 <a id="run-bigger-models-within-your-memory-budget"></a>
 ## Run a 30B model at 8–16 GiB VRAM targets
 
-BenchLM splits mixture-of-experts (MoE) models across GPU and CPU, keeping attention on the GPU when applicable and placing expert weights according to available memory. In [v0.36.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.36.0), experts in system RAM can be loaded into pinned memory on CUDA when sufficient RAM is free.
+BenchLM splits mixture-of-experts (MoE) models across GPU and CPU, keeping attention on the GPU when applicable and placing expert weights according to available memory. In [v0.36.1](https://github.com/bryanbans/BenchLM/releases/tag/v0.36.1), experts in system RAM can be loaded into pinned memory on CUDA when sufficient RAM is free.
 
 Qwen3 30B-A3B generated roughly **42–47 tokens/s** in the published 8–12 GiB software-budget runs. Pinned-memory loading improved 12K prompt processing by up to **39%**.
 
@@ -149,7 +152,7 @@ The pinned loader produced identical 300-token answers to three temperature-zero
 
 Qwen3 30B-A3B Q4_K_M (17.28 GiB file), RTX 5070 Ti, Ryzen 7 7800X3D, 63 GiB system RAM, 16K context, FP16 KV cache. Prefill compares pinned and memory-mapped loading at the same placement, and generation differences were within run-to-run variation.
 
-See the [v0.36.0 measurements](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360) and [matched coding study](docs/benchmarks/8-12-gib.md).
+See the [v0.36.1 measurements](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360) and [matched coding study](docs/benchmarks/8-12-gib.md).
 
 </details>
 
@@ -208,7 +211,7 @@ BenchLM's installed-app updates are optional. The updater verifies a signed chec
   </picture>
 </p>
 
-After an app or engine change, BenchLM v0.36.0 offers to rerun the same benchmark and displays changes in speed, startup, first-token time and answer checks. Use Studio or `benchlm-cli update-check` to verify your setup. The previous-app shortcut uses existing data, and full engine rollback remains on the roadmap.
+After an app or engine change, BenchLM v0.36.1 offers to rerun the same benchmark and displays changes in speed, startup, first-token time and answer checks. Use Studio or `benchlm-cli update-check` to verify your setup. The previous-app shortcut uses existing data, and full engine rollback remains on the roadmap.
 
 [Verified updates and recovery](docs/guide/start.md#upgrade-or-uninstall) · [Update benchmark evidence](docs/ROADMAP-EVIDENCE.md#benchmark-check-after-updates) · [Roadmap](docs/ROADMAP.md)
 
@@ -270,11 +273,11 @@ Saved local databases are unencrypted. External clients manage their own permiss
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20BenchLM-Windows%20x64-2563eb?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download BenchLM for Windows x64"></a>
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.1/BenchLM-0.36.1-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20BenchLM-Windows%20x64-2563eb?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download BenchLM for Windows x64"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.1/BenchLM-0.36.1-windows-x64.zip">Portable ZIP</a> ·
   <a href="docs/guide/start.md">Setup walkthrough</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify download</a>
 </p>

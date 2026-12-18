@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.36.0 is unsigned.
+1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.36.1 is unsigned.
 2. Select **Install and open** or extract the ZIP and open **BenchLM.exe**. [Upgrade and uninstall](guide/start.md#upgrade-or-uninstall).
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -171,7 +171,7 @@ Warnings appear when the measured value crosses a threshold:
 | Warning | Threshold |
 | --- | --- |
 | GPU memory nearly full | Dedicated memory 95% or higher on a discrete GPU |
-| Engine spilling to shared memory | llama-server has 1 GiB or more of shared GPU memory on a discrete GPU |
+| Engine spilling to shared memory | llama-server has 1 GiB or more of shared GPU memory on a discrete GPU, not counting experts copied into RAM |
 | Low system memory | Less than 10% or 2 GiB available |
 | Committed memory high | 90% of the Windows commit limit |
 | GPU hot | 85 °C or higher |
