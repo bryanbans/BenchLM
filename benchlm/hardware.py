@@ -62,16 +62,28 @@ class HardwareProfile:
         return data
 
 
-def engine_hardware(hw: HardwareProfile) -> HardwareProfile:
-    """Plan for the installed runtime while preserving the detected GPU for setup."""
-    if hw.llama_server_path and hw.gpu_backend != "cpu":
+def installed_engine_backend(hw: HardwareProfile) -> str | None:
+    if hw.llama_server_path:
         try:
             receipt = Path(hw.llama_server_path).with_name("benchlm-engine.json")
             installed = json.loads(receipt.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return hw
-        if isinstance(installed, dict) and installed.get("backend") == "cpu":
-            return replace(hw, gpu_backend="cpu", gpu_vram_gb=0.0, gpu_name="CPU engine", gpus=[])
+            return None
+        if isinstance(installed, dict):
+            return installed.get("backend")
+    return None
+
+
+def engine_hardware(hw: HardwareProfile) -> HardwareProfile:
+    """Plan for the installed runtime while preserving the detected GPU for setup."""
+    backend = installed_engine_backend(hw)
+    if backend == "rocm":
+        gpu = probe_rocm_device(Path(hw.llama_server_path))
+        if gpu:
+            return replace(hw, gpu_backend="rocm", gpu_name=gpu.name, gpu_vram_gb=gpu.vram_total_gb, gpus=[gpu])
+        return replace(hw, gpu_backend="cpu", gpu_vram_gb=0.0, gpu_name="ROCm device unavailable (CPU only)", gpus=[])
+    if backend == "cpu" and hw.gpu_backend != "cpu":
+        return replace(hw, gpu_backend="cpu", gpu_vram_gb=0.0, gpu_name="CPU engine", gpus=[])
     return hw
 
 
@@ -103,6 +115,33 @@ def _run_quiet(cmd: list[str], timeout: float = 3.0) -> str | None:
     except (OSError, subprocess.SubprocessError):
         pass
     return None
+
+
+def _parse_rocm_device(output: str) -> GPUDevice | None:
+    """Use the runtime's actual device-memory report, never CIM's estimated free VRAM."""
+    matches = re.findall(r"(?m)^\s*ROCm(\d+):\s*(.+?)\s*\((\d+) MiB,\s*(\d+) MiB free\)\s*$", output)
+    if len(matches) != 1:
+        return None
+    index, name, total_mib, free_mib = matches[0]
+    total, free = int(total_mib), int(free_mib)
+    if not 0 < free <= total:
+        return None
+    # Generic Radeon Graphics and Radeon 8050S/8060S share system memory.
+    # Treat unfamiliar device names conservatively until physically qualified.
+    shared = not bool(re.search(r"\b(?:RX|PRO)\b", name, re.I))
+    return GPUDevice(int(index), name, round(total / 1024, 2), round(free / 1024, 2), "rocm",
+                     round((total - free) / 1024, 2), shared_memory=shared)
+
+
+def probe_rocm_device(binary: Path) -> GPUDevice | None:
+    """Reject CPU-only or ambiguous HIP startup even when --version succeeds."""
+    try:
+        result = subprocess.run([str(binary), "--list-devices"], capture_output=True, text=True,
+                                errors="replace", timeout=15, cwd=binary.parent,
+                                env=native_subprocess_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return _parse_rocm_device(result.stdout + "\n" + result.stderr) if result.returncode == 0 else None
 
 
 def _detect_ram_gb(*, measured_only: bool = False) -> tuple[float, float]:

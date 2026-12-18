@@ -18,11 +18,14 @@ from pathlib import Path
 from typing import Any
 
 from benchlm.downloader import download_file
-from benchlm.hardware import HardwareProfile, detect_hardware, native_subprocess_env
+from benchlm.hardware import HardwareProfile, detect_hardware, native_subprocess_env, probe_rocm_device
 from benchlm.storage import bin_dir
 
 LLAMA_CPP_RELEASES_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10"
 POSIX_ENGINE_TAG = "b13041"
+WINDOWS_ROCM_TAG = "b13171"
+WINDOWS_ROCM_ASSET = "llama-b13171-bin-win-rocm-10.0-x64.zip"
+WINDOWS_ROCM_SHA256 = "75b04c93683dc9c6389e926721102867857aed4e330b74b218badda69c8c64a9"
 # Official b13041 archive digests. Keep the engine, CUDA companion, and SHA-256 pinned together.
 _POSIX_FILES = {
     "llama-b13041-bin-macos-arm64.tar.gz": (17195556, "83ffec2854024e57601771881029bc06d730ae6f2b3de6b990ada24823472c64"),
@@ -92,11 +95,12 @@ def select_release_asset(
                     score += 50
                 elif "cpu" in n:
                     score += 10
-            elif gpu_backend in ("vulkan", "rocm"):
+            elif gpu_backend == "rocm":
+                # Explicit HIP selection must never silently install another backend.
+                return 100 if not is_arm and ("-rocm-" in n or "-hip-" in n) else -1
+            elif gpu_backend == "vulkan":
                 if "vulkan" in n:
                     score += 100
-                elif "hip" in n:
-                    score += 90
                 elif "cpu" in n:
                     score += 10
             else:
@@ -149,6 +153,8 @@ def select_release_asset(
     best = ranked[0][1]
     selected_name = str(best["name"]).lower()
     backend = next((kind for kind in ("cuda", "vulkan", "rocm") if f"-{kind}-" in selected_name), "cpu")
+    if "-hip-" in selected_name:
+        backend = "rocm"
     if os_low == "darwin" and is_arm:
         backend = "metal"
     return EngineAssetChoice(
@@ -266,7 +272,15 @@ def bootstrap_llama_server(
     profile = hw or detect_hardware()
     backend = backend_override if (backend_override and backend_override != "auto") else profile.gpu_backend
     system = platform.system()
-    release = _posix_release() if system in ("Linux", "Darwin") else fetch_latest_release()
+    if backend == "rocm" and (system != "Windows" or platform.machine().lower() not in ("amd64", "x86_64")):
+        raise RuntimeError("The experimental managed HIP engine is available for Windows x64 only.")
+    if backend == "rocm" and system == "Windows":
+        release = {"tag_name": WINDOWS_ROCM_TAG, "assets": [{
+            "name": WINDOWS_ROCM_ASSET, "size": 316299118, "digest": "sha256:" + WINDOWS_ROCM_SHA256,
+            "browser_download_url": f"https://github.com/ggml-org/llama.cpp/releases/download/{WINDOWS_ROCM_TAG}/{WINDOWS_ROCM_ASSET}",
+        }]}
+    else:
+        release = _posix_release() if system in ("Linux", "Darwin") else fetch_latest_release()
     choice = select_release_asset(release, system, platform.machine(), backend)
     install_dir = target_bin_dir or bin_dir()
     assets = {asset["name"]: asset for asset in release.get("assets", [])}
@@ -292,7 +306,7 @@ def bootstrap_llama_server(
         temp = Path(td)
         staging = temp / "engine"
         archive = temp / choice.asset_name
-        _download_asset(assets[choice.asset_name], archive, require_digest=system != "Windows")
+        _download_asset(assets[choice.asset_name], archive, require_digest=system != "Windows" or choice.backend == "rocm")
         server_exe = _extract_archive(archive, staging)
         if companion:
             companion_path = temp / companion["name"]
@@ -300,6 +314,12 @@ def bootstrap_llama_server(
             _extract_archive(companion_path, staging)
 
         version = _verify_engine(server_exe)
+        if choice.backend == "rocm" and not probe_rocm_device(server_exe):
+            raise RuntimeError(
+                "HIP could not find exactly one usable ROCm GPU. Install the compatible AMD driver and ROCm 10 runtime, "
+                "then retry, or select Vulkan. Multiple visible ROCm GPUs require separate qualification. "
+                "The existing engine has been kept."
+            )
         (staging / "benchlm-engine.json").write_text(
             json.dumps({"backend": choice.backend, "version": version}), encoding="utf-8",
         )

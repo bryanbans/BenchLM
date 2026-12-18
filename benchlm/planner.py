@@ -348,6 +348,9 @@ def plan_execution(
     ]
     if gpu_layers == 0 and projector_gb:
         llama_args.append("--no-mmproj-offload")
+    if hw.gpu_backend == "rocm" and gpu_layers > 0 and len(hw.gpus) == 1:
+        # b13171 hides GPU layer offload at its default log verbosity (3).
+        llama_args.extend(["--device", f"ROCm{hw.gpus[0].index}", "--log-verbosity", "4"])
     if flash_attn:
         # FP16 permits the Vulkan runtime to fall back on older drivers.
         mode = "auto" if hw.gpu_backend == "vulkan" and kv_q == "f16" else "on"

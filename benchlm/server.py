@@ -88,7 +88,7 @@ from benchlm.benchmark_lookup import query as benchmark_query
 from benchlm.finder import query_hardware_finder
 from benchlm.gguf_check import check_gguf
 from benchlm.placement import clear_results as clear_placement_results
-from benchlm.hardware import engine_hardware
+from benchlm.hardware import engine_hardware, installed_engine_backend
 from benchlm.manifest import load_manifest, recommend_for_hardware
 from benchlm.models import load_catalog
 from benchlm.planner import plan_execution, plan_workload
@@ -399,7 +399,7 @@ def _create_handler(
             if path == "/api/hardware":
                 if query.get("refresh", ["0"])[0] == "1":
                     engine.refresh_hardware()
-                self._send_json(engine.hardware.to_dict())
+                self._send_json(dict(engine.hardware.to_dict(), engine_backend=installed_engine_backend(engine.hardware)))
                 return
 
             if path == "/api/config":
@@ -1676,6 +1676,9 @@ def _create_handler(
                         {"error": "Offline Lock is ON. Turn off Offline Lock in the top bar before downloading engine updates."},
                         HTTPStatus.FORBIDDEN,
                     )
+                    return
+                if not payload.get("dry_run") and engine.state.process and engine.state.process.poll() is None:
+                    self._send_json({"error": "Stop the active model before changing the engine."}, HTTPStatus.CONFLICT)
                     return
                 try:
                     res = bootstrap_llama_server(

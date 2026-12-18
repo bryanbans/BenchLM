@@ -147,7 +147,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
     parser.add_argument("--gguf", type=Path, help="Use an existing text model instead of the pinned download.")
-    parser.add_argument("--backend", choices=("auto", "cpu", "vulkan", "cuda", "metal"), default="auto")
+    parser.add_argument("--backend", choices=("auto", "cpu", "vulkan", "cuda", "rocm", "metal"), default="auto")
     parser.add_argument("--desktop", action="store_true", help="Start the packaged desktop app over port 4141.")
     args = parser.parse_args()
     print(json.dumps(smoke(args.executable, args.gguf, args.backend, args.desktop), indent=2))

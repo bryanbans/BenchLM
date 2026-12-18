@@ -72,6 +72,9 @@ def _cmd_hardware(_args: argparse.Namespace) -> int:
 
 
 def _cmd_setup(args: argparse.Namespace) -> int:
+    if load_config().airlock_locked:
+        print("Setup blocked by Offline Lock. Turn it off in Studio before checking engine downloads.", file=sys.stderr)
+        return 1
     print("Resolving matching official llama.cpp release for this machine...")
     try:
         res = bootstrap_llama_server(backend_override=args.backend, dry_run=args.dry_run)
@@ -1213,7 +1216,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_hw.set_defaults(func=_cmd_hardware)
 
     p_setup = sub.add_parser("setup", help="Download and verify official llama-server binary for your GPU")
-    p_setup.add_argument("--backend", choices=["auto", "cuda", "vulkan", "metal", "cpu"], default="auto")
+    p_setup.add_argument("--backend", choices=["auto", "cuda", "vulkan", "rocm", "metal", "cpu"], default="auto")
     p_setup.add_argument("--dry-run", action="store_true", help="Preview matching release without downloading")
     p_setup.set_defaults(func=_cmd_setup)
 

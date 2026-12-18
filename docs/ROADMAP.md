@@ -4,7 +4,7 @@
 
 [Next Windows iteration](#next-windows-iteration) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [published Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.27.0) is **v0.27.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.28.0) is **v0.28.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -35,12 +35,12 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 
 ## Next Windows iteration
 
-**Windows competitive gaps and acceptance checks**
+**[Windows competitive gaps and acceptance checks](COMPETITIVE-GAPS.md)**
 
 - Discovery in v0.25.0 covers local recommendations and selected public, single-file text GGUFs. Extend coverage only after validating more model families, split downloads, license visibility, cancellation and recovery on constrained disks.
 - v0.26.0 adds opt-in updates, signed checksums, a pre-activation startup check and a previous-version shortcut. Validate a live published upgrade from v0.26.0 on a clean Windows account. Extend recovery to post-activation failures and test profile compatibility after data migrations.
 - [v0.27.0](ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270) adapts expert placement and microbatch size on single-GPU CUDA systems. Repeat on more model families and under physical memory pressure. Compare adaptive placement, cache choices and CPU fallback with pinned baselines and retained accuracy failures.
-- Qualify Radeon HIP and shared memory on Ryzen AI Max, Arc Vulkan, older RTX cards and low-memory laptops with physical inference, cancellation and restart tests. Publish separate results by device.
+- [v0.28.0](ROADMAP-EVIDENCE.md#experimental-amd-hip-engine-in-v0280) adds explicit experimental HIP setup on Windows x64 with a pinned ROCm engine and device probe before activation. Qualify Radeon HIP and shared memory on Ryzen AI Max, Arc Vulkan, older RTX cards and low-memory laptops with physical inference, cancellation and restart tests. Publish separate results by device.
 - Show memory history, queue state, utilization, temperature and power when measurable. Check overhead, missing sensors and keyboard access.
 - Validate guided local connections with Claude Code, Codex CLI and OpenCode. Check concurrent requests, cancellation isolation and optional Docker Desktop connectivity on Windows without exposing the service to the LAN.
 

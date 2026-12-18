@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.27.0 is unsigned.
+1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.28.0 is unsigned.
 2. Select **Install and open** or extract the ZIP and open **BenchLM.exe**. [Upgrade and uninstall](guide/start.md#upgrade-or-uninstall).
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -98,7 +98,7 @@ The router checks the installation and GPU name before using results. It ignores
 | Platform | What you can use today |
 | --- | --- |
 | Windows x64 with NVIDIA CUDA | Downloadable app and CLI. Live inference, document chat, and API activity have been exercised on a GeForce RTX 5070 Ti. |
-| AMD and Intel | Vulkan is an engine path. The manifest tracks backend coverage per model. BenchLM detects these GPUs and their full memory on Windows. On Linux it doesn't detect them yet and plans for CPU. Verify the setup on your device. |
+| AMD and Intel | Vulkan is an engine path. Windows x64 also has an [experimental native AMD HIP setup](guide/models.md#try-native-amd-hip-on-windows). Physical qualification remains open. |
 | Apple Silicon | The repository includes a macOS build script and a Metal engine path. The current release’s desktop download is for Windows x64. |
 | CPU | A CPU backend is available for compatible models. Check the model’s RAM needs and expect speed to depend on the host. |
 

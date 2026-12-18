@@ -22,7 +22,7 @@ from benchlm.documents import ScanNeedsVision
 from benchlm.downloader import DownloadManager
 from benchlm.gguf import file_identity, scan_local_ggufs
 from benchlm.gguf_check import check_gguf, describe_failure, explain_engine_failure, spec_for_file
-from benchlm.hardware import HardwareProfile, detect_hardware, engine_hardware, native_subprocess_env, sample_nvidia_vram_gib
+from benchlm.hardware import HardwareProfile, detect_hardware, engine_hardware, installed_engine_backend, native_subprocess_env, sample_nvidia_vram_gib
 from benchlm.models import ModelSpec, get_model, load_catalog, model_from_gguf
 from benchlm.placement import (
     BENCHLM, NATIVE_FIT, choose_winner, forget_result, load_results, measure_upstream,
@@ -405,10 +405,15 @@ class BenchEngine:
         self._launch_key = identity()
         llama_bin = self.hardware.llama_server_path
         effective_hw = engine_hardware(self.hardware)
+        if effective_hw.gpu_backend == "cpu" and installed_engine_backend(self.hardware) == "rocm" and gpu_offload:
+            reason = "ROCm GPU unavailable. Check the AMD driver and ROCm runtime, or explicitly choose CPU-only inference."
+            self._log(reason)
+            self.state = EngineState(active_model=model, backend_mode="llama-server", lifecycle="error", last_error=reason)
+            return self.status()
         if effective_hw.gpu_backend == "cpu":
             gpu_offload = False
         elif not gpu_offload:
-            effective_hw = replace(self.hardware, gpu_vram_gb=0.0, gpu_backend="cpu")
+            effective_hw = replace(effective_hw, gpu_vram_gb=0.0, gpu_backend="cpu", gpus=[])
         if automatic:
             plan = plan_automatic(
                 model, effective_hw, context_limit=context_length, kv_quant=kv_quant,
@@ -560,6 +565,7 @@ class BenchEngine:
                 "runtime_profile": profile,
                 "requested_kv_quant": kv_quant,
                 "gpu_offload": gpu_offload,
+                "engine_backend": effective_hw.gpu_backend,
                 "oom_retries": _oom_retries,
                 "oom": oom,
                 "reserve_gb": reserve_gb,
@@ -797,10 +803,10 @@ class BenchEngine:
 
                 # Vulkan kernel support varies by driver. Retry a preset once
                 # with driver-selected attention, preserving explicit cache requests.
-                if (self.hardware.gpu_backend == "vulkan" and plan and plan.flash_attn
+                if (launch_ctx.get("engine_backend", self.hardware.gpu_backend) in ("vulkan", "rocm") and plan and plan.flash_attn
                         and plan.kv_quant != "f16" and not launch_ctx["requested_kv_quant"]
                         and not launch_ctx["oom"].is_set() and not retries):
-                    self._log("Vulkan quantized cache launch failed. Retrying with FP16 and automatic attention.")
+                    self._log("GPU quantized cache launch failed. Retrying with FP16 attention.")
                     self.launch(
                         model_id=launch_ctx["model_id"], gguf_path=launch_ctx["gguf_path"],
                         mmproj_path=launch_ctx["mmproj_path"], context_length=launch_ctx["context_length"],
@@ -818,6 +824,13 @@ class BenchEngine:
             try:
                 with urllib.request.urlopen(f"{upstream}/health", timeout=2.0) as resp:
                     if resp.status == 200 and self.state.process is proc:
+                        if (launch_ctx.get("engine_backend") == "rocm" and self.state.active_plan.gpu_layers > 0
+                                and not getattr(proc, "observed_layers", 0)):
+                            self.state.lifecycle = "error"
+                            self.state.last_error = "HIP launch did not report GPU layer offload. Check the runtime or select CPU only."
+                            self._log(self.state.last_error)
+                            self._stop_process(proc)
+                            return
                         if launch_ctx.get("placement_race"):
                             self._run_placement_race(proc, upstream, launch_ctx)
                             return

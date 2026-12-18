@@ -10,7 +10,7 @@ const setupGuide = (() => {
     ['Start and test', 'Load the model and try a short local prompt before saving your setup.'],
     ['Your setup is ready', 'Save this model as your default. You can run Setup wizard again from the sidebar.']
   ];
-  let page, version = 0, task, model, rec, timer, hw, tested, backend, selected, draftId;
+  let page, version = 0, task, model, rec, timer, hw, tested, backend, selected, draftId, changeEngine;
   const current = id => dialog.open && id === version;
   const fmt = n => Number(n).toLocaleString(undefined,{maximumFractionDigits:1});
   function add(parent, tag, text, cls) {
@@ -61,6 +61,7 @@ const setupGuide = (() => {
   function select(label, options, value, onchange) {
     const wrap = add(body,'label',label,'guideLabel');
     const input = add(wrap,'select');
+    input.setAttribute('aria-label',label);
     for (const [key,text] of options) input.add(new Option(text,key));
     input.value = value;
     input.onchange = () => onchange(input.value);
@@ -131,21 +132,27 @@ const setupGuide = (() => {
       return;
     }
     hw = hwInfo;
-    if (hw.llama_server_path) {
-      panel('Local engine found','BenchLM will use your existing llama.cpp installation. Model startup is checked in the test step.');
+    if (hw.llama_server_path && !changeEngine) {
+      const existing = panel('Local engine found', (hw.engine_backend ? hw.engine_backend.toUpperCase() + ' engine. ' : '') + 'Model startup is checked in the test step.');
+      if (!airlockState.airlock_locked) extra(existing,'Change engine',() => {changeEngine = true; show(2);});
       primary('Choose model',() => show(3));
       return;
     }
-    select('Acceleration',[['auto','Automatic · '+hw.gpu_backend.toUpperCase()],['cpu','CPU only']],backend,value => {
+    const options = [['auto','Automatic · '+hw.gpu_backend.toUpperCase()],['cpu','CPU only']];
+    if (hw.os_name.startsWith('Windows') && hw.gpus.some(g => /AMD|Radeon/i.test(g.name))) {
+      options.splice(1,0,['vulkan','Vulkan'],['rocm','AMD HIP / ROCm · Experimental']);
+    }
+    select('Acceleration',options,backend,value => {
       backend = value;
       show(2,true);
     });
+    if (backend === 'rocm') panel('AMD HIP · Experimental','Requires a compatible AMD driver and ROCm 10 runtime. BenchLM checks for one usable GPU before replacing the engine. Physical performance qualification is pending.');
     if (airlockState.airlock_locked) {
       panel('Offline Lock is on','Exit setup and turn off Offline Lock in the top bar before checking for an engine. Then reopen Setup wizard.');
       primary('Exit setup',() => dialog.close());
       return;
     }
-    const box = panel('Engine required','Check the download size on GitHub first. No models are included in the engine download.');
+    const box = panel(changeEngine ? 'Change local engine' : 'Engine required','Check the download size on GitHub first. No models are included in the engine download. Stop any active model before changing engines.');
     const check = async id => {
       status('Checking the available engine package…');
       const data = await localRequest('/api/setup',{backend,dry_run:true});
@@ -169,6 +176,7 @@ const setupGuide = (() => {
           if (!current(id)) return;
           hw = device;
           if (!hw.llama_server_path) throw new Error('Engine not detected. Retry with CPU only.');
+          changeEngine = false;
           show(2);
         } finally {
           setupInProgress = false;
@@ -377,6 +385,7 @@ const setupGuide = (() => {
     if (dialog.open) return;
     task = 'chat';
     backend = 'auto';
+    changeEngine = false;
     selected = draftId = '';
     tested = false;
     dialog.showModal();

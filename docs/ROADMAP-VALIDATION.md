@@ -103,6 +103,8 @@ Start with physical machines. The [8–12 GiB comparisons](benchmarks/8-12-gib.m
 | 7 | RTX 3060, 12 GB | MoE placement, prompt processing and context growth |
 | 8 | Apple Silicon, 16 GB | Metal, unified memory pressure and recovery |
 | 9 | Intel Arc and Linux AMD | Device selection, Vulkan heap detection and CPU fallback |
+| 10 | Radeon RX 6000/7000/9000 and AI PRO | Native Windows HIP installer, exact device and offloaded layers, failed driver check, Vulkan recovery |
+| 11 | Ryzen AI Max / Strix Halo | Single shared-memory pool, physical RAM pressure, HIP versus Vulkan, cold start, cancellation and restart |
 
 For 8–12 GB cards seek both 16 and 32 GB host RAM. Record memory generation, channel configuration and storage where known. Cover native Ubuntu CPU, CUDA and Vulkan in the [platform test plan](PLATFORM-VALIDATION.md). Identify substitutions and leave untested combinations open.
 

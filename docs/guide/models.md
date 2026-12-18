@@ -6,6 +6,17 @@
 
 **Automatic** is the default for local Studio Chat. With one model installed, you can start working immediately. With several, BenchLM can switch models as the task changes. It only chooses installed models.
 
+## Try native AMD HIP on Windows
+
+AMD Radeon and Ryzen AI Max users can try the experimental HIP engine on Windows x64. Check [AMD's Windows compatibility matrix](https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/compatibility/compatibilityryz/windows/windows_compatibility.html) and install the matching AMD driver and ROCm 10 runtime using [AMD's llama.cpp guide](https://rocm.docs.amd.com/projects/ai-ecosystem/en/latest/inference/llamacpp.html).
+
+1. Stop any model running in Studio. With Offline Lock off, open **Setup wizard → Check engine**. If an engine is installed, choose **Change engine**.
+2. Select **AMD HIP / ROCm · Experimental**, check the download size, then install. BenchLM verifies the pinned llama.cpp archive and checks that exactly one ROCm GPU reports usable memory before activation. A failed probe keeps the existing engine.
+3. Choose a small text model, test a reply, then try a larger model only if the memory estimate fits. On a Ryzen AI Max integrated GPU, the planner budgets shared RAM once using the reported GPU memory and available system RAM.
+4. Inspect the model's launch information and GPU offload in **Monitor & Logs**. Enable Offline Lock after installing the engine and models. If HIP fails, return to setup and choose Vulkan or CPU only.
+
+Alternatively, with Studio closed, use `benchlm setup --backend rocm --dry-run` and `benchlm setup --backend rocm` (use `benchlm-cli.exe` from the Windows portable folder). The HIP path is experimental. Physical AMD inference, multi-GPU, full-window accuracy and speed claims remain unqualified. No driver or system settings are changed by BenchLM.
+
 ## Benchmark and tune your PC
 
 1. Open **Setup wizard** in the sidebar. For CPU-only laptops and shared graphics, start with Qwen 2.5 Coder 1.5B for chat or code. Try 3B if memory allows. For images, Qwen 2.5 VL 3B also needs a projector. Use a verified text model for the baseline test.
