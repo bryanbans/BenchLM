@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start">Get started</a> · <a href="#hardware">Models</a> · <a href="#full-quality">Quality</a> · <a href="#benchmarks">Performance</a> · <a href="#coding-tools">Coding tools</a> · <a href="docs/README.md">User guide</a>
+  <a href="#quick-start">Get started</a> · <a href="#basic-or-power">Basic &amp; Power</a> · <a href="#hardware">Models</a> · <a href="#full-quality">Quality</a> · <a href="#benchmarks">Performance</a> · <a href="#coding-tools">Coding tools</a> · <a href="docs/README.md">User guide</a>
 </p>
 
 <a id="why-benchlm"></a>
@@ -56,6 +56,14 @@ Install BenchLM and let the setup wizard do the groundwork. It checks your PC, i
 The package includes Python. Initial engine and model downloads require a connection. The installer is unsigned, so Windows may display an unknown-publisher warning.
 
 [Setup walkthrough](docs/guide/start.md) · [Watch the guided setup](docs/images/setup-240.gif) · [Troubleshooting](docs/guide/help.md)
+
+<a id="basic-or-power"></a>
+### Basic and Power — one workspace, two levels of control
+
+- **Basic** is the default, focused workspace for guided model recommendations, everyday chat, working with files and writing code.
+- **Power** reveals manual GPU, memory and context controls, live hardware monitoring, API activity and runtime logs, custom task benchmarks, Git review and external-agent tools.
+
+Automatic model routing, **Benchmark My PC**, **Optimize My PC**, performance profiles and **Connect to BenchLM** work in both modes. Use the **Basic / Power** selector in the Studio header whenever you want more or fewer controls. Your models and conversations stay in place.
 
 <a id="hardware"></a>
 <a id="models"></a>
@@ -151,11 +159,10 @@ See the [v0.36.0 measurements](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer
 <a id="terminal-workspace"></a>
 <a id="see-what-your-pc-is-doing"></a>
 <a id="plan-before-you-send"></a>
-<a id="basic-or-power"></a>
 <a id="a-real-control-room-for-power-users"></a>
 ## See your hardware working in real time
 
-Open **Monitor & Logs** in Power mode to watch prompt processing and generation speed, CPU and GPU load, dedicated and shared GPU memory, RAM, temperature, power, context use and running or queued requests. Actionable warnings help you respond to conditions like low memory, shared-memory spills or excessive temperature.
+Select [Power mode](#basic-or-power) in the Studio header, then open **Monitor & Logs** under **Power tools**. Watch prompt processing and generation speed, CPU and GPU load, dedicated and shared GPU memory, RAM, temperature, power, context use and running or queued requests. Actionable warnings help you respond to conditions like low memory, shared-memory spills or excessive temperature.
 
 <p align="center">
   <picture>
@@ -250,7 +257,7 @@ Preview an interactive app beside your conversation, run generated Python inside
 <a id="bring-local-ai-to-your-development-tools"></a>
 ### Power the development tools you already use
 
-Serve your model through OpenAI-compatible **Chat Completions and Responses** or Anthropic-compatible **Messages** APIs. Connect VS Code, Continue, Claude Code, Codex CLI, OpenCode, Open WebUI and compatible clients with copyable local settings and built-in connection tests.
+Serve your model through OpenAI-compatible **Chat Completions and Responses** or Anthropic-compatible **Messages** APIs. Use **Connect to BenchLM** in Basic or Power mode to connect VS Code, Continue, Claude Code, Codex CLI, OpenCode, Open WebUI and compatible clients with copyable local settings and built-in connection tests.
 
 [Connect a client](docs/GUIDE.md#connect-coding-tools) · [Try OpenCode locally](examples/opencode/README.md) · [Watch the client activity demo](docs/images/codex-231.gif) · [CLI and API reference](docs/GUIDE.md)
 
