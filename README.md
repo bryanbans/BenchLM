@@ -128,7 +128,9 @@ Already have models? **Open GGUF from disk** uses the file where it is, from any
 
 In **Models**, choose a task and select **Recommend**. Browse Qwen, Llama, Gemma and DeepSeek offline, or [search Hugging Face](docs/guide/models.md#discover-models) for more choices. Compare download sizes and estimated memory needs before you decide.
 
-**Can you run a model larger than your GPU’s memory?** On a Windows PC with a 16 GB RTX 5070 Ti, BenchLM ran a 17.28 GiB Qwen3 30B-A3B model by sharing the work between the GPU and CPU. It answered short questions with both 16K and 32K context settings. Held to an 8 GiB GPU budget with its experts in RAM, the same model generated 42.4 tok/s, passed both tool-call checks and read a 12K-token prompt correctly. Since v0.36.0, BenchLM loads those experts into RAM instead of reading them from the file as needed, which processed a 12K-token prompt 34–39% faster on 8 and 12 GiB budgets with the same weights. It also leaves more GPU memory free, so Windows doesn't quietly move part of the model into much slower shared memory. [See the measured results and tradeoffs](docs/ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270) · [8–12 GiB benchmarks](docs/benchmarks/8-12-gib.md)
+**Can you run a model larger than your GPU’s memory?** On a Windows PC with a 16 GB RTX 5070 Ti, BenchLM ran a 17.28 GiB Qwen3 30B-A3B model by sharing the work between the GPU and CPU. It answered short questions with both 16K and 32K context settings. Held to an 8 GiB GPU budget with its experts in RAM, the same model generated 42.4 tok/s, passed both tool-call checks and read a 12K-token prompt correctly. [See the measured results and tradeoffs](docs/ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270) · [8–12 GiB benchmarks](docs/benchmarks/8-12-gib.md)
+
+**Long prompts are faster, with identical answers.** When part of a model stays in RAM, BenchLM loads it there up front instead of reading it from the file as needed. On the same PC, Qwen3 30B-A3B processed a 12K-token prompt 34% faster on an 8 GiB budget, 39% faster on 12 GiB and 20% faster on the full card, and gave identical answers at temperature 0. BenchLM also keeps 0.9 GiB of GPU memory free, because a full card lets Windows quietly move part of the model into shared memory, where prompts ran up to 20 times slower. [How it was measured](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360)
 
 [Explore model selection and hardware guidance](docs/guide/models.md)
 
@@ -141,12 +143,12 @@ Faster isn't better if the answer changes. BenchLM's default **Quality (lossless
 
 | Label | Meaning | Examples |
 | --- | --- | --- |
-| Full quality | Changes speed or memory, not results | GPU and CPU placement, flash attention, batch size |
+| Full quality | Changes speed or memory, not results | GPU and CPU placement, flash attention, batch size, how the model is loaded |
 | Wording may vary | Same precision, but replies to identical prompts can differ slightly | Two requests at once, prompt-cache reuse |
 | Reduced precision | Uses less memory and can change code and tool calls | Q8_0 or Q4_0 cache in **Balanced** or **Max Speed** |
 | Can change answers | A limit you chose | Reasoning turned off or capped at a token budget |
 
-Lower-precision profiles are always your choice, and **Compare profiles** measures their coding and tool-call pass rates on your PC before you switch. When a model fits in GPU memory and RAM, BenchLM never streams it from disk. On 8 and 12 GiB GPU budgets, BenchLM's placement ran a 7B coding model and a 30B mixture-of-experts model within 1% of llama.cpp's own placement, with the same file and engine build, and matched or beat it on coding and tool-call tests. [See the matched benchmarks](docs/benchmarks/8-12-gib.md)
+Lower-precision profiles are always your choice, and **Compare profiles** measures their coding and tool-call pass rates on your PC before you switch. When a model fits in GPU memory and RAM, BenchLM never streams it from disk. On 8 and 12 GiB GPU budgets, BenchLM's placement ran a 7B coding model and a 30B mixture-of-experts model within 1% of llama.cpp's own placement, with the same file and engine build, and matched or beat it on coding and tool-call tests. That comparison predates v0.36.0's faster loading of experts in RAM. [See the matched benchmarks](docs/benchmarks/8-12-gib.md)
 
 <a id="monitor"></a>
 <a id="live-monitor"></a>
