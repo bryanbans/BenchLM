@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.28.0 is unsigned.
+1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.29.0 is unsigned.
 2. Select **Install and open** or extract the ZIP and open **BenchLM.exe**. [Upgrade and uninstall](guide/start.md#upgrade-or-uninstall).
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -42,7 +42,7 @@ The same ZIP includes a standalone terminal executable:
 
 Open **Guides** in either workspace, or choose a task from the start of a new chat.
 
-- **Connect a coding tool.** Choose Codex CLI or Claude Code. Start the recommended local model or use a compatible model that's already running. Copy the setup, send the test prompt from the client, and check for a response. The guide checks completed inference from the selected client and model. If you configured a BenchLM API key, enter it before sending the test prompt. The guide clears this entry when it closes.
+- **Connect to BenchLM.** Open the connection center in Basic or Power for VS Code, Continue, Claude Code, Codex CLI, OpenCode, Open WebUI and compatible applications. Test the local API and check for a completed external request before sharing project files. [Connection guide](guide/tools.md#verify-a-coding-client).
 - **Ask about files.** Choose documents, scans, or images and review which files are ready. If a scan needs a vision model, start it and retry from the guide. If weights or a projector are missing, use **Open Models**, then return to the guide in the same chat. Your draft stays in the composer.
 - **Run a benchmark.** Choose a case and one or two compatible installed models. The guide shows what the case checks and gives a time estimate when previous passing runs are available. Results show checks passed, elapsed time, and peak GPU memory when measured. Use **Advanced benchmarks** for run details and export.
 

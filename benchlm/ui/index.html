@@ -1434,6 +1434,20 @@
     .activity-heading {justify-content:space-between}
     .activity-heading h3 {margin:0}
     .api-activity {padding:16px; border:1px solid var(--border); border-radius:12px; background:var(--bg-card); display:grid; gap:12px; min-width:0}
+    .connection-layout {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+    .connection-layout .model-card {min-width:0;display:flex;flex-direction:column;gap:14px;padding:20px}
+    .connection-layout select,.connection-layout input {width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);border-radius:8px;font:inherit}
+    .connection-layout label {display:block;font-weight:600;font-size:13px}
+    .connection-layout label input {margin-top:6px}
+    .connection-layout label[hidden] {display:none}
+    .connection-layout h3 {font-size:16px;margin:0}
+    .connection-layout p {margin:0;font-size:13px;line-height:1.6}
+    .connection-layout pre {margin:0;max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;border:1px solid var(--border);border-radius:8px;font-size:12px;line-height:1.55}
+    .connection-facts {display:grid;gap:12px;padding:12px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:9px}
+    .connection-facts small {display:block;color:var(--muted);margin-bottom:5px}
+    .connection-facts code {overflow-wrap:anywhere;font-size:12px}
+    #probeResult:not(:empty),#connectionClientResult:not(:empty) {padding:12px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;font-size:13px;line-height:1.5}
+    @media (max-width:1000px) {.connection-layout {grid-template-columns:1fr}}
     .api-activity p {margin:0; color:var(--muted); font-size:12.5px}
     #activityMetrics {font-variant-numeric:tabular-nums; font-size:13px; font-weight:650}
     .activity-rows {display:grid; gap:6px; max-height:370px; overflow:auto; min-width:0}
@@ -1993,6 +2007,13 @@
           </span>
         </button>
 
+        <button class="nav-link" id="nav-connect" onclick="switchView('connect')">
+          <span class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <span>Connect to BenchLM</span>
+          </span>
+        </button>
+
         <details id="guideNav" class="advanced-nav">
           <summary>Guides</summary>
           <button class="nav-link" type="button" onclick="openTaskGuide('files')">Ask about files</button>
@@ -2008,12 +2029,6 @@
           </span>
         </button>
 
-        <button class="nav-link" id="nav-connect" onclick="switchView('connect')">
-          <span class="nav-link-left">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-            <span>Coding tools &amp; API</span>
-          </span>
-        </button>
         </details>
       </div>
     </div>
@@ -2837,24 +2852,42 @@
           <div class="page-inner">
             <div class="page-header">
               <div>
-                <h2 class="page-title">Connect External Coding Tools</h2>
-                <p class="page-desc">Connect Codex CLI, Claude Code, and other clients to BenchLM’s local APIs at <code id="apiEndpoint" style="font-weight:600;">http://127.0.0.1:4141/v1</code></p>
-              </div>
-              <div style="display:flex;gap:8px;">
-                <button class="btn" onclick="probeApis()">Test connection</button>
-                <button id="verifySuiteBtn" class="btn primary" onclick="runFullToolVerification()">Test tool calls and cancellation</button>
+                <h2 class="page-title">Connect to BenchLM</h2>
+                <p class="page-desc">Use your local model in an editor, coding agent or compatible chat app.</p>
               </div>
             </div>
-
             <section class="api-activity" aria-label="Live API connection">
               <div class="activity-heading">
                 <strong id="apiConnectionSummary">Checking API activity…</strong>
-                <button class="btn" onclick="switchView('monitor')">View activity</button>
+                <button class="btn" onclick="openGuideAdvanced('monitor')">View activity</button>
+              </div>
+              <details id="connectionRecent" hidden><summary>Recent requests</summary><div id="connectionRecentRows"></div></details>
+            </section>
+            <section class="connection-layout" aria-label="Client setup">
+              <div class="model-card connection-config">
+                <label class="tune-label" for="connectionClient">Choose your client</label>
+                <select id="connectionClient" onchange="renderConnection()"></select>
+                <div class="connection-facts">
+                  <div><small>Local API endpoint</small><code id="apiEndpoint">http://127.0.0.1:4141/v1</code></div>
+                  <div><small>Model ID</small><code id="connectionModel">Loading…</code></div>
+                </div>
+                <p id="connectionHelp" class="page-desc"></p>
+                <pre id="connectionSnippet" tabindex="0" aria-label="Client configuration"></pre>
+                <button class="btn" id="copyConnection" type="button" onclick="copyConnection()" disabled>Copy configuration</button>
+              </div>
+              <div class="model-card connection-test">
+                <h3>Test the local API</h3>
+                <p>Tests model listing, authentication and a short reply through the API used by your selected client.</p>
+                <label id="connectionKeyLabel" hidden>BenchLM API key<input id="connectionKey" type="password" autocomplete="off" placeholder="Enter your local API key"></label>
+                <button class="btn primary" id="connectionTest" type="button" onclick="probeApis()" disabled>Test connection</button>
+                <div id="probeResult" role="status" aria-live="polite"></div>
+                <p>Once the API passes, send <strong>What is 2 plus 3? Reply with only the digit.</strong> from your client. Check the activity log for its request.</p>
+                <button class="btn" id="connectionCheckClient" type="button" onclick="checkConnectionClient()" disabled>Check client response</button>
+                <div id="connectionClientResult" role="status" aria-live="polite"></div>
+                <p class="page-desc">Your client controls its own permissions and network access. BenchLM’s Offline Lock applies to BenchLM.</p>
+                <button id="verifySuiteBtn" class="btn" type="button" onclick="runFullToolVerification()">Test tool calls and cancellation</button>
               </div>
             </section>
-            <div id="probeResult" style="font-size:12.5px;font-weight:500;"></div>
-
-            <div class="models-grid" id="snippetGrid"></div>
           </div>
         </section>
       </div>
@@ -3248,7 +3281,7 @@
       byId('projectDialog').querySelector('iframe').contentWindow.postMessage('mode-change',location.origin);
       byId('tuneToggle').setAttribute('aria-label', advanced ? 'Model settings' : 'Settings');
       closeAllMenus();
-      if (!advanced && ['monitor','connect'].includes(currentView)) switchView('chat');
+      if (!advanced && currentView === 'monitor') switchView('chat');
     }
 
     async function savePlacementCheck(input) {
@@ -3278,6 +3311,11 @@
     }
 
     function switchView(view) {
+      if (view !== 'connect') {
+        byId('connectionKey').value = '';
+        connectionAbort?.abort();
+        clearConnectionActivity();
+      }
       if (narrowScreen.matches) fitSidebar();
       currentView = view;
       for (const v of ['chat', 'benchmark', 'optimize', 'models', 'finder', 'monitor', 'connect']) {
@@ -3298,7 +3336,7 @@
         optimize: 'Optimize My PC',
         finder: 'Hardware & benchmarks',
         monitor: 'System Monitor & Logs',
-        connect: 'Coding tools & API',
+        connect: 'Connect to BenchLM',
       };
       document.getElementById('headerTitle').textContent = titles[view] || 'BenchLM';
 
@@ -5488,32 +5526,78 @@
       navigator.clipboard.writeText(txt);
     }
 
+    const connectionClients = {
+      'VS Code (Custom Endpoint)': ['Chat Completions','Open Manage Language Models in VS Code and add a Custom Endpoint.'],
+      'Continue (YAML)': ['Chat Completions','Open Continue’s local config.yaml. Merge the model into an existing configuration or save this as a separate local configuration.'],
+      'Claude Code (Anthropic API)': ['Messages','Use a separate terminal with the Anthropic-compatible endpoint below. The commands are for Command Prompt.'],
+      'Codex CLI (OpenAI Responses)': ['Responses','Merge these settings into your Codex config.toml. Set BENCHLM_API_KEY in the terminal if authentication is enabled.'],
+      'OpenCode 2': ['Chat Completions','Merge into an isolated OpenCode 2 configuration. Set BENCHLM_API_KEY locally, or use benchlm-local when authentication is off.'],
+      'OpenCode 1': ['Chat Completions','Save as a separate OpenCode 1 configuration. This example denies tools and disables sharing.'],
+      'Open WebUI': ['Chat Completions','Add an OpenAI-Compatible connection in Open WebUI’s admin settings. The loopback address is for a client running directly on this Windows PC.'],
+      'Cline / Cursor / OpenAI-Compatible': ['Chat Completions','Enter the base URL, model ID and API key in your client’s OpenAI-compatible provider settings.'],
+      'Aider (Terminal Coding Agent)': ['Chat Completions','Use a separate Command Prompt and select the local model.'],
+      'Python OpenAI SDK': ['Chat Completions','In an isolated Python environment with the OpenAI SDK installed, use this local configuration.'],
+      'Continue.dev (VS Code / JetBrains)': ['Chat Completions','Legacy config.json format for older Continue versions. Use Continue (YAML) for current versions.']
+    };
+    let connectionData = null, connectionRevision = 0, connectionBaseline = null, connectionAbort = null;
+
     async function loadIntegrations() {
-      const data = await fetch(`/api/integrations?model_id=${encodeURIComponent(selectedModelId || '')}`).then(r => r.json());
-      document.getElementById('apiEndpoint').textContent = data.base_url;
-      const grid = document.getElementById('snippetGrid');
-      grid.innerHTML = '';
-      for (const [name, code] of Object.entries(data.snippets)) {
-        const card = document.createElement('div');
-        card.className = 'model-card';
-        card.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <span style="font-size:13px;font-weight:650;">${name}</span>
-            <button class="btn" style="padding:4px 9px;font-size:11.5px;">Copy</button>
-          </div>
-          <pre style="border-radius:8px;font-size:11.5px;"></pre>
-        `;
-        card.querySelector('pre').textContent = code;
-        const btn = card.querySelector('button');
-        btn.onclick = () => {
-          navigator.clipboard.writeText(code);
-          btn.textContent = 'Copied';
-          setTimeout(() => btn.textContent = 'Copy', 1200);
-        };
-        grid.appendChild(card);
+      const revision = ++connectionRevision;
+      try {
+        const model = latestStatus?.active_model?.id || selectedModelId || '';
+        const data = await localRequest(`/api/integrations?model_id=${encodeURIComponent(model)}`);
+        if (revision !== connectionRevision) return;
+        connectionData = data;
+        const select = byId('connectionClient');
+        const previous = select.value;
+        select.replaceChildren();
+        for (const name of Object.keys(connectionClients)) {
+          if (data.snippets[name]) select.add(new Option(name,name));
+        }
+        if (Array.from(select.options).some(option => option.value === previous)) select.value = previous;
+        byId('connectionKeyLabel').hidden = !data.requires_api_key;
+        if (!data.requires_api_key) byId('connectionKey').value = '';
+        renderConnection();
+      } catch (error) {
+        if (revision !== connectionRevision) return;
+        connectionData = null;
+        byId('probeResult').textContent = 'Could not load the local connection details. Reopen Connect to retry.';
+        byId('connectionTest').disabled = true;
+        byId('copyConnection').disabled = true;
       }
     }
 
+    function renderConnection() {
+      if (!connectionData) return;
+      connectionAbort?.abort();
+      connectionAbort = null;
+      const name = byId('connectionClient').value;
+      const [protocol, help] = connectionClients[name];
+      byId('apiEndpoint').textContent = protocol === 'Messages' ? connectionData.anthropic_url : connectionData.base_url;
+      byId('connectionModel').textContent = connectionData.model_id;
+      const snippet = connectionData.snippets[name];
+      byId('connectionHelp').textContent = help + (connectionData.requires_api_key && snippet.includes('YOUR_BENCHLM_API_KEY') ? ' Replace the API-key placeholder in your client locally.' : '');
+      byId('connectionSnippet').textContent = snippet;
+      byId('connectionTest').disabled = false;
+      byId('connectionClient').disabled = false;
+      byId('copyConnection').disabled = false;
+      byId('probeResult').textContent = '';
+      connectionBaseline = null;
+      byId('connectionCheckClient').disabled = true;
+      byId('connectionClientResult').textContent = '';
+    }
+
+    async function copyConnection() {
+      const button = byId('copyConnection');
+      try {
+        await navigator.clipboard.writeText(byId('connectionSnippet').textContent);
+        button.textContent = 'Copied';
+        setTimeout(() => button.textContent = 'Copy configuration', 1200);
+      } catch (error) {
+        byId('connectionSnippet').focus();
+        byId('probeResult').textContent = 'Clipboard unavailable. Select and copy the configuration manually.';
+      }
+    }
     async function runFullToolVerification() {
       const out = document.getElementById('probeResult');
       const btn = document.getElementById('verifySuiteBtn');
@@ -5543,34 +5627,105 @@
     }
 
     async function probeApis() {
-      const out = document.getElementById('probeResult');
+      const out = byId('probeResult'), button = byId('connectionTest'), select = byId('connectionClient');
+      const current = connectionData;
+      if (!current) return;
+      const protocol = connectionClients[select.value][0];
+      connectionBaseline = null;
+      byId('connectionCheckClient').disabled = true;
+      byId('connectionClientResult').textContent = '';
+      const key = byId('connectionKey').value;
+      if (current.requires_api_key && !key) {
+        out.textContent = 'Enter your BenchLM API key before running the test.';
+        byId('connectionKey').focus();
+        return;
+      }
+      button.disabled = select.disabled = true;
       out.style.color = 'var(--muted)';
-      out.textContent = 'Probing OpenAI + Anthropic + Tool-Call round trips…';
+      out.textContent = 'Checking the running model and API…';
+      const headers = {'Content-Type':'application/json','X-BenchLM-Client':'desktop'};
+      if (key) headers.Authorization = 'Bearer ' + key;
+      const controller = new AbortController();
+      connectionAbort = controller;
+      const timeout = setTimeout(() => controller.abort(),60000);
+      async function api(route, body) {
+        const options = {headers,signal:controller.signal};
+        if (body) Object.assign(options,{method:'POST',body:JSON.stringify(body)});
+        const response = await fetch(route,options);
+        if (response.status === 401) throw new Error('API key rejected. Check the key in BenchLM’s settings.');
+        if (!response.ok) throw new Error(`Local API returned HTTP ${response.status} for ${route}. Check the running model and endpoint.`);
+        const data = await response.json();
+        if (data.error) throw new Error('The local API reported an error. Check Monitor & Logs.');
+        return data;
+      }
       try {
-        const [oai, ant] = await Promise.all([
-          fetch('/v1/chat/completions', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model: selectedModelId, messages: [{ role: 'user', content: 'ping' }], max_tokens: 16 }),
-          }).then(r => r.json()),
-          fetch('/v1/messages', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              model: selectedModelId,
-              messages: [{ role: 'user', content: 'check status' }],
-              tools: [{ name: 'check_status', description: 'probe', input_schema: { type: 'object', properties: {} } }],
-            }),
-          }).then(r => r.json()),
-        ]);
+        const state = await localRequest('/api/status');
+        if (state.lifecycle !== 'ready' || state.backend_mode !== 'llama-server') throw new Error('Start an installed model in Chat or Models and wait until it is ready.');
+        const model = state.active_model?.id;
+        if (!model || model !== current.model_id) throw new Error('The active model changed. Reopen Connect to refresh the configuration.');
+        const listing = await api('/v1/models');
+        if (!Array.isArray(listing.data) || !listing.data.some(item => item.id === model)) throw new Error('The selected model was not returned by the local model list.');
+        const prompt = 'What is 2 plus 3? Reply with only the digit.';
+        let answer, completed;
+        if (protocol === 'Responses') {
+          const result = await api('/v1/responses',{model,input:prompt,temperature:0,max_output_tokens:32,store:false});
+          answer = (result.output || []).flatMap(item => item.content || []).filter(item => item.type === 'output_text').map(item => item.text).join('');
+          completed = result.status === 'completed';
+        } else if (protocol === 'Messages') {
+          const result = await api('/v1/messages',{model,messages:[{role:'user',content:prompt}],temperature:0,max_tokens:32});
+          answer = (result.content || []).filter(item => item.type === 'text').map(item => item.text).join('');
+          completed = result.stop_reason === 'end_turn' || result.stop_reason === 'stop_sequence';
+        } else {
+          const result = await api('/v1/chat/completions',{model,messages:[{role:'user',content:prompt}],temperature:0,max_tokens:32});
+          answer = result.choices?.[0]?.message?.content;
+          completed = result.choices?.[0]?.finish_reason === 'stop';
+        }
+        if (!completed || typeof answer !== 'string' || answer.trim() !== '5') throw new Error('The API responded, but the model did not complete the expected answer. Try a different model or review the request log.');
+        const activity = await api('/api/activity');
+        if (connectionData !== current || connectionAbort !== controller || currentView !== 'connect') return;
+        renderApiActivity(activity);
+        const endpoint = {'Responses':'/v1/responses','Messages':'/v1/messages','Chat Completions':'/v1/chat/completions'}[protocol];
+        connectionBaseline = {id:activity.recent?.[0]?.id || 0, model, endpoint, client:select.value};
+        byId('connectionCheckClient').disabled = false;
         out.style.color = 'var(--accent-text)';
-        out.textContent = `OpenAI OK (${oai.id}) · Anthropic OK (${ant.id})`;
-      } catch (e) {
+        out.textContent = `${protocol} passed. The local model listed successfully and returned 5. Send the test prompt from your client next.`;
+      } catch (error) {
+        if (connectionData !== current || connectionAbort !== controller || currentView !== 'connect') return;
         out.style.color = 'var(--danger)';
-        out.textContent = `Probe failed: ${e}`;
+        out.textContent = error.name === 'AbortError' ? 'The local API timed out. Check whether the model is busy, then retry.' : error.message;
+      } finally {
+        clearTimeout(timeout);
+        if (connectionAbort === controller) {
+          connectionAbort = null;
+          button.disabled = select.disabled = false;
+        }
       }
     }
 
+    async function checkConnectionClient() {
+      const baseline = connectionBaseline, button = byId('connectionCheckClient'), result = byId('connectionClientResult');
+      if (!baseline) return;
+      const key = byId('connectionKey').value;
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/activity',key ? {headers:{Authorization:'Bearer '+key}} : {});
+        if (!response.ok) throw new Error(response.status === 401 ? 'Enter the correct BenchLM API key.' : 'Could not read local API activity.');
+        const activity = await response.json();
+        if (baseline !== connectionBaseline || currentView !== 'connect') return;
+        renderApiActivity(activity);
+        const expected = {'Codex CLI (OpenAI Responses)':'Codex CLI','Claude Code (Anthropic API)':'Claude Code','Continue (YAML)':'Continue','Aider (Terminal Coding Agent)':'Aider'}[baseline.client];
+        const row = activity.recent?.find(r => r.id > baseline.id && r.model === baseline.model && r.endpoint === baseline.endpoint &&
+          !r.demo && r.client !== 'Desktop UI' && (!expected || r.client === expected));
+        result.textContent = row?.outcome === 'ok'
+          ? `Completed local request from ${row.client}. Confirm the answer in your client.`
+          : row ? 'The request reached BenchLM but did not complete successfully. Review its activity record.'
+          : 'No new matching external request. Check the client endpoint, model ID and API key, then send the test prompt again.';
+      } catch (error) {
+        if (baseline === connectionBaseline) result.textContent = error.message;
+      } finally {
+        if (baseline === connectionBaseline) button.disabled = false;
+      }
+    }
     /* ---------- GrokBot-Style Persistent Conversation Sidebar ---------- */
     function getActiveChatTitle() {
       const hit = savedChats.find(c => c.id === chatId);

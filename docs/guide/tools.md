@@ -8,16 +8,28 @@
 
 | You want to… | Start here | Where the model runs |
 | --- | --- | --- |
-| Keep your editor or CLI and use a local model | **Studio → Guides → Connect a coding tool** | BenchLM serves the model on your computer. |
+| Keep your editor or CLI and use a local model | **Studio → Connect to BenchLM** | BenchLM serves the model on your computer. |
 | Ask an installed agent to review a project | **Projects → Power** | The CLI configuration determines the provider. [Review permissions](../PROJECTS.md#agent-access). |
 | Work entirely in a shell | **BenchLM terminal** | The local engine serves your prompts. |
 
 ## Verify a coding client
 
 1. In Studio, start a model that supports tool calls. Keep it running during the test.
-2. Open **Guides → Connect a coding tool**. Choose Codex CLI or Claude Code. Use the endpoint, port and model ID shown for your session. If you configured an API key in BenchLM, use that key.
-3. Apply the setup in the client. Send the guide’s test prompt **from that client**.
-4. In **Power → Monitor & Logs**, look for a completed request from the expected client and model. If you see no request, recheck the endpoint before submitting any project files.
+2. Open **Connect to BenchLM** in Basic or Power. Choose your client, copy the configuration and apply it in your client. Keep any existing settings and replace the API-key placeholder locally if authentication is enabled.
+3. Choose **Test connection**. BenchLM checks the running model, authenticated model listing and a completed short reply through that client's API protocol. An unauthorized response, wrong answer or incomplete reply fails the check.
+4. Send the displayed test prompt **from that client**, then choose **Check client response**. BenchLM looks for a new completed request using the model and API protocol. Clients with recognizable identifiers are matched by name. Check the answer in the client yourself, and expand **Recent requests** to review the request details.
+
+If there is no local response, check whether the model is ready, verify the exact loopback port and model ID, and re-enter the configured key. BenchLM does not launch or execute the client during either check. No key is included in the copied configuration.
+
+| Client | Configuration |
+| --- | --- |
+| VS Code | [Custom Endpoint model](https://code.visualstudio.com/docs/agent-customization/model-providers), Chat Completions |
+| Continue | [OpenAI-compatible YAML configuration](https://docs.continue.dev/customize/model-providers/top-level/openai) |
+| Claude Code | Anthropic Messages, Command Prompt environment |
+| Codex CLI | [Local Responses configuration](../GUIDE.md#codex-cli) |
+| OpenCode | [Current custom provider](https://opencode.ai/docs/providers) or [OpenCode 1 walkthrough](../../examples/opencode/README.md) |
+| Open WebUI | [OpenAI-compatible connection](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible/), for a client running directly on the Windows host |
+| Other clients | OpenAI-compatible base URL, key and model ID, plus Aider and Python SDK examples |
 
 ![A coding client sends a local request and BenchLM displays the activity.](../images/codex-local-demo.gif)
 

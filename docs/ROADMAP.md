@@ -4,7 +4,7 @@
 
 [Next Windows iteration](#next-windows-iteration) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.28.0) is **v0.28.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.29.0) is **v0.29.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -42,7 +42,7 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 - [v0.27.0](ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270) adapts expert placement and microbatch size on single-GPU CUDA systems. Repeat on more model families and under physical memory pressure. Compare adaptive placement, cache choices and CPU fallback with pinned baselines and retained accuracy failures.
 - [v0.28.0](ROADMAP-EVIDENCE.md#experimental-amd-hip-engine-in-v0280) adds explicit experimental HIP setup on Windows x64 with a pinned ROCm engine and device probe before activation. Qualify Radeon HIP and shared memory on Ryzen AI Max, Arc Vulkan, older RTX cards and low-memory laptops with physical inference, cancellation and restart tests. Publish separate results by device.
 - Show memory history, queue state, utilization, temperature and power when measurable. Check overhead, missing sensors and keyboard access.
-- Validate guided local connections with Claude Code, Codex CLI and OpenCode. Check concurrent requests, cancellation isolation and optional Docker Desktop connectivity on Windows without exposing the service to the LAN.
+- The [v0.29.0 connection center](ROADMAP-EVIDENCE.md#connect-to-benchlm-in-v0290) in Basic and Power provides current client configurations, authenticated protocol checks and completed external-request matching. Qualify real client versions and tasks, concurrent requests, cancellation isolation and optional Docker Desktop connectivity on Windows without exposing the service to the LAN.
 
 
 **Windows first-use checks.** [v0.24.0](guide/start.md#upgrade-or-uninstall) adds an unsigned per-user installer and an optional starter draft. [Validation](ROADMAP-EVIDENCE.md#windows-installer) used isolated profiles and existing runtime files. Authenticode signing, full post-activation rollback and clean-machine checks remain open. Measure the path from download to a correct first reply on a clean Windows account, including the publisher warning, engine and model downloads, cancellation and resume. Repeat after a packaged upgrade and offline restart. Preserve user files and explicit settings. Report hands-on steps separately from download time.

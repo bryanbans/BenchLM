@@ -1352,6 +1352,13 @@ async function importCaseFile(input) {
 
 let activityBusy = false;
 let activityRowsSignature = '';
+let connectionRowsSignature = '';
+
+function clearConnectionActivity() {
+  byId('connectionRecent').hidden = true;
+  byId('connectionRecentRows').replaceChildren();
+  connectionRowsSignature = '';
+}
 
 function renderApiActivity(data) {
   const recent = data.recent || [];
@@ -1361,6 +1368,15 @@ function renderApiActivity(data) {
         + (lastExternal.demo ? ' · Demo' : '') + ' · ' + activityTime(lastExternal.timestamp)
       : 'No external responses recorded';
   byId('apiConnectionSummary').textContent = connection + ' · ' + data.requests + ' recent requests';
+  if (currentView === 'connect') {
+    const rows = recent.slice(0,5);
+    const signature = JSON.stringify(rows);
+    byId('connectionRecent').hidden = !rows.length;
+    if (connectionRowsSignature !== signature) {
+      connectionRowsSignature = signature;
+      byId('connectionRecentRows').replaceChildren(...rows.map(buildActivityRow));
+    }
+  }
   byId('activityMetrics').textContent = [
     data.requests + ' recent · ' + data.active + ' in flight',
     'Median TTFT ' + (data.median_ttft_ms == null ? '—' : data.median_ttft_ms + ' ms'),
@@ -1424,11 +1440,22 @@ async function refreshApiActivity() {
   if (activityBusy || !['monitor', 'connect'].includes(currentView)) return;
   activityBusy = true;
   try {
-    renderApiActivity(await localRequest('/api/activity'));
+    const key = currentView === 'connect' ? byId('connectionKey').value : '';
+    if (currentView === 'connect' && connectionData?.requires_api_key) {
+      if (!key) {
+        clearConnectionActivity();
+        byId('apiConnectionSummary').textContent = 'Enter your API key to see local activity';
+        return;
+      }
+      const response = await fetch('/api/activity',{headers:{Authorization:'Bearer '+key}});
+      if (!response.ok) throw new Error(response.status === 401 ? 'API key rejected' : 'Could not read API activity');
+      renderApiActivity(await response.json());
+    } else renderApiActivity(await localRequest('/api/activity'));
   } catch (e) {
+    if (currentView === 'connect') clearConnectionActivity();
     const message = 'API activity unavailable. ' + e.message;
     if (byId('activityState').textContent !== message) byId('activityState').textContent = message;
-    byId('apiConnectionSummary').textContent = 'API activity unavailable';
+    byId('apiConnectionSummary').textContent = currentView === 'connect' ? message : 'API activity unavailable';
   } finally {
     activityBusy = false;
   }

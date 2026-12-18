@@ -1847,7 +1847,38 @@ def build_integration_snippets(port: int, model_id: str, api_key: str = "") -> d
     base_url = f"http://127.0.0.1:{port}/v1"
     root_url = f"http://127.0.0.1:{port}"
     key = api_key or "benchlm-local"
+    quoted_model = json.dumps(model_id, ensure_ascii=False)
+    model_options = {model_id: {"name": model_id}}
     return {
+        "VS Code (Custom Endpoint)": (
+            "Manage Language Models → Add Models → Custom Endpoint\n"
+            "Group name: BenchLM\nAPI type: Chat Completions\n"
+            f"Endpoint: {base_url}/chat/completions\nModel ID: {model_id}\nAPI key: {key}"
+        ),
+        "Continue (YAML)": (
+            "name: BenchLM\nversion: 1.0.0\nschema: v1\nmodels:\n"
+            "  - name: BenchLM\n    provider: openai\n"
+            f"    model: {quoted_model}\n    apiBase: {base_url}\n    apiKey: {json.dumps(key)}\n"
+            "    roles: [chat, edit, apply]"
+        ),
+        "OpenCode 2": json.dumps({
+            "model": f"benchlm/{model_id}",
+            "providers": {"benchlm": {
+                "name": "BenchLM", "package": "@opencode/ai/providers/openai-compatible",
+                "env": ["BENCHLM_API_KEY"], "settings": {"baseURL": base_url},
+                "models": model_options,
+            }},
+        }, indent=2),
+        "OpenCode 1": json.dumps({
+            "enabled_providers": ["benchlm"], "model": f"benchlm/{model_id}",
+            "small_model": f"benchlm/{model_id}", "permission": "deny", "share": "disabled",
+            "provider": {"benchlm": {"npm": "@ai-sdk/openai-compatible", "name": "BenchLM",
+                "options": {"baseURL": base_url, "apiKey": key}, "models": model_options}},
+        }, indent=2),
+        "Open WebUI": (
+            "Settings → Connections (admin) → Add OpenAI-Compatible (Chat Completions)\n"
+            f"URL: {base_url}\nAPI Key: {key}\nModel IDs: {model_id}"
+        ),
         "Continue.dev (VS Code / JetBrains)": json.dumps(
             {
                 "models": [

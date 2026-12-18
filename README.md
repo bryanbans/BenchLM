@@ -22,8 +22,8 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.28.0/BenchLM-0.28.0-windows-x64-setup.exe">Download for Windows x64</a> ·
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.28.0/BenchLM-0.28.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.29.0/BenchLM-0.29.0-windows-x64-setup.exe">Download for Windows x64</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.29.0/BenchLM-0.29.0-windows-x64.zip">Portable ZIP</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify download (SHA-256)</a>
 </h3>
 
@@ -65,7 +65,7 @@
 | [Work privately](#smart-secure-safe) | Block BenchLM’s remote connections with Offline Lock or start a Private Session to keep new messages out of chat history. |
 | [Check an answer against your files](#document-analysis) | Search a folder of reports, open the cited passage and check the original PDF page. |
 | [Build and test software](#build-and-test) | Preview an app beside your chat, review proposed changes and run Python in a Windows sandbox. |
-| [Use your coding tools](#coding-tools) | Connect Claude Code, Codex CLI or OpenCode to a model running on your PC. |
+| [Use your coding tools](#coding-tools) | Connect your editor, coding agent or compatible chat app to a model running on your PC. |
 | [Customize your setup](#benchmarks) | Compare settings on the same task, review the answers and restore a verified preset. |
 
 <a id="hardware"></a>
@@ -88,7 +88,7 @@ AMD Radeon and Ryzen AI Max users can [try experimental native HIP acceleration]
 <a id="up-and-running-in-3-steps"></a>
 ## Get started on Windows
 
-1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.28.0/BenchLM-0.28.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
+1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.29.0/BenchLM-0.29.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
 2. **Select Install and open.** Choose chat, coding or images. Review the suggested model and download size.
 3. **Select Save and open chat.** Type a question or edit the starter prompt, then choose **Send**.
 
@@ -173,7 +173,7 @@ Run generated Python in a Windows AppContainer. For work across a repository, us
 <a id="codex-cli"></a>
 ## Bring local AI to your development tools
 
-Connect Claude Code, Codex CLI, [OpenCode](examples/opencode/README.md) or a compatible editor to BenchLM’s local API. Follow requests, tool calls and resource use in Studio while you work.
+Open **Connect to BenchLM** in Basic or Power. Choose VS Code, Continue, Claude Code, Codex CLI, [OpenCode](examples/opencode/README.md), Open WebUI or a compatible app. Copy the local configuration, test the API, and check for a response from your client. Follow requests, tool calls and resource use in Studio while you work.
 
 BenchLM supports OpenAI-compatible Chat Completions and Responses, plus Anthropic-compatible Messages. External clients retain their own permissions and network settings.
 
