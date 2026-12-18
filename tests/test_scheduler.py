@@ -13,6 +13,9 @@ def _model():
     return get_model("qwen2.5-coder-7b")
 
 
+_started = []
+
+
 def _start(adm, client, results, gone=None, cancel=None):
     gone = gone or threading.Event()
 
@@ -25,7 +28,16 @@ def _start(adm, client, results, gone=None, cancel=None):
 
     thread = threading.Thread(target=run, daemon=True)
     thread.start()
+    _started.append((thread, gone))
     return thread, gone
+
+
+def _release_all():
+    """End every waiting request so no thread outlives its test."""
+    while _started:
+        thread, gone = _started.pop()
+        gone.set()
+        thread.join(5)
 
 
 def _wait(predicate, timeout=2.0):
@@ -38,6 +50,9 @@ def _wait(predicate, timeout=2.0):
 
 
 class AdmissionTests(unittest.TestCase):
+    def tearDown(self):
+        _release_all()
+
     def test_admits_up_to_capacity_then_queues(self):
         adm = Admission(lambda: 2)
         results = []
