@@ -67,6 +67,7 @@
 | [Build and test software](#build-and-test) | Preview an app beside your chat, review proposed changes and run Python in a Windows sandbox. |
 | [Use your coding tools](#coding-tools) | Connect your editor, coding agent or compatible chat app to a model running on your PC. |
 | [Customize your setup](#benchmarks) | Compare settings on the same task, review the answers and restore a verified preset. |
+| [See what your PC is doing](#monitor) | Watch CPU, GPU, memory, temperature and context while the model works, with warnings that tell you what to change. |
 
 <a id="hardware"></a>
 ## Will it run on my PC?
@@ -100,7 +101,7 @@ The first downloads need internet access. Once the engine and model are installe
 | --- | --- |
 | Get guided model recommendations | Adjust GPU and memory settings |
 | Ask questions about files and write code | Review Git changes and work with external agents |
-| Benchmark and tune your PC | Inspect API requests and runtime logs |
+| Benchmark and tune your PC | Monitor live hardware, API requests and runtime logs |
 
 Switch modes in the Studio header. Your models and conversations stay in place.
 
@@ -127,6 +128,18 @@ In **Models**, choose a task and select **Recommend**. Browse Qwen, Llama, Gemma
 **Can you run a model larger than your GPU’s memory?** On a Windows PC with a 16 GB RTX 5070 Ti, BenchLM ran a 17.28 GiB Qwen3 30B-A3B model by sharing the work between the GPU and CPU. It answered short questions with both 16K and 32K context settings. [See the measured results and tradeoffs](docs/ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270).
 
 [Explore model selection and hardware guidance](docs/guide/models.md)
+
+<a id="monitor"></a>
+<a id="live-monitor"></a>
+## See what your PC is doing
+
+In **Power**, open **Monitor & Logs** to watch your hardware while a model works. Live readings cover CPU load, system memory, GPU load and memory, temperature and power. You can also see how much of the context window is in use, whether requests are waiting, and how fast each reply was processed and generated.
+
+![Monitor & Logs shows live CPU, GPU memory, temperature, power, context and request readings with 10-minute history charts on an RTX 5070 Ti.](docs/images/monitor-300.png)
+
+Warnings explain what to change, for example when GPU memory is nearly full or a model spills into slower shared memory. Readings your PC does not provide are marked unavailable, never estimated. On an RTX 5070 Ti, running the monitor had no measurable effect on generation speed.
+
+[How the monitor works](docs/GUIDE.md#live-resource-monitor)
 
 <a id="model-routing"></a>
 ## Plan before you send
@@ -177,7 +190,7 @@ Open **Connect to BenchLM** in Basic or Power. Choose VS Code, Continue, Claude 
 
 BenchLM supports OpenAI-compatible Chat Completions and Responses, plus Anthropic-compatible Messages. External clients retain their own permissions and network settings.
 
-In **Power**, open **Monitor & Logs** for live CPU, GPU, memory, temperature and power readings, context and queue state, request speeds and resource warnings. Sensors your PC does not report are marked unavailable.
+In **Power**, open **Monitor & Logs** to see each request's client, model, timing and speed alongside [live resource use](#monitor).
 
 ![Studio logs a Codex CLI request through the local Responses API and displays the model and request details.](docs/images/codex-231.gif)
 
@@ -214,7 +227,7 @@ The Windows download includes a standalone command-line interface. Use it to lau
 
 [User guide](docs/README.md) · [CLI and API reference](docs/GUIDE.md) · [Roadmap](docs/ROADMAP.md) · [Platform status](docs/PLATFORM-VALIDATION.md)
 
-**Demo versions.** The setup GIF shows v0.24.0. The document, Nightshift and Codex GIFs show v0.23.1. These Windows demos use sample data and shortened waits. Answers vary by model and task.
+**Demo versions.** The setup GIF shows v0.24.0. The document, Nightshift and Codex GIFs show v0.23.1. The monitor screenshot shows v0.30.0. These Windows demos use sample data and shortened waits. Answers vary by model and task.
 
 ## Support BenchLM
 

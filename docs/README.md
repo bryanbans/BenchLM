@@ -12,6 +12,7 @@
 | --- | --- |
 | Find a model for a laptop or entry-level GPU | [Choose a starting size and check memory](guide/models.md#benchmark-and-tune-your-pc) |
 | Check slowdowns and compare previous settings | [Sustained tests and benchmark history](guide/models.md#sustained-tests-and-history) |
+| Watch CPU, GPU, memory and context while a model runs | [Read the live monitor and its warnings](GUIDE.md#live-resource-monitor) |
 | Check a claim or compare conflicting documents | [Choose a response mode and inspect evidence](guide/evidence.md) |
 | Prepare a weekly executive summary | [Automate a Friday review and inspect the evidence](guide/workflows.md) |
 | Keep a business folder searchable | [Sync a folder and verify an answer](guide/files.md#living-knowledge-base) |
