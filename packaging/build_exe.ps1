@@ -6,13 +6,16 @@ $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 
 $Venv = Join-Path $Root ".build-venv"
-if (-not (Test-Path $Venv)) {
-    python -m venv $Venv
-}
 $Py = Join-Path $Venv "Scripts\python.exe"
-
-& $Py -m pip install --quiet pyinstaller pywebview "pypdf>=6,<8" "Pillow>=10.1" "pypdfium2>=4,<6"
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if (-not (Test-Path $Venv)) {
+    # Only a new environment is populated. An existing one is the audited package set
+    # (see package_windows_release.py), so it is checked and never upgraded here.
+    python -m venv $Venv
+    & $Py -m pip install --quiet pyinstaller pywebview "pypdf>=6,<8" "Pillow>=10.1" "pypdfium2>=4,<6"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+& $Py -c "import importlib.metadata as m; [m.version(p) for p in ('pyinstaller', 'pywebview', 'pypdf', 'Pillow', 'pypdfium2')]"
+if ($LASTEXITCODE -ne 0) { throw "The build environment is missing a dependency. Rebuild it from a new .build-venv." }
 
 Write-Output "Preparing minimal embedded stdlib runtime for AppContainer coding sandbox..."
 & $Py -c @"
@@ -53,6 +56,7 @@ Write-Output "Building standalone windowed Desktop App (dist\BenchLM.exe)..."
     --add-data "benchlm\ui\setup.js;benchlm\ui" `
     --add-data "benchlm\ui\optimize.js;benchlm\ui" `
     --add-data "benchlm\ui\evidence.js;benchlm\ui" `
+    --add-data "benchlm\ui\monitor.js;benchlm\ui" `
     --add-data "benchlm\ui\projects.html;benchlm\ui" `
     --add-data "benchlm\ui\index.html;benchlm\ui" `
     --add-data "benchlm\ui\logo.svg;benchlm\ui" `
@@ -82,6 +86,7 @@ Write-Output "Building standalone Terminal CLI (dist\benchlm-cli.exe)..."
     --add-data "benchlm\ui\setup.js;benchlm\ui" `
     --add-data "benchlm\ui\optimize.js;benchlm\ui" `
     --add-data "benchlm\ui\evidence.js;benchlm\ui" `
+    --add-data "benchlm\ui\monitor.js;benchlm\ui" `
     --add-data "benchlm\ui\projects.html;benchlm\ui" `
     --add-data "benchlm\ui\index.html;benchlm\ui" `
     --add-data "benchlm\ui\logo.svg;benchlm\ui" `

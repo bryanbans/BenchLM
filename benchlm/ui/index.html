@@ -1273,6 +1273,46 @@
     .tier-ram { background: var(--ram); }
     .tier-ssd { background: var(--ssd); }
 
+    /* Live monitor */
+    :root, [data-theme="light"] { --series-1: #257de0; --series-2: #f47230; --status-warning: #b45309; --status-info: #2563eb; }
+    [data-theme="dark"] { --series-1: #338ced; --series-2: #e76624; --status-warning: #fbbf24; --status-info: #60a5fa; }
+    .monitor-live {display:flex;flex-direction:column;gap:14px}
+    .monitor-live h3 {margin:0;font-size:15px}
+    .monitor-note {font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
+    .monitor-warnings {display:flex;flex-direction:column;gap:8px}
+    .monitor-warnings:empty {display:none}
+    .monitor-warning {border:1px solid var(--border);border-left:4px solid var(--status-info);border-radius:10px;padding:9px 12px;font-size:13px;background:var(--bg-card)}
+    .monitor-warning strong {margin-right:8px}
+    .monitor-warning[data-severity="warning"] {border-left-color:var(--status-warning)}
+    .monitor-warning[data-severity="critical"] {border-left-color:var(--danger)}
+    .stat-meter-fill[data-level] {background:var(--series-1)}
+    .stat-meter-fill[data-level="warning"] {background:var(--status-warning)}
+    .stat-meter-fill[data-level="critical"] {background:var(--danger)}
+    .monitor-charts {display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+    .monitor-chart {margin:0}
+    .monitor-chart .stat-label {flex-wrap:wrap;gap:4px 12px}
+    .monitor-legend {display:flex;flex-wrap:wrap;gap:4px 12px;font-weight:500}
+    .monitor-legend i.round,.monitor-legend i.square {width:8px;height:8px;border-radius:50%}
+    .monitor-legend i.square {border-radius:1.5px}
+    .monitor-legend span {display:inline-flex;align-items:center;gap:5px}
+    .monitor-legend i {width:14px;height:2px;background:currentColor;display:inline-block}
+    .monitor-legend i.dashed {background:none!important;border-top:2px dashed var(--series-2);height:0}
+    .monitor-plot {position:relative}
+    .monitor-svg {width:100%;height:auto;display:block;overflow:visible;border-radius:6px}
+    .monitor-svg:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+    .monitor-grid {stroke:var(--border);stroke-width:1}
+    .monitor-axis {fill:var(--muted);font-size:9.5px}
+    .monitor-end {fill:var(--text);font-size:10px;font-weight:600}
+    .monitor-line {fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+    .monitor-dot {stroke:var(--bg-card);stroke-width:2}
+    .monitor-cross {stroke:var(--muted);stroke-width:1}
+    .monitor-tip {position:absolute;top:0;white-space:pre;pointer-events:none;background:var(--bg-card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:11.5px;box-shadow:var(--shadow-sm)}
+    .monitor-table summary {font-size:12px;color:var(--muted);cursor:pointer}
+    .monitor-table table {width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px}
+    .monitor-table th,.monitor-table td {text-align:right;padding:2px 6px;border-bottom:1px solid var(--border)}
+    .monitor-table th:first-child,.monitor-table td:first-child {text-align:left}
+    @media (forced-colors: active) {.monitor-line{stroke:CanvasText!important}.monitor-cross{stroke:Highlight}}
+
     /* Monitor Telemetry Cards */
     .stat-grid {
       display: grid;
@@ -2781,10 +2821,28 @@
             <div class="page-header">
               <div>
                 <h2 class="page-title">System Monitor &amp; Engine Logs</h2>
-                <p class="page-desc" id="monitorHwSummary">Live GPU VRAM, System RAM, and SSD headroom sampled directly from your hardware.</p>
+                <p class="page-desc" id="monitorHwSummary">Live CPU, GPU, memory and engine readings from this PC. Sampling runs only while this page or the status bar needs it.</p>
               </div>
-              <button class="btn" onclick="pollLiveHardware(); pollStatus();">Refresh Now</button>
+              <button class="btn" onclick="pollLiveHardware(); pollStatus(); pollMonitor();">Refresh Now</button>
             </div>
+
+            <section class="monitor-live" aria-labelledby="monitorLiveHeading">
+              <div class="activity-heading">
+                <h3 id="monitorLiveHeading">Live resources</h3>
+                <span class="badge" id="monitorSampling" aria-live="off">Starting sensors…</span>
+              </div>
+              <div id="monitorWarnings" class="monitor-warnings" role="status" aria-live="polite"></div>
+              <div class="stat-grid" id="monitorTiles"></div>
+              <div class="monitor-charts" id="monitorCharts"></div>
+              <div class="stat-grid monitor-extra">
+                <div class="stat-card">
+                  <div class="stat-label"><span>SSD Free Space</span><span>Models Disk</span></div>
+                  <div class="stat-value" id="monDiskVal">—</div>
+                  <div class="monitor-note" id="monDiskPath">—</div>
+                </div>
+              </div>
+              <p class="monitor-note" id="monitorSensors"></p>
+            </section>
 
             <section class="api-activity" aria-labelledby="activityHeading">
               <div class="activity-heading">
@@ -2795,37 +2853,6 @@
               <p id="activityState" role="status">Loading activity…</p>
               <div id="activityRows" class="activity-rows"></div>
             </section>
-
-            <div class="stat-grid">
-              <div class="stat-card" id="monVramCard">
-                <div class="stat-label">
-                  <span>GPU VRAM</span>
-                  <span id="monGpuUtil">—</span>
-                </div>
-                <div class="stat-value" id="monVramVal">—</div>
-                <div class="stat-meter"><div id="monVramBar" class="stat-meter-fill" style="width:0%;background:var(--gpu);"></div></div>
-                <div style="font-size:11.5px;color:var(--muted);" id="monGpuName">—</div>
-              </div>
-
-              <div class="stat-card">
-                <div class="stat-label">
-                  <span>System RAM</span>
-                  <span>Live</span>
-                </div>
-                <div class="stat-value" id="monRamVal">—</div>
-                <div class="stat-meter"><div id="monRamBar" class="stat-meter-fill" style="width:0%;background:var(--ram);"></div></div>
-                <div style="font-size:11.5px;color:var(--muted);" id="monCpuName">—</div>
-              </div>
-
-              <div class="stat-card">
-                <div class="stat-label">
-                  <span>SSD Free Space</span>
-                  <span>Models Disk</span>
-                </div>
-                <div class="stat-value" id="monDiskVal">—</div>
-                <div style="font-size:11.5px;color:var(--muted);" id="monDiskPath">—</div>
-              </div>
-            </div>
 
             <div class="stat-card">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -3188,6 +3215,7 @@
   <script src="/knowledge.js"></script>
   <script src="/workflows.js"></script>
   <script src="/evidence.js"></script>
+  <script src="/monitor.js"></script>
   <script>
     const PRESETS = {
       general: "You are a clear, capable local AI assistant running privately on the user's PC. Give direct, well-structured, practical answers grounded in what the user shares.",
@@ -3344,7 +3372,7 @@
       if (view === 'optimize') tuning.open();
       if (view === 'models') renderModelsCatalog();
       if (view === 'finder') { loadLookup(); loadFinder(); loadEvalHistory(); loadLibrary(); }
-      if (view === 'monitor') { pollLiveHardware(); pollStatus(); }
+      if (view === 'monitor') { pollLiveHardware(); pollStatus(); pollMonitor(); }
       if (view === 'monitor' || view === 'connect') byId('advancedNav').open = true;
       if (view === 'connect') loadIntegrations();
       if (view === 'connect' || view === 'monitor') refreshApiActivity();
@@ -3405,7 +3433,9 @@
 
       setInterval(pollDownloads, 1200);
       setInterval(pollStatus, 2000);
-      setInterval(pollLiveHardware, 3000);
+      setInterval(pollLiveHardware, 15000);
+      setInterval(pollMonitor, 2000);
+      pollMonitor();
       setInterval(refreshApiActivity, 2500);
       setInterval(refreshAirlockUI, 5000);
       document.addEventListener('visibilitychange', () => {
@@ -3471,24 +3501,6 @@
         ? `VRAM ${vramUsed.toFixed(1)}/${vramTotal.toFixed(1)}G · RAM ${ramAvail.toFixed(0)}G free`
         : `RAM ${ramAvail.toFixed(1)}/${ramTotal.toFixed(1)}G free`;
 
-      // Monitor View cards
-      const monVramCard = document.getElementById('monVramCard');
-      if (vramTotal > 0) {
-        monVramCard.classList.remove('hidden');
-        document.getElementById('monVramVal').textContent = `${vramUsed.toFixed(1)} / ${vramTotal.toFixed(1)} GB`;
-        document.getElementById('monGpuName').textContent = `${hw.gpu_name} (${vramFree.toFixed(1)} GB free)`;
-        const util = hw.gpu_utilization_pct;
-        document.getElementById('monGpuUtil').textContent = (util !== null && util !== undefined) ? `${util}% GPU` : hw.gpu_backend.toUpperCase();
-        const vBar = document.getElementById('monVramBar');
-        vBar.style.width = `${vPct}%`;
-        vBar.style.background = vPct >= 92 ? 'var(--danger)' : (vPct >= 78 ? 'var(--ssd)' : 'var(--gpu)');
-      } else {
-        monVramCard.classList.add('hidden');
-      }
-
-      document.getElementById('monRamVal').textContent = `${ramUsed.toFixed(1)} / ${ramTotal.toFixed(1)} GB`;
-      document.getElementById('monRamBar').style.width = `${rPct}%`;
-      document.getElementById('monCpuName').textContent = `${hw.cpu_name} (${ramAvail.toFixed(1)} GB available)`;
       document.getElementById('monDiskVal').textContent = `${hw.disk_free_gb} GB free`;
       document.getElementById('monDiskPath').textContent = `Path: ${hw.disk_path}`;
 

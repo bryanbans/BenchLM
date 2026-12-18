@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.29.0 is unsigned.
+1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.30.0 is unsigned.
 2. Select **Install and open** or extract the ZIP and open **BenchLM.exe**. [Upgrade and uninstall](guide/start.md#upgrade-or-uninstall).
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -121,6 +121,38 @@ The check adds one or two extra model loads to that first start. Models that fit
 
 Benchmarks and evaluations always use BenchLM placement, so their results stay comparable.
 
+## Live resource monitor
+
+In **Power**, open **Monitor & Logs**. **Live resources** samples this PC every 2 seconds while the page or the status bar is visible. Sampling stops 30 seconds after the last reader.
+
+| Reading | Source | When unavailable |
+| --- | --- | --- |
+| CPU load | Windows performance counters | Shown as unavailable with the reason |
+| System memory and committed memory | Windows memory status | Unavailable |
+| GPU load, VRAM, temperature and power | NVIDIA driver (NVML) | Temperature and power are unavailable for GPUs whose driver does not report them to BenchLM |
+| Dedicated and shared GPU memory, GPU load for other vendors | Windows GPU performance counters | Unavailable when Windows counters are disabled |
+| Engine dedicated and shared GPU memory, working set, CPU | The running llama-server process | Hidden until a model is loaded |
+| Context in use, prompt progress and generation | llama-server slot state | Shown after a model is loaded |
+| Running and waiting requests | BenchLM's local API | Always available |
+| Prompt and generation speed | llama-server timing for each completed request | A dash when the engine reports no timing |
+
+Charts cover the last 10 minutes. Gaps show periods without samples, and nothing is interpolated. Hover a chart, or focus it and use the arrow, Home and End keys, to read values at a point in time. Each chart has a data table.
+
+Warnings appear when the measured value crosses a threshold:
+
+| Warning | Threshold |
+| --- | --- |
+| GPU memory nearly full | Dedicated memory 95% or higher on a discrete GPU |
+| Engine spilling to shared memory | llama-server has 1 GiB or more of shared GPU memory on a discrete GPU |
+| Low system memory | Less than 10% or 2 GiB available |
+| Committed memory high | 90% of the Windows commit limit |
+| GPU hot | 85 °C or higher |
+| Context nearly full | 90% of the context window |
+| Requests waiting | A waiting request in two consecutive samples |
+| Power limit, CPU busy | Three samples at 97% of the power limit; five samples at 95% CPU |
+
+`GET /api/monitor?since=<sequence>` returns the same samples, sensor status and warnings as JSON from the loopback server. Each sample reports how long it took to collect.
+
 ## Open your own GGUF
 
 Use any `.gguf` you already have, from any folder. In the desktop app, open **Models → Open GGUF from disk**, or choose **Already have a .gguf model?** on the home screen. Pick the file, or paste its path.
@@ -226,7 +258,7 @@ Releases, current priorities, and the path to v1.0 are tracked in the [roadmap](
 
 ## External coding-client activity
 
-Connect a tool using the settings in **Advanced → Coding tools & API**. Its connection summary shows recent external responses and requests in flight. In **Monitor & Logs**, expand a row under **Recent API & Coding-Client Activity** for its protocol, model, message and tool counts, response timings, and sampled NVIDIA VRAM headroom. Known client families are inferred from the User-Agent. Generic clients appear as **External client**.
+Connect a tool using the settings in **Advanced → Coding tools & API**. Its connection summary shows recent external responses and requests in flight. In **Monitor & Logs**, expand a row under **Recent API & Coding-Client Activity** for its protocol, model, message and tool counts, prompt and generation speeds, response timings, and sampled NVIDIA VRAM headroom. Known client families are inferred from the User-Agent. Generic clients appear as **External client**.
 
 The ledger keeps up to 50 finished requests in memory and discards them when you clear activity or restart BenchLM. It does not save prompts, source code, tool arguments, credentials, or raw User-Agent strings. TTFT is measured from request arrival to the first delivered stream content or tool call. Generation speed uses llama-server timing when available. Eligible streams without upstream timing show an estimate marked with ≈. Demo requests are labeled and excluded from performance medians. VRAM is a device-wide headroom sample (cached for up to three seconds), and unavailable values are shown as a dash or “unavailable.”
 

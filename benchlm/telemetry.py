@@ -57,8 +57,8 @@ class ApiActivity:
             "tool_calls": sum(row["tool_calls"] for row in rows),
             "declared_tools": sum(row["declared_tools"] for row in rows),
         }
-        for key in ("ttft_ms", "generation_tok_s"):
-            values = [row[key] for row in rows if row[key] is not None and row["outcome"] == "ok"]
+        for key in ("ttft_ms", "generation_tok_s", "prompt_tok_s"):
+            values = [row[key] for row in rows if row.get(key) is not None and row["outcome"] == "ok"]
             summary["median_" + key] = round(median(values), 1) if values else None
         if include_rows:
             summary["recent"] = rows
@@ -101,6 +101,7 @@ class RequestMetrics:
         self.first_chars = 0
         self.calls = set()
         self.rate = None
+        self.prompt_rate = None
         self.input_tokens = None
         self.error = False
         self.complete = False
@@ -134,6 +135,9 @@ class RequestMetrics:
         rate = timings.get("predicted_per_second")
         if isinstance(rate, (int, float)) and math.isfinite(rate) and rate > 0:
             self.rate = rate
+        prompt_rate = timings.get("prompt_per_second")
+        if isinstance(prompt_rate, (int, float)) and math.isfinite(prompt_rate) and prompt_rate > 0:
+            self.prompt_rate = prompt_rate
         usage = data.get("usage") or {}
         tokens = usage.get("prompt_tokens", usage.get("input_tokens", timings.get("prompt_n")))
         if type(tokens) is int and tokens > 0:
@@ -228,6 +232,7 @@ class RequestMetrics:
             if real and stream and self.first is not None else None,
             "generation_tok_s": round(rate, 1) if real and rate is not None else None,
             "generation_estimated": self.rate is None,
+            "prompt_tok_s": round(self.prompt_rate, 1) if real and self.prompt_rate is not None else None,
             "elapsed_ms": round(elapsed * 1000, 1),
             "outcome": outcome,
             "vram_free_gib": vram,

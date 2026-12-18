@@ -22,8 +22,8 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.29.0/BenchLM-0.29.0-windows-x64-setup.exe">Download for Windows x64</a> ·
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.29.0/BenchLM-0.29.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.30.0/BenchLM-0.30.0-windows-x64-setup.exe">Download for Windows x64</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.30.0/BenchLM-0.30.0-windows-x64.zip">Portable ZIP</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify download (SHA-256)</a>
 </h3>
 
@@ -88,7 +88,7 @@ AMD Radeon and Ryzen AI Max users can [try experimental native HIP acceleration]
 <a id="up-and-running-in-3-steps"></a>
 ## Get started on Windows
 
-1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.29.0/BenchLM-0.29.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
+1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.30.0/BenchLM-0.30.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
 2. **Select Install and open.** Choose chat, coding or images. Review the suggested model and download size.
 3. **Select Save and open chat.** Type a question or edit the starter prompt, then choose **Send**.
 
@@ -177,7 +177,7 @@ Open **Connect to BenchLM** in Basic or Power. Choose VS Code, Continue, Claude 
 
 BenchLM supports OpenAI-compatible Chat Completions and Responses, plus Anthropic-compatible Messages. External clients retain their own permissions and network settings.
 
-In **Power**, open **Monitor & Logs** to see which model answered, how long it took and how much memory was available.
+In **Power**, open **Monitor & Logs** for live CPU, GPU, memory, temperature and power readings, context and queue state, request speeds and resource warnings. Sensors your PC does not report are marked unavailable.
 
 ![Studio logs a Codex CLI request through the local Responses API and displays the model and request details.](docs/images/codex-231.gif)
 

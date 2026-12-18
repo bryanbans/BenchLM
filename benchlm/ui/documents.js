@@ -1380,6 +1380,7 @@ function renderApiActivity(data) {
   byId('activityMetrics').textContent = [
     data.requests + ' recent · ' + data.active + ' in flight',
     'Median TTFT ' + (data.median_ttft_ms == null ? '—' : data.median_ttft_ms + ' ms'),
+    'Median prompt ' + (data.median_prompt_tok_s == null ? '—' : data.median_prompt_tok_s + ' tok/s'),
     'Median generation ' + (data.median_generation_tok_s == null ? '—' : data.median_generation_tok_s + ' tok/s'),
     data.tool_calls + ' tool calls',
   ].join('  /  ');
@@ -1389,6 +1390,7 @@ function renderApiActivity(data) {
   if (byId('activityState').textContent !== state) byId('activityState').textContent = state;
   byId('clearActivityBtn').disabled = !data.requests && !data.active;
 
+  window.latestActivityRows = recent;
   const signature = JSON.stringify(recent);
   if (signature === activityRowsSignature) return;
   activityRowsSignature = signature;
@@ -1427,6 +1429,7 @@ function buildActivityRow(row) {
   const timings = document.createElement('p');
   timings.textContent = [
     'TTFT ' + (row.ttft_ms == null ? '—' : row.ttft_ms + ' ms'),
+    row.prompt_tok_s == null ? 'Prompt —' : 'Prompt ' + row.prompt_tok_s + ' tok/s',
     row.generation_tok_s == null ? 'Generation —'
       : (row.generation_estimated ? '≈' : '') + row.generation_tok_s + ' tok/s',
     row.elapsed_ms + ' ms total',

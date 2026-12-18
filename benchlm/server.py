@@ -95,6 +95,7 @@ from benchlm.planner import plan_execution, plan_workload
 from benchlm.profiles import list_profiles
 from benchlm.setup_engine import bootstrap_llama_server
 from benchlm.storage import delete_chat, list_chats, load_chat, save_chat, save_config
+from benchlm.monitor import ResourceMonitor
 from benchlm.telemetry import API_PATHS, RequestMetrics, client_label, current_request
 from benchlm.verify_tools import verify_external_coding_workflows
 
@@ -167,6 +168,8 @@ def _create_handler(
         "current_profile": None,
         "error": None,
     }
+
+    monitor = ResourceMonitor(engine)
 
     if workflows:
         workflows.busy = lambda: bool(eval_lock.locked() or coding_job["running"] or
@@ -370,7 +373,7 @@ def _create_handler(
                 self.wfile.write(body)
                 return
 
-            if path in ("/setup.js", "/optimize.js", "/documents.js", "/memory.js", "/knowledge.js", "/workflows.js", "/evidence.js"):
+            if path in ("/setup.js", "/optimize.js", "/documents.js", "/memory.js", "/knowledge.js", "/workflows.js", "/evidence.js", "/monitor.js"):
                 body = (UI_INDEX_PATH.parent / path[1:]).read_bytes()
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "application/javascript; charset=utf-8")
@@ -454,6 +457,14 @@ def _create_handler(
                     self._send_json(rec.to_dict())
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/monitor":
+                try:
+                    since = max(0, int(query.get("since", ["0"])[0]))
+                except ValueError:
+                    since = 0
+                self._send_json(monitor.snapshot(since))
                 return
 
             if path in ("/api/activity", "/api/activity/summary"):
