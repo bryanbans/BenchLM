@@ -99,9 +99,16 @@ def describe(cmd: list[str] | None) -> list[dict[str, Any]]:
     else:
         place = "Engine default"
     if overrides:
-        place += " Â· " + ("experts in RAM for some layers" if any("exps" in o for o in overrides)
+        place += " · " + ("experts in RAM for some layers" if any("exps" in o for o in overrides)
                           else f"{len(overrides)} tensor placement rules")
     add("Placement", place, FULL, "Where layers and experts run changes speed and memory, not results.")
+    load_mode = first("--load-mode", "-lm")
+    if load_mode == "none":
+        add("Model loading", "Copied into RAM", FULL,
+            "Experts kept in RAM are loaded into pinned memory, so long prompts process faster. Same weights.")
+    elif any("exps" in o for o in overrides):
+        add("Model loading", "Read from the file as needed", FULL,
+            "Experts kept in RAM are read from the model file on demand. Same weights.")
     if "--device" in f:
         add("Device", first("--device") or "", FULL, "Runs on the selected accelerator.")
     batch, ubatch = first("-b", "--batch-size"), first("-ub", "--ubatch-size")

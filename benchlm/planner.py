@@ -26,6 +26,13 @@ _KV_FACTORS: dict[str, float] = {
 # speed on MoE and +70% on dense partial offload, costing ~0.21-0.48 GiB compute VRAM.
 HYBRID_BATCH_SIZE = 2048
 HYBRID_BATCH_VRAM_GB = 0.50
+# RAM left free after pinning MoE experts: the larger of a fixed amount and a share of total RAM.
+PINNED_RAM_SPARE_GB = 4.0
+PINNED_RAM_SPARE_SHARE = 0.15
+# Free GPU memory kept when experts fill a single CUDA card. Windows moves allocations past the
+# card's capacity into shared system memory without an error, and prompt processing then runs
+# 3-20x slower. 0.5 GiB spilled on the test PC when other apps' GPU use grew after launch.
+MOE_FREE_MARGIN_GB = 0.9
 
 
 @dataclass
@@ -56,6 +63,8 @@ class ExecutionPlan:
     # Independent engine slots. Each slot keeps the full context of recommended_context.
     parallel_slots: int = 1
     parallel_note: str = ""
+    # RAM-resident MoE experts are copied into pinned memory (--load-mode none) instead of mapped.
+    pinned_experts: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -170,10 +179,10 @@ def plan_execution(
     measured_cuda = (measured and hw.gpu_backend == "cuda" and model.input_embedding_bytes > 0
                      and model.head_count and model.head_count_kv and model.embedding_length)
     # With exact tensor sizes and a separately budgeted compute buffer, keep
-    # 512 MiB free on a single CUDA card. Preserve explicit reserves and the
+    # MOE_FREE_MARGIN_GB free on a single CUDA card. Preserve explicit reserves and the
     # total-memory guard, and never apply this to full-GPU admission.
     if measured_cuda and len(hw.gpus) == 1 and not reserve_gb:
-        moe_budget = min(hw.gpu_vram_gb - 1.2, free_vram - 0.5)
+        moe_budget = min(hw.gpu_vram_gb - 1.2, free_vram - MOE_FREE_MARGIN_GB)
 
     if model.is_moe and moe_limit_gb is not None:
         usable_vram = min(usable_vram, moe_limit_gb)
@@ -264,6 +273,16 @@ def plan_execution(
     # 3. Spill cold weights to SSD via OS memory-mapping (mmap)
     ssd_mmap = round(remaining_after_ram, 2)
     use_mmap = ssd_mmap > 0.0 or ram_alloc > 0.0
+    # Copying RAM-resident experts into pinned memory, instead of mapping the file, lets the GPU
+    # read them directly during prompt processing (about 30% faster prefill on the test PC, same
+    # weights). Pinned memory cannot be paged out, so require generous RAM left over.
+    pinned_experts = bool(
+        model.is_moe and moe_pattern and hw.gpu_backend == "cuda" and not shared_gpu
+        and ssd_mmap == 0.0 and ram_alloc > 0.0
+        and usable_ram - ram_alloc >= max(PINNED_RAM_SPARE_GB, PINNED_RAM_SPARE_SHARE * hw.ram_total_gb)
+    )
+    if pinned_experts:
+        use_mmap = False
     flash_attn = _supports_flash(hw, model) and gpu_layers > 0
 
     if ssd_mmap > usable_ssd:
@@ -291,6 +310,8 @@ def plan_execution(
         )
         if ubatch_size != batch_size:
             notes += " Smaller prompt batches keep more experts on the GPU. Long prompts may take longer."
+        if pinned_experts:
+            notes += " Experts in RAM are loaded into pinned memory so long prompts process faster."
     elif gpu_layers > 0 and ssd_mmap == 0.0:
         tier_mode = "hybrid_gpu_ram"
         fit_label = "Hybrid (GPU + RAM)"
@@ -366,6 +387,8 @@ def plan_execution(
         llama_args.extend(["-b", str(batch_size), "-ub", str(ubatch_size)])
     if moe_pattern:
         llama_args.extend(["-ot", moe_pattern])
+    if pinned_experts:
+        llama_args.extend(["--load-mode", "none"])
 
     return ExecutionPlan(
         model_id=model.id,
@@ -391,6 +414,7 @@ def plan_execution(
         batch_size=batch_size,
         ubatch_size=ubatch_size,
         parallel_slots=parallel_slots,
+        pinned_experts=pinned_experts,
     )
 
 

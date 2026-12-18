@@ -53,9 +53,11 @@ class _PlacementBenchmarkEngine(BenchEngine):
         command.append("--no-context-shift")
         if self.fit_margin_mib is None:
             return [*command, "--fit", "off"]
-        if "-ot" in command:
-            index = command.index("-ot")
-            del command[index:index + 2]
+        # The comparison arm is stock llama.cpp: its own fit and its default memory-mapped loading.
+        for flag in ("-ot", "--load-mode"):
+            if flag in command:
+                index = command.index(flag)
+                del command[index:index + 2]
         command[command.index("-ngl") + 1] = "auto"
         return [*command, "--fit", "on", "--fit-target", str(self.fit_margin_mib)]
 

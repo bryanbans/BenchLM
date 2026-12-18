@@ -762,11 +762,18 @@ class BenchEngine:
                 raise ValueError("The local engine is busy. Wait for it to finish, then retry.")
             return self.launch(**settings, reuse=True)
 
+    def _mapped_only_files(self) -> set[str]:
+        """Model files whose pinned (copied) loading failed to start. These launch memory-mapped."""
+        return self.__dict__.setdefault("_mapped_only", set())
+
     def _launch_command(
         self, binary: str, plan: ExecutionPlan, gguf: Path, mmproj: Path | None,
     ) -> list[str]:
         # Reuse the planner's placement flags so previews and launches agree.
         command = [binary, *plan.llama_server_args[1:]]
+        if str(gguf) in self._mapped_only_files() and "--load-mode" in command:
+            index = command.index("--load-mode")
+            del command[index:index + 2]
         command[command.index("-m") + 1] = str(gguf)
         command[command.index("--port") + 1] = str(self.upstream_port)
         if mmproj:
@@ -822,6 +829,21 @@ class BenchEngine:
                 retries = int(launch_ctx.get("oom_retries", 0))
                 plan = self.state.active_plan
                 model = self.state.active_model
+                failed = proc.args if isinstance(getattr(proc, "args", None), list) else (self.state.command or [])
+                if ("--load-mode" in failed and "-m" in failed
+                        and failed[failed.index("-m") + 1] not in self._mapped_only_files()):
+                    # Loading experts into pinned RAM did not start. Read them from the file instead.
+                    self._mapped_only_files().add(failed[failed.index("-m") + 1])
+                    self._log("The model did not start with experts copied into RAM. Retrying with the file memory-mapped.")
+                    self.launch(
+                        model_id=launch_ctx["model_id"], gguf_path=launch_ctx["gguf_path"],
+                        mmproj_path=launch_ctx["mmproj_path"], context_length=launch_ctx["context_length"],
+                        kv_quant=launch_ctx["requested_kv_quant"], reserve_gb=launch_ctx["reserve_gb"],
+                        gpu_offload=launch_ctx["gpu_offload"], automatic=launch_ctx["automatic"],
+                        runtime_profile=launch_ctx["runtime_profile"], parallel=launch_ctx["parallel"],
+                        _oom_retries=retries,
+                    )
+                    return
                 if launch_ctx["oom"].is_set() and plan and plan.parallel_slots > 1:
                     # Extra slots are the first thing to give up. Keep the model's own plan.
                     self._log(f"GPU memory exhausted with {plan.parallel_slots} parallel requests. Retrying with one.")
