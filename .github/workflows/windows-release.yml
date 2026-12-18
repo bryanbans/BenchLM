@@ -1,0 +1,74 @@
+name: Windows release build
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12.10'
+      - name: Check the Python runtime
+        run: python -c "import sys, ssl; assert sys.version.startswith('3.12.10 '), sys.version; assert ssl.OPENSSL_VERSION.startswith('OpenSSL 3.0.16 '), ssl.OPENSSL_VERSION; print(sys.version, ssl.OPENSSL_VERSION)"
+
+      - name: Fetch pinned third-party files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build tools
+          fetch() { curl -fsSL --retry 3 "$1" -o "$2"; echo "$3  $2" | sha256sum -c -; }
+          fetch https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3856.49/microsoft.web.webview2.1.0.3856.49.nupkg \
+            build/webview2.nupkg bc0f76eb911b569838dc4aa8f8d325269b966bedb592863d26211aef3a099f1a
+          fetch https://raw.githubusercontent.com/openssl/openssl/openssl-3.0.16/LICENSE.txt \
+            build/openssl-license.txt 7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a
+          fetch https://raw.githubusercontent.com/jtushman/proxy_tools/master/LICENSE.txt \
+            build/proxy-license.txt a428fb8a2e762af3eb0a6edbbb88e9b42ccfee80fd9b423958bcacf9b9abbfe4
+          fetch https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe \
+            tools/innosetup-6.7.3.exe 9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732
+
+      - name: Install Inno Setup 6.7.3
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "inno"
+          Start-Process tools\innosetup-6.7.3.exe -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$dir"
+          if (-not (Test-Path "$dir\ISCC.exe")) { throw "Inno Setup did not install" }
+          "ISCC=$dir\ISCC.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build the executables
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build_exe.ps1
+
+      # Code signing of BenchLM.exe and benchlm-cli.exe goes here, before they are packaged.
+
+      - name: Package and audit the ZIP
+        run: .build-venv\Scripts\python.exe packaging\package_windows_release.py
+
+      - name: Build the installer
+        run: |
+          python -I packaging\build_installer.py "$env:ISCC" --output dist\github
+
+      # Code signing of the installer goes here. The checksum file is signed offline.
+
+      - name: Record checksums
+        shell: bash
+        run: |
+          cd dist/github
+          cat windows-SHA256SUMS.txt
+          sha256sum -c windows-SHA256SUMS.txt
+          sha256sum ../BenchLM.exe ../benchlm-cli.exe | tee executables-SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: BenchLM-windows-${{ github.sha }}
+          path: |
+            dist/github/*.zip
+            dist/github/*-setup.exe
+            dist/github/windows-SHA256SUMS.txt
+            dist/github/executables-SHA256SUMS.txt
+          if-no-files-found: error

@@ -1,0 +1,4 @@
+# Exact audited Windows build environment: source packages, installed
+# with --no-build-isolation after windows-build.txt. Install with --require-hashes.
+# Generated from the .build-venv used for v0.40.0 and earlier releases.
+proxy_tools==0.1.0 --hash=sha256:ccb3751f529c047e2d8a58440d86b205303cf0fe8146f784d1cbcd94f0a28010

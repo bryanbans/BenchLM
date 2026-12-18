@@ -10,8 +10,11 @@ $Py = Join-Path $Venv "Scripts\python.exe"
 if (-not (Test-Path $Venv)) {
     # Only a new environment is populated. An existing one is the audited package set
     # (see package_windows_release.py), so it is checked and never upgraded here.
+    # The exact audited packages, each checked against its pinned SHA-256.
     python -m venv $Venv
-    & $Py -m pip install --quiet pyinstaller pywebview "pypdf>=6,<8" "Pillow>=10.1" "pypdfium2>=4,<6"
+    & $Py -m pip install --quiet --no-deps --require-hashes -r packaging\windows-build.txt
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & $Py -m pip install --quiet --no-deps --require-hashes --no-build-isolation -r packaging\windows-build-sdist.txt
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 & $Py -c "import importlib.metadata as m; [m.version(p) for p in ('pyinstaller', 'pywebview', 'pypdf', 'Pillow', 'pypdfium2')]"
