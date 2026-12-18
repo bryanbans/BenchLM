@@ -4,7 +4,7 @@
 
 [Next Windows iteration](#next-windows-iteration) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.34.0) is **v0.34.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.35.0) is **v0.35.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -46,6 +46,7 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 4. **Memory pressure and recovery.** Adapt when other apps take GPU memory or RAM, recover from out-of-memory errors without losing the conversation, and load very large models reliably.
 5. **Newer MoE architectures.** Validate memory estimates for hybrid MoE families such as Qwen 3 Next before listing them as tested.
 
+- [v0.35.0](ROADMAP-EVIDENCE.md#own-files-pinned-downloads-and-reasoning-in-v0350) recognizes every tensor format in the pinned engine, including NVFP4, and lets the engine decide on newer ones instead of blocking the file. Catalog downloads are pinned to Hub commits with recorded licenses. Stale temporary folders from forced closes are removed at startup and uninstall. An opt-in global reasoning control (off, or a 1K/4K/16K token cap) is labelled *Can change answers*; the default stays unrestricted. Next: a before/after-update benchmark check, complete rollback including the engine, and a storage view.
 - [v0.34.0](ROADMAP-EVIDENCE.md#settings-in-effect-in-v0340) lists every engine setting in effect from the running command, labelled full quality, wording may vary or reduced precision, in Model settings, `benchlm-cli status` and `benchlm-cli plan`. The default profile is now named **Quality (lossless)**. The Monitor shows the running command instead of only the plan, and Studio names the running model correctly when it was started from a file.
 
 - Discovery in v0.25.0 covers local recommendations and selected public, single-file text GGUFs. Extend coverage only after validating more model families, split downloads, license visibility, cancellation and recovery on constrained disks.

@@ -7,11 +7,13 @@ from typing import Any
 FULL = "full_quality"      # Changes where or how fast work runs, not the model's math.
 VARIES = "may_vary"        # Same precision, but exact wording can differ between runs.
 REDUCED = "reduced"        # Lower numeric precision than the model file.
+CHANGES = "changes_answers"  # A limit you chose that can change what the model answers.
 
 EFFECT_LABELS = {
     FULL: "Full quality",
     VARIES: "Wording may vary",
     REDUCED: "Reduced precision",
+    CHANGES: "Can change answers",
 }
 
 GUARANTEES = (
@@ -23,6 +25,15 @@ GUARANTEES = (
 _CACHE = {"f16": ("FP16", FULL), "bf16": ("BF16", FULL), "f32": ("FP32", FULL),
           "q8_0": ("Q8_0", REDUCED), "q4_0": ("Q4_0", REDUCED), "q4_1": ("Q4_1", REDUCED),
           "q5_0": ("Q5_0", REDUCED), "q5_1": ("Q5_1", REDUCED), "iq4_nl": ("IQ4_NL", REDUCED)}
+
+
+def reasoning_flags(choice: str | None) -> list[str]:
+    """Engine flags for the saved reasoning choice. The default adds nothing, so the model decides."""
+    if choice == "off":
+        return ["--reasoning", "off"]
+    if choice and choice.isdigit():
+        return ["--reasoning-budget", choice]
+    return []
 
 
 def _flags(cmd: list[str]) -> dict[str, list[str]]:
@@ -105,6 +116,15 @@ def describe(cmd: list[str] | None) -> list[dict[str, Any]]:
     if "--mmproj" in f:
         add("Vision projector", "Loaded" + (" on CPU" if "--no-mmproj-offload" in f else ""), FULL,
             "Reads images with the model's own projector file.")
+    budget, mode = first("--reasoning-budget"), first("--reasoning", "-rea")
+    if mode == "off" or budget == "0":
+        add("Reasoning", "Off", CHANGES, "The model answers without thinking first. Harder tasks can suffer.")
+    elif budget and budget.lstrip("-").isdigit() and int(budget) > 0:
+        add("Reasoning", f"Limited to {int(budget):,} tokens", CHANGES,
+            "Thinking stops at this limit and the model must answer. Long reasoning can be cut short.")
+    else:
+        add("Reasoning", "Unrestricted (model default)", FULL,
+            "Models that think can reason until they finish. BenchLM never stops them early.")
     draft = first("-md", "--model-draft")
     if draft:
         add("Speculative decoding", "Draft model", FULL,
@@ -114,7 +134,7 @@ def describe(cmd: list[str] | None) -> list[dict[str, Any]]:
 
 def summary(cmd: list[str] | None) -> dict[str, Any]:
     items = describe(cmd)
-    reduced = [i["name"] for i in items if i["effect"] == REDUCED]
+    reduced = [i["name"] for i in items if i["effect"] in (REDUCED, CHANGES)]
     return {
         "settings": items,
         "full_quality": not reduced,

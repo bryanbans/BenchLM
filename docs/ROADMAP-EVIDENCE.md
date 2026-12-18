@@ -550,3 +550,22 @@ A code review before the change checked what BenchLM sends to the engine. The Qu
 Two display bugs were reproduced on the RTX 5070 Ti with Qwen 2.5 Coder 7B started from its file, and are fixed. The Monitor showed "—" for the active command, and the toolbar and settings panel named Qwen 2.5 Coder 1.5B, the first catalog entry, because the running model's file ID did not match its catalog ID. Studio now matches the running model by file path. After the fix the same launch showed the 7B, a *Running* command with `-np 2`, and eight labelled settings: FP16 cache, flash attention, all layers on the GPU, threads, chat template and context as full quality, and two parallel requests and prompt-cache reuse as wording may vary.
 
 Published v0.34.0 at `443f701`. Source Tests, Workspace Performance and Python Release Packages passed there, and 409 source tests passed locally. An isolated v0.33.0-to-v0.34.0 installer upgrade matched all 80 ZIP entries for v0.34.0, with current and previous-version shortcuts. The installed `benchlm-cli status` showed the running command and settings, the installed app answered 17+25 correctly, the sandbox check passed and the uninstaller removed the scratch installation. All seven published files matched the local build byte for byte, and the signed checksum file verified. SHA-256: ZIP `7df5ba68346c223fac85e871ee69cf0a5a45f317d7eb6e2d1910d03bf7ad62d3`, installer `33cfe5faa044d12e9341437ad32591eb15390d60d94e858926c0b3a77b0c3d9d`, wheel `de99624464447c43410156a56f492ecf60b6b9e3d68426296d914603982eb953`, sdist `6b04c6e2270081c11bead21d99fdcb11abef3876f24c0a4f1e94686ba5d2cb6a`.
+
+## Own files, pinned downloads and reasoning in v0.35.0
+
+**Tensor formats.** The pinned engine (b13171, `88405c1af`) defines ggml types 40–43: NVFP4, Q1_0, Q2_0 and F8_E4M3. BenchLM's pre-launch check did not know them and refused such files as an unrecognized format. Block sizes were taken from that commit's `ggml.c` and `ggml-common.h`: NVFP4 is 36 bytes per 64 values, Q1_0 18 per 128, Q2_0 18 per 64 and F8_E4M3 1 per value. Matching file types 39–42 come from `llama.h`. Tests write a GGUF of each type and check that it passes, with the right label and a complete-file check. A tensor type newer than the list is now a warning that the memory estimate leaves those tensors out, and the engine decides. Hub discovery lists NVFP4, MXFP4, F8_E4M3, Q1_0 and Q2_0 files, and the 1- and 2-bit ones are marked lower accuracy. No NVFP4 model was run on this PC.
+
+**Catalog pins.** Catalog downloads had used `resolve/main` with fixed SHA-256 values, so a later upstream re-upload would have failed the check after a full download. On December 18 all 15 catalog files matched the live Hub. Each of the 12 entries now records the commit those hashes were checked against, and the license from the model card. A pinned URL resolved (HTTP 302). Catalog source records now carry that revision and license instead of `main`. A remaining mismatch is reported as damage in transit.
+
+**Temporary folders.** The one-file executables unpack to `%TEMP%\_MEI…`. On this PC, closing the desktop window and normal CLI exits removed their folders. 94 BenchLM folders (3.3 GB) remained from force-stopped test runs between December 14 and 18. Startup now renames and deletes BenchLM's own folders that are at least 10 minutes old. Windows refuses to rename a folder whose DLLs a running copy has loaded, so folders in use are skipped. The uninstaller does the same. Tests cover stale, current, fresh, foreign and in-use folders.
+
+**Reasoning.** BenchLM leaves the engine's reasoning default (`--reasoning-budget -1`, unrestricted) unless the user chooses **Off** (`--reasoning off`) or a 1,024, 4,096 or 16,384 token cap. The choice is global and saved, applies at the next model start, and appears in the settings list as *Can change answers*. Qwen3 30B-A3B Q4_K_M on the RTX 5070 Ti was asked a long counting question at temperature 0 with a 3,000-token reply cap:
+
+| Setting | Reasoning tokens | Finish |
+| --- | ---: | --- |
+| Model default | 2,998 | Reply cap reached while still thinking |
+| 1,024 cap | 1,023 | Reply cap reached; the model kept working in the visible answer |
+| Off | 0 | Stopped after a 1,990-token answer |
+
+One prompt per setting. The answers were not graded. The matched hardware benchmark always runs with the model default.
+

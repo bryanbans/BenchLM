@@ -17,4 +17,6 @@ if __name__ == "__main__":
 from benchlm.cli import main
 
 if __name__ == "__main__":
+    from benchlm.tempclean import sweep_in_background
+    sweep_in_background()
     raise SystemExit(main())

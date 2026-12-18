@@ -8,13 +8,13 @@ Start in **Basic** on Windows x64. You need a connection for the initial engine 
 
 ## Verify the Windows download
 
-The Windows x64 installer and ZIP for [v0.34.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.34.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
+The Windows x64 installer and ZIP for [v0.35.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.35.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
 
-Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.34.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
+Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.35.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
 
 ```powershell
-Get-FileHash .\BenchLM-0.34.0-windows-x64-setup.exe -Algorithm SHA256
-Get-FileHash .\BenchLM-0.34.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\BenchLM-0.35.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\BenchLM-0.35.0-windows-x64.zip -Algorithm SHA256
 ```
 
 Compare the entire hash with the line for that filename before opening it. If they differ, stop and download the matching files again.
@@ -37,7 +37,9 @@ Close BenchLM and its CLI before running the new installer. Choose **Install and
 
 Coming from a ZIP? Use the same Windows account and data location. BenchLM normally reads `%USERPROFILE%\.benchlm`. A temporary `BENCHLM_HOME` set in a terminal does not carry over to the Start menu. Keep using the same environment or set the variable for your account first. Back up important data and keep your ZIP folder until you check the new launch. Setup does not move existing files or rewrite custom paths.
 
-In **Windows Settings → Apps → Installed apps**, select **BenchLM → Uninstall** to remove the installed application and shortcut. Your models, chats, preferences and previous ZIP folders remain.
+In **Windows Settings → Apps → Installed apps**, select **BenchLM → Uninstall** to remove the installed application and shortcut. Your models, chats, preferences and previous ZIP folders remain. Uninstall also removes temporary folders BenchLM left in `%TEMP%` after a forced close.
+
+BenchLM unpacks itself into `%TEMP%\_MEI…` while it runs and removes the folder when it closes. If Windows shuts down with BenchLM open, or it is ended from Task Manager, the folder stays behind (about 35 MB). The next start removes such folders once they are 10 minutes old and no running copy of BenchLM is using them.
 
 ## Setup wizard
 

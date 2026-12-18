@@ -159,7 +159,7 @@ class HubReviewTests(unittest.TestCase):
         response = BytesIO(body)
         response.headers = {}
         with patch("urllib.request.urlopen", return_value=response), patch("benchlm.downloader.AIRLOCK", locked=False):
-            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            with self.assertRaisesRegex(ValueError, "did not match its expected SHA-256"):
                 download_file(model.url_for(second.local), self.path / second.local,
                               expected_sha256=second.sha256, hub=model)
         with self.assertRaisesRegex(ValueError, "not part of the reviewed model"):
@@ -207,3 +207,30 @@ class ProvenanceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CatalogPinTests(unittest.TestCase):
+    def test_every_catalog_file_is_pinned_to_a_commit(self) -> None:
+        import re
+        from benchlm.downloader import hf_resolve_url
+        from benchlm.models import load_catalog
+        for spec in load_catalog():
+            self.assertRegex(spec.revision or "", r"^[0-9a-f]{40}$", spec.id)
+            url = hf_resolve_url(spec.hf_repo, spec.default_filename, spec.revision)
+            self.assertIn(f"/resolve/{spec.revision}/", url)
+            self.assertTrue(re.fullmatch(r"[0-9a-f]{64}", spec.sha256 or ""), spec.id)
+        self.assertIn("/resolve/main/", hf_resolve_url("org/m", "f.gguf"))
+
+    def test_catalog_source_record_keeps_revision_and_license(self) -> None:
+        import tempfile
+        from benchlm.models import load_catalog
+        from benchlm.provenance import read_provenance, write_provenance
+        spec = next(s for s in load_catalog() if s.id == "qwen2.5-coder-1.5b")
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td)
+            (folder / spec.default_filename).write_bytes(b"x")
+            write_provenance(spec, folder)
+            record = read_provenance(folder / spec.default_filename)
+        self.assertEqual(record["kind"], "catalog")
+        self.assertEqual(record["revision"], spec.revision)
+        self.assertEqual(record["license"], "apache-2.0")

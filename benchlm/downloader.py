@@ -47,8 +47,9 @@ class DownloadJob:
         return d
 
 
-def hf_resolve_url(repo: str, filename: str) -> str:
-    return f"https://huggingface.co/{repo}/resolve/main/{filename}"
+def hf_resolve_url(repo: str, filename: str, revision: str | None = None) -> str:
+    """Pinned commits keep a file and its expected SHA-256 together even if the repository changes later."""
+    return f"https://huggingface.co/{repo}/resolve/{revision or 'main'}/{filename}"
 
 
 def verify_sha256(path: Path, expected_hex: str) -> bool:
@@ -175,7 +176,8 @@ def download_file(
                     expected_sha256=expected_sha256,
                     retry_corrupt=False, hub=hub,
                 )
-            raise ValueError(f"SHA-256 mismatch for {dest.name} (corrupt partial discarded)")
+            raise ValueError(f"{dest.name} did not match its expected SHA-256, so BenchLM deleted it. "
+                             "The download was probably damaged in transit. Try again.")
 
     if hub:
         from benchlm.gguf import inspect_gguf
@@ -237,7 +239,7 @@ class DownloadManager:
 
         artifacts = model_artifacts(model)
         hub = model if isinstance(model, HubModel) else None
-        url = hub.url_for(hub.parts[0].local) if hub else hf_resolve_url(model.hf_repo, model.default_filename)
+        url = hub.url_for(hub.parts[0].local) if hub else hf_resolve_url(model.hf_repo, model.default_filename, model.revision)
         initial_done = part.stat().st_size if part.is_file() else 0
         job = DownloadJob(
             model_id=model.id,
@@ -288,7 +290,7 @@ class DownloadManager:
                             else:
                                 continue
 
-                        art_url = hub.url_for(fname) if hub else hf_resolve_url(model.hf_repo, fname)
+                        art_url = hub.url_for(fname) if hub else hf_resolve_url(model.hf_repo, fname, model.revision)
                         with self._lock:
                             job.current_artifact = fname
                             job.status = "downloading"

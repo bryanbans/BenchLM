@@ -771,6 +771,7 @@ class BenchEngine:
         command[command.index("--port") + 1] = str(self.upstream_port)
         if mmproj:
             command.extend(["--mmproj", str(mmproj)])
+        command.extend(active_settings.reasoning_flags(getattr(self.config, "reasoning", "default")))
         # The engine accepts slot actions, including clearing a slot's cache, only with a slot folder.
         # BenchLM never saves slots, so the folder stays empty.
         slots = benchlm_home() / "slots"

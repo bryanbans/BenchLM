@@ -16,7 +16,7 @@ REPO = re.compile(r"[A-Za-z0-9][\w.-]{0,63}/[A-Za-z0-9][\w.-]{0,95}", re.ASCII)
 # A file at the top level or in one folder, such as Q4_K_M/model-Q4_K_M-00001-of-00002.gguf.
 _PATH = re.compile(r"(?:(?P<dir>[A-Za-z0-9][\w.-]{0,95})/)?(?P<name>[A-Za-z0-9][\w.-]{0,140}\.gguf)", re.ASCII)
 _SPLIT = re.compile(r"^(?P<prefix>.+)-(?P<no>\d{5})-of-(?P<count>\d{5})\.gguf$", re.I)
-_QUANT = re.compile(r"(?:^|[-_.])(?P<q>(?:UD-)?(?:IQ[1-4]_(?:XXS|XS|NL|S|M)|Q[2-8]_K(?:_XL|_[SML])?|Q[4-8]_[01]|MXFP4|BF16|F16))"
+_QUANT = re.compile(r"(?:^|[-_.])(?P<q>(?:UD-)?(?:IQ[1-4]_(?:XXS|XS|NL|S|M)|Q[2-8]_K(?:_XL|_[SML])?|Q[4-8]_[01]|Q[12]_0|MXFP4|NVFP4|F8_E4M3|BF16|F16))"
                     r"(?=[-_.](?:\d{5}-of-\d{5}\.)?gguf$|\.gguf$|-\d{5}-of-\d{5}\.gguf$)", re.I)
 MAX_BODY = 2_000_000
 MAX_PARTS = 64
@@ -34,8 +34,8 @@ EXPERIMENTAL_ARCHITECTURES = frozenset({
 _QUALITY = ["Q6_K", "Q5_K_M", "Q5_K_S", "Q5_K_L", "Q4_K_M", "Q4_K_L", "Q4_K_XL", "IQ4_XS", "Q4_K_S", "IQ4_NL",
             "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q3_K_XL", "Q3_K_L", "Q3_K_M", "IQ3_M", "IQ3_S", "Q3_K_S", "IQ3_XS",
             "IQ3_XXS", "Q2_K_XL", "Q2_K_L", "Q2_K", "IQ2_M", "IQ2_S", "IQ2_XS", "IQ2_XXS", "IQ1_M", "IQ1_S",
-            "Q8_0", "MXFP4", "BF16", "F16"]
-_LOW = ("Q2", "IQ2", "IQ1", "Q3", "IQ3")
+            "Q2_0", "Q1_0", "Q8_0", "MXFP4", "NVFP4", "F8_E4M3", "BF16", "F16"]
+_LOW = ("Q1", "Q2", "IQ2", "IQ1", "Q3", "IQ3")
 
 
 def _is_low(label: str) -> bool:

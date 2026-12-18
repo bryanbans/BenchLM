@@ -31,7 +31,8 @@ def write_provenance(model: Any, models_dir: Path) -> dict[str, Any] | None:
             path = models_dir / name
             files.append({"name": name, "remote": name, "sha256": sha,
                           "bytes": path.stat().st_size if path.is_file() else None})
-        source = {"kind": "catalog", "repo": model.hf_repo, "revision": "main", "license": None}
+        source = {"kind": "catalog", "repo": model.hf_repo, "revision": getattr(model, "revision", None) or "main",
+                  "license": getattr(model, "license", None)}
     else:
         return None
     record = {"version": 1, **source, "model_id": model.id, "files": files,

@@ -173,3 +173,33 @@ begin
   if Busy(Root + '\versions\{#Release}') then exit;
   Result := '';
 end;
+
+// Remove BenchLM's own leftover one-file extraction folders. A folder still in use cannot be renamed.
+procedure RemoveStaleExtractions;
+var
+  Entry: TFindRec;
+  Temp, Folder, Stale: String;
+begin
+  Temp := GetTempDir;
+  if FindFirst(Temp + '_MEI*', Entry) then begin
+    try
+      repeat
+        if (Entry.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then begin
+          Folder := Temp + Entry.Name;
+          if FileExists(Folder + '\benchlm\manifest.json') then begin
+            Stale := Folder + '.benchlm-stale';
+            if RenameFile(Folder, Stale) then DelTree(Stale, True, True, True);
+          end else if Pos('.benchlm-stale', Entry.Name) > 0 then
+            DelTree(Folder, True, True, True);
+        end;
+      until not FindNext(Entry);
+    finally
+      FindClose(Entry);
+    end;
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then RemoveStaleExtractions;
+end;

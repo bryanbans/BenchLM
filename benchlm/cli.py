@@ -350,7 +350,8 @@ def _cmd_plan(args: argparse.Namespace) -> int:
     print(f"Notes:            {plan.notes}")
     print("\nEquivalent llama-server command:")
     print("  " + " ".join(plan.llama_server_args))
-    _print_settings(active_settings.summary(plan.llama_server_args), "Settings this plan would use")
+    planned = [*plan.llama_server_args, *active_settings.reasoning_flags(load_config().reasoning)]
+    _print_settings(active_settings.summary(planned), "Settings this plan would use")
     return 0
 
 
@@ -360,11 +361,12 @@ def _print_settings(info: dict, title: str) -> None:
     print(f"\n{title}:")
     width = max(len(item["name"]) for item in info["settings"])
     for item in info["settings"]:
-        print(f"  [{item['effect_label']:<17}] {item['name']:<{width}}  {item['value']}")
+        print(f"  [{item['effect_label']:<18}] {item['name']:<{width}}  {item['value']}")
     if info["full_quality"]:
         print("Full quality: nothing reduces the precision of this model.")
     else:
-        print("Reduced precision: " + ", ".join(info["reduced"]) + ". Use the Quality (lossless) profile for full precision.")
+        print("Can change answers: " + ", ".join(info["reduced"])
+              + ". The Quality (lossless) profile and model-default reasoning keep full quality.")
     print(info["guarantees"])
 
 
@@ -413,7 +415,7 @@ def _cmd_pull(args: argparse.Namespace) -> int:
     print(f"Downloading {model.name} ({len(artifacts)} artifact(s), ~{model.size_gb} GB)")
     for fname, sha in artifacts:
         dest = models_dir / fname
-        url = hf_resolve_url(model.hf_repo, fname)
+        url = hf_resolve_url(model.hf_repo, fname, model.revision)
         print(f"  -> {fname}")
 
         def _prog(done: int, total: int, spd: float, eta: float | None) -> None:

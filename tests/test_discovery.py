@@ -70,7 +70,7 @@ class DiscoveryTests(unittest.TestCase):
         response = BytesIO(b"corrupt")
         response.headers = {}
         with patch("urllib.request.urlopen", return_value=response), patch("benchlm.downloader.AIRLOCK", locked=False):
-            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            with self.assertRaisesRegex(ValueError, "did not match its expected SHA-256"):
                 download_file(model.url, dest, expected_sha256=model.sha256, hub=model)
             self.assertFalse(dest.exists())
             self.assertFalse(dest.with_suffix(".gguf.part").exists())

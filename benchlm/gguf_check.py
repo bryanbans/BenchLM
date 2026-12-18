@@ -54,6 +54,10 @@ GGML_TYPES: dict[int, tuple[str, int, int]] = {
     34: ("TQ1_0", 256, 54),
     35: ("TQ2_0", 256, 66),
     39: ("MXFP4", 32, 17),
+    40: ("NVFP4", 64, 36),
+    41: ("Q1_0", 128, 18),
+    42: ("Q2_0", 64, 18),
+    43: ("F8_E4M3", 1, 1),
 }
 
 # Repacked ARM formats that llama.cpp stopped loading in favor of repacking Q4_0 at load time.
@@ -461,11 +465,12 @@ def check_gguf(
         return finish()
     if layout.unknown_types:
         ids = ", ".join(str(t) for t in sorted(layout.unknown_types))
-        checks.append(Check("quantization", "fail", "Uses a tensor format BenchLM doesn't recognize",
-                            f"Tensor type id {ids} isn't a format {engine_label} supports.",
-                            "Download a common quantization such as Q4_K_M, or update the engine.",
-                            {"kind": "setup_engine"}))
-        return finish()
+        # Newer engines add formats first. Let the engine decide instead of blocking the file.
+        checks.append(Check("quantization", "warn", "Uses a tensor format BenchLM doesn't know yet",
+                            f"Tensor type id {ids} is newer than BenchLM's list. Memory estimates leave those "
+                            f"tensors out, so the model may need more memory than shown. It may still load.",
+                            "Try launching. If the engine rejects it, BenchLM will say so. Updating BenchLM "
+                            "or the engine adds newer formats.", {"kind": "setup_engine"}))
     quant = info.quantization if info.quantization != "GGUF" else (_dominant_type(layout.type_bytes) or "GGUF")
     info = replace(info, quantization=quant)
     if quant.startswith(_LOW_PRECISION):

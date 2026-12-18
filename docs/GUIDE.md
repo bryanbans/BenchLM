@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.34.0 is unsigned.
+1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.35.0 is unsigned.
 2. Select **Install and open** or extract the ZIP and open **BenchLM.exe**. [Upgrade and uninstall](guide/start.md#upgrade-or-uninstall).
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -218,13 +218,13 @@ Before anything launches, BenchLM reads the file header (not the weights) and ch
 | Integrity | The download stopped early, or a split part is missing | Download again, or fetch the missing `-0000N-of-0000M.gguf` parts |
 | Split files | You opened part 2 or later | One click opens part 1 |
 | Architecture | Vision projector, embedding model, or an architecture the engine doesn't list | Open the language model, a chat model, or update the engine |
-| Tensor format | Retired ARM repacks (`Q4_0_4_4`, `Q4_0_4_8`, `Q4_0_8_8`) or an unknown type | Download Q4_0 or Q4_K_M |
+| Tensor format | Retired ARM repacks (`Q4_0_4_4`, `Q4_0_4_8`, `Q4_0_8_8`) | Download Q4_0 or Q4_K_M |
 | Tokenizer | No vocabulary, or no chat template | Download a complete or Instruct build |
 | Vision projector | No `mmproj` file beside a vision model, or one made for another model | Put the matching `mmproj-*.gguf` in the same folder |
 | Memory | The model doesn't fit in GPU, RAM, and disk together | Choose a smaller quantization |
 | Engine | The local engine isn't installed | Set up the engine |
 
-Warnings, such as very low precision or running partly from SSD, don't block a launch. Imported models appear in **Models** with a **Your file** badge. **Remove from list** forgets the model without touching the file. BenchLM never deletes files you opened from your own folders.
+Warnings, such as very low precision or running partly from SSD, don't block a launch. BenchLM recognizes every tensor format in its engine build, including NVFP4, Q1_0, Q2_0 and F8_E4M3. A format newer than that is a warning, not a block: BenchLM tries the file and lets the engine decide, and its memory estimate leaves those tensors out. The file is opened where it is. BenchLM never copies, converts or repacks it. Imported models appear in **Models** with a **Your file** badge. **Remove from list** forgets the model without touching the file. BenchLM never deletes files you opened from your own folders.
 
 If the engine still refuses a file, the recovery panel translates the engine log into a reason and a next step, such as an unsupported architecture or pre-tokenizer.
 
@@ -621,6 +621,9 @@ Below the profile, **Model settings** lists each engine setting from the command
 | Full quality | Placement, flash attention, batch size, threads, chat template, context size. These change speed or memory, not the model's math. |
 | Wording may vary | Parallel requests and prompt-cache reuse. Precision is unchanged, but batched or cached work can round differently, so identical temperature-0 prompts may be worded slightly differently. |
 | Reduced precision | Q8_0 or Q4_0 KV cache from **Balanced** or **Max Speed**. |
+| Can change answers | A reasoning limit you chose: **Off** or a token budget. |
+
+**Reasoning.** Models that think before answering reason until they finish by default. BenchLM never stops them early or adds "wrap up" text. In **Model settings → Reasoning** you can turn thinking off or cap it at 1,024, 4,096 or 16,384 tokens for every model at once. A cap ends the thinking at that length and the model then answers. It can still work through the problem in the visible reply. The choice applies the next time a model starts and shows in the settings list. On Qwen3 30B-A3B with a long counting question, the default thought for all 2,998 tokens allowed, a 1,024 cap stopped thinking at 1,023 tokens, and Off answered with no thinking.
 
 BenchLM never skips experts or layers, changes sampling settings or caps reply length. API requests reach the model as sent; the Anthropic adapter only translates the format. Studio chat adds the assistant style you pick and, when sources are attached, citation instructions. Prompts longer than the context are rejected rather than cut, because context shifting stays off.
 

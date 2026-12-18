@@ -1,3 +1,4 @@
+import tempfile
 import unittest
 from unittest import mock
 
@@ -65,3 +66,53 @@ class StatusReportsRunningCommandTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReasoningSettingTests(unittest.TestCase):
+    def by_name(self, cmd):
+        return {item["name"]: item for item in active_settings.describe(cmd)}
+
+    def test_default_reasoning_is_unrestricted_and_full_quality(self):
+        item = self.by_name(BASE)["Reasoning"]
+        self.assertEqual(item["value"], "Unrestricted (model default)")
+        self.assertEqual(item["effect"], active_settings.FULL)
+        self.assertEqual(active_settings.reasoning_flags("default"), [])
+
+    def test_limits_are_labelled_as_changing_answers(self):
+        off = [*BASE, *active_settings.reasoning_flags("off")]
+        budget = [*BASE, *active_settings.reasoning_flags("4096")]
+        self.assertEqual(self.by_name(off)["Reasoning"]["value"], "Off")
+        self.assertEqual(self.by_name(budget)["Reasoning"]["value"], "Limited to 4,096 tokens")
+        info = active_settings.summary(budget)
+        self.assertFalse(info["full_quality"])
+        self.assertEqual(info["reduced"], ["Reasoning"])
+
+    def test_engine_adds_the_saved_choice_to_the_launch(self):
+        from pathlib import Path
+        from benchlm.planner import plan_execution
+        from benchlm.models import load_catalog
+        from benchlm.storage import BenchConfig
+        from tests.test_benchlm import _mock_hw
+        spec = next(s for s in load_catalog() if s.id == "qwen2.5-coder-1.5b")
+        plan = plan_execution(spec, _mock_hw(vram=8, ram_avail=16))
+        with mock.patch.object(BenchEngine, "__init__", lambda self: None):
+            eng = BenchEngine()
+        eng.upstream_port = 5555
+        for choice, expected in (("default", None), ("off", ["--reasoning", "off"]), ("1024", ["--reasoning-budget", "1024"])):
+            eng.config = BenchConfig(models_dir=".", reasoning=choice)
+            with tempfile.TemporaryDirectory() as td, mock.patch("benchlm.engine.benchlm_home", return_value=Path(td)):
+                cmd = eng._launch_command("llama-server", plan, Path("m.gguf"), None)
+            flags = [a for a in cmd if a.startswith("--reasoning")]
+            self.assertEqual(flags, [] if expected is None else [expected[0]], choice)
+            if expected:
+                self.assertEqual(cmd[cmd.index(expected[0]) + 1], expected[1])
+
+    def test_saved_choice_is_validated(self):
+        import json, os, tempfile
+        from benchlm.storage import load_config
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ, {"BENCHLM_HOME": td}):
+            from pathlib import Path
+            Path(td, "config.json").write_text(json.dumps({"reasoning": "999"}))
+            self.assertEqual(load_config().reasoning, "default")
+            Path(td, "config.json").write_text(json.dumps({"reasoning": "4096"}))
+            self.assertEqual(load_config().reasoning, "4096")

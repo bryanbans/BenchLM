@@ -22,8 +22,8 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.34.0/BenchLM-0.34.0-windows-x64-setup.exe">Download for Windows x64</a> ·
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.34.0/BenchLM-0.34.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.35.0/BenchLM-0.35.0-windows-x64-setup.exe">Download for Windows x64</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.35.0/BenchLM-0.35.0-windows-x64.zip">Portable ZIP</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify download (SHA-256)</a>
 </h3>
 
@@ -90,7 +90,7 @@ AMD, Intel and integrated GPUs run on the optional Vulkan engine, installed in o
 <a id="up-and-running-in-3-steps"></a>
 ## Get started on Windows
 
-1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.34.0/BenchLM-0.34.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
+1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.35.0/BenchLM-0.35.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
 2. **Select Install and open.** Choose chat, coding or images. Review the suggested model and download size.
 3. **Select Save and open chat.** Type a question or edit the starter prompt, then choose **Send**.
 
@@ -124,6 +124,8 @@ Saved local databases, including chats, memory and benchmark history, are unencr
 <a id="model-fit"></a>
 ## A model that fits your PC
 
+Already have models? **Open GGUF from disk** uses the file where it is, from any folder, with no copying, converting or repacking. A quick check of the file header catches incomplete downloads and missing parts before launch.
+
 In **Models**, choose a task and select **Recommend**. Browse Qwen, Llama, Gemma and DeepSeek offline, or [search Hugging Face](docs/guide/models.md#discover-models) for more choices. Compare download sizes and estimated memory needs before you decide.
 
 **Can you run a model larger than your GPU’s memory?** On a Windows PC with a 16 GB RTX 5070 Ti, BenchLM ran a 17.28 GiB Qwen3 30B-A3B model by sharing the work between the GPU and CPU. It answered short questions with both 16K and 32K context settings. Held to an 8 GiB GPU budget with its experts in RAM, the same model generated 42.4 tok/s, passed both tool-call checks and read a 12K-token prompt correctly. [See the measured results and tradeoffs](docs/ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270) · [8–12 GiB benchmarks](docs/benchmarks/8-12-gib.md)
@@ -133,7 +135,7 @@ In **Models**, choose a task and select **Recommend**. Browse Qwen, Llama, Gemma
 <a id="full-quality"></a>
 ## Full quality, with every setting shown
 
-Faster isn't better if the answer changes. BenchLM's default **Quality (lossless)** profile runs the model file as published: full-precision FP16 cache, every expert and layer, and the sampling settings you or your app chose. Requests from your editor or agent reach the model as sent. BenchLM never skips experts, cuts reasoning short or quietly lowers precision to look faster.
+Faster isn't better if the answer changes. BenchLM's default **Quality (lossless)** profile runs the model file as published: full-precision FP16 cache, every expert and layer, and the sampling settings you or your app chose. Requests from your editor or agent reach the model as sent. BenchLM never skips experts, cuts reasoning short or quietly lowers precision to look faster. Thinking models reason until they finish unless you set a limit in **Model settings → Reasoning**, one setting for every model.
 
 **Model settings** and `benchlm-cli status` list every engine setting in effect, from the exact command that is running. Each one is labelled:
 
@@ -142,6 +144,7 @@ Faster isn't better if the answer changes. BenchLM's default **Quality (lossless
 | Full quality | Changes speed or memory, not results | GPU and CPU placement, flash attention, batch size |
 | Wording may vary | Same precision, but replies to identical prompts can differ slightly | Two requests at once, prompt-cache reuse |
 | Reduced precision | Uses less memory and can change code and tool calls | Q8_0 or Q4_0 cache in **Balanced** or **Max Speed** |
+| Can change answers | A limit you chose | Reasoning turned off or capped at a token budget |
 
 Lower-precision profiles are always your choice, and **Compare profiles** measures their coding and tool-call pass rates on your PC before you switch. When a model fits in GPU memory and RAM, BenchLM never streams it from disk. On 8 and 12 GiB GPU budgets, BenchLM's placement ran a 7B coding model and a 30B mixture-of-experts model within 1% of llama.cpp's own placement, with the same file and engine build, and matched or beat it on coding and tool-call tests. [See the matched benchmarks](docs/benchmarks/8-12-gib.md)
 

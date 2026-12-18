@@ -61,7 +61,8 @@ def write_gguf(
         kvs.append(("tokenizer.chat_template", STR, _s("{{ messages }}")))
     kvs += extra or []
 
-    sizes = {12: (256, 144), 2: (32, 18), 0: (1, 4), 31: (32, 18), 10: (256, 84), 99: (1, 1)}
+    sizes = {12: (256, 144), 2: (32, 18), 0: (1, 4), 31: (32, 18), 10: (256, 84), 99: (1, 1),
+             40: (64, 36), 41: (128, 18), 42: (64, 18), 43: (1, 1)}
     block, block_bytes = sizes[tensor_type]
     nbytes = elements // block * block_bytes
     buf = bytearray(GGUF_MAGIC + struct.pack("<IQQ", version, tensors, len(kvs)))
@@ -139,9 +140,18 @@ class GGUFCheckTests(unittest.TestCase):
         self.assertIn("Q4_0_4_4", fail["title"])
         self.assertIn("Q4_0", fail["next_step"])
 
-    def test_unknown_tensor_type_is_blocked(self) -> None:
+    def test_unknown_tensor_type_warns_and_lets_the_engine_decide(self) -> None:
         report = check_gguf(write_gguf(self.dir / "odd.gguf", tensor_type=99, file_type=None), hw())
-        self.assertEqual(status_of(report, "quantization"), "fail")
+        self.assertEqual(status_of(report, "quantization"), "warn")
+        self.assertTrue(report["file_ok"])
+
+    def test_formats_added_in_engine_b13171_are_recognized(self) -> None:
+        for ttype, ftype, label in ((40, 39, "NVFP4"), (41, 40, "Q1_0"), (42, 41, "Q2_0"), (43, 42, "F8_E4M3")):
+            path = write_gguf(self.dir / f"m-{label}.gguf", tensor_type=ttype, file_type=ftype)
+            report = check_gguf(path, hw())
+            self.assertNotIn(status_of(report, "quantization"), ("fail",), label)
+            self.assertEqual(inspect_gguf(path).quantization, label)
+            self.assertEqual(status_of(report, "integrity"), "pass", label)
 
     def test_missing_tokenizer_is_blocked(self) -> None:
         report = check_gguf(write_gguf(self.dir / "notok.gguf", tokenizer=False), hw())

@@ -106,7 +106,9 @@ def main() -> int:
             return probe_update()
         except Exception:
             return 1
+    from benchlm.tempclean import sweep_in_background
     from benchlm.updates import updates
+    sweep_in_background()
     port = _pick_port(4141)
     server, engine = create_server(host="127.0.0.1", port=port)
 

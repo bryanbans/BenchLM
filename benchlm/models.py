@@ -54,6 +54,8 @@ class ModelSpec:
     local_mmproj_path: str | None = None
     source: str = "catalog"  # "catalog", "local" (found in the models folder), or "imported" (opened from disk)
     provenance: dict[str, Any] | None = None  # where the local file came from, when BenchLM downloaded it
+    revision: str | None = None  # Hub commit the catalog files are pinned to
+    license: str | None = None
     split_parts: int = 1
 
     def to_dict(self) -> dict[str, Any]:
@@ -104,6 +106,8 @@ def load_catalog() -> tuple[ModelSpec, ...]:
                 sha256=entry.get("sha256"),
                 mmproj_sha256=entry.get("mmproj_sha256"),
                 support=dict(entry.get("support") or {}),
+                revision=entry.get("revision"),
+                license=entry.get("license"),
             )
         )
     return tuple(specs)

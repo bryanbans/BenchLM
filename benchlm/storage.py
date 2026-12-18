@@ -13,6 +13,8 @@ from typing import Any
 
 from benchlm.runtime_profiles import DEFAULT_RUNTIME_PROFILE, RUNTIME_PROFILES
 
+REASONING_CHOICES = ("default", "off", "1024", "4096", "16384")
+
 
 @dataclass
 class BenchConfig:
@@ -30,6 +32,8 @@ class BenchConfig:
     placement_check: bool = True
     # "auto" adds a second engine slot only when it fits without reducing the model's plan.
     parallel_requests: str = "auto"
+    # "default" leaves reasoning to the model, unrestricted. "off" or a token budget can change answers.
+    reasoning: str = "default"
     # GGUF files opened from disk: [{"path": str, "mmproj_path": str | None}]
     imported_models: list[dict[str, Any]] = field(default_factory=list)
 
@@ -106,6 +110,8 @@ def load_config() -> BenchConfig:
             placement_check=raw.get("placement_check") is not False,
             parallel_requests=str(raw.get("parallel_requests", "auto"))
             if str(raw.get("parallel_requests", "auto")) in ("auto", "1", "2", "4") else "auto",
+            reasoning=str(raw.get("reasoning", "default"))
+            if str(raw.get("reasoning", "default")) in REASONING_CHOICES else "default",
             imported_models=_clean_imports(raw.get("imported_models")),
         )
     except (OSError, ValueError, TypeError):

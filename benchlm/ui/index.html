@@ -633,7 +633,7 @@
     .effect-badge {font-size:10.5px;font-weight:650;padding:1px 6px;border-radius:999px;white-space:nowrap;border:1px solid var(--border-strong)}
     .effect-full_quality {color:var(--text)}
     .effect-may_vary {color:var(--text-secondary)}
-    .effect-reduced {color:var(--status-warning, #b45309)}
+    .effect-reduced, .effect-changes_answers {color:var(--status-warning, #b45309)}
     .runtime-profile-actions {display:flex;flex-wrap:wrap;gap:6px}
     .runtime-profile-actions .btn:disabled {opacity:.55;cursor:default}
     .runtime-profile-report {overflow-x:auto;margin-top:12px}
@@ -2174,6 +2174,19 @@
               <p id="parallelNote" style="font-size:11px;color:var(--muted);margin:4px 0 0"></p>
             </div>
 
+            <div class="tune-row">
+              <label class="tune-label" for="reasoningSelect"
+                title="For models that think before answering. Takes effect when the model next starts.">Reasoning</label>
+              <select id="reasoningSelect" onchange="saveReasoning(this)">
+                <option value="default">Model default · unrestricted</option>
+                <option value="off">Off · answer without thinking</option>
+                <option value="1024">Limit to 1,024 tokens</option>
+                <option value="4096">Limit to 4,096 tokens</option>
+                <option value="16384">Limit to 16,384 tokens</option>
+              </select>
+              <p id="reasoningNote" style="font-size:11px;color:var(--muted);margin:4px 0 0"></p>
+            </div>
+
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div class="tune-row">
                 <label class="tune-label" for="ctxSelect">Context Window</label>
@@ -3392,6 +3405,21 @@
       } finally {select.disabled = false;}
     }
 
+    async function saveReasoning(select) {
+      const previous = select.dataset.saved || 'default';
+      select.disabled = true;
+      try {
+        await localRequest('/api/settings/reasoning', {reasoning: select.value});
+        select.dataset.saved = select.value;
+        byId('reasoningNote').textContent = select.value === 'default'
+          ? 'Saved. Models reason until they finish. Applies the next time a model starts.'
+          : 'Saved. This can change answers on harder tasks. Applies the next time a model starts.';
+      } catch (error) {
+        select.value = previous;
+        showActionBanner('Could not save the reasoning setting. ' + error.message, 'Dismiss', () => byId('statusBanner').classList.add('hidden'));
+      } finally {select.disabled = false;}
+    }
+
     function placementComparing(st) {
       return st?.lifecycle === 'loading' && st?.placement?.phase === 'comparing';
     }
@@ -3479,6 +3507,7 @@
       applyWorkspaceMode(cfg.workspace_mode);
       byId('placementToggle').checked = cfg.placement_check !== false;
       byId('parallelSelect').value = byId('parallelSelect').dataset.saved = cfg.parallel_requests || 'auto';
+      byId('reasoningSelect').value = byId('reasoningSelect').dataset.saved = cfg.reasoning || 'default';
       runtimeProfile = performanceProfiles[cfg.runtime_profile] ? cfg.runtime_profile : 'quality';
       byId('runtimeProfileSelect').value = runtimeProfile;
       byId('kvSelect').value = performanceProfiles[runtimeProfile].kv;
@@ -3967,7 +3996,7 @@
       head.className = 'active-settings-head';
       head.textContent = (info.full_quality
         ? 'Full quality: nothing reduces the precision of this model.'
-        : 'Reduced precision: ' + info.reduced.join(', ') + '. Choose Quality (lossless) for full precision.')
+        : 'Can change answers: ' + info.reduced.join(', ') + '. Quality (lossless) with model-default reasoning keeps full quality.')
         + ` · ${info.settings.length} settings`;
       const list = document.createElement('ul');
       list.append(...rows);

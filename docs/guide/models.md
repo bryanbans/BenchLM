@@ -104,6 +104,8 @@ In **Models**, choose a task and select **Recommend**. Try **Use less memory** o
 
 For more options, open the Hugging Face search and enter a public model name. Online search sends your query to Hugging Face. Reviewing a repository requests its file metadata. BenchLM compares sizes locally against free disk space, available RAM and dedicated GPU memory after reserves. Shared GPU memory counts only once. Actual capacity depends on context, cache and runtime overhead. Check the Studio planner after download.
 
+Search lists IQ, K-quant, MXFP4, NVFP4 and 16-bit files. NVFP4 and MXFP4 are listed but never the automatic pick.
+
 **Which file to download.** BenchLM marks one file as recommended:
 
 - If a file of 4-bit precision or better fits on your GPU, the highest quality one that fits, up to Q6_K. Q8_0 and 16-bit files are larger and slower for little gain, so they are never the automatic pick.
@@ -115,6 +117,8 @@ For more options, open the Hugging Face search and enter a public model name. On
 **Architecture.** The review says whether BenchLM has tested the model's architecture. Tested architectures (Qwen 2, Qwen 3, Qwen 3 MoE, Gemma 3, Llama and gpt-oss) have run end to end in BenchLM on Windows, in most cases with one model. Others the engine supports, such as GLM 4, Phi 3 and Mistral, are marked experimental: they should run, but memory estimates may be less accurate. Embedding, audio and vision repositories are excluded. Use the built-in vision catalog for images.
 
 **Where a file came from.** For each download, BenchLM saves a source record beside the model file: the repository, the exact revision, each file's SHA-256 and size, and the license the publisher listed. **Models** shows it under each model, for example "From org/model at revision 1a2b3c4d5e6f · License: apache-2.0 · SHA-256 checked". A file you added yourself shows "Source not recorded".
+
+Built-in catalog downloads are pinned to a fixed Hub commit, so a publisher re-uploading a file later can't make a download fail its checksum. If a download still doesn't match, BenchLM deletes it and asks you to try again; that means it was damaged in transit.
 
 Review the publisher and license before downloading. Gated models and adapters are excluded. BenchLM pins the repository revision, checks each SHA-256 and reads the GGUF architecture before adding a file. These checks establish consistency with the publisher's metadata. Choose publishers you trust.
 
