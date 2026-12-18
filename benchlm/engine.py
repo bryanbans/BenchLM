@@ -31,7 +31,7 @@ from benchlm.placement import (
 )
 from benchlm.planner import (PARALLEL_CHOICES, ExecutionPlan, choose_parallel, plan_automatic, plan_execution,
                              plan_with_profile)
-from benchlm import active_settings
+from benchlm import active_settings, tool_text
 from benchlm.runtime_profiles import RUNTIME_PROFILES, profile_for_cache
 from benchlm.storage import BenchConfig, benchlm_home, load_config
 from benchlm.scheduler import Admission
@@ -1149,60 +1149,28 @@ class BenchEngine:
     def _extract_tool_calls_from_text(
         self, content: str, tools: list[dict[str, Any]] | None
     ) -> list[dict[str, Any]]:
-        """Extract structured tool_calls from <tool_call>{...}</tool_call> or JSON blocks when tools are declared."""
-        if not tools or not isinstance(content, str) or "{" not in content:
-            return []
-        declared = {
-            (t.get("function") or {}).get("name")
-            for t in tools
-            if isinstance(t, dict)
-        }
-        decoder = json.JSONDecoder()
-        parsed_calls: list[dict[str, Any]] = []
-        now = int(time.time())
-        pos = 0
-        while pos < len(content):
-            brace = content.find("{", pos)
-            if brace == -1:
-                break
-            try:
-                obj, end = decoder.raw_decode(content, brace)
-            except ValueError:
-                pos = brace + 1
-                continue
-            pos = end
-            if isinstance(obj, dict):
-                name = obj.get("name")
-                if name and name in declared:
-                    args = obj.get("arguments", obj.get("input", {}))
-                    parsed_calls.append(
-                        {
-                            "id": f"call_{now}_{len(parsed_calls)}",
-                            "type": "function",
-                            "function": {
-                                "name": name,
-                                "arguments": args if isinstance(args, str) else json.dumps(args),
-                            },
-                        }
-                    )
-        return parsed_calls
+        """Tool calls a model wrote as text, for declared tools with complete JSON arguments."""
+        return tool_text.extract_calls(content, tools)
 
-    def _normalize_fallback_tool_calls(self, oai_resp: dict[str, Any], tools: list[dict[str, Any]] | None) -> dict[str, Any]:
-        """Convert <tool_call>{...}</tool_call> or fenced JSON tool replies into structured tool_calls."""
+    def _normalize_fallback_tool_calls(self, oai_resp: dict[str, Any], tools: list[dict[str, Any]] | None,
+                                       tool_choice: Any = None) -> dict[str, Any]:
+        """Return tool calls a model wrote as text as structured tool_calls."""
         if not tools:
             return oai_resp
         choices = oai_resp.get("choices") or []
-        if not choices or choices[0].get("finish_reason") == "length":
+        if not choices:
             return oai_resp
         msg = choices[0].get("message") or {}
         if msg.get("tool_calls"):
             return oai_resp
-        content = msg.get("content") or ""
-        parsed_calls = self._extract_tool_calls_from_text(content, tools)
+        parsed_calls = tool_text.recover(msg.get("content") or "", tools, finish_reason=choices[0].get("finish_reason"),
+                                         tool_choice=tool_choice)
         if parsed_calls:
             msg["tool_calls"] = parsed_calls
             msg["content"] = None
             choices[0]["finish_reason"] = "tool_calls"
+            if (metrics := current_request.get()) is not None:
+                metrics.recovered_calls += len(parsed_calls)
         return oai_resp
 
     @staticmethod
@@ -1299,6 +1267,66 @@ class BenchEngine:
         except urllib.error.HTTPError as exc:
             return exc
 
+    @staticmethod
+    def _repair_text_tool_stream(lines: Iterator[bytes], tools: list[dict[str, Any]],
+                                 tool_choice: Any) -> Iterator[bytes]:
+        """Stream a reply unchanged unless it starts like a tool call written as text.
+
+        Such a reply is held until it ends. If it holds declared calls with complete arguments,
+        they are sent as tool_calls; otherwise the held lines are sent exactly as received.
+        """
+        held: list[bytes] = []
+        text: list[str] = []
+        mode = "wait"  # wait: undecided, hold: looks like a call, pass: ordinary reply
+        first: dict[str, Any] = {}
+        last_meta: dict[str, Any] = {}
+        finish_reason = None
+        for raw_line in lines:
+            if mode == "pass":
+                yield raw_line
+                continue
+            event = None
+            if raw_line.startswith(b"data:") and raw_line[5:].strip() != b"[DONE]":
+                try:
+                    event = json.loads(raw_line[5:].strip())
+                except ValueError:
+                    event = None
+            if isinstance(event, dict):
+                first = first or event
+                for key in ("timings", "usage"):
+                    if key in event:
+                        last_meta[key] = event[key]
+                choice = (event.get("choices") or [{}])[0]
+                delta = choice.get("delta") or {}
+                finish_reason = choice.get("finish_reason") or finish_reason
+                if delta.get("tool_calls"):
+                    mode = "pass"
+                elif delta.get("content"):
+                    text.append(delta["content"])
+                    decision = tool_text.starts_like_call("".join(text))
+                    if decision == "text" and mode == "wait":
+                        mode = "pass"
+                    elif decision == "call":
+                        mode = "hold"
+            held.append(raw_line)
+            if mode == "pass":
+                yield from held
+                held.clear()
+        if not held:
+            return
+        calls = tool_text.recover("".join(text), tools, finish_reason=finish_reason, tool_choice=tool_choice,
+                                  streamed=True) if mode == "hold" else []
+        if not calls:
+            yield from held
+            return
+        if (metrics := current_request.get()) is not None:
+            metrics.recovered_calls += len(calls)
+        base = {key: first[key] for key in ("id", "object", "created", "model") if key in first}
+        deltas = [{"index": i, **call} for i, call in enumerate(calls)]
+        yield f"data: {json.dumps({**base, 'choices': [{'index': 0, 'delta': {'role': 'assistant', 'content': None, 'tool_calls': deltas}, 'finish_reason': None}]})}\n\n".encode()
+        yield f"data: {json.dumps({**base, **last_meta, 'choices': [{'index': 0, 'delta': {}, 'finish_reason': 'tool_calls'}]})}\n\n".encode()
+        yield b"data: [DONE]\n\n"
+
     def chat_completions(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Handle a non-streaming OpenAI-compatible /v1/chat/completions request."""
         self._ensure_loaded(payload.get("model"))
@@ -1309,7 +1337,7 @@ class BenchEngine:
                 return self._error_oai(self.state.last_error or "llama-server failed to start.")
             out_payload = self._sanitize_outbound_payload({**payload, "stream": False})
             resp = self._forward_json(f"{self.state.upstream_url}/v1/chat/completions", out_payload)
-            return self._normalize_fallback_tool_calls(resp, payload.get("tools"))
+            return self._normalize_fallback_tool_calls(resp, payload.get("tools"), payload.get("tool_choice"))
         if (metrics := current_request.get()) is not None:
             metrics.demo = True
         return self._demo_completion(payload)
@@ -1348,22 +1376,31 @@ class BenchEngine:
                         timing["headers_ms"] = round((time.perf_counter() - prepared) * 1000, 3)
                     finished = False
                     metrics = current_request.get()
-                    for raw_line in resp:
-                        if metrics is not None and raw_line.startswith(b"data:"):
-                            line = raw_line[5:].strip()
-                            if line == b"[DONE]":
-                                finished = True
-                            else:
-                                try:
-                                    event = json.loads(line)
-                                    metrics.observe_upstream(event)
-                                    metrics.error |= bool(event.get("error"))
-                                    finished |= any(
-                                        c.get("finish_reason") for c in event.get("choices", [])
-                                    )
-                                except (ValueError, TypeError, AttributeError):
-                                    pass
-                        yield raw_line
+
+                    def upstream_lines() -> Iterator[bytes]:
+                        nonlocal finished
+                        for raw_line in resp:
+                            if metrics is not None and raw_line.startswith(b"data:"):
+                                line = raw_line[5:].strip()
+                                if line == b"[DONE]":
+                                    finished = True
+                                else:
+                                    try:
+                                        event = json.loads(line)
+                                        metrics.observe_upstream(event)
+                                        metrics.error |= bool(event.get("error"))
+                                        finished |= any(
+                                            c.get("finish_reason") for c in event.get("choices", [])
+                                        )
+                                    except (ValueError, TypeError, AttributeError):
+                                        pass
+                            yield raw_line
+
+                    if payload.get("tools"):
+                        yield from self._repair_text_tool_stream(
+                            upstream_lines(), payload["tools"], payload.get("tool_choice"))
+                    else:
+                        yield from upstream_lines()
                     if metrics is not None and not finished:
                         metrics.error = True
                 finally:
@@ -1636,7 +1673,6 @@ class BenchEngine:
         pending_text: list[str] = []
         possible_text_tool = bool(tools)
         checking_tool_prefix = possible_text_tool
-        tool_prefixes = ("```json\n", "```\n", "<tool_call>", "{")
         tool_accum: dict[int, dict[str, Any]] = {}
         emitted_any_block = False
         has_tool_use = False
@@ -1679,9 +1715,9 @@ class BenchEngine:
                     if possible_text_tool:
                         pending_text.append(piece)
                         if checking_tool_prefix:
-                            prefix = "".join(pending_text).lstrip()
-                            checking_tool_prefix = any(p.startswith(prefix) and p != prefix for p in tool_prefixes)
-                            possible_text_tool = checking_tool_prefix or prefix.startswith(tool_prefixes)
+                            decision = tool_text.starts_like_call("".join(pending_text))
+                            checking_tool_prefix = decision == "wait"
+                            possible_text_tool = decision != "text"
                             if not possible_text_tool:
                                 yield from emit_text("".join(pending_text))
                                 pending_text.clear()
@@ -1751,26 +1787,12 @@ class BenchEngine:
         fallback_calls = []
         if pending_text:
             full_text = "".join(pending_text)
-            if finish_reason == "stop":
-                # Accept a complete standalone wrapper, including fenced JSON from
-                # older chat templates that cannot emit native tool deltas.
-                candidate = full_text.strip()
-                if candidate.startswith("<tool_call>") and candidate.endswith("</tool_call>"):
-                    candidate = candidate.removeprefix("<tool_call>").removesuffix("</tool_call>").strip()
-                elif candidate.startswith("```") and candidate.endswith("```"):
-                    fence, _, body = candidate.partition("\n")
-                    if fence in ("```", "```json"):
-                        candidate = body.removesuffix("```").strip()
-                try:
-                    parsed = json.loads(candidate)
-                except ValueError:
-                    parsed = None
-                if (
-                    isinstance(parsed, dict)
-                    and isinstance(parsed.get("name"), str)
-                    and isinstance(parsed.get("arguments", parsed.get("input", {})), dict)
-                ):
-                    fallback_calls = self._extract_tool_calls_from_text(candidate, tools)
+            fallback_calls = tool_text.recover(full_text, tools, finish_reason=finish_reason,
+                                              tool_choice=oai_req.get("tool_choice"), streamed=True)
+            if fallback_calls:
+                finish_reason = "tool_calls"  # The calls are complete; only the text after them was cut off.
+                if (metrics := current_request.get()) is not None:
+                    metrics.recovered_calls += len(fallback_calls)
             if not fallback_calls:
                 yield from emit_text(full_text)
 

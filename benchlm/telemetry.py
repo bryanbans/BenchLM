@@ -103,6 +103,7 @@ class RequestMetrics:
         self.rate = None
         self.prompt_rate = None
         self.draft = None
+        self.recovered_calls = 0
         self.input_tokens = None
         self.error = False
         self.complete = False
@@ -237,6 +238,7 @@ class RequestMetrics:
             "generation_tok_s": round(rate, 1) if real and rate is not None else None,
             "generation_estimated": self.rate is None,
             "prompt_tok_s": round(self.prompt_rate, 1) if real and self.prompt_rate is not None else None,
+            "recovered_tool_calls": self.recovered_calls,
             "draft_tokens": self.draft[0] if real and self.draft else None,
             "draft_accepted": self.draft[1] if real and self.draft else None,
             "elapsed_ms": round(elapsed * 1000, 1),

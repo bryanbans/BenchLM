@@ -245,6 +245,10 @@ class PromptSpeedTests(unittest.TestCase):
         metrics.observe_upstream({"timings": {"predicted_per_second": 900.0, "draft_n": 701, "draft_n_accepted": 649}})
         row = metrics.row("/v1/chat/completions", {"messages": []}, "m", "External client", False, "ok", 0.1, None)
         self.assertEqual((row["draft_tokens"], row["draft_accepted"]), (701, 649))
+        self.assertEqual(row["recovered_tool_calls"], 0)
+        metrics.recovered_calls = 2
+        row = metrics.row("/v1/chat/completions", {"messages": []}, "m", "External client", False, "ok", 0.1, None)
+        self.assertEqual(row["recovered_tool_calls"], 2)
         plain = RequestMetrics()
         plain.observe_upstream({"timings": {"predicted_per_second": 150.0}})
         row = plain.row("/v1/chat/completions", {"messages": []}, "m", "External client", False, "ok", 0.1, None)

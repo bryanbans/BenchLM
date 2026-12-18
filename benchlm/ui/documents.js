@@ -1421,7 +1421,8 @@ function buildActivityRow(row) {
   const protocol = protocols[row.protocol] || row.protocol;
   const outcome = {ok: 'OK', cancelled: 'Cancelled', error: 'Error'}[row.outcome];
   heading.textContent = [activityTime(row.timestamp), row.client, protocol, outcome,
-    row.tool_calls ? row.tool_calls + ' tool calls' : null, row.demo ? 'Demo' : null].filter(Boolean).join(' · ');
+    row.tool_calls ? row.tool_calls + ' tool calls' : null,
+    row.recovered_tool_calls ? row.recovered_tool_calls + ' recovered from text' : null, row.demo ? 'Demo' : null].filter(Boolean).join(' · ');
   const request = document.createElement('p');
   request.textContent = [row.endpoint, row.model || 'Model unavailable', row.stream ? 'Stream' : 'JSON',
     row.messages + ' messages', (row.input_tokens_estimated ? '≈' : '') + row.input_tokens + ' input tokens',

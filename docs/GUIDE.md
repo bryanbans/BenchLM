@@ -316,6 +316,17 @@ Connect a tool using the settings in **Advanced → Coding tools & API**. Its co
 
 The ledger keeps up to 50 finished requests in memory and discards them when you clear activity or restart BenchLM. It does not save prompts, source code, tool arguments, credentials, or raw User-Agent strings. TTFT is measured from request arrival to the first delivered stream content or tool call. Generation speed uses llama-server timing when available. Eligible streams without upstream timing show an estimate marked with ≈. Demo requests are labeled and excluded from performance medians. VRAM is a device-wide headroom sample (cached for up to three seconds), and unavailable values are shown as a dash or “unavailable.”
 
+### Tool calls written as text
+
+Some models answer a tool request by writing the call as text, such as fenced JSON or a `<function name="…" arguments='…'/>` tag, instead of in the engine's tool-call format. The engine then returns plain text and the client cannot run the call. BenchLM converts such a reply into a real tool call for OpenAI and Anthropic requests, streamed or not, when all of these hold:
+
+- the request declared tools, and the reply has no structured tool calls;
+- the call names a declared tool and its arguments are a complete JSON object;
+- for a streamed reply, the reply starts with the call. BenchLM holds a streamed reply back only while its start looks like a call, so ordinary text and code blocks in other languages stream as usual;
+- for a reply cut off at the token limit, the request required a tool call (`tool_choice` required or a named tool, or Anthropic `any` or `tool`).
+
+Only the first run of consecutive calls is used. Any text after it is dropped, including further calls a model invents while rambling on. Everything else is returned exactly as the engine sent it. Each request in **API activity** shows how many calls were recovered from text.
+
 With BenchLM running, use `benchlm diagnostics --port 4141` for aggregate activity counts and medians alongside the existing diagnostics. Pass the server's actual loopback port if it differs. When the server is unavailable or the request cannot be authenticated, the CLI reports the activity source as offline.
 
 ## Multi-file Python coding cases
@@ -636,7 +647,7 @@ Below the profile, **Model settings** lists each engine setting from the command
 
 [Method, all modes tried and where answers differed](ROADMAP-EVIDENCE.md#speculative-decoding-in-v0370)
 
-BenchLM never skips experts or layers, changes sampling settings or caps reply length. API requests reach the model as sent; the Anthropic adapter only translates the format. Studio chat adds the assistant style you pick and, when sources are attached, citation instructions. Prompts longer than the context are rejected rather than cut, because context shifting stays off.
+BenchLM never skips experts or layers, changes sampling settings or caps reply length. API requests reach the model as sent; the Anthropic adapter only translates the format. Replies change in one case, described under [Tool calls written as text](#tool-calls-written-as-text). Studio chat adds the assistant style you pick and, when sources are attached, citation instructions. Prompts longer than the context are rejected rather than cut, because context shifting stays off.
 
 ### Compare profiles on your machine
 
@@ -652,12 +663,12 @@ Each task runs several times. The first run is at temperature 0. Later runs samp
 
 With a model running, `benchlm-cli tool-suite --repeats 5` runs the suite from the command line, prints a pass count for each task and saves the full report, including every call and reply, in the evals folder. Add `--json` for the report itself. **Compare profiles** runs it three times per profile.
 
-| Measured on an RTX 5070 Ti, engine b13171, 5 runs per task | Runs passed | Tasks passed every run |
+| Measured on an RTX 5070 Ti, engine b13171, 5 runs per task, v0.39.0 | Runs passed | Tasks passed every run |
 | --- | ---: | ---: |
-| Qwen 3 30B-A3B | 56 of 60 (93%) | 11 of 12 |
-| Qwen 2.5 Coder 7B | 33 of 60 (55%) | 3 of 12 |
+| Qwen 3 30B-A3B | 55 of 60 (92%) | 11 of 12 |
+| Qwen 2.5 Coder 7B | 45 of 60 (75%) | 8 of 12 |
 
-[Method and failure details](ROADMAP-EVIDENCE.md#tool-calling-suite-in-v0380)
+[Method and failure details](ROADMAP-EVIDENCE.md#tool-calling-suite-in-v0380) · [Text tool-call recovery in v0.39.0](ROADMAP-EVIDENCE.md#tool-calls-written-as-text-in-v0390)
 
 ### Example results
 

@@ -676,3 +676,31 @@ Not yet included: the suite in Benchmark My PC, other models or GPUs, and contex
 
 Published v0.38.0 at `386bba5`. Source Tests, Workspace Performance and Python Release Packages passed there, and 447 source tests passed locally. An isolated v0.37.0-to-v0.38.0 installer upgrade matched all 80 ZIP entries for each version, with current and previous-version shortcuts. The installed CLI reported 0.38.0 and the sandbox check passed. The installed app answered 17+25 correctly. Its `tool-suite --repeats 1` on Qwen 2.5 Coder 7B passed 7 of 12 tasks, the same temperature-0 result as the source app, with the edit task graded in the sandbox. Uninstalling removed the scratch installation, its shortcuts and its temporary extraction folders. All seven published files matched the local build byte for byte, and the signed checksum file verified while a tampered copy was rejected. SHA-256: ZIP `182d6c29f5fdc9ede681b575dccf728381b190fcfd39332e1c32410bff25cf88`, installer `74abd863be0a815e3c22b79b3d48c01633e693f819bf171656baab20f2ebed50`, wheel `229fff3f372ba22ba99e403922c6349c93fc14d42e796aa2ea5f8e884fcb182a`, sdist `4df2275016dd6c2754f77f029aebe563887996cd96316cc213664159668578ee`.
 
+## Tool calls written as text in v0.39.0
+
+The v0.38.0 suite showed Qwen 2.5 Coder 7B writing many tool calls as text that engine b13171 returned unparsed: fenced JSON, `<function name="…" arguments='…'/>` tags, and JSON wrapped in `<response>` tags. BenchLM already converted some of these in non-streamed replies, but not the tag forms, not replies cut off at the token limit, and not streamed OpenAI replies. With `tool_choice` set to required, the 7B wrote the call and then kept writing until the 1,024-token limit, so the old check, which skipped cut-off replies, left the call as text.
+
+v0.39.0 adds `benchlm/tool_text.py`, used by the OpenAI and Anthropic routes, streamed and not. A call is recovered only if the request declared tools, the reply has no structured calls, the call names a declared tool and has complete JSON object arguments, and a streamed reply starts with it. A cut-off reply is converted only when the request required a tool. Only the first run of consecutive calls counts. An early version took every call in the reply. In a streamed required-tool test, the 7B wrote one correct `list_dir` call, then rambled to the token limit and invented ten `read_file` calls for `example.txt`, and all eleven were returned. With the first-run rule, only `list_dir` was returned, and the same held for a streamed Anthropic request with a forced tool. A streamed reply that starts like a call is held until it ends, so the client got that required-tool response after 7.1 seconds instead of streaming. Ordinary replies, such as `144` or a Python code block, stream as before.
+
+Suite version 2 also fixes a grader bug in "Honour a forced tool choice". It required the digit 1 in the summary, so it failed correct replies such as "one test has failed" and replies that named the failing test without a count. A reply now passes if it reports a failure and either gives the count or names the failing test.
+
+Suite v2, 5 runs per task, RTX 5070 Ti, engine b13171, 16K context, Quality profile. The "before" column ran the current suite against a v0.38.0 source checkout:
+
+| Task | API | 7B, v0.38.0 | 7B, v0.39.0 | 30B, v0.39.0 |
+| --- | --- | ---: | ---: | ---: |
+| Exact arguments with an enum | OpenAI | 4/5 | 5/5 | 5/5 |
+| Pick the right tool from five | Anthropic | 5/5 | 4/5 | 5/5 |
+| Answer directly when no tool is needed | OpenAI | 5/5 | 5/5 | 5/5 |
+| Two independent calls | OpenAI | 4/5 | 5/5 | 5/5 |
+| Integer, array and boolean arguments | Anthropic | 5/5 | 5/5 | 5/5 |
+| Find a file, then read it | OpenAI | 0/5 | 0/5 | 0/5 |
+| Recover from a tool error | Anthropic | 2/5 | 1/5 | 5/5 |
+| Decimal number and currency codes | OpenAI | 5/5 | 5/5 | 5/5 |
+| Honour a forced tool choice | Anthropic | 0/5 | 5/5 | 5/5 |
+| Call a tool when one is required | OpenAI | 0/5 | 5/5 | 5/5 |
+| Find one value in a large result | Anthropic | 5/5 | 5/5 | 5/5 |
+| Read, edit and write back a file | Anthropic | 1/5 | 0/5 | 5/5 |
+| **Total** | | **36/60 (60%)** | **45/60 (75%)** | **55/60 (92%)** |
+
+The seeded OpenAI tasks give the cleanest comparison for the 7B: 18 of 30 runs before, 25 of 30 after. The Anthropic tasks sample without a seed. Across four v0.39.0 runs of the 7B during development, totals ranged from 44 to 49 of 60, and edit-task scores from 0 to 3 of 5. The remaining 7B edit failures wrote placeholders such as `<content>` or changed `i.price` to `item['price']`. Recovery never ran during the 30B suite (0 of its last 50 requests), and its one change from v0.38.0, "Find a file" from 1/5 to 0/5, is run-to-run variation.
+

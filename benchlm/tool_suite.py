@@ -14,7 +14,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-SUITE_VERSION = "1"
+SUITE_VERSION = "2"  # 2: the forced-tool reply may give the failure count in words or name the failing test
 DEFAULT_REPEATS = 3
 # Run 1 is greedy so it is reproducible. Later runs sample like a typical coding client.
 SAMPLED_TEMPERATURE = 0.7
@@ -120,6 +120,14 @@ def _first(t: Trace, name: str) -> Call | None:
     return next((c for c in t.calls if c.name == name), None)
 
 
+def _reports_one_failure(text: str) -> bool:
+    """The reply says the run had a failure, by count or by naming the failing test."""
+    if re.search(r"\bfail", text, re.I) is None:
+        return False
+    return ("test_discount" in text or re.search(r"\b(1|one)\b[^.]*\bfail", text, re.I) is not None
+            or re.search(r"\bfail\w*\b[^.]*\b(1|one)\b", text, re.I) is not None)
+
+
 def _event_ok(t: Trace) -> bool:
     c = _first(t, "create_event")
     if c is None:
@@ -185,7 +193,7 @@ TASKS: list[Task] = [
          lambda n, a: json.dumps({"converted": 203706.45, "currency": "JPY"})),
     Task("forced_tool", "Honour a forced tool choice", "tool_choice", "anthropic",
          "Check whether the tests pass.", CODING,
-         lambda t: _all_valid(t) and bool(t.first_turn) and t.first_turn[0].name == "run_tests" and "1" in t.text,
+         lambda t: _all_valid(t) and bool(t.first_turn) and t.first_turn[0].name == "run_tests" and _reports_one_failure(t.text),
          tool_choice="run_tests"),
     Task("required_tool", "Call a tool when one is required", "tool_choice", "openai",
          "Show me what is in the project root.", CODING,
