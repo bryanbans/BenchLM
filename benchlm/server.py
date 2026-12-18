@@ -1132,6 +1132,18 @@ def _create_handler(
                     self._send_json({"error": "Could not save your update preference."}, 400)
                 return
 
+            if path == "/api/updates/engine":
+                if origin != f"http://{authority}":
+                    self._send_json({"error": "Use the desktop app to manage engine updates."}, 403)
+                    return
+                from benchlm.engine_update import engine_updates
+                action = payload.get("action", "status")
+                if action not in ("status", "check", "start", "rollback", "cancel"):
+                    self._send_json({"error": "Unknown engine update action."}, 400)
+                    return
+                self._send_json(engine_updates.request(action, engine, AIRLOCK.locked))
+                return
+
             if path.startswith("/api/discovery/"):
                 if AIRLOCK.locked:
                     self._send_json({"error": "Offline Lock is on. Use the local catalog."}, 403)

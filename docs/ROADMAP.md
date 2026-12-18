@@ -4,7 +4,7 @@
 
 [Next Windows iteration](#next-windows-iteration) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.39.0) is **v0.39.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.40.0) is **v0.40.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -45,8 +45,9 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 3. **Tool-calling reliability.** [v0.38.0](ROADMAP-EVIDENCE.md#tool-calling-suite-in-v0380) adds a 12-task OpenAI and Anthropic tool suite with repeated runs and pass rates, run by `benchlm-cli tool-suite` and by Compare profiles. [v0.39.0](ROADMAP-EVIDENCE.md#tool-calls-written-as-text-in-v0390) converts tool calls a model writes as text into real calls, raising Qwen 2.5 Coder 7B from 60% to 75% of suite runs. Next: report the suite in Benchmark My PC.
 4. **Memory pressure and recovery.** [v0.36.1](ROADMAP-EVIDENCE.md#spill-warnings-in-v0361) stops counting experts copied into RAM as a shared-memory spill and warns that a nearly full GPU can make Windows move model data into slower shared memory. Next: Adapt when other apps take GPU memory or RAM, recover from out-of-memory errors without losing the conversation, and load very large models reliably.
 5. **Newer MoE architectures.** Validate memory estimates for hybrid MoE families such as Qwen 3 Next before listing them as tested.
-6. **Before/after-update check.** [v0.36.0](ROADMAP-EVIDENCE.md#benchmark-check-after-updates): Benchmark My PC compares a new run with the same setup measured on the earlier BenchLM version or engine build and flags a slowdown. Next: run it automatically after engine updates once engine updates ship.
+6. **Before/after-update check.** [v0.36.0](ROADMAP-EVIDENCE.md#benchmark-check-after-updates): Benchmark My PC compares a new run with the same setup measured on the earlier BenchLM version or engine build and flags a slowdown. [v0.40.0](ROADMAP-EVIDENCE.md#engine-updates-with-a-speed-check-in-v0400) measures a new llama.cpp build against the current one before switching and keeps the previous build for one-step rollback.
 
+- [v0.40.0](ROADMAP-EVIDENCE.md#engine-updates-with-a-speed-check-in-v0400) updates the llama.cpp engine only when the new build is measured to be no slower on your PC, and rolls back in one step, from Privacy & network or `benchlm-cli engine`.
 - [v0.39.0](ROADMAP-EVIDENCE.md#tool-calls-written-as-text-in-v0390) turns tool calls written as text into real tool calls, streamed or not, and shows each recovery in API activity.
 - [v0.38.0](ROADMAP-EVIDENCE.md#tool-calling-suite-in-v0380) adds a repeated 12-task tool-calling suite to the CLI and Compare profiles.
 - [v0.37.0](ROADMAP-EVIDENCE.md#speculative-decoding-in-v0370) adds opt-in speculative decoding from repeated text, labelled Wording may vary, with the acceptance rate for each API request.

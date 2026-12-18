@@ -2301,6 +2301,17 @@
               <button class="btn" type="button" id="updateAction" onclick="updateControl(this.dataset.action)">Check and install</button>
               <div role="status" id="updateMessage" style="font-size:12px;line-height:1.45;margin-top:7px"></div>
             </section>
+            <section id="engineUpdates" style="border-top:1px solid var(--border);padding-top:10px">
+              <div><strong style="color:var(--text)">Engine</strong>
+                <div id="engineBuild" style="font-size:11px"></div>
+              </div>
+              <p style="font-size:12px;line-height:1.45">A new llama.cpp build is measured against your current one on this PC first. It is installed only if it is not slower, and the previous build is kept for rollback.</p>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="btn" type="button" id="engineCheck" onclick="engineControl(this.dataset.action)" data-action="check">Check for a new build</button>
+                <button class="btn" type="button" id="engineRollback" onclick="engineControl('rollback')" hidden>Roll back</button>
+              </div>
+              <div role="status" id="engineMessage" style="font-size:12px;line-height:1.45;margin-top:7px"></div>
+            </section>
             <div class="airlock-fact-grid">
               <div class="airlock-fact-row"><span>Engine bind</span><strong id="airlockBindFact">127.0.0.1 (this PC only)</strong></div>
               <div class="airlock-fact-row"><span>PC network</span><strong id="airlockNetFact">Checking…</strong></div>
@@ -3515,7 +3526,7 @@
       closeAllMenus();
       if (wasHidden) {
         el.classList.remove('hidden');
-        if (id === 'airlockPopover') updateControl();
+        if (id === 'airlockPopover') { updateControl(); engineControl(); }
         if (id === 'tunePopover') byId('tuneToggle').setAttribute('aria-expanded', 'true');
       }
     }
@@ -4096,6 +4107,28 @@
         if (action==='enable'||action==='disable') toggle.checked=!toggle.checked;
         msg.textContent=err.message;
       }
+    }
+
+    let engineTimer;
+    async function engineControl(action='status') {
+      clearTimeout(engineTimer);
+      const button=byId('engineCheck'), back=byId('engineRollback'), msg=byId('engineMessage');
+      if (action==='start' && !confirm('Download the new engine build and measure it against your current one? The running model stops during the test and starts again after. This takes a few minutes.')) return;
+      if (action==='rollback' && !confirm('Switch back to the previous engine build? The running model restarts.')) return;
+      try {
+        const info=await localRequest('/api/updates/engine',{action});
+        const offline=byId('airlockLockToggle').checked;
+        byId('engineBuild').textContent=info.current?('Build '+info.current+(info.previous?' · previous '+info.previous:'')):'Not installed';
+        const ready=info.available && info.available.newer;
+        button.dataset.action=info.busy?'cancel':ready?'start':'check';
+        button.textContent=info.busy?'Stop':ready?'Update to '+info.available.latest+' with speed check':'Check for a new build';
+        button.disabled=offline && !info.busy;
+        back.hidden=!info.has_previous;
+        back.disabled=info.busy;
+        back.textContent='Roll back'+(info.previous?' to '+info.previous:'');
+        msg.textContent=info.busy?(info.phase||'Working…'):offline&&!info.message?'Offline Lock pauses engine updates.':info.message;
+        if (info.busy) engineTimer=setTimeout(()=>engineControl(),1500);
+      } catch (err) { msg.textContent=err.message; }
     }
 
     function hubPrivacy(state) {

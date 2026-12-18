@@ -705,3 +705,22 @@ Suite v2, 5 runs per task, RTX 5070 Ti, engine b13171, 16K context, Quality prof
 The seeded OpenAI tasks give the cleanest comparison for the 7B: 18 of 30 runs before, 25 of 30 after. The Anthropic tasks sample without a seed. Three earlier development runs of the 7B, each with an intermediate grader or recovery version, scored 44 to 49 of 60, with edit-task scores of 1 to 3 of 5. The remaining 7B edit failures wrote placeholders such as `<content>` or changed `i.price` to `item['price']`. Recovery never ran during the 30B suite (0 of its last 50 requests), and its one change from v0.38.0, "Find a file" from 1/5 to 0/5, is run-to-run variation.
 
 Published v0.39.0 at `0495ae5`. Source Tests and Workspace Performance passed at `4ad789d`, the last code change. `0495ae5` changed only this file, and Python Release Packages passed there. 458 source tests passed locally. An isolated v0.38.0-to-v0.39.0 installer upgrade matched all 80 ZIP entries for each version, with current and previous-version shortcuts. The installed CLI reported 0.39.0 and the sandbox check passed. The installed app answered 17+25 correctly. With streaming on, it converted Qwen 2.5 Coder 7B's text tool calls into one `list_dir` call for a required tool and a `get_weather` call, and into one `run_tests` call for an Anthropic forced tool. It streamed an ordinary answer, 144, normally. Uninstalling removed the scratch installation, its shortcuts and its temporary extraction folders. All seven published files matched the local build byte for byte, and the signed checksum file verified while a tampered copy was rejected. SHA-256: ZIP `409995e2eefdd6dffc89876145af442cbdea6a0c85653b1943e5fc15f1220b94`, installer `64cf9cb142ec9ce0461b66ef18dcaca1a103dfde78c7dea36eaad0e955854c20`, wheel `9c64d64a375d003674b3bd26a7b1e100c2b8e788187fd4492353c2e4bbbaa851`, sdist `aa2ebb23a0cac919f529220377b195a29b9e3f4e5a6568e5740043f9e96c7e6e`.
+
+## Engine updates with a speed check in v0.40.0
+
+`benchlm-cli engine update` updated a copy of the installed engine in a scratch BenchLM home on the RTX 5070 Ti PC, from b13171 to b13468, the newest llama.cpp build on December 18, 2026. llama.cpp marks every build as a prerelease, so BenchLM selects by build number and requires a published SHA-256 for both the engine and CUDA runtime archives (750.4 MiB together). Both downloads verified, and b13468 reported `version: 1.2.0-dev (build 13468, commit 87a9305f0)`. The whole update, including downloads and four benchmark runs, took 1 minute 59 seconds.
+
+Each engine ran Benchmark My PC's standard chat test with Qwen 2.5 Coder 7B Q4_K_M at a 2,048-token context and F16 cache:
+
+| Run | Engine | Generation (tok/s) | First token (ms) | Load (s) | Chat checks |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | b13171 | 156.46 | 28.6 | 2.30 | 1/2 |
+| 2 | b13468 | 157.77 | 23.4 | 26.26 | 1/2 |
+| 3 | b13468 | 158.48 | 27.1 | 2.28 | 1/2 |
+| 4 | b13171 | 155.26 | 27.6 | 2.28 | 1/2 |
+
+The new build's first load took 26 seconds, likely while CUDA prepared GPU code for the new build, so the first comparison counted it as slower and BenchLM measured both builds again. Comparing each engine's best result, b13468 was about the same (+1% generation speed) and was installed. b13171 moved to `bin-previous`. Rolling back switched to b13171, and rolling back again switched to b13468, with each step recorded in `engine-history.json`. The source app then loaded the 7B from the swapped engine folder on b13468 and answered 17+25 with 42.
+
+The failed chat check was the model's, on both builds: asked for the total after buying 3 packs of 4 pens and giving away 5, the 7B answered 17. A build that passed fewer checks would be rejected.
+
+Only the CLI path ran with a real download. The app's Privacy & network controls were checked live for status and the update check; their update and rollback job, including restarting the running model afterwards, is covered by unit tests. The installed engine on this PC stays b13171, the build behind earlier measurements. An engine folder kept from before BenchLM recorded versions can still be rolled back to; the CLI shows it as "kept, version unknown" and the app as **Roll back** without a build number.

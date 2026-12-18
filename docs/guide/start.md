@@ -8,13 +8,13 @@ Start in **Basic** on Windows x64. You need a connection for the initial engine 
 
 ## Verify the Windows download
 
-The Windows x64 installer and ZIP for [v0.39.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.39.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
+The Windows x64 installer and ZIP for [v0.40.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.40.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
 
-Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.39.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
+Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.40.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
 
 ```powershell
-Get-FileHash .\BenchLM-0.39.0-windows-x64-setup.exe -Algorithm SHA256
-Get-FileHash .\BenchLM-0.39.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\BenchLM-0.40.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\BenchLM-0.40.0-windows-x64.zip -Algorithm SHA256
 ```
 
 Compare the entire hash with the line for that filename before opening it. If they differ, stop and download the matching files again.
@@ -30,6 +30,8 @@ Wait for the verified message. You can cancel a staged update here. Close the CL
 **Recovery.** Setup opens the new desktop invisibly with an empty temporary profile before switching versions. A failed startup check leaves the current installation active. If an attempted automatic installation did not complete, check manually to retry that release. For a problem you notice later, open **BenchLM (previous version)** from Start. This runs the earlier app against your existing data. It does not revert conversations or change the primary shortcut. Close one version before opening another. Back up important work before upgrading.
 
 **Check speed after an update.** When BenchLM or its engine has changed since you last ran **Benchmark My PC**, Studio offers once to run the same test again. The result then shows the earlier and current numbers side by side and says whether this version is slower, the same or faster. It counts as slower when generation is at least 10% slower, the first token or loading takes clearly longer, or fewer checks pass. BenchLM compares only runs on the same PC with the same model file, context, cache, preset and test length. Settings BenchLM chooses for you, such as GPU layers and placement, may change with an update, so they are listed rather than required to match. One run can vary, so repeat a slower result before acting on it. `benchlm-cli update-check` prints the same comparison for every model you have benchmarked and exits with code 2 when one is slower.
+
+**Update the engine.** llama.cpp publishes new engine builds several times a day. In **Privacy & network**, select **Check for a new build**, then **Update to *build* with speed check**. BenchLM downloads the build beside your current engine (about 750 MiB for NVIDIA), checks every file against its published SHA-256 and starts it once. It then runs Benchmark My PC's standard test on your current engine and the new build, with the same installed catalog chat model and settings. The new build replaces the current one only if it is not slower by the same rules as above and passes as many chat checks. If the first round looks slower, both builds run again and each keeps its best result, because a new build's first load can be slow while its GPU code is prepared. The running model stops during the test and starts again afterwards. The previous build is kept: **Roll back** switches to it, and selecting it again switches back. From a terminal, use `benchlm-cli engine status`, `check`, `update` or `rollback`; `update --unchecked` skips the speed check and is not recommended. Offline Lock pauses engine downloads, but rollback still works. The experimental HIP engine stays pinned to its qualified build.
 
 **Verification.** The installed updater checks the detached RSA signature on `windows-SHA256SUMS.txt` with a built-in public key and verifies the exact versioned installer’s SHA-256 again before running it. The signature file ends in `.sig`. This protects updates after the first installation. The installer itself has no Authenticode signature.
 

@@ -623,6 +623,57 @@ def _cmd_tool_suite(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_engine(args: argparse.Namespace) -> int:
+    from benchlm import engine_update as eu
+    try:
+        if args.action == "status":
+            info = eu.status()
+            print(f"Current engine:  {(info['current'] or {}).get('build') or 'not installed'}")
+            print(f"Previous engine: {(info['previous'] or {}).get('build') or ('kept, version unknown' if info['previous'] else 'none')}")
+            for entry in info["history"][:5]:
+                when = time.strftime("%Y-%m-%d %H:%M", time.localtime(entry["at"]))
+                print(f"  {when}  {entry['action']} {entry.get('from') or '?'} -> {entry.get('to') or '?'}"
+                      + (f"  ({entry['summary']})" if entry.get("summary") else "")
+                      + ("  (no speed check)" if entry["action"] == "update" and not entry.get("checked") else ""))
+            return 0
+        if args.action == "rollback":
+            entry = eu.rollback()
+            print(f"Switched engines: {entry.get('from') or '?'} -> {entry.get('to') or '?'}. Run it again to switch back.")
+            return 0
+        info = eu.check()
+        print(f"Installed {info['current']} · newest {info['latest']} · {info['download_mib']} MiB for {info['backend']}")
+        if args.action == "check" or not info["newer"]:
+            if not info["newer"]:
+                print("You have the newest engine build.")
+            return 0
+        candidate = eu.stage(info["latest"], info["backend"], lambda text: print("  " + text))
+        if args.unchecked:
+            entry = eu.install(candidate, None, unchecked=True)
+            print(f"Installed {entry['to']} without a speed check. `benchlm-cli engine rollback` restores {entry['from']}.")
+            return 0
+        config = load_config()
+        model_id = args.model or eu.default_model(config)
+        if not model_id:
+            eu.discard(candidate)
+            print("Install a catalog chat model so the new engine can be measured, or pass --unchecked.", file=sys.stderr)
+            return 1
+        comparison = eu.measure(config, model_id, candidate, lambda text: print("  " + text))
+        for which in ("current", "candidate"):
+            for run in comparison["runs"][which]:
+                print(f"  {which:<9} {run['decode_tok_s']} tok/s, first token {run['first_token_ms']} ms, "
+                      f"load {run['load_s']} s, checks {run['chat_checks_passed']}/{run['chat_checks_total']}")
+        if comparison["verdict"] == "slower":
+            eu.discard(candidate)
+            print(f"Kept {info['current']}: {info['latest']} was slower on this PC. " + "; ".join(comparison["reasons"]) + ".")
+            return 2
+        entry = eu.install(candidate, comparison)
+        print(f"Updated to {entry['to']}. {comparison['summary']} `benchlm-cli engine rollback` restores {entry['from']}.")
+        return 0
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"Engine update: {exc}", file=sys.stderr)
+        return 1
+
+
 def _cmd_chat(args: argparse.Namespace) -> int:
     engine = BenchEngine()
     status = engine.launch(args.model_id, gguf_path=args.gguf, placement=engine.placement_mode())
@@ -1569,6 +1620,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_connect.add_argument("--model", default=default_id)
     p_connect.add_argument("--check", action="store_true", help="Send live chat + tool-call probes")
     p_connect.set_defaults(func=_cmd_connect)
+
+    p_engine = sub.add_parser("engine", help="Show, update with a speed check, or roll back the llama.cpp engine")
+    p_engine.add_argument("action", choices=["status", "check", "update", "rollback"])
+    p_engine.add_argument("--model", default=None, help="Catalog chat model to measure both engines with")
+    p_engine.add_argument("--unchecked", action="store_true", help="Install without measuring (not recommended)")
+    p_engine.set_defaults(func=_cmd_engine)
 
     p_suite = sub.add_parser("tool-suite", help="Score tool calling on the running model with repeated OpenAI and Anthropic tasks")
     p_suite.add_argument("--port", type=int, default=4141)

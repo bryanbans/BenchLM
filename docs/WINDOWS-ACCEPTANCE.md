@@ -1,6 +1,6 @@
 # Windows feature acceptance checklist
 
-Reviewed against BenchLM v0.39.0. The [roadmap](ROADMAP.md) and [validation plan](ROADMAP-VALIDATION.md) describe the evidence and acceptance criteria for each feature. A completed source change does not qualify a device or release.
+Reviewed against BenchLM v0.40.0. The [roadmap](ROADMAP.md) and [validation plan](ROADMAP-VALIDATION.md) describe the evidence and acceptance criteria for each feature. A completed source change does not qualify a device or release.
 
 | Priority | Capability and current coverage | Acceptance criteria remaining |
 | --- | --- | --- |
