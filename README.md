@@ -1,42 +1,32 @@
-<p align="center">
+<h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-wordmark-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/images/logo-wordmark-light.svg">
-    <img src="docs/images/logo-wordmark-light.svg" height="64" alt="BenchLM">
+    <source media="(max-width: 600px)" srcset="docs/images/readme-hero-mobile.png">
+    <img src="docs/images/readme-hero.png" alt="BenchLM — Run bigger AI models. Qwen3 30B tested at an 8 GiB software VRAM target and 39% faster 12K prompt prefill at a 12 GiB target on a 16 GiB RTX 5070 Ti. The Optimize My PC screen shows measured configuration comparisons.">
   </picture>
-</p>
-
-<h1 align="center">Run bigger AI models on the PC you already own</h1>
+</h1>
 
 <p align="center">
-  <strong><a href="#benchmarks">30B model at an 8 GiB VRAM target · Up to 39% faster 12K prompts</a></strong>
-</p>
-
-<p align="center">
-  BenchLM is a local AI studio and inference workbench for Windows.<br>
-  Benchmark real workloads and tune your hardware with full-quality defaults.<br>
-  Chat with private files and power your favorite coding tools from your own machine.
+  <strong>Local AI studio and inference workbench for Windows x64</strong><br>
+  Benchmark and tune your hardware. Chat with private files. Connect your favorite coding tools.
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/latest"><img src="https://img.shields.io/github/v/release/bryanbans/BenchLM?label=release&color=2f81f7" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20x64-0078d4" alt="Windows x64">
-  <img src="https://img.shields.io/badge/inference-offline%20capable-2ea043" alt="Local inference available offline">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/bryanbans/BenchLM?color=8957e5" alt="MIT license"></a>
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20BenchLM-Windows%20x64-2563eb?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download BenchLM for Windows x64"></a>
 </p>
 
-<h3 align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64-setup.exe">Download for Windows</a> ·
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64.zip">Portable ZIP</a>
-</h3>
+<p align="center">
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/tag/v0.36.0">v0.36.0 release notes</a> ·
+  <a href="docs/guide/start.md#verify-the-windows-download">Verify download</a>
+</p>
 
 <p align="center">
-  Free and open source · No account · No subscription · No terminal required<br>
-  <a href="docs/guide/start.md#verify-the-windows-download">Verify your download (SHA-256)</a><br>
+  Free and open source (MIT) · Works offline · No account, subscription or terminal required
+</p>
+
+<p align="center">
   <a href="#quick-start">Get started</a> · <a href="#hardware">Hardware</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#coding-tools">Coding tools</a> · <a href="docs/README.md">User guide</a>
 </p>
-
-![BenchLM's Optimize My PC compares three configurations on an RTX 5070 Ti, showing measured speed, first-token latency, startup time and checks passed.](docs/images/optimize-my-pc.png)
 
 <a id="why-benchlm"></a>
 <a id="what-benchlm-does"></a>
@@ -49,9 +39,9 @@
 <a id="coding-results"></a>
 ## A 30B model. An 8 GiB GPU memory budget.
 
-BenchLM brings larger models within reach by placing model layers and mixture-of-experts (MoE) weights across your GPU and system RAM. It finds room for the model you want to run using the memory you actually have.
+BenchLM brings larger models within reach by placing model layers and mixture-of-experts (MoE) weights across your GPU and system RAM. It plans placement around the available memory on your PC.
 
-In [v0.36.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.36.0), pinned-memory loading for CUDA MoE models makes long prompts process up to **39% faster** when sufficient system RAM is available. Here is the measured short-prompt generation speed and 12K-token prompt processing (prefill) speed.
+In [v0.36.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.36.0), pinned-memory loading for CUDA MoE models makes long prompts process up to **39% faster** when sufficient system RAM is available. The measured rates cover short-prompt generation and 12K-token prompt processing (prefill).
 
 | VRAM budget | Generation | 12K prefill | Prefill gain |
 | --- | ---: | ---: | ---: |
