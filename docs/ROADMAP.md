@@ -4,13 +4,14 @@
 
 [Next Windows iteration](#next-windows-iteration) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.33.0) is **v0.33.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.34.0) is **v0.34.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
 - **Local use stays free and complete.** After installing the engine and models, users can chat, work with documents, run local assistants and serve a local API without an account, subscription or internet connection. Optional services must never become prerequisites.
 - **People control where data goes.** Start local. Never silently send a request, document, memory, tool result or fallback to another machine. Offline Lock takes precedence over every provider, assistant and workflow setting.
 - **Explain the choice.** Basic mode gives one practical recommendation, its main trade-off and a way back. Power mode exposes the model, settings, permissions, evidence and alternatives. Both modes share the same underlying behavior.
+- **Full quality by default, every setting shown.** The default profile runs the model file at full precision with every expert and layer. Never skip work, edit requests or reasoning, or lower precision to look faster. Show each setting in effect and label whether it can change answers. Speed claims come with task and tool-call pass rates.
 - **Correctness comes first.** Preserve instructions, explicit settings and user data. A faster failure cannot win. Label estimates, measurements on similar hardware, measurements on this PC and independently validated results separately.
 - **Keep the project open.** Maintain the [MIT license](../LICENSE), public source, reproducible builds and documented contribution paths. Keep the default local endpoint at `127.0.0.1:4141`. Offer configurable ports with conflict detection and client examples, including 1337. Neither relicensing nor a breaking port change is scheduled.
 
@@ -36,6 +37,16 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 ## Next Windows iteration
 
 **[Windows feature acceptance checks](WINDOWS-ACCEPTANCE.md)**
+
+**Inference optimization, now in progress.** Make large models fast on 8–12 GiB GPUs without giving up quality. Every speedup must be lossless or clearly labelled and opt-in, and is measured with coding and tool-call pass rates beside tok/s.
+
+1. **Large MoE models on 8 and 12 GiB.** Re-measure Qwen 3 30B-A3B and other MoE models against llama.cpp's own placement on the current engine. BenchLM's placement should match or beat it in every row, or fall back to it.
+2. **Lossless speedups.** Speculative decoding with a small draft model, accepted only when temperature-0 output matches the main model, with the measured acceptance rate. Batch and expert-placement tuning that keeps results unchanged.
+3. **Tool-calling reliability.** A larger suite of OpenAI and Anthropic tool tasks, repeated runs and pass rates, reported next to speed in benchmarks and profile comparisons.
+4. **Memory pressure and recovery.** Adapt when other apps take GPU memory or RAM, recover from out-of-memory errors without losing the conversation, and load very large models reliably.
+5. **Newer MoE architectures.** Validate memory estimates for hybrid MoE families such as Qwen 3 Next before listing them as tested.
+
+- [v0.34.0](ROADMAP-EVIDENCE.md#settings-in-effect-in-v0340) lists every engine setting in effect from the running command, labelled full quality, wording may vary or reduced precision, in Model settings, `benchlm-cli status` and `benchlm-cli plan`. The default profile is now named **Quality (lossless)**. The Monitor shows the running command instead of only the plan, and Studio names the running model correctly when it was started from a file.
 
 - Discovery in v0.25.0 covers local recommendations and selected public, single-file text GGUFs. Extend coverage only after validating more model families, split downloads, license visibility, cancellation and recovery on constrained disks.
 - v0.26.0 adds opt-in updates, signed checksums, a pre-activation startup check and a previous-version shortcut. Validate a live published upgrade from v0.26.0 on a clean Windows account. Extend recovery to post-activation failures and test profile compatibility after data migrations.

@@ -1,6 +1,6 @@
 # Windows feature acceptance checklist
 
-Reviewed against BenchLM v0.33.0. The [roadmap](ROADMAP.md) and [validation plan](ROADMAP-VALIDATION.md) describe the evidence and acceptance criteria for each feature. A completed source change does not qualify a device or release.
+Reviewed against BenchLM v0.34.0. The [roadmap](ROADMAP.md) and [validation plan](ROADMAP-VALIDATION.md) describe the evidence and acceptance criteria for each feature. A completed source change does not qualify a device or release.
 
 | Priority | Capability and current coverage | Acceptance criteria remaining |
 | --- | --- | --- |
@@ -17,6 +17,6 @@ Reviewed against BenchLM v0.33.0. The [roadmap](ROADMAP.md) and [validation plan
 | 9 | Model/engine lifecycle: independent runtime downloads and verified installer staging | Reviewed engine pin/update/rollback controls, disk requirements, digest and backend probe, preserve working model/engine across failed upgrade. Offline restart and externally installed runtime behavior. |
 | 10 | Desktop workflows: cited documents, OCR, planning, code preview, local sandbox, Private Spaces and memory are existing strengths | Large chat collections, search, pin, archive, branching, named assistants, isolated permissions, compatible export/import and accessible keyboard workflows. Verify citations, tool revocation, offline operation and recovery. |
 | 11 | Advanced inference: GGUF, hybrid offload, explicit context/cache and tuning | Evaluate upstream architectures, mixed-precision strategies, draft models, multi-GPU, batching and expert kernels against stage 1 and stage 8. Publish exact artifacts and bounded claims. No default without accuracy and stability. |
-| 12 | Trust and usability: local-first, Offline Lock, Private Session, AppContainer and documented costs | Verify no unapproved outbound requests, local authentication, private history, backup/restore, clean installation and laptop-size/high-DPI UI. Keep security and performance claims scoped to evidence. |
+| 12 | Trust and usability: local-first, Offline Lock, Private Session, AppContainer and documented costs. v0.34.0 lists every engine setting in effect from the running command, labelled by whether it can change answers, and names the default profile Quality (lossless) | Verify no unapproved outbound requests, local authentication, private history, backup/restore, clean installation and laptop-size/high-DPI UI. Keep security and performance claims scoped to evidence. |
 
 Windows x64 is the active platform. macOS, Linux and other architectures remain outside active delivery.

@@ -22,8 +22,8 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.33.0/BenchLM-0.33.0-windows-x64-setup.exe">Download for Windows x64</a> ·
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.33.0/BenchLM-0.33.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.34.0/BenchLM-0.34.0-windows-x64-setup.exe">Download for Windows x64</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.34.0/BenchLM-0.34.0-windows-x64.zip">Portable ZIP</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify download (SHA-256)</a>
 </h3>
 
@@ -62,6 +62,7 @@
 | What you want to do | How BenchLM helps |
 | --- | --- |
 | [Find a model that fits](#model-fit) | Compare recommendations for your task and available memory before downloading. |
+| [Keep full model quality](#full-quality) | Run every model at full precision by default and see each setting in effect, labelled by whether it can change answers. |
 | [Work privately](#smart-secure-safe) | Block BenchLM’s remote connections with Offline Lock or start a Private Session to keep new messages out of chat history. |
 | [Check an answer against your files](#document-analysis) | Search a folder of reports, open the cited passage and check the original PDF page. |
 | [Build and test software](#build-and-test) | Preview an app beside your chat, review proposed changes and run Python in a Windows sandbox. |
@@ -82,14 +83,14 @@
 
 The CPU examples are planner estimates for a 4,096-token conversation window. Longer conversations and images can require more memory. [See what ran on a 16 GB graphics card](#model-fit).
 
-AMD Radeon and Ryzen AI Max users can [try experimental native HIP acceleration](docs/guide/models.md#try-native-amd-hip-on-windows) or use Vulkan. Physical AMD qualification is still pending.
+AMD, Intel and integrated GPUs run on the optional Vulkan engine, installed in one click with no custom builds. **Check acceleration** confirms on your PC that every layer runs on the device. Radeon and Ryzen AI Max users can also [try experimental native HIP acceleration](docs/guide/models.md#try-native-amd-hip-on-windows). Discrete Radeon cards have not yet been tested on physical hardware.
 
 <a id="quick-start"></a>
 <a id="guided-workflows"></a>
 <a id="up-and-running-in-3-steps"></a>
 ## Get started on Windows
 
-1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.33.0/BenchLM-0.33.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
+1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.34.0/BenchLM-0.34.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
 2. **Select Install and open.** Choose chat, coding or images. Review the suggested model and download size.
 3. **Select Save and open chat.** Type a question or edit the starter prompt, then choose **Send**.
 
@@ -128,6 +129,21 @@ In **Models**, choose a task and select **Recommend**. Browse Qwen, Llama, Gemma
 **Can you run a model larger than your GPU’s memory?** On a Windows PC with a 16 GB RTX 5070 Ti, BenchLM ran a 17.28 GiB Qwen3 30B-A3B model by sharing the work between the GPU and CPU. It answered short questions with both 16K and 32K context settings. [See the measured results and tradeoffs](docs/ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270).
 
 [Explore model selection and hardware guidance](docs/guide/models.md)
+
+<a id="full-quality"></a>
+## Full quality, with every setting shown
+
+Faster isn't better if the answer changes. BenchLM's default **Quality (lossless)** profile runs the model file as published: full-precision FP16 cache, every expert and layer, and the sampling settings you or your app chose. Requests from your editor or agent reach the model as sent. BenchLM never skips experts, cuts reasoning short or quietly lowers precision to look faster.
+
+**Model settings** and `benchlm-cli status` list every engine setting in effect, from the exact command that is running. Each one is labelled:
+
+| Label | Meaning | Examples |
+| --- | --- | --- |
+| Full quality | Changes speed or memory, not results | GPU and CPU placement, flash attention, batch size |
+| Wording may vary | Same precision, but replies to identical prompts can differ slightly | Two requests at once, prompt-cache reuse |
+| Reduced precision | Uses less memory and can change code and tool calls | Q8_0 or Q4_0 cache in **Balanced** or **Max Speed** |
+
+Lower-precision profiles are always your choice, and **Compare profiles** measures their coding and tool-call pass rates on your PC before you switch. When a model fits in GPU memory and RAM, BenchLM never streams it from disk. On an 8 GiB budget, a 7B coding model generated 140.7 tok/s in BenchLM and 141.1 tok/s with llama.cpp's own placement, using the same file and engine build. [See the matched benchmarks](docs/benchmarks/8-12-gib.md)
 
 <a id="monitor"></a>
 <a id="live-monitor"></a>

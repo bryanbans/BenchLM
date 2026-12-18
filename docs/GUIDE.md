@@ -8,7 +8,7 @@
 
 ### Windows desktop
 
-1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.33.0 is unsigned.
+1. [Download the Windows x64 installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and [verify the checksum](guide/start.md#verify-the-windows-download). Version 0.34.0 is unsigned.
 2. Select **Install and open** or extract the ZIP and open **BenchLM.exe**. [Upgrade and uninstall](guide/start.md#upgrade-or-uninstall).
 3. Ask a question or use **+** to attach a file. To replay setup, open the [five-step setup wizard](guide/start.md#setup-wizard) in the sidebar.
 
@@ -605,11 +605,23 @@ Open **Model settings** in the desktop toolbar, choose a profile, then select **
 
 | Profile | KV cache | Trade-off |
 | --- | --- | --- |
-| **Quality** (default) | FP16 | Baseline with full cache precision. BenchLM keeps the target context when it fits across GPU and RAM. |
+| **Quality (lossless)** (default) | FP16 | Full precision. Runs the model file as published, with every expert and layer and your sampling settings. BenchLM keeps the target context when it fits across GPU and RAM. |
 | **Balanced** | Q8_0 | Uses less cache memory. Generated code and tool calls can change. |
 | **Max Speed** | Q4_0 | Uses the least cache memory and can help a model fit more of its workload on the GPU. It can also reduce correctness. |
 
 Switching profiles keeps the same model weights and sampling settings. GPU and RAM placement can change with the cache footprint. BenchLM falls back to FP16 when the selected quantized cache is unavailable and shows the actual cache in the desktop. Automatic Quality recommendations skip the compact Q3 option. You can still select an installed GGUF manually.
+
+### See every setting in effect
+
+Below the profile, **Model settings** lists each engine setting from the command that is running, not the plan. `benchlm-cli status` prints the same list and the exact `llama-server` command, and `benchlm-cli plan` shows it for a plan before launch. The Monitor's command box switches from **Planned** to **Running** once a model starts, including after a placement check or out-of-memory retry changes the command.
+
+| Label | Meaning |
+| --- | --- |
+| Full quality | Placement, flash attention, batch size, threads, chat template, context size. These change speed or memory, not the model's math. |
+| Wording may vary | Parallel requests and prompt-cache reuse. Precision is unchanged, but batched or cached work can round differently, so identical temperature-0 prompts may be worded slightly differently. |
+| Reduced precision | Q8_0 or Q4_0 KV cache from **Balanced** or **Max Speed**. |
+
+BenchLM never skips experts or layers, changes sampling settings or caps reply length. API requests reach the model as sent; the Anthropic adapter only translates the format. Studio chat adds the assistant style you pick and, when sources are attached, citation instructions. Prompts longer than the context are rejected rather than cut, because context shifting stays off.
 
 ### Compare profiles on your machine
 

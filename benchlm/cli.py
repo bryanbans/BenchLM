@@ -10,6 +10,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from benchlm import active_settings
 from benchlm import __version__
 from benchlm.bench import build_redacted_diagnostics, run_benchmark
 from benchlm.calibrate import calibrate_model
@@ -349,6 +350,44 @@ def _cmd_plan(args: argparse.Namespace) -> int:
     print(f"Notes:            {plan.notes}")
     print("\nEquivalent llama-server command:")
     print("  " + " ".join(plan.llama_server_args))
+    _print_settings(active_settings.summary(plan.llama_server_args), "Settings this plan would use")
+    return 0
+
+
+def _print_settings(info: dict, title: str) -> None:
+    if not info.get("settings"):
+        return
+    print(f"\n{title}:")
+    width = max(len(item["name"]) for item in info["settings"])
+    for item in info["settings"]:
+        print(f"  [{item['effect_label']:<17}] {item['name']:<{width}}  {item['value']}")
+    if info["full_quality"]:
+        print("Full quality: nothing reduces the precision of this model.")
+    else:
+        print("Reduced precision: " + ", ".join(info["reduced"]) + ". Use the Quality (lossless) profile for full precision.")
+    print(info["guarantees"])
+
+
+def _cmd_status(args: argparse.Namespace) -> int:
+    eng = BenchEngine()
+    req = urllib.request.Request(f"http://127.0.0.1:{args.port}/api/status")
+    if eng.config.api_key.strip():
+        req.add_header("Authorization", f"Bearer {eng.config.api_key.strip()}")
+    try:
+        with urllib.request.urlopen(req, timeout=2) as response:
+            status = json.load(response)
+    except (OSError, ValueError) as exc:
+        print(f"BenchLM is not running on port {args.port} ({exc}). Start it with `benchlm run`.")
+        return 1
+    if args.json:
+        print(json.dumps(status, indent=2))
+        return 0
+    model = (status.get("active_model") or {}).get("name") or "No model"
+    print(f"{model} · {status.get('lifecycle')} · profile {status.get('runtime_profile') or 'none'}")
+    if status.get("active_command"):
+        print("\nRunning llama-server command:")
+        print("  " + " ".join(status["active_command"]))
+    _print_settings(status.get("active_settings") or {}, "Settings in effect")
     return 0
 
 
@@ -1400,6 +1439,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_plan.add_argument("--input-tokens", type=int, help="Rendered input size, including history and template")
     p_plan.add_argument("--output-tokens", type=int, help="Tokens to reserve for the answer")
     p_plan.set_defaults(func=_cmd_plan)
+
+    p_status = sub.add_parser("status", help="Show the running model, its exact engine command and each setting's effect")
+    p_status.add_argument("--port", type=int, default=4141, help="Port of the running BenchLM server")
+    p_status.add_argument("--json", action="store_true")
+    p_status.set_defaults(func=_cmd_status)
 
     p_disc = sub.add_parser("discover", help="Search Hugging Face, review a GGUF repository and download a checked file")
     p_disc.add_argument("repo", nargs="?", default="", help="Search words, or owner/name of a repository to review")

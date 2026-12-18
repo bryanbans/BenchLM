@@ -31,6 +31,7 @@ from benchlm.placement import (
 )
 from benchlm.planner import (PARALLEL_CHOICES, ExecutionPlan, choose_parallel, plan_automatic, plan_execution,
                              plan_with_profile)
+from benchlm import active_settings
 from benchlm.runtime_profiles import RUNTIME_PROFILES, profile_for_cache
 from benchlm.storage import BenchConfig, benchlm_home, load_config
 from benchlm.scheduler import Admission
@@ -69,6 +70,7 @@ class EngineState:
     started_at: float | None = None
     diagnosis: dict[str, Any] | None = None
     placement: dict[str, Any] | None = None
+    command: list[str] | None = None
 
 
 class ResponsesUnavailable(RuntimeError):
@@ -295,6 +297,8 @@ class BenchEngine:
             "upstream_url": self.state.upstream_url,
             "diagnosis": self.state.diagnosis,
             "placement": self.state.placement,
+            "active_command": self._public_command(),
+            "active_settings": active_settings.summary(self._live_command()),
             "recovery_available": self.recovery_available(),
             "uptime_seconds": round(time.time() - self.state.started_at, 1)
             if self.state.started_at
@@ -604,6 +608,7 @@ class BenchEngine:
                 process=proc,
                 started_at=time.time(),
                 placement=placement_info,
+                command=list(cmd),
             )
             if reuse or _remember:
                 settings = {
@@ -956,6 +961,15 @@ class BenchEngine:
                 proc.kill()
                 proc.wait(timeout=5)
 
+    def _live_command(self) -> list[str] | None:
+        if self.state.backend_mode != "llama-server" or self.state.lifecycle not in ("loading", "ready"):
+            return None
+        return self.state.command
+
+    def _public_command(self) -> list[str] | None:
+        cmd = self._live_command()
+        return ["llama-server", *cmd[1:]] if cmd else None
+
     def _owns(self, proc: subprocess.Popen) -> bool:
         return self.state.process is proc and not self._stop_health.is_set()
 
@@ -1001,7 +1015,7 @@ class BenchEngine:
             self._stop_process(proc)
             return None
         upstream = f"http://127.0.0.1:{port}"
-        self.state.process, self.state.upstream_url = proc, upstream
+        self.state.process, self.state.upstream_url, self.state.command = proc, upstream, list(cmd)
         return proc, upstream, port
 
     def _measure_arm(self, upstream: str) -> dict[str, Any]:

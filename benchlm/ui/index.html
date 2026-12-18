@@ -624,6 +624,16 @@
     .runtime-profile-control {min-width:0}
     .runtime-profile-control p {margin:0;color:var(--muted);font-size:12px;line-height:1.45}
     .runtime-profile-control .runtime-active {color:var(--text-secondary);font-weight:600}
+    .active-settings {margin:6px 0 10px;font-size:12px}
+    .active-settings ul {list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}
+    .active-settings li {display:flex;flex-wrap:wrap;gap:3px 6px;align-items:baseline}
+    .active-settings li span:last-child {color:var(--text-secondary);overflow-wrap:anywhere}
+    .active-settings-head {font-weight:650;margin:0;cursor:pointer}
+    .active-settings-note {color:var(--text-secondary);margin:0}
+    .effect-badge {font-size:10.5px;font-weight:650;padding:1px 6px;border-radius:999px;white-space:nowrap;border:1px solid var(--border-strong)}
+    .effect-full_quality {color:var(--text)}
+    .effect-may_vary {color:var(--text-secondary)}
+    .effect-reduced {color:var(--status-warning, #b45309)}
     .runtime-profile-actions {display:flex;flex-wrap:wrap;gap:6px}
     .runtime-profile-actions .btn:disabled {opacity:.55;cursor:default}
     .runtime-profile-report {overflow-x:auto;margin-top:12px}
@@ -2105,19 +2115,20 @@
         <div class="pill-wrap" id="tunePillWrap">
           <button type="button" class="header-pill muted-pill" onclick="toggleBenchMenu('tunePopover')" id="tuneToggle" aria-label="Model settings" aria-controls="tunePopover" aria-expanded="false" title="Model settings and performance profiles">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-            <span class="tune-toggle-label" id="runtimeProfilePill">Quality</span>
+            <span class="tune-toggle-label" id="runtimeProfilePill">Quality (lossless)</span>
           </button>
 
           <div id="tunePopover" class="popover tune-popover hidden">
             <div class="tune-row runtime-profile-control">
               <label class="tune-label" for="runtimeProfileSelect">Performance profile</label>
               <select id="runtimeProfileSelect" aria-describedby="runtimeProfileNote" onchange="renderRuntimeProfile()">
-                <option value="quality">Quality</option>
+                <option value="quality">Quality (lossless)</option>
                 <option value="balanced">Balanced</option>
                 <option value="max_speed">Max Speed</option>
               </select>
               <p id="runtimeProfileNote"></p>
               <p id="runtimeProfileActive" class="runtime-active" role="status"></p>
+              <div id="activeSettings" class="active-settings" hidden></div>
               <div class="runtime-profile-actions">
                 <button type="button" class="btn primary" id="applyRuntimeProfile" onclick="applyRuntimeProfile()">Apply profile</button>
                 <button type="button" class="btn" onclick="openProfileComparison()">Compare profiles</button>
@@ -2902,7 +2913,7 @@
 
             <div class="stat-card">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <span style="font-size:13px;font-weight:650;">Active <code style="background:var(--bg-inline-code);padding:1px 5px;border-radius:4px;font-size:12px;">llama-server</code> Command</span>
+                <span style="font-size:13px;font-weight:650;"><span id="planCmdTitle">Planned</span> <code style="background:var(--bg-inline-code);padding:1px 5px;border-radius:4px;font-size:12px;">llama-server</code> command</span>
                 <button class="btn" style="padding:4px 9px;font-size:11.5px;" onclick="copyPlanCmd()">Copy Command</button>
               </div>
               <pre id="planCmdPre" style="border-radius:8px;font-size:11.5px;">—</pre>
@@ -3281,7 +3292,7 @@
     let runtimeProfile = 'quality';
     let changingProfile = false;
     const performanceProfiles = {
-      quality: {name: 'Quality', kv: 'f16', description: 'FP16 cache preserves precision. It can use more memory.'},
+      quality: {name: 'Quality (lossless)', kv: 'f16', description: 'Runs the model file at full precision: FP16 cache, every expert and layer, your sampling settings. It can use more memory.'},
       balanced: {name: 'Balanced', kv: 'q8_0', description: '8-bit cache uses less memory. Outputs may change.'},
       max_speed: {name: 'Max Speed', kv: 'q4_0', description: '4-bit cache saves the most memory. Check coding accuracy and tool calls before relying on it.'},
     };
@@ -3479,7 +3490,7 @@
 
       await loadModels();
       const installed = allModels.map(row => row.model).filter(model => model.local_path);
-      selectedModelId = status.active_model?.id || (cfg.setup_complete && installed.find(model => model.id === cfg.default_model)?.id)
+      selectedModelId = entryForStatus(status)?.model.id || (cfg.setup_complete && installed.find(model => model.id === cfg.default_model)?.id)
         || installed.find(model => model.id === recommendedId)?.id || installed[0]?.id || recommendedId;
 
       renderHardware(hw, cfg);
@@ -3821,8 +3832,25 @@
       if (currentView === 'finder') renderCodingSelectors();
     }
 
+    function normPath(path) { return String(path || '').replace(/\//g, '\\').toLowerCase(); }
+
+    // The running model may be listed under another ID, for example a catalog entry for the same file.
+    function entryForStatus(st) {
+      const active = st?.active_model;
+      if (!active) return null;
+      return allModels.find(x => x.model.id === active.id)
+        || (st.gguf_path && allModels.find(x => x.model.local_path && normPath(x.model.local_path) === normPath(st.gguf_path)))
+        || {model: active, plan: st.active_plan};
+    }
+
+    function selectedEntry() {
+      const live = entryForStatus(latestStatus);
+      if (live && (live.model.id === selectedModelId || latestStatus.active_model.id === selectedModelId)) return live;
+      return allModels.find(x => x.model.id === selectedModelId) || null;
+    }
+
     function renderModelSelectors() {
-      const entry = allModels.find(x => x.model.id === selectedModelId) || allModels[0];
+      const entry = selectedEntry() || allModels[0];
       if (!entry) return;
       const m = entry.model;
       const shortName = m.name.replace(/\s+Instruct$/i, '');
@@ -3879,8 +3907,8 @@
     }
 
     function renderTuningBar() {
-      const entry = allModels.find(x => x.model.id === selectedModelId);
-      if (!entry) return;
+      const entry = selectedEntry();
+      if (!entry?.plan) return;
       const p = entry.plan;
       const gpuEnabled = document.getElementById('gpuToggle').checked;
       const ctxVal = Number(document.getElementById('ctxSelect').value);
@@ -3904,9 +3932,51 @@
       document.getElementById('tuneSplitCaption').textContent =
         `GPU ${gpuGb.toFixed(1)} GB · RAM ${ramGb.toFixed(1)} GB · SSD ${ssdGb.toFixed(1)} GB`;
 
-      if (p.llama_server_args) {
-        document.getElementById('planCmdPre').textContent = p.llama_server_args.join(' ');
-      }
+      renderActiveCommand(p);
+    }
+
+    function renderActiveCommand(plan) {
+      const live = latestStatus?.active_command;
+      const args = live || plan?.llama_server_args;
+      byId('planCmdTitle').textContent = live ? 'Running' : 'Planned';
+      if (args) byId('planCmdPre').textContent = args.join(' ');
+      const box = byId('activeSettings');
+      const info = latestStatus?.active_settings;
+      if (!box) return;
+      if (!info?.settings?.length) { box.replaceChildren(); box.hidden = true; box.dataset.key = ''; return; }
+      const key = JSON.stringify(info);
+      if (box.dataset.key === key) return;
+      box.dataset.key = key;
+      const wasOpen = box.querySelector('details')?.open || false;
+      const rows = info.settings.map(item => {
+        const row = document.createElement('li');
+        const badge = document.createElement('span');
+        badge.className = 'effect-badge effect-' + item.effect;
+        badge.textContent = item.effect_label;
+        const name = document.createElement('strong');
+        name.textContent = item.name;
+        const value = document.createElement('span');
+        value.textContent = item.value;
+        row.title = item.note;
+        row.append(badge, name, value);
+        return row;
+      });
+      const details = document.createElement('details');
+      details.open = wasOpen;
+      const head = document.createElement('summary');
+      head.className = 'active-settings-head';
+      head.textContent = (info.full_quality
+        ? 'Full quality: nothing reduces the precision of this model.'
+        : 'Reduced precision: ' + info.reduced.join(', ') + '. Choose Quality (lossless) for full precision.')
+        + ` · ${info.settings.length} settings`;
+      const list = document.createElement('ul');
+      list.append(...rows);
+      const promise = document.createElement('p');
+      promise.className = 'active-settings-note';
+      promise.textContent = info.guarantees;
+      details.append(head, list, promise);
+      box.replaceChildren(details);
+      box.hidden = false;
     }
 
     let pickVersion = 0, hubVersion = 0;
@@ -4037,7 +4107,8 @@
       const query = byId('modelQuery').value.trim().toLowerCase();
       const task = byId('modelTask').value;
       const order = byId('modelOrder').value;
-      const rank = m => m.local_path ? (latestStatus?.active_model?.id === m.id ? 0 : 1) :
+      const liveId = entryForStatus(latestStatus)?.model.id;
+      const rank = m => m.local_path ? (liveId === m.id ? 0 : 1) :
         m.id === recommendedId ? 2 : m.has_partial ? 3 : 4;
       const rows = allModels.filter(({model:m}) =>
         (!task || (task === 'local' ? Boolean(m.local_path) : m.capabilities.includes(task))) &&
@@ -4059,7 +4130,7 @@
       for (const item of rows) {
         const m = item.model;
         const p = item.plan;
-        const isActive = latestStatus?.active_model?.id === m.id && latestStatus?.backend_mode === 'llama-server';
+        const isActive = liveId === m.id && latestStatus?.backend_mode === 'llama-server';
         const meas = savedProfilesByModel[m.id];
         const total = Math.max(0.1, p.total_required_gb);
 
@@ -4194,7 +4265,7 @@
         runtimeProfile = selected;
         byId('kvSelect').value = performanceProfiles[selected].kv;
         if (latestStatus?.backend_mode === 'llama-server' && latestStatus.active_model) {
-          selectedModelId = latestStatus.active_model.id;
+          selectedModelId = entryForStatus(latestStatus).model.id;
           await launchSelected(true, latestStatus.active_plan?.recommended_context);
         }
         await refreshSetupRecommendation();
@@ -4499,6 +4570,8 @@
       if (modelChanged && byId('budgetDialog')?.open && !manualPrompt && st.lifecycle === 'ready')
         countDraft();
       renderRuntimeProfile();
+      renderActiveCommand(selectedEntry()?.plan);
+      if (modelChanged) renderModelSelectors();
       if (autoTuningModel && autoTuningModel === st.active_model?.id && st.active_plan) {
         const context = String(st.active_plan.recommended_context);
         const contextSelect = byId('ctxSelect');
