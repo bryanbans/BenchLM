@@ -1,13 +1,13 @@
 <h1 align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/images/readme-hero-mobile.png">
-    <img src="docs/images/readme-hero.png" alt="BenchLM — Run bigger AI models. Qwen3 30B tested at an 8 GiB software VRAM target and 39% faster 12K prompt prefill at a 12 GiB target on a 16 GiB RTX 5070 Ti. The Optimize My PC screen shows measured configuration comparisons.">
+    <img src="docs/images/readme-hero.png" alt="BenchLM — Run bigger AI models with guided setup, models that fit and full-quality defaults. Qwen3 30B tested at an 8 GiB software VRAM target and 39% faster 12K prompt prefill at a 12 GiB target on a 16 GiB RTX 5070 Ti. The Optimize My PC screen shows measured configuration comparisons.">
   </picture>
 </h1>
 
 <p align="center">
   <strong>Local AI studio and inference workbench for Windows x64</strong><br>
-  Benchmark and tune your hardware. Chat with private files. Connect your favorite coding tools.
+  Start with guided setup, choose a model that fits your PC, and benchmark your way to better performance.
 </p>
 
 <p align="center">
@@ -25,22 +25,99 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start">Get started</a> · <a href="#hardware">Hardware</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#coding-tools">Coding tools</a> · <a href="docs/README.md">User guide</a>
+  <a href="#quick-start">Get started</a> · <a href="#hardware">Models</a> · <a href="#full-quality">Quality</a> · <a href="#benchmarks">Performance</a> · <a href="#coding-tools">Coding tools</a> · <a href="docs/README.md">User guide</a>
 </p>
 
 <a id="why-benchlm"></a>
 <a id="what-benchlm-does"></a>
 <a id="what-you-can-do"></a>
 <a id="who-is-benchlm-for"></a>
+<a id="quick-start"></a>
+<a id="guided-workflows"></a>
+<a id="up-and-running-in-3-steps"></a>
+<a id="see-it-in-action"></a>
+<a id="get-started-on-windows"></a>
+<a id="start-your-first-local-session"></a>
+## Your first local AI session, with no terminal
+
+Install BenchLM and let the setup wizard do the groundwork. It checks your PC, installs or reuses the local engine with your approval, recommends a model for chat, coding or images, and lets you test a local reply before opening Studio.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/readme-setup-mobile.webp">
+    <img src="docs/images/readme-setup.webp" alt="The Studio setup wizard detects hardware, lets you choose chat, coding or images, and tests a recommended local model before starting a session.">
+  </picture>
+</p>
+
+1. [Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64-setup.exe) or [portable ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64.zip) and [verify your download](docs/guide/start.md#verify-the-windows-download).
+2. Choose your task, review the engine and model, and approve the downloads you need.
+3. Test your model and open a chat, or start your first benchmark.
+
+The package includes Python. Initial engine and model downloads require a connection. The installer is unsigned, so Windows may display an unknown-publisher warning.
+
+[Setup walkthrough](docs/guide/start.md) · [Watch the guided setup](docs/images/setup-240.gif) · [Troubleshooting](docs/guide/help.md)
+
+<a id="hardware"></a>
+<a id="models"></a>
+<a id="will-it-run-on-my-pc"></a>
 <a id="a-model-that-fits-your-pc"></a>
 <a id="model-fit"></a>
+<a id="bring-your-hardware-and-your-models"></a>
+## Get a model that fits your PC
+
+BenchLM checks **available GPU memory, system RAM and disk space** before you download anything. Choose a task, and it recommends a model and size that fit your hardware. Review the memory estimate and context options or explore more models on Hugging Face.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/readme-models-mobile.webp">
+    <img src="docs/images/readme-models.webp" alt="Studio recommends a model and estimates memory and storage. The GGUF importer checks file completeness, architecture, quantization, tokenizer, vision projector and memory fit.">
+  </picture>
+</p>
+
+Windows x64 is required, and a dedicated GPU is optional. For a 4K context, start with a small 1.5B model on a CPU-only PC with around 4 GiB of free RAM, or explore 3B and 7B options with 8 GiB or more. Dedicated GPUs can use BenchLM's acceleration check and GPU/RAM placement.
+
+NVIDIA CUDA, CPU and Vulkan support are available, including AMD and Intel graphics through Vulkan. Native AMD HIP remains experimental, with physical discrete AMD validation pending.
+
+<a id="your-own-models"></a>
+### Use the GGUF files you already own
+
+Open a GGUF directly from any folder. **No copying, converting, repacking or surprise downloads.** Compatible split files, vision models and newer tensor formats such as NVFP4 can run through the engine.
+
+Catalog downloads are pinned to exact repository revisions, checked against their expected size and SHA-256, and recorded with license information. Stale BenchLM temporary extraction folders are cleaned up at startup and uninstall.
+
+[Choose a model and check your hardware](docs/guide/models.md) · [Open your own GGUF](docs/GUIDE.md#open-your-own-gguf) · [Check acceleration](docs/GUIDE.md#acceleration-check)
+
+<a id="full-quality"></a>
+<a id="full-quality-with-every-setting-shown"></a>
+<a id="your-model-your-quality-settings"></a>
+<a id="full-model-quality-comes-first"></a>
+## Full quality by default. Every setting explained.
+
+Whether you chose a recommendation or brought your own model, **Quality (lossless)** runs the model's published weights with every expert and layer, an FP16 KV cache, your app's sampling settings and unrestricted reasoning within the request's limits.
+
+Open **Model settings** in Studio or run `benchlm-cli status` to inspect every engine setting in effect, including the actual runtime command in the CLI. Each is marked **Full quality**, **Wording may vary**, **Reduced precision** or **Can change answers**.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/readme-quality-mobile.webp">
+    <img src="docs/images/readme-quality.webp" alt="Four actual quality labels. Full quality: placement, flash attention and context size. Wording may vary: parallel requests and prompt-cache reuse. Reduced precision: Q8_0 or Q4_0 KV cache. Can change answers: reasoning turned off or capped.">
+  </picture>
+</p>
+
+If memory is tight, you can choose the Balanced (Q8_0 cache) or Max Speed (Q4_0 cache) profile, or set a reasoning limit. BenchLM shows these trade-offs and lets you benchmark their effects before deciding.
+
+[Performance profiles](docs/GUIDE.md#performance-profiles) · [Every effective setting](docs/GUIDE.md#see-every-setting-in-effect) · [Compare profiles on your PC](docs/GUIDE.md#compare-profiles-on-your-machine)
+
 <a id="benchmarks"></a>
 <a id="what-can-my-pc-run"></a>
 <a id="coding-results"></a>
 <a id="a-30b-model-an-8-gib-gpu-memory-budget"></a>
-## Run bigger models within your memory budget
+<a id="run-bigger-models-within-your-memory-budget"></a>
+## Run a 30B model at 8–16 GiB VRAM targets
 
-BenchLM places model layers and mixture-of-experts (MoE) weights across your GPU and system RAM. In [v0.36.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.36.0), pinned-memory loading for CUDA MoE models speeds up long prompts when enough system RAM is available.
+BenchLM splits mixture-of-experts (MoE) models across GPU and CPU, keeping attention on the GPU when applicable and placing expert weights according to available memory. In [v0.36.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.36.0), experts in system RAM can be loaded into pinned memory on CUDA when sufficient RAM is free.
+
+Qwen3 30B-A3B generated roughly **42–47 tokens/s** in the published 8–12 GiB software-budget runs. Pinned-memory loading improved 12K prompt processing by up to **39%**.
 
 <p align="center">
   <picture>
@@ -49,9 +126,9 @@ BenchLM places model layers and mixture-of-experts (MoE) weights across your GPU
   </picture>
 </p>
 
-*All three configurations used one RTX 5070 Ti with 16 GiB VRAM. The 8 and 12 GiB figures are software budgets on that card, and physical 8 and 12 GiB cards remain to be tested.* [Full measurements and caveats](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360).
+The pinned loader produced identical 300-token answers to three temperature-zero prompts at the 12 GiB budget. A new 0.9 GiB MoE GPU margin prevented Windows shared-memory spills in the measured launches. Earlier spills made prefill up to 20 times slower.
 
-**BenchLM measures completed work, too.** In earlier matched coding benchmarks, the 30B model passed both tool-call checks, completed a multi-file refactor, and correctly retrieved identifiers from a 12K-token prompt at both budgets. It passed two of three coding tasks per budget. The 8 GiB coding run added 7.15 GiB of GPU memory (8.27 GiB system-wide peak). [Coding results and raw reports](docs/benchmarks/8-12-gib.md).
+*All three configurations ran on one physical RTX 5070 Ti with 16 GiB VRAM. Physical 8 and 12 GiB cards remain to be tested.* [Full measurements and caveats](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360).
 
 <details>
 <summary>Exact benchmark values and test conditions</summary>
@@ -68,13 +145,37 @@ See the [v0.36.0 measurements](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer
 
 </details>
 
+<a id="monitor"></a>
+<a id="live-monitor"></a>
+<a id="model-routing"></a>
+<a id="terminal-workspace"></a>
+<a id="see-what-your-pc-is-doing"></a>
+<a id="plan-before-you-send"></a>
+<a id="basic-or-power"></a>
+<a id="a-real-control-room-for-power-users"></a>
+## See your hardware working in real time
+
+Open **Monitor & Logs** in Power mode to watch prompt processing and generation speed, CPU and GPU load, dedicated and shared GPU memory, RAM, temperature, power, context use and running or queued requests. Actionable warnings help you respond to conditions like low memory, shared-memory spills or excessive temperature.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/readme-controls-mobile.webp">
+    <img src="docs/images/readme-controls.webp" alt="Live resource charts and a recorded Codex CLI API request. Two concurrent 400-token replies with a 7B model took 2.78 seconds versus 2.67–2.69 seconds for one on an RTX 5070 Ti, with separate 8K contexts.">
+  </picture>
+</p>
+
+Manage parallel requests with full context per running request when the model and caches fit on the GPU. Cancel individual requests and clear idle caches. Use hardware-aware routing between installed models and preview context and estimated image tokens before sending. Inspect and manage the engine through the standalone CLI and local administration APIs.
+
+[Live monitoring](docs/GUIDE.md#live-resource-monitor) · [Parallel requests](docs/GUIDE.md#parallel-requests) · [Context planner](docs/GUIDE.md#plan-for-a-specific-request) · [Measured concurrency results](docs/ROADMAP-EVIDENCE.md#parallel-requests-in-v0310)
+
 <a id="benchmark-your-own-pc"></a>
 <a id="compare-a-tuning-preset-with-your-baseline"></a>
 <a id="track-performance-across-sessions"></a>
 <a id="make-the-setup-your-own"></a>
-## Find your PC's sweet spot
+<a id="find-your-pcs-sweet-spot"></a>
+## Benchmarks that measure speed and completed work
 
-Run a baseline with **Benchmark My PC**, test configurations in **Optimize My PC**, or turn one of your own tasks into a repeatable benchmark. Save the passing settings and revisit their performance over time.
+Use **Benchmark My PC** to measure a baseline, **Optimize My PC** to compare configurations, and **Compare profiles** to measure generation speed alongside coding and tool-call pass rates using the same model and context. You can benchmark your own tasks, track results over time and restore verified presets.
 
 <p align="center">
   <picture>
@@ -83,42 +184,30 @@ Run a baseline with **Benchmark My PC**, test configurations in **Optimize My PC
   </picture>
 </p>
 
-<a id="full-quality"></a>
-<a id="full-quality-with-every-setting-shown"></a>
-<a id="your-model-your-quality-settings"></a>
-### Full model quality comes first
+In the matched 30B coding study, the model passed both tool-call checks, completed a multi-file refactor, and correctly retrieved identifiers from a 12K-token prompt at both GPU budgets. It passed two of three coding tasks per budget. The 8 GiB coding run added 7.15 GiB of GPU memory (8.27 GiB system-wide peak).
 
-**Quality (lossless)** is the default. BenchLM preserves your chosen model weights, runs every expert and layer, uses an FP16 KV cache, honors API sampling settings and leaves reasoning unrestricted within request limits.
+[Benchmark and tune your PC](docs/guide/models.md#benchmark-and-tune-your-pc) · [Compare profiles](docs/GUIDE.md#compare-profiles-on-your-machine) · [Benchmark history](docs/guide/models.md#sustained-tests-and-history) · [Coding results and raw reports](docs/benchmarks/8-12-gib.md) · [Reproduce the hardware study](docs/GUIDE.md#matched-hardware-benchmarks)
 
-Choose Balanced (Q8_0 cache), Max Speed (Q4_0 cache) or a reasoning limit when you want to test those trade-offs. Studio and `benchlm-cli status` show the effective settings and their quality impact.
+<a id="safe-updates"></a>
+<a id="update-without-losing-a-working-setup"></a>
+## Update a working setup with confidence
 
-The v0.36.0 pinned loader produced identical 300-token answers to three temperature-zero prompts at the 12 GiB budget. A new 0.9 GiB MoE GPU margin also prevented Windows shared-memory spills in measured launches. Earlier spills made prefill up to 20 times slower.
-
-[Benchmark and tune your PC](docs/guide/models.md#benchmark-and-tune-your-pc) · [All performance profiles](docs/GUIDE.md#performance-profiles) · [Repeat the hardware study](docs/GUIDE.md#matched-hardware-benchmarks) · [Benchmark history](docs/guide/models.md#sustained-tests-and-history)
-
-<a id="hardware"></a>
-<a id="your-own-models"></a>
-<a id="models"></a>
-<a id="will-it-run-on-my-pc"></a>
-## Bring your hardware and your models
-
-**Use the models you already have.** Open a GGUF in place from any folder, including split files, vision models and newer tensor formats such as NVFP4, subject to engine compatibility. BenchLM leaves your original model files intact.
-
-**Find your next model.** Explore the built-in catalog or Hugging Face, compare quality and estimated memory, and download pinned revisions with license and checksum information.
+BenchLM's installed-app updates are optional. The updater verifies a signed checksum and starts the new desktop in the background to check it before switching. The previous app remains one click away in the Start menu.
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px)" srcset="docs/images/readme-models-mobile.webp">
-    <img src="docs/images/readme-models.webp" alt="Studio recommends a model and estimates memory and storage. The GGUF importer checks file completeness, architecture, quantization, tokenizer, vision projector and memory fit.">
+    <source media="(max-width: 600px)" srcset="docs/images/readme-updates-mobile.webp">
+    <img src="docs/images/readme-updates.webp" alt="Optional installed-app update process checks a signed checksum, confirms the new desktop starts, retains the previous app, and offers a benchmark comparison after an app or engine change.">
   </picture>
 </p>
 
-Windows x64 is required, and a dedicated GPU is optional. As a starting estimate for a 4K context, try a small 1.5B model with around 4 GiB of free RAM, or explore a 3B or 7B model with 8 GiB or more. Dedicated GPUs can use BenchLM's acceleration check and GPU/RAM placement.
+After an app or engine change, BenchLM v0.36.0 offers to rerun the same benchmark and displays changes in speed, startup, first-token time and answer checks. Use Studio or `benchlm-cli update-check` to verify your setup. The previous-app shortcut uses existing data, and full engine rollback remains on the roadmap.
 
-NVIDIA CUDA, CPU and Vulkan support are available, including AMD and Intel graphics through Vulkan. Native AMD HIP remains experimental, with physical discrete AMD validation pending.
+[Verified updates and recovery](docs/guide/start.md#upgrade-or-uninstall) · [Update benchmark evidence](docs/ROADMAP-EVIDENCE.md#benchmark-check-after-updates) · [Roadmap](docs/ROADMAP.md)
 
-[Choose a model for your hardware](docs/guide/models.md) · [Open your own GGUF](docs/GUIDE.md#open-your-own-gguf) · [Check acceleration](docs/GUIDE.md#acceleration-check)
-
+<a id="smart-secure-safe"></a>
+<a id="choose-what-stays-private"></a>
+<a id="keep-control-of-your-data-and-your-setup"></a>
 <a id="document-analysis"></a>
 <a id="chat-with-your-documents-completely-offline"></a>
 <a id="evidence-based-answers"></a>
@@ -126,9 +215,10 @@ NVIDIA CUDA, CPU and Vulkan support are available, including AMD and Intel graph
 <a id="private-memory"></a>
 <a id="automated-ai-workflows"></a>
 <a id="follow-an-answer-back-to-the-source"></a>
-## Put local AI to work
+<a id="put-local-ai-to-work"></a>
+## Put private local AI to work
 
-Your local model becomes a workspace for research, development, and repeatable tasks.
+**Offline Lock** blocks remote connections from BenchLM after your engine and models are installed. **Private Session** keeps new chat messages out of saved history. Work locally with your own models, documents and code.
 
 <p align="center">
   <picture>
@@ -137,9 +227,10 @@ Your local model becomes a workspace for research, development, and repeatable t
   </picture>
 </p>
 
-### Turn your files into a private knowledge base
+<a id="turn-your-files-into-a-private-knowledge-base"></a>
+### Check answers against your files
 
-Ask questions across PDFs, Word documents, spreadsheets and images. Follow citations to their source, keep folders searchable in Private Spaces, capture findings in Working Briefs and generate recurring local report drafts.
+Ask questions across PDFs, Word documents, spreadsheets and images. Follow citations to the original passages and PDF pages, keep folders searchable in Private Spaces, collect findings in Working Briefs and generate recurring local report drafts.
 
 [Files and citations](docs/guide/files.md) · [Local report workflows](docs/guide/workflows.md) · [Watch the document demo](docs/images/document-231.gif)
 
@@ -157,87 +248,28 @@ Preview an interactive app beside your conversation, run generated Python inside
 <a id="claude-code"></a>
 <a id="codex-cli"></a>
 <a id="bring-local-ai-to-your-development-tools"></a>
-<a id="monitor"></a>
-<a id="live-monitor"></a>
-<a id="model-routing"></a>
-<a id="terminal-workspace"></a>
-<a id="see-what-your-pc-is-doing"></a>
-<a id="plan-before-you-send"></a>
-<a id="basic-or-power"></a>
-<a id="a-real-control-room-for-power-users"></a>
-## Power the development tools you already use
+### Power the development tools you already use
 
-Serve your local model through OpenAI-compatible **Chat Completions and Responses** or Anthropic-compatible **Messages** APIs. Connect VS Code, Continue, Claude Code, Codex CLI, OpenCode, Open WebUI and compatible clients using copyable local settings and built-in connection tests.
+Serve your model through OpenAI-compatible **Chat Completions and Responses** or Anthropic-compatible **Messages** APIs. Connect VS Code, Continue, Claude Code, Codex CLI, OpenCode, Open WebUI and compatible clients with copyable local settings and built-in connection tests.
 
-[Connect a client](docs/GUIDE.md#connect-coding-tools) · [Try OpenCode locally](examples/opencode/README.md) · [Watch the client activity demo](docs/images/codex-231.gif)
+[Connect a client](docs/GUIDE.md#connect-coding-tools) · [Try OpenCode locally](examples/opencode/README.md) · [Watch the client activity demo](docs/images/codex-231.gif) · [CLI and API reference](docs/GUIDE.md)
+
+Saved local databases are unencrypted. External clients manage their own permissions and network access. [Privacy controls and storage details](docs/guide/privacy.md).
+
+---
 
 <p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="docs/images/readme-controls-mobile.webp">
-    <img src="docs/images/readme-controls.webp" alt="Live resource charts and a recorded Codex CLI API request. Two concurrent 400-token replies with a 7B model took 2.78 seconds versus 2.67–2.69 seconds for one on an RTX 5070 Ti, with separate 8K contexts.">
-  </picture>
+  <strong>Ready to run a model on your PC?</strong>
 </p>
-
-**Power mode puts you in control.**
-
-- **Live monitoring** of CPU, dedicated and shared GPU memory, RAM, temperature, power, context and inference speed.
-- **Parallel requests** with full context per request when the model and caches fit on the GPU, a fair queue, individual cancellation and idle cache control.
-- **Hardware-aware routing and context planning** across installed models, including estimated image tokens before sending.
-- **Local administration and standalone CLI** for inspecting, launching and benchmarking models, monitoring and managing requests.
-
-[Monitor and logs](docs/GUIDE.md#live-resource-monitor) · [Parallel requests](docs/GUIDE.md#parallel-requests) · [Context planner](docs/GUIDE.md#plan-for-a-specific-request) · [CLI and API reference](docs/GUIDE.md)
-
-[See the measured concurrent inference results](docs/ROADMAP-EVIDENCE.md#parallel-requests-in-v0310).
-
-<a id="smart-secure-safe"></a>
-<a id="safe-updates"></a>
-<a id="choose-what-stays-private"></a>
-<a id="update-without-losing-a-working-setup"></a>
-## Keep control of your data and your setup
-
-**Offline Lock** blocks BenchLM's remote connections once your engine and models are installed. **Private Session** keeps new chat messages out of saved history. Studio can run generated Python inside a Windows AppContainer.
-
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="docs/images/readme-updates-mobile.webp">
-    <img src="docs/images/readme-updates.webp" alt="Optional installed-app update process checks a signed checksum, confirms the new desktop starts, retains the previous app, and offers a benchmark comparison after an app or engine change.">
-  </picture>
-</p>
-
-BenchLM's optional installed-app updates verify a signed checksum and test startup before switching. The previous desktop version remains accessible from Start. In v0.36.0, Studio and `benchlm-cli update-check` can also compare the same benchmark before and after an app or engine change.
-
-Saved local databases are unencrypted. External clients manage their own permissions and network access. The previous-version shortcut opens the earlier app against existing data, and full engine rollback is on the roadmap.
-
-[Privacy controls](docs/guide/privacy.md) · [Verified updates and recovery](docs/guide/start.md#upgrade-or-uninstall) · [Roadmap](docs/ROADMAP.md)
-
-<a id="quick-start"></a>
-<a id="guided-workflows"></a>
-<a id="up-and-running-in-3-steps"></a>
-<a id="see-it-in-action"></a>
-<a id="get-started-on-windows"></a>
-## Start your first local session
-
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="docs/images/readme-setup-mobile.webp">
-    <img src="docs/images/readme-setup.webp" alt="The Studio setup wizard detects hardware, lets the user choose chat, coding or images, and tests a recommended local model before starting a session.">
-  </picture>
-</p>
-
-1. **Download** the [Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64-setup.exe) or [portable ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64.zip) and [verify your download](docs/guide/start.md#verify-the-windows-download).
-2. **Choose a model.** Select chat, coding or images in the setup wizard, or open a GGUF you already own.
-3. **Start working.** Test the local model, then save your setup and open a chat or run a benchmark.
-
-The package includes Python. Initial engine and model downloads require a connection. The installer is unsigned, so Windows may display an unknown-publisher warning.
 
 <p align="center">
   <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20BenchLM-Windows%20x64-2563eb?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download BenchLM for Windows x64"></a>
 </p>
 
 <p align="center">
-  <a href="docs/guide/start.md">Complete setup walkthrough</a> ·
-  <a href="docs/images/setup-240.gif">Watch the setup demo</a> ·
-  <a href="docs/guide/help.md">Troubleshooting</a>
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="docs/guide/start.md">Setup walkthrough</a> ·
+  <a href="docs/guide/start.md#verify-the-windows-download">Verify download</a>
 </p>
 
 <a id="for-developers"></a>
