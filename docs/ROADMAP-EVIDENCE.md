@@ -702,5 +702,5 @@ Suite v2, 5 runs per task, RTX 5070 Ti, engine b13171, 16K context, Quality prof
 | Read, edit and write back a file | Anthropic | 1/5 | 0/5 | 5/5 |
 | **Total** | | **36/60 (60%)** | **45/60 (75%)** | **55/60 (92%)** |
 
-The seeded OpenAI tasks give the cleanest comparison for the 7B: 18 of 30 runs before, 25 of 30 after. The Anthropic tasks sample without a seed. Across four v0.39.0 runs of the 7B during development, totals ranged from 44 to 49 of 60, and edit-task scores from 0 to 3 of 5. The remaining 7B edit failures wrote placeholders such as `<content>` or changed `i.price` to `item['price']`. Recovery never ran during the 30B suite (0 of its last 50 requests), and its one change from v0.38.0, "Find a file" from 1/5 to 0/5, is run-to-run variation.
+The seeded OpenAI tasks give the cleanest comparison for the 7B: 18 of 30 runs before, 25 of 30 after. The Anthropic tasks sample without a seed. Three earlier development runs of the 7B, each with an intermediate grader or recovery version, scored 44 to 49 of 60, with edit-task scores of 1 to 3 of 5. The remaining 7B edit failures wrote placeholders such as `<content>` or changed `i.price` to `item['price']`. Recovery never ran during the 30B suite (0 of its last 50 requests), and its one change from v0.38.0, "Find a file" from 1/5 to 0/5, is run-to-run variation.
 
