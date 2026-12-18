@@ -17,7 +17,8 @@
 <p align="center">
   <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.40.0/BenchLM-0.40.0-windows-x64.zip">Portable ZIP</a> ·
   <a href="https://github.com/bryanbans/BenchLM/releases/tag/v0.40.0">v0.40.0 release notes</a> ·
-  <a href="docs/guide/start.md#verify-the-windows-download">Verify download</a>
+  <a href="docs/guide/start.md#verify-the-windows-download">Verify download</a> ·
+  <a href="docs/CODE-SIGNING.md">Code signing policy</a>
 </p>
 
 <p align="center">
@@ -288,7 +289,8 @@ Saved local databases are unencrypted. External clients manage their own permiss
 <p align="center">
   <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.40.0/BenchLM-0.40.0-windows-x64.zip">Portable ZIP</a> ·
   <a href="docs/guide/start.md">Setup walkthrough</a> ·
-  <a href="docs/guide/start.md#verify-the-windows-download">Verify download</a>
+  <a href="docs/guide/start.md#verify-the-windows-download">Verify download</a> ·
+  <a href="docs/CODE-SIGNING.md">Code signing policy</a>
 </p>
 
 <a id="for-developers"></a>
