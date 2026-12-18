@@ -1,13 +1,13 @@
 <h1 align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/images/readme-hero-mobile.png">
-    <img src="docs/images/readme-hero.png" alt="BenchLM — Run bigger AI models with guided setup, models that fit and full-quality defaults. Qwen3 30B tested at an 8 GiB software VRAM target and 39% faster 12K prompt prefill at a 12 GiB target on a 16 GiB RTX 5070 Ti. The Optimize My PC screen shows measured configuration comparisons.">
+    <img src="docs/images/readme-hero.png" alt="BenchLM — Local AI, from first chat to full control. Guided setup without a terminal and model recommendations that fit your PC. Full-quality defaults, benchmarks and fine-grained control for power users. Chat privately, work with files, write code and connect your tools on Windows. Real Studio screens show guided model selection and measured configuration comparisons.">
   </picture>
 </h1>
 
 <p align="center">
   <strong>Local AI studio and inference workbench for Windows x64</strong><br>
-  Start with guided setup, choose a model that fits your PC, and benchmark your way to better performance.
+  Get your first model running without a terminal, then chat, code, benchmark and tune as your needs grow.
 </p>
 
 <p align="center">
