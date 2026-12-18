@@ -17,7 +17,10 @@ MIN_AGE_S = 600
 
 
 def _is_ours(folder: Path) -> bool:
-    return (folder / "benchlm" / "manifest.json").is_file()
+    if (folder / "benchlm" / "manifest.json").is_file():
+        return True
+    # An interrupted cleanup can leave BenchLM's empty folder tree behind.
+    return (folder / "benchlm").is_dir() and not any(f.is_file() for f in folder.rglob("*"))
 
 
 def sweep(root: Path, current: Path | None = None, *, min_age_s: float = MIN_AGE_S,

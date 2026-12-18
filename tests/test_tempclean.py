@@ -39,6 +39,16 @@ class TempCleanTests(unittest.TestCase):
         self.assertEqual(result["removed"], 1)
         self.assertGreaterEqual(result["bytes_freed"], 1000)
 
+    def test_removes_empty_benchlm_skeletons_but_not_other_apps(self) -> None:
+        skeleton = self.root / "_MEI4001"
+        (skeleton / "benchlm" / "ui").mkdir(parents=True)
+        old = time.time() - 3600
+        os.utime(skeleton, (old, old))
+        foreign = bundle(self.root, "_MEI4002", ours=False)
+        self.assertEqual(sweep(self.root)["removed"], 1)
+        self.assertFalse(skeleton.exists())
+        self.assertTrue(foreign.exists())
+
     def test_finishes_an_interrupted_removal(self) -> None:
         half = self.root / ("_MEI2001" + STALE_SUFFIX)
         half.mkdir()
