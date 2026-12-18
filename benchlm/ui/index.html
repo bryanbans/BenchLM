@@ -3999,16 +3999,23 @@
           note.textContent = data.repos.length ? 'Public repositories · Review files before downloading.' : 'No public GGUF matches. Try a shorter model name.';
           for (const name of data.repos) hubRow(name,'','Review files',() => hubSearch(name));
         } else {
+          const archNote = data.architecture_status === 'tested'
+            ? data.architecture + ' models are tested in BenchLM.'
+            : data.architecture + ' is experimental: the engine supports it, but BenchLM has not tested it. Memory estimates may be less accurate.';
           note.textContent = repo + ' · License: ' + data.license + ' · Revision ' + data.revision +
-            '. Available after reserves: ' + data.gpu + ' GiB GPU, ' + data.ram + ' GiB RAM. Disk: ' + data.disk + ' GiB. ' +
-            (data.files.length ? 'Estimates favor GPU fit and Q4_K_M balance. Allow more for long chats. Community files may be incompatible. Download only from publishers you trust.' :
-            'No eligible single-file text models with a published checksum.');
-          for (const [i,f] of data.files.entries()) {
-            const copy = hubRow(f.name,(i===0 && f.available ? 'Suggested · ' : '') + f.size + ' GiB · ' + (f.reason || f.tier + ' estimate'),
+            '. ' + archNote + ' Available after reserves: ' + data.gpu + ' GiB GPU, ' + data.ram + ' GiB RAM. Disk: ' + data.disk + ' GiB. ' +
+            (data.files.length ? 'Sizes are estimates. Allow more for long chats. Download only from publishers you trust.' :
+            'No eligible text models with a published checksum.');
+          for (const f of data.files) {
+            const parts = f.parts > 1 ? f.parts + ' parts · ' : '';
+            const low = f.low_precision ? ' · Lower accuracy' : '';
+            const copy = hubRow(f.name,(f.recommended ? 'Recommended: ' + f.recommended + ' · ' : '') + parts + f.size + ' GiB · ' + (f.reason || f.tier + ' estimate') + low,
               f.available ? 'Download' : 'Unavailable',f.available ? () => hubDownload(f.id) : null);
-            const hash = document.createElement('code'); hash.textContent = 'SHA-256 ' + f.sha256;
+            const hash = document.createElement('code');
+            hash.textContent = (f.part_sha256 || [f.sha256]).map((h, n) => (f.parts > 1 ? 'Part ' + (n + 1) + ' ' : '') + 'SHA-256 ' + h).join('\n');
+            hash.style.whiteSpace = 'pre-wrap';
             const verify = document.createElement('details'), label = document.createElement('summary');
-            label.textContent = 'View SHA-256';
+            label.textContent = f.parts > 1 ? 'View SHA-256 for each part' : 'View SHA-256';
             verify.append(label,hash);
             copy.append(verify);
           }
@@ -4105,6 +4112,7 @@
               ${m.id === recommendedId ? '<span class="badge accent">Chat pick</span>' : ''}
             </div>
             <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.45;">${escapeHtml(m.description)}</div>
+            ${m.source_note ? `<div class="modelSource" style="font-size:11.5px;color:var(--muted);line-height:1.4;">${escapeHtml(m.source_note)}</div>` : ''}
           </div>
 
           <div style="display:flex;flex-direction:column;gap:8px;">

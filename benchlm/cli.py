@@ -163,6 +163,10 @@ def _cmd_list(args: argparse.Namespace) -> int:
             f"{m.id:<28} {caps:<18} {m.size_gb:>5.1f}GB  "
             f"{local_flag:<6} {plan.fit_label:<25} {plan.estimated_speed}"
         )
+        if m.local_path:
+            from benchlm.provenance import describe
+
+            print(f"{'':<4}{describe(m.provenance)}")
     return 0
 
 
@@ -390,6 +394,69 @@ def _cmd_pull(args: argparse.Namespace) -> int:
         except Exception as exc:
             print(f"\nDownload failed for {fname}: {exc}", file=sys.stderr)
             return 1
+    from benchlm.provenance import write_provenance
+
+    write_provenance(model, models_dir)
+    return 0
+
+
+def _progress(done: int, total: int, spd: float, eta: float | None) -> None:
+    if total > 0:
+        print(f"\r     {done / 2**30:.2f}/{total / 2**30:.2f} GiB ({done / total * 100:5.1f}%) · {spd:.1f} MB/s   ",
+              end="", flush=True)
+
+
+def _cmd_discover(args: argparse.Namespace) -> int:
+    from benchlm.discovery import Discovery, search
+    from benchlm.hardware import engine_hardware
+    from benchlm.provenance import write_provenance
+
+    if load_config().airlock_locked:
+        print("Blocked by Offline Lock. Turn it off in Studio to search Hugging Face.", file=sys.stderr)
+        return 1
+    try:
+        if not args.repo or "/" not in args.repo:
+            for repo in search(args.repo or ""):
+                print(repo)
+            return 0
+        eng = BenchEngine()
+        models_dir = Path(eng.config.models_dir)
+        models_dir.mkdir(parents=True, exist_ok=True)
+        service = Discovery()
+        review = service.review(args.repo, engine_hardware(eng.hardware), models_dir)
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    status = "tested in BenchLM" if review["architecture_status"] == "tested" else "experimental, not tested in BenchLM"
+    print(f"{review['repo']} at revision {review['revision'][:12]} · {review['architecture']} ({status}) · "
+          f"License: {review['license']}")
+    print(f"Available after reserves: {review['gpu']} GiB GPU, {review['ram']} GiB RAM, {review['disk']} GiB disk")
+    for n, f in enumerate(review["files"], 1):
+        parts = f" · {f['parts']} parts" if f["parts"] > 1 else ""
+        flag = f"  <- Recommended: {f['recommended']}" if f.get("recommended") else ""
+        low = " · lower accuracy" if f["low_precision"] else ""
+        print(f"{n:>3}. {f['quant']:<11} {f['size']:>7.2f} GiB{parts} · {f['reason'] or f['tier'] + ' estimate'}{low}{flag}")
+    if args.download is None:
+        return 0
+    rows = review["files"]
+    pick = (next((f for f in rows if f.get("recommended")), None) if args.download == "recommended"
+            else rows[int(args.download) - 1] if args.download.isdigit() and 0 < int(args.download) <= len(rows) else None)
+    if not pick or not pick["available"]:
+        print("Error: choose an available file number from the list, or `recommended`.", file=sys.stderr)
+        return 1
+    model = service.selected(pick["id"])
+    print(f"Downloading {pick['name']} ({pick['size']} GiB, {len(model.parts)} file(s)) to {models_dir}")
+    for part in model.parts:
+        print(f"  -> {part.local}")
+        try:
+            download_file(model.url_for(part.local), models_dir / part.local, on_progress=_progress,
+                          expected_sha256=part.sha256, hub=model)
+        except Exception as exc:
+            print(f"\nDownload failed for {part.local}: {exc}", file=sys.stderr)
+            return 1
+        print("\n     SHA-256 checked.")
+    write_provenance(model, models_dir)
+    print(f"Ready: {model.parts[0].local}")
     return 0
 
 
@@ -1333,6 +1400,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_plan.add_argument("--input-tokens", type=int, help="Rendered input size, including history and template")
     p_plan.add_argument("--output-tokens", type=int, help="Tokens to reserve for the answer")
     p_plan.set_defaults(func=_cmd_plan)
+
+    p_disc = sub.add_parser("discover", help="Search Hugging Face, review a GGUF repository and download a checked file")
+    p_disc.add_argument("repo", nargs="?", default="", help="Search words, or owner/name of a repository to review")
+    p_disc.add_argument("--download", default=None, metavar="N|recommended",
+                        help="Download file N from the review list, or the recommended one")
+    p_disc.set_defaults(func=_cmd_discover)
 
     p_pull = sub.add_parser("pull", help="Download a catalog GGUF model (and vision mmproj) from Hugging Face")
     p_pull.add_argument("model_id", help="Model ID from `benchlm list`")

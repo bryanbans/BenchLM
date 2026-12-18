@@ -53,12 +53,18 @@ class ModelSpec:
     mmproj_size_gb: float | None = None
     local_mmproj_path: str | None = None
     source: str = "catalog"  # "catalog", "local" (found in the models folder), or "imported" (opened from disk)
+    provenance: dict[str, Any] | None = None  # where the local file came from, when BenchLM downloaded it
+    split_parts: int = 1
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data.pop("routed_expert_bytes")
         data.pop("input_embedding_bytes")
         data["capabilities"] = list(self.capabilities)
+        if self.local_path:
+            from benchlm.provenance import describe
+
+            data["source_note"] = describe(self.provenance)
         return data
 
 
@@ -125,7 +131,8 @@ def model_from_gguf(info: GGUFInfo) -> ModelSpec:
         layers=max(1, info.layers),
         context_length=max(2048, info.context_length),
         capabilities=tuple(caps),
-        description=f"Local GGUF ({info.architecture}, {info.tensor_count} tensors) at {info.path}",
+        description=(f"Local GGUF ({info.architecture}, {info.tensor_count} tensors"
+                     + (f", {info.split_count} parts" if info.split_count > 1 else "") + f") at {info.path}"),
         hf_repo="local",
         default_filename=info.filename,
         local_path=info.path,
@@ -138,6 +145,7 @@ def model_from_gguf(info: GGUFInfo) -> ModelSpec:
         input_embedding_bytes=info.input_embedding_bytes,
         attention_key_length=info.attention_key_length,
         attention_value_length=info.attention_value_length,
+        split_parts=max(1, info.split_count),
     )
 
 

@@ -102,9 +102,29 @@ For **Fastest**, measure model speed in **Power → Hardware & benchmarks → Me
 
 In **Models**, choose a task and select **Recommend**. Try **Use less memory** on a busy PC. Recommendations use the built-in catalog and work with Offline Lock enabled. Review the suggestion before choosing a download or changing the running model.
 
-For more options, open the Hugging Face search and enter a public model name. Online search sends your query to Hugging Face. Reviewing a repository requests its file metadata. BenchLM compares sizes locally against free disk space, available RAM and dedicated GPU memory after reserves. Shared GPU memory counts only once. The suggested file favors GPU fit and Q4_K_M. Actual capacity depends on context, cache and runtime overhead. Check the Studio planner after download.
+For more options, open the Hugging Face search and enter a public model name. Online search sends your query to Hugging Face. Reviewing a repository requests its file metadata. BenchLM compares sizes locally against free disk space, available RAM and dedicated GPU memory after reserves. Shared GPU memory counts only once. Actual capacity depends on context, cache and runtime overhead. Check the Studio planner after download.
 
-Review the publisher and license before downloading. Only selected single-file text GGUFs with size and SHA-256 metadata are listed. Gated models, adapters, split files and image projectors are excluded. BenchLM pins the repository revision, checks the SHA-256 and reads the GGUF architecture before adding a file. These checks establish consistency with the publisher’s metadata. Choose publishers you trust. Use the built-in vision catalog for images.
+**Which file to download.** BenchLM marks one file as recommended:
+
+- If a file of 4-bit precision or better fits on your GPU, the highest quality one that fits, up to Q6_K. Q8_0 and 16-bit files are larger and slower for little gain, so they are never the automatic pick.
+- Otherwise the file closest to Q4_K_M that fits in GPU memory and RAM together. Part of the model then runs from RAM, where a smaller file is faster.
+- A file below 4 bits only when nothing else fits. Those files are marked **Lower accuracy**.
+
+**Split models.** Large models are often published in parts, such as `model-Q6_K-00001-of-00002.gguf`, sometimes in a folder per quantization. BenchLM lists a complete set as one model with its total size, downloads each part, and checks the size and SHA-256 of every part. Sets with a missing part are not offered. Split files you add to the models folder yourself also appear once, by their first part, after every part is present. Deleting the model deletes every part.
+
+**Architecture.** The review says whether BenchLM has tested the model's architecture. Tested architectures (Qwen 2, Qwen 3, Qwen 3 MoE, Gemma 3, Llama and gpt-oss) have run end to end in BenchLM on Windows, in most cases with one model. Others the engine supports, such as GLM 4, Phi 3 and Mistral, are marked experimental: they should run, but memory estimates may be less accurate. Embedding, audio and vision repositories are excluded. Use the built-in vision catalog for images.
+
+**Where a file came from.** For each download, BenchLM saves a source record beside the model file: the repository, the exact revision, each file's SHA-256 and size, and the license the publisher listed. **Models** shows it under each model, for example "From org/model at revision 1a2b3c4d5e6f · License: apache-2.0 · SHA-256 checked". A file you added yourself shows "Source not recorded".
+
+Review the publisher and license before downloading. Gated models and adapters are excluded. BenchLM pins the repository revision, checks each SHA-256 and reads the GGUF architecture before adding a file. These checks establish consistency with the publisher's metadata. Choose publishers you trust.
+
+From the terminal:
+
+```powershell
+.\benchlm-cli.exe discover qwen3                                  # search
+.\benchlm-cli.exe discover unsloth/Qwen3-1.7B-GGUF                # review files and the recommendation
+.\benchlm-cli.exe discover unsloth/Qwen3-1.7B-GGUF --download recommended
+```
 
 ## Large models across GPU and system memory
 

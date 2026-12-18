@@ -15,6 +15,8 @@ from typing import Callable
 from benchlm.models import ModelSpec
 from benchlm.discovery import HubModel
 from benchlm.airlock import AIRLOCK
+from benchlm.gguf import split_part_paths
+from benchlm.provenance import record_path, write_provenance
 
 
 @dataclass
@@ -70,6 +72,9 @@ def check_disk_space(dest_dir: Path, required_gb: float) -> tuple[bool, float]:
 
 def model_artifacts(model: ModelSpec) -> list[tuple[str, str | None]]:
     """Return ordered list of (filename, optional_sha256) required for a model (including vision mmproj)."""
+    parts = getattr(model, "parts", ())
+    if parts:
+        return [(part.local, part.sha256) for part in parts]
     items: list[tuple[str, str | None]] = [(model.default_filename, model.sha256)]
     if model.mmproj_filename:
         items.append((model.mmproj_filename, model.mmproj_sha256))
@@ -141,7 +146,7 @@ def download_file(
                 chunk = resp.read(1024 * 512)
                 if not chunk:
                     break
-                if hub and (AIRLOCK.locked or downloaded + len(chunk) > hub.file_bytes):
+                if hub and (AIRLOCK.locked or downloaded + len(chunk) > hub.part(dest.name).size):
                     raise ValueError("Transfer stopped by Offline Lock or unexpected file size.")
                 out.write(chunk)
                 downloaded += len(chunk)
@@ -174,7 +179,12 @@ def download_file(
 
     if hub:
         from benchlm.gguf import inspect_gguf
-        if part.stat().st_size != hub.file_bytes or inspect_gguf(part).architecture != hub.family:
+        expected = hub.part(dest.name)
+        header = inspect_gguf(part)
+        # Later parts of a split model carry only split metadata, so only the first names the architecture.
+        if (part.stat().st_size != expected.size or header.split_no != expected.index
+                or (expected.index == 0 and header.architecture != hub.family)
+                or header.split_count != len(hub.parts)):
             raise ValueError("File does not match the reviewed GGUF metadata.")
         # Publish atomically without overwriting a file created during the transfer.
         dest.hardlink_to(part)
@@ -227,7 +237,7 @@ class DownloadManager:
 
         artifacts = model_artifacts(model)
         hub = model if isinstance(model, HubModel) else None
-        url = hub.url if hub else hf_resolve_url(model.hf_repo, model.default_filename)
+        url = hub.url_for(hub.parts[0].local) if hub else hf_resolve_url(model.hf_repo, model.default_filename)
         initial_done = part.stat().st_size if part.is_file() else 0
         job = DownloadJob(
             model_id=model.id,
@@ -258,7 +268,15 @@ class DownloadManager:
                             raise RuntimeError("Download interrupted")
                         art_dest = self.models_dir / fname
                         if hub and (art_dest.exists() or art_dest.is_symlink()):
-                            raise ValueError("This model already exists on disk.")
+                            # A finished part of an interrupted split download is kept if it still matches.
+                            if art_dest.is_symlink() or not art_dest.is_file() or len(hub.parts) < 2:
+                                raise ValueError("This model already exists on disk.")
+                            with self._lock:
+                                job.current_artifact = fname
+                                job.status = "verifying"
+                            if not verify_sha256(art_dest, sha):
+                                raise ValueError("A different file with this name is already on disk.")
+                            continue
                         if art_dest.is_file():
                             if sha:
                                 with self._lock:
@@ -270,7 +288,7 @@ class DownloadManager:
                             else:
                                 continue
 
-                        art_url = hub.url if hub else hf_resolve_url(model.hf_repo, fname)
+                        art_url = hub.url_for(fname) if hub else hf_resolve_url(model.hf_repo, fname)
                         with self._lock:
                             job.current_artifact = fname
                             job.status = "downloading"
@@ -297,6 +315,7 @@ class DownloadManager:
                             **({"hub": hub} if hub else {}),
                         )
 
+                    write_provenance(model, self.models_dir)
                     with self._lock:
                         job.status = "completed"
                         if dest.is_file():
@@ -364,12 +383,13 @@ class DownloadManager:
         freed_bytes = 0
 
         candidates: list[Path] = []
+        paths: list[Path] = []
         if model.local_path:
-            lp = Path(model.local_path)
-            candidates.extend([lp, lp.with_suffix(lp.suffix + ".part")])
-        for fname, _ in model_artifacts(model):
-            fp = self.models_dir / fname
-            candidates.extend([fp, fp.with_suffix(fp.suffix + ".part")])
+            paths.extend(split_part_paths(model.local_path))
+        paths.extend(self.models_dir / fname for fname, _ in model_artifacts(model))
+        for fp in paths:
+            # Every part of a split model, any unfinished download, and the source record.
+            candidates.extend([fp, fp.with_suffix(fp.suffix + ".part"), record_path(fp)])
 
         seen: set[Path] = set()
         for c in candidates:

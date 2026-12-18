@@ -507,3 +507,32 @@ Remaining: discrete Radeon with HIP and Vulkan, Ryzen AI Max shared memory, Inte
 Published v0.32.0 at `3a4f844`. Source Tests, Workspace Performance and Python Release Packages passed there, and 393 source tests passed locally. The existing build environment was used without reinstalling packages, and the exact 17-package Windows audit passed. The unsigned Windows ZIP SHA-256 is `5790803a2bff120e3227b7ca2ea892aac249ddb5912d8caefa2ceced66d9e833` and the installer SHA-256 is `fff927070694a5d2aa1a88da2d70a1370f5600e0aafe7e2126e11cc357cb2b75`. The checksums were signed with the existing publisher key and verified by the client verification code, which rejected a modified copy.
 
 An isolated v0.31.0-to-v0.32.0 installer upgrade matched all 80 ZIP entries for each version, with current and previous-version shortcuts. With Offline Lock enabled, the installed CLI refused the Vulkan engine download and repeated all four device checks (151.2, 149.9, 3.6 and 11.6 tok/s generation, all verified). The extracted ZIP passed AppContainer start, network and user-file isolation. Uninstall removed the program files, shortcuts and uninstall entry, and kept the test chat. The CI wheel installed in a fresh virtual environment, and the source distribution's 82 package files matched the wheel byte for byte. Two release uploads failed with a TLS error on the ZIP and left no release or tag. The assets were then uploaded to a draft one at a time and compared byte for byte before publishing. All seven public release assets matched staging byte for byte after publication, all four package hashes and the RSA update signature verified.
+
+## Model discovery in v0.33.0
+
+Same PC, engine build 13171 (CUDA 12.4) and RTX 5070 Ti. Every reading below is a physical measurement on this PC, at temperature 0, with 256-token fixed-length replies timed by the engine. Each run used an isolated profile under a resource watchdog.
+
+**Split GGUF files.** llama.cpp's own `llama-gguf-split` split two local models. Later parts carry only split metadata, with no architecture. Before this release, BenchLM listed each later part as a separate model. The models folder now lists a split model once, by its first part, with the total size, and hides it until every part is present.
+
+| Model | Parts | Planned placement | 17 + 25 | Generation, three replies |
+| --- | --- | --- | --- | --- |
+| Qwen2.5 Coder 7B Q4_K_M, 8,192 context | 3 | Full GPU | 42 | 156.3 tok/s (one reply) |
+| Qwen3 30B A3B Q4_K_M, single file, 16,384 context | 1 | MoE hybrid, 14.25 GiB GPU | 42 | 89.8, 88.6, 92.6 tok/s |
+| The same model split | 4 | MoE hybrid, 14.25 GiB GPU | 42 | 89.9, 87.4, 91.2 tok/s |
+
+The split MoE gave the same per-layer expert sizes as the single file (17,553,162,240 bytes in 48 layers), so adaptive expert placement plans it identically. Speed matched within run-to-run variation.
+
+**Hugging Face downloads.** Each file was the review's recommended pick for this PC (13.7 GiB usable GPU memory after reserves). Each was downloaded through `benchlm discover --download recommended`, pinned to the listed revision and checked against the publisher's SHA-256. Each then ran with BenchLM's automatic plan at 8,192 context:
+
+| Repository, revision | File | Architecture | 17 + 25 | Generation, three replies |
+| --- | --- | --- | --- | --- |
+| unsloth/gemma-3-1b-it-GGUF, `f0b45be0aac4` | Q6_K, 0.94 GiB | gemma3 | 42 | 345.3, 342.3, 342.6 tok/s |
+| unsloth/Qwen3-1.7B-GGUF, `d7f544eead69` | Q6_K, 1.32 GiB | qwen3 | 42 | 368.7, 375.1, 376.3 tok/s |
+| bartowski/Llama-3.2-1B-Instruct-GGUF, `067b946cf014` | Q6_K, 0.95 GiB | llama | 42 | 526.3, 528.7, 524.0 tok/s |
+| unsloth/gpt-oss-20b-GGUF, `d449b42d93e1` | Q6_K, 11.21 GiB | gpt-oss | 42 | 225.8, 225.7, 225.0 tok/s |
+
+All four ran fully on the GPU. For gpt-oss the plan estimated 12.31 GiB. The GPU showed 13.05 GiB in use, including about 1.1 GiB used by the desktop when idle. Each download's source record and the Models page listed the repository, revision, license and checked SHA-256. These four architectures and the catalog's Qwen 2 and Qwen 3 MoE are now labelled tested. One model was run for each architecture, except Qwen 2.
+
+**Recommendation.** For the same repositories, with 13.7 GiB usable GPU memory, the review picked Q4_K_M for Qwen3 30B A3B and Qwen3 32B, which then run partly from RAM, rather than a 2- or 3-bit file that would fit on the GPU. With a simulated 6 GiB GPU and 14 GiB RAM it picked IQ4_XS for Qwen3 30B A3B and Q3_K_M, labelled lower accuracy, for Qwen3 32B. Simulated rows are planning results only.
+
+Not tested: a real multi-part download from the Hub. Split sets on the Hub were reviewed from live metadata, for example the 2-part Q6_K and Q5_K_M sets in `bartowski/Llama-3.3-70B-Instruct-GGUF`. The per-part download and checks are covered by unit tests. The split runtime was tested with local split files.

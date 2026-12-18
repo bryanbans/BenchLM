@@ -103,9 +103,28 @@ class GGUFInfo:
     input_embedding_bytes: int = 0
     attention_key_length: int | None = None
     attention_value_length: int | None = None
+    split_count: int = 1
+    split_no: int = 0
+    split_parts: tuple[str, ...] = ()  # every part's path, first part first, when the model is split
+    split_missing: int = 0  # parts not found beside the first one
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+_SPLIT_NAME = re.compile(r"^(?P<prefix>.+)-(?P<no>\d{5})-of-(?P<count>\d{5})\.gguf$", re.I)
+
+
+def split_part_paths(path: str | Path, count: int | None = None) -> list[Path]:
+    """All part paths of a split GGUF named like llama.cpp's `prefix-00001-of-00003.gguf`, existing or not."""
+    fp = Path(path)
+    match = _SPLIT_NAME.match(fp.name)
+    if not match:
+        return [fp]
+    total = count or int(match["count"])
+    if not 1 <= total <= 999:
+        return [fp]
+    return [fp.with_name(f"{match['prefix']}-{n:05d}-of-{total:05d}.gguf") for n in range(1, total + 1)]
 
 
 def _read_exact(fh: BinaryIO, n: int) -> bytes:
@@ -158,6 +177,7 @@ def inspect_gguf(path: str | Path) -> GGUFInfo:
         "general.file_type",
         "general.alignment",
         "split.count",
+        "split.no",
         ".block_count",
         ".context_length",
         ".embedding_length",
@@ -200,6 +220,26 @@ def inspect_gguf(path: str | Path) -> GGUFInfo:
         ):
             routed_expert_bytes, input_embedding_bytes = _read_expert_sizes(fh, tensor_count, block_count, alignment, fp.stat().st_size)
 
+    split_count = meta.get("split.count", 1)
+    split_no = meta.get("split.no", 0)
+    split_count = split_count if isinstance(split_count, int) and 1 <= split_count <= 999 else 1
+    split_no = split_no if isinstance(split_no, int) and 0 <= split_no < split_count else 0
+    parts: tuple[str, ...] = ()
+    missing = 0
+    if split_count > 1:
+        paths = split_part_paths(fp, split_count)
+        if len(paths) == split_count and paths[split_no] == fp:
+            parts = tuple(str(p) for p in paths)
+            present = [p for p in paths if p.is_file()]
+            missing = split_count - len(present)
+            size_gb = round(sum(p.stat().st_size for p in present) / (1024**3), 2)
+            arch = meta.get("general.architecture")
+            block_count = meta.get(f"{arch}.block_count")
+            if (split_no == 0 and not missing and isinstance(block_count, int) and 0 < block_count <= 1024
+                    and isinstance(meta.get(f"{arch}.expert_count"), int) and meta[f"{arch}.expert_count"] > 1
+                    and isinstance(alignment, int) and 0 < alignment <= 4096):
+                routed_expert_bytes, input_embedding_bytes = _split_expert_sizes(paths, block_count)
+
     arch = str(meta.get("general.architecture") or "unknown")
     name = str(meta.get("general.name") or fp.stem)
     layers = int(meta.get(f"{arch}.block_count") or _find_suffix(meta, ".block_count") or 32)
@@ -236,49 +276,87 @@ def inspect_gguf(path: str | Path) -> GGUFInfo:
         input_embedding_bytes=input_embedding_bytes,
         attention_key_length=meta.get(f"{arch}.attention.key_length"),
         attention_value_length=meta.get(f"{arch}.attention.value_length"),
+        split_count=split_count,
+        split_no=split_no,
+        split_parts=parts,
+        split_missing=missing,
     )
+
+
+def _split_expert_sizes(paths: list[Path], layers: int) -> tuple[tuple[int, ...], int]:
+    """Sum routed expert sizes across every part of a split model."""
+    totals = [0] * layers
+    embedding = 0
+    for path in paths:
+        with path.open("rb") as fh:
+            if _read_exact(fh, 4) != GGUF_MAGIC:
+                return (), 0
+            version, tensor_count, kv_count = struct.unpack("<IQQ", _read_exact(fh, 20))
+            if version not in (2, 3) or kv_count > 4096:
+                return (), 0
+            alignment = 32
+            for _ in range(kv_count):
+                key = _read_string(fh, max_len=4096)
+                (vtype,) = struct.unpack("<I", _read_exact(fh, 4))
+                value = _skip_or_read_value(fh, vtype, keep=key == "general.alignment")
+                if key == "general.alignment" and isinstance(value, int) and 0 < value <= 4096:
+                    alignment = value
+            part, part_embedding = _read_expert_sizes(fh, tensor_count, layers, alignment, path.stat().st_size,
+                                                      allow_empty=True)
+            if part is None:
+                return (), 0
+            totals = [a + b for a, b in zip(totals, part or [0] * layers)]
+            embedding += part_embedding
+    return (tuple(totals), embedding) if any(totals) else ((), 0)
 
 
 _ROUTED_EXPERT_TENSOR = re.compile(r"blk\.(\d+)\.ffn_.*_exps\.")
 
 
 def _read_expert_sizes(
-    fh: BinaryIO, tensor_count: int, layers: int, alignment: int, file_size: int,
-) -> tuple[tuple[int, ...], int]:
-    """Read routed expert allocation sizes from the aligned tensor directory."""
+    fh: BinaryIO, tensor_count: int, layers: int, alignment: int, file_size: int, allow_empty: bool = False,
+):
+    """Read routed expert allocation sizes from the aligned tensor directory.
+
+    With ``allow_empty`` (one part of a split model) a part without expert tensors returns zeros, and an
+    unreadable directory returns (None, 0) so the caller can give up on the whole model.
+    """
+    bad = (None, 0) if allow_empty else ((), 0)
     if not 0 < tensor_count <= 100_000:
-        return (), 0
+        return bad
     tensors: list[tuple[int, int | None, bool]] = []
     try:
         for _ in range(tensor_count):
             name = _read_string(fh, max_len=4096)
             (dimensions,) = struct.unpack("<I", _read_exact(fh, 4))
             if not 0 < dimensions <= 4:
-                return (), 0
+                return bad
             fh.seek(dimensions * 8 + 4, 1)  # dimensions and tensor type
             (offset,) = struct.unpack("<Q", _read_exact(fh, 8))
             match = _ROUTED_EXPERT_TENSOR.match(name)
             layer = int(match[1]) if match else None
             if layer is not None and layer >= layers:
-                return (), 0
+                return bad
             tensors.append((offset, layer, name == "token_embd.weight"))
     except ValueError:
-        return (), 0
+        return bad
 
     data_start = ((fh.tell() + alignment - 1) // alignment) * alignment
     data_size = file_size - data_start
     tensors.sort(key=lambda tensor: tensor[0])
     if tensors[0][0] != 0:
-        return (), 0
+        return bad
     totals = [0] * layers
     embedding = 0
     for (offset, layer, is_embedding), (next_offset, _, _) in zip(tensors, tensors[1:] + [(data_size, None, False)]):
         if offset % alignment or not offset < next_offset <= data_size:
-            return (), 0
+            return bad
         if is_embedding:
             embedding = next_offset - offset
         if layer is not None:
             totals[layer] += next_offset - offset
+    if allow_empty:
+        return tuple(totals), embedding
     return (tuple(totals), embedding) if any(totals) else ((), 0)
 
 
@@ -311,7 +389,15 @@ def scan_local_ggufs(directory: str | Path) -> list[GGUFInfo]:
     found: list[GGUFInfo] = []
     for fp in sorted(root.rglob("*.gguf")):
         try:
-            found.append(copy(_cached_header(file_identity(fp))))
+            info = copy(_cached_header(file_identity(fp)))
+            # The cache key covers only this file. Read again when another part was added or removed.
+            parts = getattr(info, "split_parts", ())
+            if parts and (info.split_missing or not all(Path(p).is_file() for p in parts)):
+                info = inspect_gguf(fp)
         except (OSError, ValueError):
             continue
+        # A split model is listed once, by its first part, and only when every part is present.
+        if getattr(info, "split_count", 1) > 1 and (info.split_no != 0 or not info.split_parts or info.split_missing):
+            continue
+        found.append(info)
     return found

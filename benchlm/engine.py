@@ -21,6 +21,7 @@ from typing import Any, Iterator
 from benchlm.documents import ScanNeedsVision
 from benchlm.downloader import DownloadManager
 from benchlm.gguf import file_identity, scan_local_ggufs
+from benchlm.provenance import read_provenance
 from benchlm.gguf_check import check_gguf, describe_failure, explain_engine_failure, spec_for_file
 from benchlm.hardware import HardwareProfile, detect_hardware, engine_hardware, installed_engine_backend, native_subprocess_env, sample_nvidia_vram_gib
 from benchlm.models import ModelSpec, get_model, load_catalog, model_from_gguf
@@ -220,6 +221,8 @@ class BenchEngine:
                         "input_embedding_bytes": local_hit.input_embedding_bytes,
                         "attention_key_length": local_hit.attention_key_length,
                         "attention_value_length": local_hit.attention_value_length,
+                        "provenance": read_provenance(local_hit.path),
+                        "split_parts": max(1, local_hit.split_count),
                     }
                 )
             if not capability or capability == "all" or capability in m.capabilities:
@@ -228,7 +231,7 @@ class BenchEngine:
         for g in local_ggufs:
             if g.is_vision_projector or g.path in seen_paths:
                 continue
-            spec = model_from_gguf(g)
+            spec = replace(model_from_gguf(g), provenance=read_provenance(g.path))
             seen_paths.add(g.path)
             if not capability or capability == "all" or capability in spec.capabilities:
                 result.append(spec)

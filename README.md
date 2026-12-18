@@ -22,8 +22,8 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.32.0/BenchLM-0.32.0-windows-x64-setup.exe">Download for Windows x64</a> ·
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.32.0/BenchLM-0.32.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.33.0/BenchLM-0.33.0-windows-x64-setup.exe">Download for Windows x64</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.33.0/BenchLM-0.33.0-windows-x64.zip">Portable ZIP</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify download (SHA-256)</a>
 </h3>
 
@@ -89,7 +89,7 @@ AMD Radeon and Ryzen AI Max users can [try experimental native HIP acceleration]
 <a id="up-and-running-in-3-steps"></a>
 ## Get started on Windows
 
-1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.32.0/BenchLM-0.32.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
+1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.33.0/BenchLM-0.33.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
 2. **Select Install and open.** Choose chat, coding or images. Review the suggested model and download size.
 3. **Select Save and open chat.** Type a question or edit the starter prompt, then choose **Send**.
 
@@ -148,6 +148,10 @@ When your editor, a coding agent and a chat all send requests, BenchLM can answe
 Not sure your GPU is doing the work? **Check acceleration** loads a model on each GPU and the CPU, confirms every layer ran there and the answer is right, and measures the speed. A device that was never checked is labelled experimental. On one test PC an integrated Radeon ran every layer correctly but at a third of the CPU's speed, so BenchLM recommends the CPU for it.
 
 [How the acceleration check works](docs/GUIDE.md#acceleration-check)
+
+Looking for something newer? **Explore Hugging Face** on the Models page reviews a public repository and recommends one file: the best quality that fits on your GPU, or the closest to Q4_K_M when part of the model has to run from RAM. Large models published in several parts download as one, with every part checked. Each download keeps a record of its repository, revision, license and checksums, shown under the model.
+
+[How model discovery works](docs/guide/models.md)
 
 <a id="model-routing"></a>
 ## Plan before you send
