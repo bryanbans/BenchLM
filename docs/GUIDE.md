@@ -608,7 +608,7 @@ Open **Model settings** in the desktop toolbar, choose a profile, then select **
 | --- | --- | --- |
 | **Quality (lossless)** (default) | FP16 | Full precision. Runs the model file as published, with every expert and layer and your sampling settings. BenchLM keeps the target context when it fits across GPU and RAM. |
 | **Balanced** | Q8_0 | Uses less cache memory. Generated code and tool calls can change. |
-| **Max Speed** | Q4_0 | Uses the least cache memory and can help a model fit more of its workload on the GPU. It can also reduce correctness. |
+| **Max Speed** | Q4_0 | Uses the least cache memory and can help a model fit more of its workload on the GPU. It can also reduce correctness, sometimes severely: on engine b13171 it made Qwen 2.5 Coder 7B fail every coding and tool task. Compare profiles before relying on it. |
 
 Switching profiles keeps the same model weights and sampling settings. GPU and RAM placement can change with the cache footprint. BenchLM falls back to FP16 when the selected quantized cache is unavailable and shows the actual cache in the desktop. Automatic Quality recommendations skip the compact Q3 option. You can still select an installed GGUF manually.
 
@@ -642,7 +642,22 @@ BenchLM never skips experts or layers, changes sampling settings or caps reply l
 
 Open **Model settings → Compare profiles**, pick an installed coding model, then select **Compare 3 profiles**. The comparison uses the same model weights, context window, GPU reserve, and two-attempt limit for all three runs. It grades the full coding suite in the sandbox and checks OpenAI and Anthropic tool round trips. The previous profile and model are restored afterward.
 
-The report separates task and tool-call pass counts, median runtime-reported decode speed, elapsed coding and tool time, and peak VRAM. Failed attempts count toward elapsed time, so read the pass counts alongside timings.
+Each profile also runs the tool suite three times (below). The report separates task, tool round-trip and tool-suite pass counts, median runtime-reported decode speed, elapsed coding and tool time, and peak VRAM. Failed attempts count toward elapsed time, so read the pass counts alongside timings.
+
+### Tool-calling suite
+
+The tool suite measures how reliably a model drives tools the way coding clients do. It has 12 tasks, 6 over the OpenAI API and 6 over the Anthropic API: exact and typed arguments, choosing one tool from five, answering without tools when none is needed, two independent calls, finding and reading a file, recovering from a tool error, forced and required tool choice, finding one value in a large result, and reading, editing and writing back a file. Tool results are fixed, so a task fails only because of the model's choices or the API translation. Code the model writes in the edit task is tested in the isolated sandbox. Without the sandbox, that task is reported as ungraded rather than failed.
+
+Each task runs several times. The first run is at temperature 0. Later runs sample at temperature 0.7, as many clients do. OpenAI requests use fixed seeds. The Anthropic API has no seed, so its sampled runs can differ between suites. A task's score is how many of its runs passed.
+
+With a model running, `benchlm-cli tool-suite --repeats 5` runs the suite from the command line, prints a pass count for each task and saves the full report, including every call and reply, in the evals folder. Add `--json` for the report itself. **Compare profiles** runs it three times per profile.
+
+| Measured on an RTX 5070 Ti, engine b13171, 5 runs per task | Runs passed | Tasks passed every run |
+| --- | ---: | ---: |
+| Qwen 3 30B-A3B | 56 of 60 (93%) | 11 of 12 |
+| Qwen 2.5 Coder 7B | 33 of 60 (55%) | 3 of 12 |
+
+[Method and failure details](ROADMAP-EVIDENCE.md#tool-calling-suite-in-v0380)
 
 ### Example results
 

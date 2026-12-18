@@ -5460,7 +5460,7 @@
       table.className = 'data-table';
       table.createCaption().textContent = `${report.model_name} · ${report.quantization} · ${report.context_length.toLocaleString()} tokens · ${report.gpu_name}`;
       const headers = table.createTHead().insertRow();
-      for (const label of ['Profile', 'Actual cache / placement', 'Coding tasks', 'Tool round trips', 'Decode', 'Coding time', 'Tool time', 'Peak VRAM']) {
+      for (const label of ['Profile', 'Actual cache / placement', 'Coding tasks', 'Tool round trips', 'Tool suite', 'Decode', 'Coding time', 'Tool time', 'Peak VRAM']) {
         const th = document.createElement('th');
         th.scope = 'col';
         th.textContent = label;
@@ -5480,15 +5480,19 @@
         const tools = item.tool_checks.length
           ? item.tool_checks.map(check => `${check.name.startsWith('openai') ? 'OpenAI' : 'Anthropic'} ${check.passed ? 'passed' : 'failed'}`).join(' · ')
           : 'Unavailable';
+        const suite = !item.tool_suite ? 'Not run'
+          : item.tool_suite.pass_rate == null ? 'Ungraded'
+          : `${item.tool_suite.runs_passed}/${item.tool_suite.runs_total} runs (${Math.round(item.tool_suite.pass_rate * 100)}%)`;
         for (const value of [performanceProfiles[item.profile]?.name || item.profile, placement, coding,
-                             tools, item.median_decode_tps == null ? '—' : `${item.median_decode_tps} tok/s`,
+                             tools, suite, item.median_decode_tps == null ? '—' : `${item.median_decode_tps} tok/s`,
                              seconds(item.coding_ms), seconds(item.tools_ms), formatVramLabel(item.peak_vram_gb)]) {
           row.insertCell().textContent = value;
         }
       }
       const note = document.createElement('p');
       note.className = 'coding-sub';
-      note.textContent = 'Coding time includes failed attempts. Check pass counts before comparing elapsed times.';
+      note.textContent = 'Coding time includes failed attempts. Check pass counts before comparing elapsed times. '
+        + 'The tool suite runs 12 OpenAI and Anthropic tool tasks several times: the first run at temperature 0, the rest sampled at 0.7. Tool time includes it.';
       container.append(note, table);
     }
 
@@ -5534,7 +5538,9 @@
         if (job.phase === 'loading_model' || job.phase === 'starting') {
           phaseText += 'Loading model weights into memory…';
         } else if (job.phase === 'tool_calls') {
-          phaseText += 'Checking OpenAI and Anthropic tool calls…';
+          phaseText += job.tool_task_index
+            ? `Tool task ${job.tool_task_index} of ${job.tool_tasks_total}, run ${job.tool_run} of ${job.tool_repeats}…`
+            : 'Checking OpenAI and Anthropic tool calls…';
         } else {
           phaseText += `Task ${job.task_index}/${job.task_total}: ${job.task_title || job.task_id} (Attempt ${job.attempt} of ${job.max_attempts})…`;
         }

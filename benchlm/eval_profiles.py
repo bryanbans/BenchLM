@@ -10,6 +10,7 @@ from benchlm.engine import BenchEngine
 from benchlm.eval_coding import _save_eval, run_coding_eval
 from benchlm.profiles import now_utc_iso
 from benchlm.runtime_profiles import RUNTIME_PROFILES
+from benchlm.tool_suite import run_tool_suite
 from benchlm.verify_tools import verify_external_coding_workflows
 
 
@@ -22,6 +23,7 @@ def compare_runtime_profiles(
     reserve_gb: float = 0,
     evals_root: Path | None = None,
     on_progress: Callable[[str, dict[str, Any]], None] | None = None,
+    tool_repeats: int = 3,
 ) -> dict[str, Any]:
     model = engine.resolve_model(model_id)
     if not model.local_path or not engine.hardware.llama_server_path:
@@ -44,6 +46,7 @@ def compare_runtime_profiles(
             plan = coding.get("plan") or {}
             tools: dict[str, Any] = {}
             tools_error = None
+            tool_suite: dict[str, Any] | None = None
             if coding["backend_mode"] == "llama-server" and coding["status"] != "startup_failed":
                 progress({"phase": "tool_calls"})
                 try:
@@ -52,6 +55,18 @@ def compare_runtime_profiles(
                     )
                 except (OSError, ValueError, KeyError, IndexError) as exc:
                     tools_error = str(exc)
+                if not tools_error and tool_repeats > 0:
+                    suite = run_tool_suite(
+                        root_url, model.id, engine.config.api_key, repeats=tool_repeats,
+                        on_progress=lambda e: progress({"phase": "tool_calls", "tool_task_index": e["task_index"] + 1,
+                                                        "tool_tasks_total": e["tasks_total"], "tool_run": e["run"],
+                                                        "tool_repeats": e["repeats"]}),
+                    )
+                    tool_suite = {key: suite[key] for key in (
+                        "suite_version", "repeats", "runs_passed", "runs_total", "pass_rate", "greedy_passed",
+                        "tasks_total", "tasks_always_passed", "tasks_ungraded", "elapsed_ms")}
+                    tool_suite["tasks"] = [{"id": t["id"], "title": t["title"], "protocol": t["protocol"],
+                                            "passes": t["passes"], "runs": t["graded"]} for t in suite["tasks"]]
             checks = tools.get("checks", [])
             decode_rates = [
                 rate for task in coding["tasks"] for turn in task["turns"]
@@ -75,8 +90,10 @@ def compare_runtime_profiles(
                 "coding_ms": coding["work_ms"] if coding["status"] != "startup_failed" else None,
                 "peak_vram_gb": coding["peak_vram_gb"],
                 "tool_checks": checks,
-                "tools_ms": tools.get("total_elapsed_ms"),
+                "tools_ms": (round(tools["total_elapsed_ms"] + (tool_suite or {}).get("elapsed_ms", 0), 1)
+                             if tools.get("total_elapsed_ms") is not None else None),
                 "tools_error": tools_error,
+                "tool_suite": tool_suite,
             })
     finally:
         engine.stop()

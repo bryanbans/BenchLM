@@ -644,3 +644,33 @@ After v0.37.0, draft-model speculation was measured with Qwen3-0.6B Q8_0 from th
 
 Each arm produced the same text in both rounds. The draft model was not adopted. It slowed new code and prose, the cases it was meant to speed up. Its roughly 2.5 GiB of VRAM also moves experts off the GPU: the reserve alone lowered the baseline from about 82 tok/s to 62 tok/s. On edits it was slower than the repeated-text mode alone at the normal reserve (286 tok/s). Qwen 3 30B-A3B activates only about 3B parameters per token, so a 0.6B draft is not much cheaper than the main model, and checking several proposed tokens at once touches more experts, many of them in system RAM. The draft model was deleted after testing. Not measured: dense main models with a compatible draft, or other GPUs.
 
+## Tool-calling suite in v0.38.0
+
+v0.38.0 adds `benchlm/tool_suite.py`: 12 tool tasks, 6 over BenchLM's OpenAI endpoint and 6 over its Anthropic endpoint, each answered with fixed tool results and graded on the calls and final reply. The first run of each task is at temperature 0. Later runs sample at temperature 0.7, with fixed seeds on OpenAI requests. The Anthropic API has no seed field. The three multi-step tasks use an autonomous-agent system prompt like those coding clients send. In early runs without it, Qwen 3 30B-A3B correctly found `src/config.yaml` after reading a missing `config.yml`, then stopped to ask the user whether to read it. Code the model writes in the edit task runs in BenchLM's isolated sandbox against two unit tests.
+
+Measured through the source app with `benchlm-cli tool-suite --repeats 5` on an RTX 5070 Ti, engine b13171, 16K context, Quality profile:
+
+| Task | API | Qwen 3 30B-A3B | Qwen 2.5 Coder 7B |
+| --- | --- | ---: | ---: |
+| Exact arguments with an enum | OpenAI | 5/5 | 4/5 |
+| Pick the right tool from five | Anthropic | 5/5 | 4/5 |
+| Answer directly when no tool is needed | OpenAI | 5/5 | 5/5 |
+| Two independent calls | OpenAI | 5/5 | 4/5 |
+| Integer, array and boolean arguments | Anthropic | 5/5 | 5/5 |
+| Find a file, then read it | OpenAI | 1/5 | 0/5 |
+| Recover from a tool error | Anthropic | 5/5 | 2/5 |
+| Decimal number and currency codes | OpenAI | 5/5 | 5/5 |
+| Honour a forced tool choice | Anthropic | 5/5 | 0/5 |
+| Call a tool when one is required | OpenAI | 5/5 | 0/5 |
+| Find one value in a large result | Anthropic | 5/5 | 3/5 |
+| Read, edit and write back a file | Anthropic | 5/5 | 1/5 |
+| **Total** | | **56/60 (93%)** | **33/60 (55%)** |
+
+An earlier 5-run suite with the same tasks, grading the edit in-process instead of in the sandbox, gave 56/60 and 36/60. The 7B's differences came from its unseeded sampled Anthropic runs.
+
+The failures were the model's. Qwen 3 30B-A3B's "find a file" failures searched for `retries\s*=\s*\d+`, which misses YAML's `retries: 7`, then gave up. Qwen 2.5 Coder 7B guessed a path instead of searching, stopped to ask the user, wrote a placeholder instead of the edited file, or wrote calls as `<function …>` or fenced JSON text that the engine does not parse as a tool call. With `tool_choice` set to required or to a named tool, the 7B wrote the call as text every time, both through BenchLM and directly against llama-server. On b13171, this model's chat template does not force a structured call, so BenchLM passes the request on unchanged and the suite counts what clients would receive.
+
+Compare profiles now runs the suite three times per profile and adds a Tool suite column. On Qwen 2.5 Coder 7B at an 8K context, Quality passed 21 of 36 runs, Balanced (Q8_0 cache) 20 of 36, and Max Speed (Q4_0 cache) 0 of 36. Under Max Speed the 7B also failed both tool round trips and all 3 coding tasks, and asked for 12 × 12 at temperature 0 it replied "I is only." The guide's Max Speed description now says so. The suite added about 58 seconds per profile on the 7B, and 85 seconds under Max Speed, where replies ran long.
+
+Not yet included: the suite in Benchmark My PC, other models or GPUs, and contexts beyond 16K.
+

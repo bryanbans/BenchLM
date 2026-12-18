@@ -1414,6 +1414,8 @@ def _create_handler(
                             current_profile=profile, model_index=list(RUNTIME_PROFILES).index(profile) + 1,
                             phase=event["phase"], task_title=event.get("task_title"),
                             task_index=event.get("task_index", 0), attempt=event.get("attempt", 0),
+                            tool_task_index=event.get("tool_task_index"), tool_tasks_total=event.get("tool_tasks_total"),
+                            tool_run=event.get("tool_run"), tool_repeats=event.get("tool_repeats"),
                         )
 
                 def profile_worker() -> None:

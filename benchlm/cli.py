@@ -46,6 +46,7 @@ from benchlm.models import load_catalog, model_from_gguf
 from benchlm.planner import plan_execution
 from benchlm.setup_engine import bootstrap_llama_server
 from benchlm.storage import load_config
+from benchlm.tool_suite import DEFAULT_REPEATS, run_tool_suite
 from benchlm.verify_tools import verify_external_coding_workflows
 
 
@@ -587,6 +588,38 @@ def _cmd_connect(args: argparse.Namespace) -> int:
         except urllib.error.URLError as exc:
             print(f"FAILED: {exc} (is `benchlm run` active on port {args.port}?)", file=sys.stderr)
             return 1
+    return 0
+
+
+def _cmd_tool_suite(args: argparse.Namespace) -> int:
+    from benchlm.eval_coding import _save_eval
+    if not 1 <= args.repeats <= 20:
+        print("Choose 1 to 20 repeats.", file=sys.stderr)
+        return 2
+    def progress(event: dict) -> None:
+        if not args.json:
+            print(f"\r  Task {event['task_index'] + 1}/{event['tasks_total']} {event['task']:<18} run {event['run']}/{event['repeats']}",
+                  end="", flush=True)
+    try:
+        report = run_tool_suite(f"http://127.0.0.1:{args.port}", args.model, load_config().api_key,
+                                repeats=args.repeats, on_progress=progress)
+    except urllib.error.URLError as exc:
+        print(f"\nFAILED: {exc} (is `benchlm run` active on port {args.port}?)", file=sys.stderr)
+        return 1
+    saved = _save_eval(report, None)
+    if args.json:
+        print(json.dumps(report, indent=2))
+        return 0
+    rate = "n/a" if report["pass_rate"] is None else f"{report['pass_rate'] * 100:.0f}%"
+    print(f"\r{report['model_id']} | {report['runs_passed']}/{report['runs_total']} runs passed ({rate}) | "
+          f"temperature 0: {report['greedy_passed']}/{report['tasks_total']} tasks | "
+          f"passed every run: {report['tasks_always_passed']}/{report['tasks_total']}")
+    for task in report["tasks"]:
+        score = f"{task['passes']}/{task['graded']}" if task["graded"] else "ungraded"
+        print(f"  {score:<8} {task['protocol']:<9} {task['title']}")
+    if report["tasks_ungraded"]:
+        print("  Ungraded tasks need BenchLM's isolated sandbox to check code the model wrote.")
+    print(f"Saved report: {saved}")
     return 0
 
 
@@ -1536,6 +1569,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_connect.add_argument("--model", default=default_id)
     p_connect.add_argument("--check", action="store_true", help="Send live chat + tool-call probes")
     p_connect.set_defaults(func=_cmd_connect)
+
+    p_suite = sub.add_parser("tool-suite", help="Score tool calling on the running model with repeated OpenAI and Anthropic tasks")
+    p_suite.add_argument("--port", type=int, default=4141)
+    p_suite.add_argument("--model", default=default_id)
+    p_suite.add_argument("--repeats", type=int, default=DEFAULT_REPEATS,
+                         help="Runs per task. The first is at temperature 0, the rest sampled at 0.7.")
+    p_suite.add_argument("--json", action="store_true")
+    p_suite.set_defaults(func=_cmd_tool_suite)
 
     p_chat = sub.add_parser("chat", help="Start a streaming interactive terminal chat")
     p_chat.add_argument("model_id", nargs="?", default=default_id)
