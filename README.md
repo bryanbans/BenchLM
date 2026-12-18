@@ -126,7 +126,7 @@ Lower-precision caches and reasoning limits are your choice. Select Balanced (Q8
 <a id="run-bigger-models-within-your-memory-budget"></a>
 ## Run a 30B model at 8–16 GiB VRAM targets
 
-BenchLM splits mixture-of-experts (MoE) models across GPU and CPU, keeping attention on the GPU when applicable and placing expert weights according to available memory. In [v0.36.1](https://github.com/bryanbans/BenchLM/releases/tag/v0.36.1), experts in system RAM can be loaded into pinned memory on CUDA when sufficient RAM is free.
+BenchLM splits mixture-of-experts (MoE) models across GPU and CPU, keeping attention on the GPU when applicable and placing expert weights according to available memory. In [v0.36.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.36.0), experts in system RAM can be loaded into pinned memory on CUDA when sufficient RAM is free.
 
 Qwen3 30B-A3B generated roughly **42–47 tokens/s** in the published 8–12 GiB software-budget runs. Pinned-memory loading improved 12K prompt processing by up to **39%**.
 
@@ -152,7 +152,7 @@ The pinned loader produced identical 300-token answers to three temperature-zero
 
 Qwen3 30B-A3B Q4_K_M (17.28 GiB file), RTX 5070 Ti, Ryzen 7 7800X3D, 63 GiB system RAM, 16K context, FP16 KV cache. Prefill compares pinned and memory-mapped loading at the same placement, and generation differences were within run-to-run variation.
 
-See the [v0.36.1 measurements](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360) and [matched coding study](docs/benchmarks/8-12-gib.md).
+See the [v0.36.0 measurements](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360) and [matched coding study](docs/benchmarks/8-12-gib.md).
 
 </details>
 
@@ -211,7 +211,7 @@ BenchLM's installed-app updates are optional. The updater verifies a signed chec
   </picture>
 </p>
 
-After an app or engine change, BenchLM v0.36.1 offers to rerun the same benchmark and displays changes in speed, startup, first-token time and answer checks. Use Studio or `benchlm-cli update-check` to verify your setup. The previous-app shortcut uses existing data, and full engine rollback remains on the roadmap.
+After an app or engine change, BenchLM v0.36.0 and later offer to rerun the same benchmark and display changes in speed, startup, first-token time and answer checks. Use Studio or `benchlm-cli update-check` to verify your setup. The previous-app shortcut uses existing data, and full engine rollback remains on the roadmap.
 
 [Verified updates and recovery](docs/guide/start.md#upgrade-or-uninstall) · [Update benchmark evidence](docs/ROADMAP-EVIDENCE.md#benchmark-check-after-updates) · [Roadmap](docs/ROADMAP.md)
 
