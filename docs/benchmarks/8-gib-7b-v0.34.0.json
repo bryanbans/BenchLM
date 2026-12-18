@@ -1,0 +1,249 @@
+{
+  "kind": "matched_hardware_benchmark",
+  "schema_version": "1.0.0",
+  "recorded_at_utc": "2026-12-18T17:20:23Z",
+  "benchlm_version": "0.34.0",
+  "model_id": "qwen2.5-coder-7b",
+  "model_name": "Qwen 2.5 Coder 7B Instruct",
+  "model_quantization": "Q4_K_M",
+  "model_sha256": "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c",
+  "llama_cpp": {
+    "release": "https://github.com/ggml-org/llama.cpp/releases/tag/b13171",
+    "version": "version: 1.1.1-dev (build 13171, commit 88405c1af)\nbuilt with Clang 22.1.8 for Windows x86_64",
+    "binary_sha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9"
+  },
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "gpu_vram_gib": 15.9,
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "cpu_cores": 16,
+    "cpu_physical_cores": 8,
+    "ram_gib": 63.1,
+    "os": "Windows 11"
+  },
+  "context_length": 16384,
+  "kv_quant": "f16",
+  "headroom_gib": 1.2,
+  "rows": [
+    {
+      "policy": "benchlm",
+      "target_gpu_gib": 8,
+      "allocation_target_gib": 6.8,
+      "fit_margin_mib": null,
+      "ready": true,
+      "startup_error": null,
+      "gpu_layers": null,
+      "benchlm_expert_override": null,
+      "requested_cache": "f16",
+      "coding_decode_tok_per_sec": 148.4,
+      "prefill_tok_per_sec": 6908.6,
+      "coding_ms": 26346.4,
+      "tasks": [
+        {
+          "id": "single_file_bugfix",
+          "status": "passed",
+          "passed": true
+        },
+        {
+          "id": "multifile_refactor",
+          "status": "passed",
+          "passed": true
+        },
+        {
+          "id": "edge_case_algorithm",
+          "status": "failed",
+          "passed": false
+        }
+      ],
+      "tool_checks": [
+        {
+          "name": "openai_multiturn_tool_edit",
+          "passed": true,
+          "tool_calls_executed": 2,
+          "file_edited": true,
+          "unit_assertion_passed": true,
+          "isolation_available": true,
+          "elapsed_ms": 1178.0
+        },
+        {
+          "name": "anthropic_sse_tool_roundtrip",
+          "passed": true,
+          "count_tokens": 14,
+          "turn1_ttft_ms": 284.5,
+          "turn1_stop_reason": "tool_use",
+          "tool_called": "run_pytest",
+          "tool_input_valid": true,
+          "tool_id_present": true,
+          "events": [
+            [
+              "message_start",
+              "content_block_start",
+              "content_block_delta",
+              "content_block_stop",
+              "message_delta",
+              "message_stop"
+            ],
+            [
+              "message_start",
+              "content_block_start",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_stop",
+              "message_delta",
+              "message_stop"
+            ]
+          ],
+          "failure_stage": null,
+          "turn2_ttft_ms": 76.5,
+          "turn2_stop_reason": "end_turn",
+          "summary_passed": true,
+          "elapsed_ms": 436.6
+        }
+      ],
+      "context_probes": [
+        {
+          "target_prompt_tokens": 4096,
+          "prompt_tokens": 4056,
+          "passed": true,
+          "ttft_ms": 557.8,
+          "decode_tok_per_sec": 140.4,
+          "prefill_tok_per_sec": 7343.6
+        },
+        {
+          "target_prompt_tokens": 12288,
+          "prompt_tokens": 12238,
+          "passed": true,
+          "ttft_ms": 1928.5,
+          "decode_tok_per_sec": 123.7,
+          "prefill_tok_per_sec": 6473.7
+        }
+      ],
+      "longest_verified_prompt": 12238,
+      "idle_vram_gib": 1.14,
+      "peak_vram_gib": 6.47,
+      "peak_vram_delta_gib": 5.33,
+      "peak_ram_used_gib": 16.8,
+      "exceeds_nominal_budget": false,
+      "errors": {}
+    },
+    {
+      "policy": "llama_cpp_auto_fit",
+      "target_gpu_gib": 8,
+      "allocation_target_gib": 6.8,
+      "fit_margin_mib": 7926,
+      "ready": true,
+      "startup_error": null,
+      "gpu_layers": null,
+      "benchlm_expert_override": null,
+      "requested_cache": "f16",
+      "coding_decode_tok_per_sec": 149.7,
+      "prefill_tok_per_sec": 6881.7,
+      "coding_ms": 25733.9,
+      "tasks": [
+        {
+          "id": "single_file_bugfix",
+          "status": "passed",
+          "passed": true
+        },
+        {
+          "id": "multifile_refactor",
+          "status": "failed",
+          "passed": false
+        },
+        {
+          "id": "edge_case_algorithm",
+          "status": "failed",
+          "passed": false
+        }
+      ],
+      "tool_checks": [
+        {
+          "name": "openai_multiturn_tool_edit",
+          "passed": true,
+          "tool_calls_executed": 2,
+          "file_edited": true,
+          "unit_assertion_passed": true,
+          "isolation_available": true,
+          "elapsed_ms": 1186.3
+        },
+        {
+          "name": "anthropic_sse_tool_roundtrip",
+          "passed": true,
+          "count_tokens": 14,
+          "turn1_ttft_ms": 256.2,
+          "turn1_stop_reason": "tool_use",
+          "tool_called": "run_pytest",
+          "tool_input_valid": true,
+          "tool_id_present": true,
+          "events": [
+            [
+              "message_start",
+              "content_block_start",
+              "content_block_delta",
+              "content_block_stop",
+              "message_delta",
+              "message_stop"
+            ],
+            [
+              "message_start",
+              "content_block_start",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_delta",
+              "content_block_stop",
+              "message_delta",
+              "message_stop"
+            ]
+          ],
+          "failure_stage": null,
+          "turn2_ttft_ms": 37.5,
+          "turn2_stop_reason": "end_turn",
+          "summary_passed": true,
+          "elapsed_ms": 388.6
+        }
+      ],
+      "context_probes": [
+        {
+          "target_prompt_tokens": 4096,
+          "prompt_tokens": 4056,
+          "passed": true,
+          "ttft_ms": 560.4,
+          "decode_tok_per_sec": 141.0,
+          "prefill_tok_per_sec": 7311.7
+        },
+        {
+          "target_prompt_tokens": 12288,
+          "prompt_tokens": 12238,
+          "passed": true,
+          "ttft_ms": 1933.1,
+          "decode_tok_per_sec": 124.4,
+          "prefill_tok_per_sec": 6451.7
+        }
+      ],
+      "longest_verified_prompt": 12238,
+      "idle_vram_gib": 1.08,
+      "peak_vram_gib": 6.41,
+      "peak_vram_delta_gib": 5.33,
+      "peak_ram_used_gib": 16.9,
+      "exceeds_nominal_budget": false,
+      "errors": {}
+    }
+  ]
+}

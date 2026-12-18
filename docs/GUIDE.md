@@ -579,11 +579,12 @@ Each study checks the model checksum, samples idle message delivery for four sec
 
 BenchLM's [8–12 GiB benchmark results](benchmarks/8-12-gib.md) pair runtime-reported coding decode speed, the longest successful context probe, peak VRAM and system RAM, coding success, and OpenAI and Anthropic tool-call checks. Each comparison uses the same model file and pinned llama.cpp build in both arms. The benchmark varies placement policy.
 
-On a single CUDA GPU, install the required weights, extract [llama.cpp build b13041](https://github.com/ggml-org/llama.cpp/releases/tag/b13041), and run:
+On a single CUDA GPU, install the required weights and run the commands below. They use the engine BenchLM installs, [llama.cpp build b13171](https://github.com/ggml-org/llama.cpp/releases/tag/b13171). Pass `--llama-server` to point at another copy of the same build.
 
 ```powershell
-benchlm bench-hardware qwen3-30b-a3b --budget 8 --budget 12 --llama-server C:/runtime/llama-server.exe
-benchlm bench-hardware qwen2.5-coder-7b --budget 8 --llama-server C:/runtime/llama-server.exe
+benchlm bench-hardware qwen3-30b-a3b --budget 8
+benchlm bench-hardware qwen3-30b-a3b --budget 12 --headroom-gib 4.2
+benchlm bench-hardware qwen2.5-coder-7b --budget 8
 ```
 
 The command defaults to a 16,384-token context and FP16 cache. Use `--json` for structured output and `--output-dir` to select the report location. GPU budgets on a larger card are software targets. The report records the physical GPU and sampled peak VRAM and flags runs that exceed the nominal target. Increase `--headroom-gib` when a run crosses that target.

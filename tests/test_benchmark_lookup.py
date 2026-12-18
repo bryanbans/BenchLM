@@ -46,24 +46,25 @@ class BenchmarkLookupTests(unittest.TestCase):
 
     def test_every_published_row_carries_its_settings(self) -> None:
         rows = flatten(load_reports())
-        self.assertEqual(len(rows), 12)
+        self.assertEqual(len(rows), 18)
         for row in rows:
             settings = row["settings"]
             for key in ("quantization", "context_length", "kv_cache", "placement", "engine_build", "vram_budget_gib"):
                 self.assertIsNotNone(settings[key], key)
-            self.assertEqual(settings["engine_build"], "b13041")
+            self.assertIn(settings["engine_build"], ("b13041", "b13171"))
 
     def test_latest_run_replaces_superseded_runs(self) -> None:
         latest = lookup(flatten(load_reports()))
         everything = lookup(flatten(load_reports()), latest_only=False)
-        self.assertEqual(everything["count"], 12)
+        self.assertEqual(everything["count"], 18)
         self.assertEqual(latest["count"], 6)
         twelve = [r for r in latest["rows"] if r["model_id"] == "qwen3-30b-a3b" and r["vram_budget_gib"] == 12]
-        self.assertTrue(all(r["benchlm_version"] == "0.8.1" for r in twelve))
+        self.assertTrue(all(r["benchlm_version"] == "0.34.0" for r in twelve))
+        self.assertTrue(all(r["settings"]["engine_build"] == "b13171" for r in latest["rows"]))
 
     def test_filters_and_completed_workloads(self) -> None:
         result = query({"vram": "8", "workload": "tool_calls", "completed": "1"})
-        self.assertEqual({r["model_id"] for r in result["rows"]}, {"qwen2.5-coder-7b"})
+        self.assertEqual({r["model_id"] for r in result["rows"]}, {"qwen2.5-coder-7b", "qwen3-30b-a3b"})
         self.assertTrue(all(r["vram_budget_gib"] <= 8 for r in result["rows"]))
         budget = query({"model": "qwen3", "workload": "within_budget", "completed": "1"})
         self.assertTrue(budget["rows"])

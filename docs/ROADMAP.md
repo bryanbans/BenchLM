@@ -40,7 +40,7 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 
 **Inference optimization, now in progress.** Make large models fast on 8–12 GiB GPUs without giving up quality. Every speedup must be lossless or clearly labelled and opt-in, and is measured with coding and tool-call pass rates beside tok/s.
 
-1. **Large MoE models on 8 and 12 GiB.** Re-measure Qwen 3 30B-A3B and other MoE models against llama.cpp's own placement on the current engine. BenchLM's placement should match or beat it in every row, or fall back to it.
+1. **Large MoE models on 8 and 12 GiB.** [Re-measured on engine b13171](benchmarks/8-12-gib.md#re-measured-on-engine-b13171-december-18-2026): BenchLM's placement is now within 1% of llama.cpp's own placement for Qwen 3 30B-A3B and Qwen 2.5 Coder 7B, down from an 8–11% gap, with matching or better coding and tool results and up to 0.8 GiB less VRAM. Next: use that spare memory for more experts on the GPU and close the 3–7% prefill gap, then repeat on more MoE models and physical 8 and 12 GiB cards.
 2. **Lossless speedups.** Speculative decoding with a small draft model, accepted only when temperature-0 output matches the main model, with the measured acceptance rate. Batch and expert-placement tuning that keeps results unchanged.
 3. **Tool-calling reliability.** A larger suite of OpenAI and Anthropic tool tasks, repeated runs and pass rates, reported next to speed in benchmarks and profile comparisons.
 4. **Memory pressure and recovery.** Adapt when other apps take GPU memory or RAM, recover from out-of-memory errors without losing the conversation, and load very large models reliably.

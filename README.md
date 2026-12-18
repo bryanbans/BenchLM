@@ -126,7 +126,7 @@ Saved local databases, including chats, memory and benchmark history, are unencr
 
 In **Models**, choose a task and select **Recommend**. Browse Qwen, Llama, Gemma and DeepSeek offline, or [search Hugging Face](docs/guide/models.md#discover-models) for more choices. Compare download sizes and estimated memory needs before you decide.
 
-**Can you run a model larger than your GPU’s memory?** On a Windows PC with a 16 GB RTX 5070 Ti, BenchLM ran a 17.28 GiB Qwen3 30B-A3B model by sharing the work between the GPU and CPU. It answered short questions with both 16K and 32K context settings. [See the measured results and tradeoffs](docs/ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270).
+**Can you run a model larger than your GPU’s memory?** On a Windows PC with a 16 GB RTX 5070 Ti, BenchLM ran a 17.28 GiB Qwen3 30B-A3B model by sharing the work between the GPU and CPU. It answered short questions with both 16K and 32K context settings. Held to an 8 GiB GPU budget with its experts in RAM, the same model generated 42.4 tok/s, passed both tool-call checks and read a 12K-token prompt correctly. [See the measured results and tradeoffs](docs/ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270) · [8–12 GiB benchmarks](docs/benchmarks/8-12-gib.md)
 
 [Explore model selection and hardware guidance](docs/guide/models.md)
 
@@ -143,7 +143,7 @@ Faster isn't better if the answer changes. BenchLM's default **Quality (lossless
 | Wording may vary | Same precision, but replies to identical prompts can differ slightly | Two requests at once, prompt-cache reuse |
 | Reduced precision | Uses less memory and can change code and tool calls | Q8_0 or Q4_0 cache in **Balanced** or **Max Speed** |
 
-Lower-precision profiles are always your choice, and **Compare profiles** measures their coding and tool-call pass rates on your PC before you switch. When a model fits in GPU memory and RAM, BenchLM never streams it from disk. On an 8 GiB budget, a 7B coding model generated 140.7 tok/s in BenchLM and 141.1 tok/s with llama.cpp's own placement, using the same file and engine build. [See the matched benchmarks](docs/benchmarks/8-12-gib.md)
+Lower-precision profiles are always your choice, and **Compare profiles** measures their coding and tool-call pass rates on your PC before you switch. When a model fits in GPU memory and RAM, BenchLM never streams it from disk. On 8 and 12 GiB GPU budgets, BenchLM's placement ran a 7B coding model and a 30B mixture-of-experts model within 1% of llama.cpp's own placement, with the same file and engine build, and matched or beat it on coding and tool-call tests. [See the matched benchmarks](docs/benchmarks/8-12-gib.md)
 
 <a id="monitor"></a>
 <a id="live-monitor"></a>

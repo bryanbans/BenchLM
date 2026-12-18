@@ -1566,7 +1566,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_hw_bench.add_argument("--context", type=int, help="Tokens (default 2048 for export, 16384 for comparison)")
     p_hw_bench.add_argument("--kv-quant", choices=["f16", "q8_0", "q4_0"])
     p_hw_bench.add_argument("--headroom-gib", type=float, help="Leave additional room inside the nominal VRAM budget")
-    p_hw_bench.add_argument("--llama-server", type=Path, help="Path to pinned build b13041. Default: installed engine")
+    p_hw_bench.add_argument("--llama-server", type=Path, help="Path to pinned build b13171. Default: installed engine")
     p_hw_bench.add_argument("--output-dir", type=Path, help="Directory for benchmark reports")
     p_hw_bench.add_argument("--json", action="store_true", help="Print the complete comparison as JSON")
     p_hw_bench.set_defaults(func=_cmd_bench_hardware)

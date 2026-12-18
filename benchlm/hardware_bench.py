@@ -26,9 +26,9 @@ from benchlm.sandbox import verify_isolation_boundary
 from benchlm.storage import BenchConfig
 from benchlm.verify_tools import verify_external_coding_workflows
 
-BASELINE_BUILD = 13041
-BASELINE_COMMIT = "56354d960"
-BASELINE_RELEASE = "https://github.com/ggml-org/llama.cpp/releases/tag/b13041"
+BASELINE_BUILD = 13171
+BASELINE_COMMIT = "88405c1af"
+BASELINE_RELEASE = "https://github.com/ggml-org/llama.cpp/releases/tag/b13171"
 _PLACEMENT_LOG = re.compile(r"offloaded (\d+)/(\d+) layers to GPU")
 _CODES = ("LARK-2794", "CEDAR-6318")
 
@@ -141,7 +141,7 @@ def compare_hardware(
         raise ValueError("The benchmark requires a single NVIDIA CUDA GPU with the requested VRAM capacity.")
     exe = binary or (Path(hardware.llama_server_path) if hardware.llama_server_path else None)
     if exe is None or not exe.is_file():
-        raise ValueError("Provide a local llama-server executable from build b13041.")
+        raise ValueError("Provide a local llama-server executable from the pinned build.")
     exe = exe.resolve()
     try:
         version = subprocess.run(
