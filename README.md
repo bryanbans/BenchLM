@@ -22,8 +22,8 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.35.0/BenchLM-0.35.0-windows-x64-setup.exe">Download for Windows x64</a> ·
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.35.0/BenchLM-0.35.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64-setup.exe">Download for Windows x64</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64.zip">Portable ZIP</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify download (SHA-256)</a>
 </h3>
 
@@ -90,7 +90,7 @@ AMD, Intel and integrated GPUs run on the optional Vulkan engine, installed in o
 <a id="up-and-running-in-3-steps"></a>
 ## Get started on Windows
 
-1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.35.0/BenchLM-0.35.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
+1. **[Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.36.0/BenchLM-0.36.0-windows-x64-setup.exe)** and [verify the download](docs/guide/start.md#verify-the-windows-download). The installer is unsigned, so Windows may show an unknown publisher warning.
 2. **Select Install and open.** Choose chat, coding or images. Review the suggested model and download size.
 3. **Select Save and open chat.** Type a question or edit the starter prompt, then choose **Send**.
 
@@ -106,7 +106,7 @@ The first downloads need internet access. Once the engine and model are installe
 
 Switch modes in the Studio header. Your models and conversations stay in place.
 
-**Already installed?** In v0.26.0 or later, open **Privacy & network** to enable verified updates on exit. For older versions, [upgrade manually](docs/guide/start.md#upgrade-or-uninstall). Each update keeps the earlier version one click away as **BenchLM (previous version)**, and **Benchmark My PC** can [check whether an update made your setup slower](docs/guide/start.md#upgrade-or-uninstall) by comparing it with your last run on the earlier version (in the next release).
+**Already installed?** In v0.26.0 or later, open **Privacy & network** to enable verified updates on exit. For older versions, [upgrade manually](docs/guide/start.md#upgrade-or-uninstall). Each update keeps the earlier version one click away as **BenchLM (previous version)**, and **Benchmark My PC** can [check whether an update made your setup slower](docs/guide/start.md#upgrade-or-uninstall) by comparing it with your last run on the earlier version.
 
 <a id="smart-secure-safe"></a>
 ## Choose what stays private
@@ -128,7 +128,7 @@ Already have models? **Open GGUF from disk** uses the file where it is, from any
 
 In **Models**, choose a task and select **Recommend**. Browse Qwen, Llama, Gemma and DeepSeek offline, or [search Hugging Face](docs/guide/models.md#discover-models) for more choices. Compare download sizes and estimated memory needs before you decide.
 
-**Can you run a model larger than your GPU’s memory?** On a Windows PC with a 16 GB RTX 5070 Ti, BenchLM ran a 17.28 GiB Qwen3 30B-A3B model by sharing the work between the GPU and CPU. It answered short questions with both 16K and 32K context settings. Held to an 8 GiB GPU budget with its experts in RAM, the same model generated 42.4 tok/s, passed both tool-call checks and read a 12K-token prompt correctly. [See the measured results and tradeoffs](docs/ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270) · [8–12 GiB benchmarks](docs/benchmarks/8-12-gib.md)
+**Can you run a model larger than your GPU’s memory?** On a Windows PC with a 16 GB RTX 5070 Ti, BenchLM ran a 17.28 GiB Qwen3 30B-A3B model by sharing the work between the GPU and CPU. It answered short questions with both 16K and 32K context settings. Held to an 8 GiB GPU budget with its experts in RAM, the same model generated 42.4 tok/s, passed both tool-call checks and read a 12K-token prompt correctly. Since v0.36.0, BenchLM loads those experts into RAM instead of reading them from the file as needed, which processed a 12K-token prompt 34–39% faster on 8 and 12 GiB budgets with the same weights. It also leaves more GPU memory free, so Windows doesn't quietly move part of the model into much slower shared memory. [See the measured results and tradeoffs](docs/ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270) · [8–12 GiB benchmarks](docs/benchmarks/8-12-gib.md)
 
 [Explore model selection and hardware guidance](docs/guide/models.md)
 
