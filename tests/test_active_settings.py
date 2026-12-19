@@ -92,7 +92,7 @@ class ReasoningSettingTests(unittest.TestCase):
         from vulcaris.planner import plan_execution
         from vulcaris.models import load_catalog
         from vulcaris.storage import BenchConfig
-        from tests.test_benchlm import _mock_hw
+        from tests.test_core import _mock_hw
         spec = next(s for s in load_catalog() if s.id == "qwen2.5-coder-1.5b")
         plan = plan_execution(spec, _mock_hw(vram=8, ram_avail=16))
         with mock.patch.object(BenchEngine, "__init__", lambda self: None):
@@ -142,7 +142,7 @@ class SpeculativeSettingTests(unittest.TestCase):
         from vulcaris.planner import plan_execution
         from vulcaris.models import load_catalog
         from vulcaris.storage import BenchConfig, load_config
-        from tests.test_benchlm import _mock_hw
+        from tests.test_core import _mock_hw
         spec = next(s for s in load_catalog() if s.id == "qwen2.5-coder-1.5b")
         plan = plan_execution(spec, _mock_hw(vram=8, ram_avail=16))
         with mock.patch.object(BenchEngine, "__init__", lambda self: None):

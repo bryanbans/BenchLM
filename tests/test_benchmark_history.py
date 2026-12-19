@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from vulcaris import benchmark_history as archive
 from vulcaris.models import get_model
 from vulcaris.optimize import Optimizer, fingerprint
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class HistoryTests(unittest.TestCase):

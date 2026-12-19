@@ -23,7 +23,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--source-home", type=Path, default=Path.home() / ".benchlm")
 parser.add_argument("--desktop-exe", type=Path, help="Test a packaged Windows desktop instead of the source entry point.")
 args = parser.parse_args()
-test_home = tempfile.TemporaryDirectory(prefix="benchlm-desktop-recovery-")
+test_home = tempfile.TemporaryDirectory(prefix="vulcaris-desktop-recovery-")
 root = Path(test_home.name)
 binary_dir = root / "bin"
 binary_dir.mkdir(exist_ok=True)
@@ -54,7 +54,7 @@ base = "http://127.0.0.1:4141"
 def request(path, data=None, desktop=False):
     headers = {"Content-Type": "application/json", "Authorization": "Bearer " + api_key}
     if desktop:
-        headers.update({"X-BenchLM-Client": "desktop", "Sec-Fetch-Site": "same-origin"})
+        headers.update({"X-Vulcaris-Client": "desktop", "Sec-Fetch-Site": "same-origin"})
     req = urllib.request.Request(base + path, data=json.dumps(data).encode() if data is not None else None, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=180) as response:

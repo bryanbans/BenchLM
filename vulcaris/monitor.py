@@ -407,7 +407,7 @@ class ResourceMonitor:
             self.last_read = time.monotonic()
             if self.thread is not None and self.thread.is_alive():
                 return
-            self.thread = threading.Thread(target=self._run, name="benchlm-monitor", daemon=True)
+            self.thread = threading.Thread(target=self._run, name="vulcaris-monitor", daemon=True)
             self.thread.start()
 
     def _run(self):

@@ -8,7 +8,7 @@ from vulcaris.engine import BenchEngine
 from vulcaris.models import get_model
 from vulcaris.planner import plan_execution
 from vulcaris.storage import BenchConfig
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class PinnedExpertTests(unittest.TestCase):

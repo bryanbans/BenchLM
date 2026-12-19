@@ -15,7 +15,7 @@ from vulcaris.storage import BenchConfig, load_config, save_config
 from vulcaris.airlock import AIRLOCK
 from vulcaris.engine import BenchEngine
 from vulcaris.server import create_server
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class ConfigRecoveryTest(unittest.TestCase):

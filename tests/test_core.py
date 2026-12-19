@@ -336,15 +336,15 @@ class TestManifestGGUFAndPlanner(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             engine = _PlacementBenchmarkEngine(hardware=hw, config=BenchConfig(models_dir=td))
             path = Path(td) / "model.gguf"
-            benchlm = engine._launch_command("llama-server", plan, path, None)
+            candidate = engine._launch_command("llama-server", plan, path, None)
             engine.fit_margin_mib = 2048
             baseline = engine._launch_command("llama-server", plan, path, None)
-        self.assertIn("-ot", benchlm)
+        self.assertIn("-ot", candidate)
         self.assertNotIn("-ot", baseline)
         self.assertEqual(baseline[baseline.index("-ngl") + 1], "auto")
         self.assertEqual(baseline[-4:], ["--fit", "on", "--fit-target", "2048"])
         for flag in ("-m", "-c", "--cache-type-k", "--cache-type-v", "-np", "-t", "-fa"):
-            self.assertEqual(baseline[baseline.index(flag) + 1], benchlm[benchlm.index(flag) + 1])
+            self.assertEqual(baseline[baseline.index(flag) + 1], candidate[candidate.index(flag) + 1])
         self.assertIn("--no-context-shift", baseline)
         long_prompt = _probe_prompt(100)
         self.assertLess(long_prompt.index("LARK-2794"), long_prompt.index("CEDAR-6318"))
@@ -471,7 +471,7 @@ class TestDownloaderAndSetupEngine(unittest.TestCase):
     def test_sha256_and_disk_preflight(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             fp = Path(td) / "sample.bin"
-            data = b"benchlm-integrity-check"
+            data = b"vulcaris-integrity-check"
             fp.write_bytes(data)
             digest = hashlib.sha256(data).hexdigest()
             self.assertTrue(verify_sha256(fp, digest))

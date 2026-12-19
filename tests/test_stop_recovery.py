@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 from vulcaris.engine import BenchEngine
 from vulcaris.server import create_server
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 UI = Path(__file__).resolve().parents[1] / "vulcaris" / "ui"
 CHUNK = b'data: {"choices":[{"index":0,"delta":{"content":"word "}}]}\n\n'

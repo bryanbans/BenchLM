@@ -23,6 +23,7 @@ REPO = "bryanbans/Vulcaris"
 LATEST = "https://api.github.com/repositories/1487263258/releases/latest"
 RELEASES = f"https://github.com/{REPO}/releases/latest"
 SUMS = "windows-SHA256SUMS.txt"
+# The installer ID, unattended switch and cached paths must survive upgrades.
 REGISTRY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\BenchLM.Windows.x64_is1"
 
 

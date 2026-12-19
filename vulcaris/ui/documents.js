@@ -2,9 +2,9 @@
 let pendingSources = 0;
 const byId = id => document.getElementById(id);
 function reserveValue() { return Number(byId('reserveInput').value) || 0; }
-byId('reserveInput').value = localStorage.getItem('benchlm_reserve') || '0';
+byId('reserveInput').value = localStorage.getItem('vulcaris_reserve') || '0';
 function setReserve(value) {
-  localStorage.setItem('benchlm_reserve', value);
+  localStorage.setItem('vulcaris_reserve', value);
   onTuningChanged();
   byId('reserveNote').textContent = 'Apply tuning to launch with this target.';
 }
@@ -734,7 +734,7 @@ const routingHelp = {
 };
 function routingMode() { return byId('routingMode').value; }
 function initRouting() {
-  const value = localStorage.getItem('benchlm_routing');
+  const value = localStorage.getItem('vulcaris_routing');
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   byId('routingMode').value = local && Object.hasOwn(routingHelp, value) ? value : local ? 'automatic' : 'manual';
   byId('routingMode').disabled = !local;
@@ -744,7 +744,7 @@ function setRoutingMode(mode) {
   const menu = byId('routingMode');
   menu.value = mode;
   menu.title = routingHelp[mode];
-  localStorage.setItem('benchlm_routing', mode);
+  localStorage.setItem('vulcaris_routing', mode);
   byId('routeInfo').hidden = false;
   byId('routeInfo').open = false;
   byId('routeSummary').textContent = menu.selectedOptions[0].textContent + ' · ' + routingHelp[mode];
@@ -2389,7 +2389,7 @@ async function triggerSecondOpinion(msgRowEl, outboundSnapshot, primaryText, pri
       diffBar.textContent = `Streaming independent reading from ${secondModel.name}…`;
       const resp = await fetch('/v1/chat/completions', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json', 'X-BenchLM-Client': 'desktop'},
+        headers: {'Content-Type': 'application/json', 'X-Vulcaris-Client': 'desktop'},
         body: JSON.stringify({model: secondId, messages: outboundSnapshot, stream: true}),
       });
       if (!resp.ok) throw new Error(await resp.text());

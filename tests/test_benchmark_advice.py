@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from vulcaris.hardware import _detect_ram_gb
 from vulcaris.benchmark_advice import explain_run
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class PerformanceTests(unittest.TestCase):

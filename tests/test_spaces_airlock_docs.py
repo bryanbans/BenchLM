@@ -28,7 +28,7 @@ from tests.isolation import require_isolation
 from vulcaris.server import create_server
 from vulcaris.spaces import retrieve_relevant_pages
 from vulcaris.storage import BenchConfig
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class TestSpacesAirlockDocsAndSandbox(unittest.TestCase):

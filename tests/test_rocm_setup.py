@@ -12,7 +12,7 @@ from vulcaris.models import get_model
 from vulcaris.planner import plan_execution
 from vulcaris.setup_engine import bootstrap_llama_server, select_release_asset, WINDOWS_ROCM_ASSET
 from vulcaris.storage import BenchConfig
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class RocmSetupTests(unittest.TestCase):

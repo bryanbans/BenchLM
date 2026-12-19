@@ -725,6 +725,7 @@
         </div>
       </form>
     </dialog>
+    <script src="/preferences.js"></script>
     <script src="/memory.js"></script>
     <script>
       "use strict";
@@ -774,7 +775,7 @@
           if (e.data === "show-projects") {
             document.documentElement.classList.toggle(
               "dark",
-              localStorage.getItem("benchlm_theme") === "dark",
+              localStorage.getItem("vulcaris_theme") === "dark",
             );
             attemptState();
           }
@@ -1658,7 +1659,7 @@
       };
       async function poll() {
         if (parent === window || parent.document.getElementById("projectDialog")?.open) {
-          document.documentElement.classList.toggle("dark", localStorage.getItem("benchlm_theme") === "dark");
+          document.documentElement.classList.toggle("dark", localStorage.getItem("vulcaris_theme") === "dark");
           await attemptState(true);
         }
         setTimeout(poll, data.queue.length ? 180 : 800);

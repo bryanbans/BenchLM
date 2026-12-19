@@ -219,7 +219,7 @@ class RequestApiTests(unittest.TestCase):
         from vulcaris.engine import BenchEngine
         from vulcaris.server import create_server
         from vulcaris.storage import BenchConfig
-        from tests.test_benchlm import _mock_hw
+        from tests.test_core import _mock_hw
 
         self.temp = tempfile.TemporaryDirectory()
         self.engine = BenchEngine(hardware=_mock_hw(8, 16), config=BenchConfig(models_dir=self.temp.name))

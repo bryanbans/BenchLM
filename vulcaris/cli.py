@@ -1451,9 +1451,9 @@ def _cmd_diagnostics(args: argparse.Namespace) -> int:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    from vulcaris.server import serve_benchlm
+    from vulcaris.server import serve_vulcaris
 
-    return serve_benchlm(
+    return serve_vulcaris(
         model_id=args.model_id,
         host=args.host,
         port=args.port,

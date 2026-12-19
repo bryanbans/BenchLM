@@ -403,7 +403,7 @@ def _create_handler(
                 self.wfile.write(body)
                 return
 
-            if path in ("/setup.js", "/optimize.js", "/documents.js", "/memory.js", "/knowledge.js", "/workflows.js", "/evidence.js", "/monitor.js"):
+            if path in ("/preferences.js", "/setup.js", "/optimize.js", "/documents.js", "/memory.js", "/knowledge.js", "/workflows.js", "/evidence.js", "/monitor.js"):
                 body = (UI_INDEX_PATH.parent / path[1:]).read_bytes()
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "application/javascript; charset=utf-8")
@@ -824,7 +824,7 @@ def _create_handler(
             return True
 
         def _is_desktop(self) -> bool:
-            return (self.headers.get("X-BenchLM-Client") == "desktop"
+            return (self.headers.get("X-Vulcaris-Client", self.headers.get("X-BenchLM-Client")) == "desktop"
                     and self.headers.get("Sec-Fetch-Site") == "same-origin")
 
         def _client_name(self) -> str:
@@ -2127,7 +2127,7 @@ def create_server(
     eng = engine or BenchEngine()
     AIRLOCK.set_locked(bool(eng.config.airlock_locked))
     if host not in _LOOPBACK_HOSTS and not eng.config.api_key.strip():
-        eng.config.api_key = f"blm_{secrets.token_urlsafe(18)}"
+        eng.config.api_key = f"vulcaris_{secrets.token_urlsafe(18)}"
     knowledge = Knowledge(spaces_root or spaces_dir()) if host in _LOOPBACK_HOSTS else None
 
     workflows = Workflows(eng, knowledge, knowledge.spaces.parent, busy=None) if knowledge else None
@@ -2150,7 +2150,7 @@ def create_server(
     return server, eng
 
 
-def serve_benchlm(
+def serve_vulcaris(
     model_id: str | None = None,
     host: str = "127.0.0.1",
     port: int = 4141,
@@ -2201,3 +2201,7 @@ def serve_benchlm(
         engine.stop()
         server.server_close()
     return 0
+
+
+# Keep imports from pre-rename integrations working.
+serve_benchlm = serve_vulcaris

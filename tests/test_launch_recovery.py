@@ -12,7 +12,7 @@ from vulcaris.airlock import AIRLOCK
 from vulcaris.engine import BenchEngine
 from vulcaris.models import get_model
 from vulcaris.storage import BenchConfig
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 from tests.test_placement import FakeProc
 
 

@@ -30,7 +30,7 @@ from vulcaris.sandbox import IsolationStatus, run_isolated_grading
 from tests.isolation import require_isolation
 from vulcaris.server import create_server
 from vulcaris.storage import BenchConfig
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class TestCodingEvalV2(unittest.TestCase):

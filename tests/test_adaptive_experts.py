@@ -9,7 +9,7 @@ from vulcaris.models import get_model
 from vulcaris.placement import placement_eligible
 from vulcaris.planner import _expert_window, plan_execution
 from vulcaris.storage import BenchConfig
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class AdaptiveExpertTests(unittest.TestCase):

@@ -111,7 +111,7 @@ class PlacementRaceTest(unittest.TestCase):
         self.engine.state.lifecycle = "loading"
         self.started: list[FakeProc] = []
         self.ctx = {
-            "placement_key": "race-key", "benchlm_cmd": BENCH_CMD, "reserve_gb": 0.0,
+            "placement_key": "race-key", "placement_cmd": BENCH_CMD, "reserve_gb": 0.0,
             "model_id": "llama-3.3-70b", "gguf_path": "model.gguf", "context_length": 8192, "kv_quant": "f16",
         }
 
@@ -142,7 +142,7 @@ class PlacementRaceTest(unittest.TestCase):
         self.assertEqual(saved["arms"]["llama_cpp_fit"]["decode_tok_per_sec"], 46.5)
         self.assertEqual(saved["model_id"], "llama-3.3-70b")
 
-    def test_restarts_benchlm_placement_when_the_gain_is_noise(self):
+    def test_restarts_vulcaris_placement_when_the_gain_is_noise(self):
         self._race([40.0, 40.5])
         self.assertEqual(len(self.started), 2)
         self.assertTrue(self.started[0].stopped)
@@ -201,7 +201,7 @@ class PlacementLaunchTest(unittest.TestCase):
                 patch("vulcaris.engine.threading.Thread"):
             return self.engine.launch("llama-3.3-70b", context_length=8192, placement=mode)
 
-    def test_first_fastest_launch_starts_benchlm_placement_and_compares(self):
+    def test_first_fastest_launch_starts_vulcaris_placement_and_compares(self):
         status = self._launch("fastest")
         self.assertEqual(status["placement"]["phase"], "comparing")
         self.assertNotIn("--fit", self.commands[0])

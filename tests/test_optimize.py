@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from vulcaris.models import get_model
 from vulcaris.optimize import Optimizer, candidates, choose, fingerprint, measure, recommendation
 from vulcaris.planner import plan_execution
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class TestOptimizer(unittest.TestCase):

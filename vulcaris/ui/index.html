@@ -3341,6 +3341,7 @@
   <dialog aria-label="Project workspace" id="projectDialog" style="padding:0;border:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0">
     <iframe title="Vulcaris Projects" src="/projects" style="display:block;width:100%;height:100%;border:0"></iframe>
   </dialog>
+  <script src="/preferences.js"></script>
   <script src="/documents.js"></script>
   <script src="/optimize.js"></script>
   <script src="/setup.js"></script>
@@ -3391,7 +3392,7 @@
 
     /* ---------- Theme & Layout Controls ---------- */
     function initTheme() {
-      const saved = localStorage.getItem('benchlm_theme') || 'light';
+      const saved = localStorage.getItem('vulcaris_theme') || 'light';
       document.documentElement.setAttribute('data-theme', saved);
     }
     initTheme();
@@ -3400,7 +3401,7 @@
       const cur = document.documentElement.getAttribute('data-theme') || 'light';
       const next = cur === 'light' ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', next);
-      localStorage.setItem('benchlm_theme', next);
+      localStorage.setItem('vulcaris_theme', next);
     }
 
     const narrowScreen = matchMedia('(max-width:760px)');
@@ -4692,7 +4693,7 @@
       try {
         const info = await fetch('/api/update-check').then(r => r.json());
         const first = info.pending?.[0];
-        const key = 'benchlm.updateCheck.' + info.app + '.' + info.build;
+        const key = 'vulcaris.updateCheck.' + info.app + '.' + info.build;
         if (!first || localStorage.getItem(key)) return;
         localStorage.setItem(key, '1');
         showActionBanner(`Vulcaris ${info.app}${info.build ? ' with engine ' + info.build : ''} is running. ` +
@@ -6065,7 +6066,7 @@
       button.disabled = select.disabled = true;
       out.style.color = 'var(--muted)';
       out.textContent = 'Checking the running model and API…';
-      const headers = {'Content-Type':'application/json','X-BenchLM-Client':'desktop'};
+      const headers = {'Content-Type':'application/json','X-Vulcaris-Client':'desktop'};
       if (key) headers.Authorization = 'Bearer ' + key;
       const controller = new AbortController();
       connectionAbort = controller;
@@ -6764,7 +6765,7 @@
       try {
         const resp = await fetch('/v1/chat/completions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-BenchLM-Client': 'desktop' },
+          headers: { 'Content-Type': 'application/json', 'X-Vulcaris-Client': 'desktop' },
           body: JSON.stringify({ model: selectedModelId, messages: outbound, stream: true, stream_options: {include_usage:true} }),
           signal: activeAbort.signal,
         });
@@ -6887,8 +6888,9 @@
       button.disabled = true;
       try {
         await localRequest('/api/settings/reset', {});
-        localStorage.removeItem('benchlm_theme');
-        localStorage.removeItem('benchlm_reserve');
+        localStorage.removeItem('vulcaris_theme');
+        localStorage.removeItem('vulcaris_reserve');
+        localStorage.removeItem('vulcaris_routing');
         location.reload();
       } catch (error) { byId('resetError').textContent = error.message; button.disabled = false; }
     }

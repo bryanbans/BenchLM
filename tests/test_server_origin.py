@@ -5,7 +5,7 @@ import tempfile
 import threading
 import unittest
 
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 from vulcaris.engine import BenchEngine
 from vulcaris.server import create_server, _create_handler
 from vulcaris.storage import BenchConfig

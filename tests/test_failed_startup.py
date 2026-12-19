@@ -7,7 +7,7 @@ from unittest.mock import patch
 from vulcaris.engine import BenchEngine
 from vulcaris.models import get_model
 from vulcaris.storage import BenchConfig
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class FailedStartupTest(unittest.TestCase):

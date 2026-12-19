@@ -12,7 +12,8 @@ from urllib.parse import quote, unquote
 from vulcaris import __version__
 from vulcaris.mcp_connector import MAX_TEXT, PROTOCOLS
 
-SCHEME = "benchlm-folder:///"
+SCHEME = "vulcaris-folder:///"
+LEGACY_SCHEME = "benchlm-folder:///"
 TEXT_TYPES = {
     ".txt", ".md", ".rst", ".csv", ".json", ".toml", ".yaml", ".yml",
     ".py", ".js", ".ts", ".jsx", ".tsx", ".html", ".css", ".sql",
@@ -52,9 +53,10 @@ def _resources(root: Path) -> list[dict]:
 
 
 def _resource_text(root: Path, uri: str) -> str:
-    if not uri.startswith(SCHEME):
+    scheme = LEGACY_SCHEME if uri.startswith(LEGACY_SCHEME) else SCHEME
+    if not uri.startswith(scheme):
         raise ValueError("Unknown resource.")
-    relative = unquote(uri[len(SCHEME):])
+    relative = unquote(uri[len(scheme):])
     parts = relative.split("/")
     if "\\" in relative or ":" in relative or any(
         not part or part.endswith((".", " ")) or not _permitted(Path(part)) or PureWindowsPath(part).is_reserved()

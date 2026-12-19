@@ -55,7 +55,7 @@ def run_benchmark(engine: BenchEngine, model_id: str | None = None, *, require_l
                 done = True
                 continue
             obj = json.loads(event)
-            if obj.get("error") or str(obj.get("id", "")).startswith("benchlm-msg-"):
+            if obj.get("error") or str(obj.get("id", "")).startswith(("vulcaris-msg-", "benchlm-msg-")):
                 raise RuntimeError("Inference failed during benchmark. No timing published.")
             usage = obj.get("usage") or {}
             count = usage.get("completion_tokens") or (obj.get("timings") or {}).get("predicted_n") or count

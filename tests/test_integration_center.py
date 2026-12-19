@@ -9,7 +9,7 @@ from pathlib import Path
 from vulcaris.engine import BenchEngine, build_integration_snippets
 from vulcaris.server import create_server
 from vulcaris.storage import BenchConfig
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class IntegrationCenterTests(unittest.TestCase):

@@ -55,6 +55,7 @@ Write-Output "Building standalone windowed Desktop App (dist\Vulcaris.exe)..."
     --add-data "vulcaris\fixtures;vulcaris\fixtures" `
     --add-data "vulcaris\benchmarks;vulcaris\benchmarks" `
     --add-data "vulcaris\manifest.json;vulcaris" `
+    --add-data "vulcaris\ui\preferences.js;vulcaris\ui" `
     --add-data "vulcaris\ui\documents.js;vulcaris\ui" `
     --add-data "vulcaris\ui\memory.js;vulcaris\ui" `
     --add-data "vulcaris\ui\knowledge.js;vulcaris\ui" `
@@ -85,6 +86,7 @@ Write-Output "Building standalone Terminal CLI (dist\vulcaris-cli.exe)..."
     --add-data "vulcaris\fixtures;vulcaris\fixtures" `
     --add-data "vulcaris\benchmarks;vulcaris\benchmarks" `
     --add-data "vulcaris\manifest.json;vulcaris" `
+    --add-data "vulcaris\ui\preferences.js;vulcaris\ui" `
     --add-data "vulcaris\ui\documents.js;vulcaris\ui" `
     --add-data "vulcaris\ui\memory.js;vulcaris\ui" `
     --add-data "vulcaris\ui\knowledge.js;vulcaris\ui" `

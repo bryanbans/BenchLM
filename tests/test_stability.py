@@ -8,7 +8,7 @@ from vulcaris.benchmark_advice import explain_run
 from vulcaris.calibrate import _stream_timed_turn
 from vulcaris.optimize import measure
 from vulcaris.stability import duration_seconds, sustained
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class StabilityTests(unittest.TestCase):

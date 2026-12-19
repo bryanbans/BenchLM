@@ -189,7 +189,7 @@ class ProvenanceTests(unittest.TestCase):
         from vulcaris.engine import BenchEngine
         from vulcaris.models import get_model
         from vulcaris.storage import BenchConfig
-        from tests.test_benchlm import _mock_hw
+        from tests.test_core import _mock_hw
 
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -21,7 +21,7 @@ from vulcaris.engine import BenchEngine
 from vulcaris.eval_coding import run_personal_coding_case
 from vulcaris.eval_vision import festival_case, score_answer
 from vulcaris.storage import BenchConfig
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 from tests.isolation import require_isolation
 from vulcaris.sandbox import IsolationStatus
 

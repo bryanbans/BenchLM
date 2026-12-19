@@ -535,7 +535,7 @@ class BenchEngine:
                     listener.bind(("127.0.0.1", 0))
                     self.upstream_port = listener.getsockname()[1]
             cmd = self._launch_command(llama_bin, plan, resolved_gguf, resolved_mmproj)
-            benchlm_cmd = list(cmd)
+            placement_cmd = list(cmd)
             policy, key, race, placement_info = BENCHLM, None, False, None
             if placement == "stock":
                 policy = NATIVE_FIT
@@ -644,7 +644,7 @@ class BenchEngine:
                 "parallel": parallel,
                 "placement_policy": policy,
                 "placement_race": race,
-                "benchlm_cmd": benchlm_cmd,
+                "placement_cmd": placement_cmd,
             }
             threading.Thread(target=self._drain_proc_logs, args=(proc, oom), daemon=True).start()
             threading.Thread(target=self._poll_readiness, args=(proc, upstream, launch_ctx), daemon=True).start()
@@ -1064,7 +1064,7 @@ class BenchEngine:
 
     def _run_placement_race(self, proc_a: subprocess.Popen, upstream_a: str, ctx: dict[str, Any]) -> None:
         """Time Vulcaris's plan, then llama.cpp's fit, keep the faster, and save the result."""
-        key, benchlm_cmd = ctx["placement_key"], ctx["benchlm_cmd"]
+        key, placement_cmd = ctx["placement_key"], ctx["placement_cmd"]
         arms: dict[str, Any] = {}
         self._log("Timing Vulcaris placement.")
         try:
@@ -1080,7 +1080,7 @@ class BenchEngine:
 
         note = None
         try:
-            swapped = self._swap_process(proc_a, native_fit_command(benchlm_cmd, ctx["reserve_gb"]))
+            swapped = self._swap_process(proc_a, native_fit_command(placement_cmd, ctx["reserve_gb"]))
         except OSError:
             swapped, note = False, "llama.cpp fit could not start."
         if swapped is None:
@@ -1120,7 +1120,7 @@ class BenchEngine:
 
         current = proc_b if proc_b is not None else self.state.process
         try:
-            swapped = self._swap_process(current, benchlm_cmd)
+            swapped = self._swap_process(current, placement_cmd)
         except OSError as exc:
             self.state.lifecycle, self.state.last_error = "error", str(exc)
             return
@@ -1459,7 +1459,7 @@ class BenchEngine:
         if (metrics := current_request.get()) is not None:
             metrics.error = True
         chunk = {
-            "id": f"benchlm-msg-{int(time.time())}",
+            "id": f"vulcaris-msg-{int(time.time())}",
             "object": "chat.completion.chunk",
             "created": int(time.time()),
             "model": self.state.active_model.id if self.state.active_model else "vulcaris",
@@ -1857,7 +1857,7 @@ class BenchEngine:
         if (metrics := current_request.get()) is not None:
             metrics.error = True
         return {
-            "id": f"benchlm-err-{int(time.time())}",
+            "id": f"vulcaris-err-{int(time.time())}",
             "object": "chat.completion",
             "created": int(time.time()),
             "model": self.state.active_model.id if self.state.active_model else "unknown",
@@ -1900,9 +1900,9 @@ class BenchEngine:
             first_fn = tools[0].get("function", {}) if isinstance(tools[0], dict) else {}
             fn_name = first_fn.get("name", "check_status")
             props = (first_fn.get("parameters") or {}).get("properties") or {}
-            sample_args = {k: "benchlm_probe" for k in list(props.keys())[:2]}
+            sample_args = {k: "vulcaris_probe" for k in list(props.keys())[:2]}
             return {
-                "id": f"benchlm-tool-{now}",
+                "id": f"vulcaris-tool-{now}",
                 "object": "chat.completion",
                 "created": now,
                 "model": model.id,
@@ -1978,7 +1978,7 @@ class BenchEngine:
             )
 
         return {
-            "id": f"benchlm-demo-{now}",
+            "id": f"vulcaris-demo-{now}",
             "object": "chat.completion",
             "created": now,
             "model": model.id,

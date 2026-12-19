@@ -11,7 +11,7 @@ from tests.isolation import require_isolation
 from vulcaris.server import create_server
 from vulcaris.terminal import LocalAPI, Workspace
 from vulcaris.verify_tools import _headers, _read_anthropic_sse, verify_external_coding_workflows
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class MilestoneFourTests(unittest.TestCase):

@@ -51,6 +51,7 @@ def previous_build():
 
 def previous_executable(folder):
     executable = folder / "Vulcaris.exe"
+    # Rollback may target a version installed before the rename.
     return executable if executable.is_file() else folder / "BenchLM.exe"
 
 

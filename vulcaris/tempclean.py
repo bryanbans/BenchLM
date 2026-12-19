@@ -62,6 +62,6 @@ def sweep_in_background() -> threading.Thread | None:
     if not getattr(sys, "frozen", False) or not base:
         return None
     current = Path(base)
-    thread = threading.Thread(target=sweep, args=(current.parent, current), daemon=True, name="benchlm-tempclean")
+    thread = threading.Thread(target=sweep, args=(current.parent, current), daemon=True, name="vulcaris-tempclean")
     thread.start()
     return thread

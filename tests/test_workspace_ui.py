@@ -28,6 +28,20 @@ class Markup(HTMLParser):
 
 class WorkspaceInterface(TestCase):
     @skipUnless(shutil.which("node"), "Requires a JavaScript runtime")
+    def test_preference_migration(self):
+        script = (Path(__file__).parents[1] / "vulcaris/ui/preferences.js").read_text(encoding="utf8")
+        subprocess.run(["node", "-e", """
+            const assert = require('node:assert/strict');
+            const data = new Map(Object.entries({benchlm_theme:'dark', vulcaris_theme:'light',
+                benchlm_reserve:'2', benchlm_routing:'manual', 'benchlm.updateCheck.1.2':'1', other:'keep'}));
+            const localStorage = {length:data.size, key:i=>[...data.keys()][i],
+                getItem:k=>data.get(k) ?? null, setItem:(k,v)=>data.set(k,v), removeItem:k=>data.delete(k)};
+        """ + script + """
+            assert.deepEqual(Object.fromEntries(data), {vulcaris_theme:'light', vulcaris_reserve:'2',
+                vulcaris_routing:'manual', 'vulcaris.updateCheck.1.2':'1', other:'keep'});
+        """], check=True, timeout=10)
+
+    @skipUnless(shutil.which("node"), "Requires a JavaScript runtime")
     def test_answer_table_cells(self):
         script = (Path(__file__).parents[1] / "vulcaris/ui/index.html").read_text(encoding="utf8")
         parser = script[script.index("function tableCells("):script.index("function renderAnswerBlocks(")]

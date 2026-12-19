@@ -4,7 +4,7 @@ On Windows, executes grading tests inside a zero-capability Windows AppContainer
 token (`PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES` with 0 capabilities) paired
 with a restrictive Windows Job Object:
 - Kernel-blocked outbound/inbound network access (no internetClient / privateNetwork capabilities).
-- Kernel-blocked read/write access to user folders, repositories, `~/.benchlm`, chats, profiles, and models.
+- Kernel-blocked read/write access to user folders, repositories, `~/.vulcaris`, chats, profiles, and models.
 - Read-only ACL (`RX`) on the grading harness directory; read/write (`F`) only on an ephemeral scratch dir.
 - Job Object process cap, memory cap (`512 MiB`), die-on-unhandled-exception, and kill-on-close.
 - Bounded wall-clock runtime and bounded stdout/stderr capture.
@@ -28,6 +28,7 @@ from typing import Any
 
 from vulcaris.storage import vulcaris_home
 
+# Preserve the Windows sandbox identity and existing access rules.
 APPCONTAINER_NAME = "BenchLM.CodingSandbox.v1"
 APPCONTAINER_DISPLAY = "Vulcaris Coding Evaluation Sandbox"
 APPCONTAINER_DESC = "Zero-capability isolated sandbox for Vulcaris coding evaluations"
@@ -209,7 +210,7 @@ def sandbox_worker_main(argv: list[str]) -> int:
         "checks": checks,
         "output": stream_buf.getvalue(),
     }
-    verdict_line = f"\n__BENCHLM_VERDICT__:{json.dumps(payload)}\n".encode("utf-8")
+    verdict_line = f"\n__VULCARIS_VERDICT__:{json.dumps(payload)}\n".encode("utf-8")
     try:
         os.write(1, verdict_line)
     except OSError:
@@ -511,7 +512,7 @@ def _prepare_worker_command(sid_str: str) -> list[str]:
             if not (bundled_exe.is_file() and bundled_zip and bundled_zip.is_file()):
                 raise FileNotFoundError("Packaged sandbox Python runtime not found in bundle.")
 
-            rt_dir = Path(tempfile.gettempdir()) / "benchlm_sbx_py_rt"
+            rt_dir = Path(tempfile.gettempdir()) / "vulcaris_sbx_py_rt"
             rt_dir.mkdir(parents=True, exist_ok=True)
 
             _copy_if_changed(bundled_exe, rt_dir / "python.exe")
@@ -556,7 +557,7 @@ def _prepare_worker_command(sid_str: str) -> list[str]:
         if not root.is_relative_to(prog_files):
             _grant_sid_acl(root, sid_str, perm="RX", recursive=True)
 
-        boot_dir = Path(tempfile.gettempdir()) / "benchlm_sbx_boot"
+        boot_dir = Path(tempfile.gettempdir()) / "vulcaris_sbx_boot"
         boot_dir.mkdir(parents=True, exist_ok=True)
         boot_script = boot_dir / "worker_entry.py"
         if not boot_script.is_file() or boot_script.read_text(encoding="utf-8") != _WORKER_SCRIPT:
@@ -989,7 +990,7 @@ def run_isolated_grading(
             raise RuntimeError(iso.detail)
 
     if os.name != "nt":
-        sbx_root = Path(tempfile.mkdtemp(prefix="benchlm_sbx_"))
+        sbx_root = Path(tempfile.mkdtemp(prefix="vulcaris_sbx_"))
         try:
             work_dir = sbx_root / "work"
             grade_dir = sbx_root / "grade"
@@ -1008,7 +1009,7 @@ def run_isolated_grading(
             nonce = secrets.token_hex(16)
             cmd = [str(Path(sys.executable).resolve()), "-I", "-B", str(worker_py), str(grade_dir), str(work_dir), nonce]
             res = _run_posix_sandbox(cmd, sbx_root, work_dir, grade_dir, tmp_dir, timeout_s=timeout_s)
-            marker = "__BENCHLM_VERDICT__:"
+            marker = "__VULCARIS_VERDICT__:"
             for line in reversed(res.stdout.splitlines()):
                 if line.startswith(marker):
                     try:
@@ -1025,7 +1026,7 @@ def run_isolated_grading(
     psid, sid_str = _get_or_create_appcontainer_sid()
     try:
         base_cmd = _prepare_worker_command(sid_str)
-        sbx_root = Path(tempfile.mkdtemp(prefix="benchlm_sbx_"))
+        sbx_root = Path(tempfile.mkdtemp(prefix="vulcaris_sbx_"))
         try:
             work_dir = sbx_root / "work"
             grade_dir = sbx_root / "grade"
@@ -1058,7 +1059,7 @@ def run_isolated_grading(
                 timeout_s=timeout_s,
             )
 
-            marker = "__BENCHLM_VERDICT__:"
+            marker = "__VULCARIS_VERDICT__:"
             for line in reversed(res.stdout.splitlines()):
                 if line.startswith(marker):
                     try:
@@ -1136,14 +1137,14 @@ class TestRunUserScript(unittest.TestCase):
         finally:
             sys.stdout, sys.stderr = old_out, old_err
         payload = {"ok": ok, "stdout": out_buf.getvalue()[:16384], "stderr": err_buf.getvalue()[:16384]}
-        print("__BENCHLM_SCRIPT_OUT__:" + json.dumps(payload))
+        print("__VULCARIS_SCRIPT_OUT__:" + json.dumps(payload))
         self.assertTrue(ok)
 '''
     res = run_isolated_grading(workspace_files=workspace, grading_test_code=harness, timeout_s=timeout_s)
     script_out = ""
     script_err = ""
     script_ok = False
-    marker = "__BENCHLM_SCRIPT_OUT__:"
+    marker = "__VULCARIS_SCRIPT_OUT__:"
     combined_lines = (res.stdout + "\n" + ((res.verdict or {}).get("output") or "")).splitlines()
     for ln in combined_lines:
         if ln.startswith(marker):

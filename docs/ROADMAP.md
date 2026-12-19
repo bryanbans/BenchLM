@@ -61,7 +61,7 @@ Verify the Studio access checks in a packaged Windows build before distributing 
 
 ### First-run work on main since v0.42.0
 
-Studio shows download sizes in the model menu and keeps transfer progress visible above the setup buttons. Engine setup requires a SHA-256 for each archive. Chat renders simple Markdown tables. Feedback identifies the operating system and reads the installed engine receipt. The updater looks up the repository by ID and distinguishes connection, signature and missing installer errors. The published v0.42.0 binaries predate these changes. [BenchLM upgrades](guide/start.md#upgrade-or-uninstall) still require one manual installation.
+Studio shows download sizes in the model menu and keeps transfer progress visible above the setup buttons. Engine setup requires a SHA-256 for each archive. Chat renders simple Markdown tables. Feedback identifies the operating system and reads the installed engine receipt. Studio migrates the previous theme, routing and memory reserve settings. The updater looks up the repository by ID and distinguishes connection, signature and missing installer errors. The published v0.42.0 binaries predate these changes. [BenchLM upgrades](guide/start.md#upgrade-or-uninstall) still require one manual installation.
 
 Recruit separately for Windows first runs and Linux or macOS preview interest. Record physical hardware separately from simulated budgets, VMs and forced CPU runs. Exclude preview interest, repeat tests and maintainer checks from both pilot counts.
 

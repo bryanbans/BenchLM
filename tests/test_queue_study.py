@@ -9,7 +9,7 @@ from vulcaris.manifest import recommend_for_hardware
 from vulcaris.models import get_model
 from vulcaris.planner import plan_automatic
 from vulcaris.queue_study import TraceEngine, run
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class QueueStudyTests(unittest.TestCase):

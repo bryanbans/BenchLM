@@ -12,7 +12,7 @@ from vulcaris import desktop_study as study
 from vulcaris.calibrate import _stream_timed_turn
 from vulcaris.message_probe import MessageProbe, distribution
 from vulcaris.models import get_model
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 def events(order):

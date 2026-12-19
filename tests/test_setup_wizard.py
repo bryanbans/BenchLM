@@ -14,7 +14,7 @@ from vulcaris.models import get_model
 from vulcaris.server import create_server
 from vulcaris.setup_engine import bootstrap_llama_server
 from vulcaris.storage import BenchConfig
-from tests.test_benchlm import _mock_hw
+from tests.test_core import _mock_hw
 
 
 class WizardTests(unittest.TestCase):

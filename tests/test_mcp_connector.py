@@ -53,6 +53,10 @@ class TestMcpConnector(unittest.TestCase):
                 self.assertEqual(post(api + "save", {**scope, "endpoint": endpoint})["mcp_endpoint"], endpoint)
                 entries = post(api + "browse", scope)["resources"]
                 self.assertEqual([entry["name"] for entry in entries], ["Manual.txt"])
+                self.assertTrue(entries[0]["uri"].startswith("vulcaris-folder:///"))
+                with Connector(endpoint) as legacy:
+                    old = legacy.request("resources/read", {"uri": "benchlm-folder:///Manual.txt"})
+                    self.assertEqual(old["contents"][0]["text"], "The superintendent checks access.")
                 result = post(api + "read", {**scope, "target": entries[0]["uri"]})
                 self.assertEqual(result, {"text": "The superintendent checks access.", "truncated": False})
                 with Connector(endpoint) as client:
