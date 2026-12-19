@@ -2,7 +2,7 @@
 
 [Windows releases](https://github.com/bryanbans/Vulcaris/releases) · [Setup and verification](docs/guide/start.md) · [Test evidence](docs/ROADMAP-EVIDENCE.md)
 
-## Unreleased
+## [0.44.0](https://github.com/bryanbans/Vulcaris/releases/tag/v0.44.0)
 
 - **Correct this answer** under a chat reply turns a wrong fact into a local check. Write what to check, the correct answer, how to compare it and the passage that proves it, then approve it. Saving a check does not retrain or change a model. The correct answer is never sent to the model.
 - Run a saved check on the model that made the mistake and on another installed model. Each result explains a mismatch, for example a different value, a missing field or text that differs only in capitals under an exact comparison. Comparisons can ignore capitals and end punctuation, match exactly, compare numbers regardless of currency signs and thousands separators, or look for words in the answer.
