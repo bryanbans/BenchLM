@@ -2080,6 +2080,12 @@
           <button class="nav-link" type="button" onclick="openTaskGuide('coding')">Connect a coding tool</button>
           <button class="nav-link" type="button" onclick="openTaskGuide('benchmark')">Run a benchmark</button>
         </details>
+        <button class="nav-link" id="nav-feedback" type="button" onclick="feedback.open()">
+          <span class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Send feedback</span>
+          </span>
+        </button>
         <details id="advancedNav" class="advanced-nav">
         <summary>Power tools</summary>
         <button class="nav-link" id="nav-monitor" onclick="switchView('monitor')">
@@ -3157,6 +3163,22 @@
     </div>
   </dialog>
 
+  <dialog class="setup-dialog" id="feedbackDialog" aria-labelledby="feedbackHeading">
+    <h2 id="feedbackHeading">Send feedback</h2>
+    <p>Tell us how your first run went or report a problem on GitHub. BenchLM sends nothing itself.</p>
+    <div class="optHeading" role="radiogroup" aria-label="Feedback type">
+      <label><input type="radio" name="feedbackKind" value="first-run" checked onchange="feedback.load()"> How it went</label>
+      <label><input type="radio" name="feedbackKind" value="problem" onchange="feedback.load()"> A problem</label>
+    </div>
+    <p id="feedbackPrivacy">Review this report before you post it. It lists hardware models, the engine and catalog model names only. File paths, your user name, chats and logs are left out. GitHub issues are public.</p>
+    <pre id="feedbackReport" tabindex="0">Loading…</pre>
+    <div class="optHeading">
+      <button class="btn" type="button" onclick="feedback.copy()">Copy report</button>
+      <a id="feedbackForm" class="btn" href="https://github.com/bryanbans/BenchLM/issues/new?template=first-run.yml" target="_blank" rel="noopener noreferrer">Open GitHub form &#8599;</a>
+      <button class="btn" type="button" onclick="this.closest('dialog').close()">Close</button>
+    </div>
+    <p id="feedbackStatus" role="status"></p>
+  </dialog>
   <dialog class="setup-dialog" id="resetDialog" aria-labelledby="resetHeading">
     <h2 id="resetHeading">Restore default settings?</h2>
     <p>This stops the active model, discards the current unsent draft, and resets model preferences, theme, and memory settings. Your chats, downloaded models, cases, reports, model folder, and API key are kept.</p>
@@ -3243,7 +3265,10 @@
   <dialog class="setup-dialog" id="setupWizard" aria-labelledby="wizardTitle">
     <header>
       <strong>BenchLM setup</strong>
-      <button class="btn" type="button" onclick="byId('setupWizard').close()">Exit setup</button>
+      <span>
+        <button class="btn" type="button" onclick="feedback.open()">Send feedback</button>
+        <button class="btn" type="button" onclick="byId('setupWizard').close()">Exit setup</button>
+      </span>
     </header>
     <ol id="wizardSteps" aria-label="Setup progress">
       <li>Your PC</li><li>Engine</li><li>Model</li><li>Test</li><li>Finish</li>
@@ -5944,6 +5969,31 @@
       byId('connectionCheckClient').disabled = true;
       byId('connectionClientResult').textContent = '';
     }
+
+    const feedback = {
+      kind() { return document.querySelector('input[name="feedbackKind"]:checked').value; },
+      async load() {
+        const pre = byId('feedbackReport');
+        pre.textContent = 'Loading…';
+        byId('feedbackStatus').textContent = '';
+        try {
+          const data = await fetch(`/api/feedback?kind=${encodeURIComponent(this.kind())}`).then(r => r.json());
+          pre.textContent = data.text;
+          byId('feedbackForm').href = data.form;
+        } catch (error) {
+          pre.textContent = 'Could not build the report. You can still describe what happened on the GitHub form.';
+        }
+      },
+      open() { byId('feedbackDialog').showModal(); this.load(); },
+      async copy() {
+        try {
+          await navigator.clipboard.writeText(byId('feedbackReport').textContent);
+          byId('feedbackStatus').textContent = 'Copied. Paste it into the GitHub form.';
+        } catch (error) {
+          byId('feedbackStatus').textContent = 'Could not copy. Select the report and copy it.';
+        }
+      },
+    };
 
     async function copyConnection() {
       const button = byId('copyConnection');

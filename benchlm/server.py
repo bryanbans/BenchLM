@@ -494,6 +494,12 @@ def _create_handler(
                     self._send_json(engine.api_activity.snapshot(include_rows=path == "/api/activity"))
                 return
 
+            if path == "/api/feedback":
+                from benchlm.feedback import FORMS, report
+                kind = (query.get("kind") or ["first-run"])[0]
+                self._send_json(report(engine, kind if kind in FORMS else "first-run"))
+                return
+
             if path == "/api/diagnostics":
                 self._send_json(build_redacted_diagnostics(engine))
                 return
