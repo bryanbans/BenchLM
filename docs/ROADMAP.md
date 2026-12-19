@@ -2,7 +2,7 @@
 
 **Help people choose an AI their computer can run, prove it works for their tasks, and turn it into a private assistant they can use every day.**
 
-[Now: ready for first users](#now-ready-for-first-users) · [Next Windows iteration](#next-windows-iteration) · [Recent releases](#recent-releases) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
+[Now: ready for first users](#now-ready-for-first-users) · [Pilot development](#pilot-development-priorities) · [Next Windows iteration](#next-windows-iteration) · [Recent releases](#recent-releases) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
 This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/Vulcaris/releases/tag/v0.42.1) is **v0.42.1**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
@@ -36,7 +36,7 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 
 ## Now: ready for first users
 
-The next milestone is evidence from people trying Vulcaris for the first time. Invite a small Windows pilot and describe the unsigned installer up front. Keep feature work focused on problems that testers encounter.
+The next milestone is evidence from people trying Vulcaris for the first time. Invite a small Windows pilot and describe the unsigned installer up front. Run the [pilot development plan](ROADMAP-PILOT.md) alongside recruitment. Give first-run blockers, data protection and reliability fixes priority over added scope.
 
 Before adding another featured example, ask first-time users which job they would trust Vulcaris to handle and what evidence changed their decision. Treat the following as pilot questions. No independent hardware or usability results are implied.
 
@@ -71,11 +71,31 @@ Studio shows download sizes in the model menu and keeps transfer progress visibl
 
 Recruit separately for Windows first runs and Linux or macOS preview interest. Record physical hardware separately from simulated budgets, VMs and forced CPU runs. Exclude preview interest, repeat tests and maintainer checks from both pilot counts.
 
+## Pilot development priorities
+
+**First decision.** Help a new user answer “Which model should I try on this PC, and how will I know it works for me?” Start with the existing setup wizard, then connect it to task results. Preserve a direct path to Chat. Keep detailed controls in Power.
+
+The [Windows pilot plan](ROADMAP-PILOT.md) defines the smallest useful changes, acceptance checks, code references and fallback scope. All seven entries below describe **planned additions** to v0.42.1. Track implementation, validation and release separately.
+
+| Order | Outcome | Evidence to collect |
+| --- | --- | --- |
+| A · [Personalized setup](ROADMAP-PILOT.md#a-personalized-setup) | Explain why a model fits and offer an alternative before download | First useful answer without help, honest test labels, offline restart and unchanged default on cancel |
+| B · [Personal AI report card](ROADMAP-PILOT.md#b-personal-ai-report-card) | Choose a setup using checks from the user’s work | Show failures, time and memory together. Reject unsupported comparisons and keep unverified results separate |
+| C · [Private workspace decisions](ROADMAP-PILOT.md#c-decisions-in-private-spaces) | Turn conflicting documents into an approved daily procedure | Verify both sources, the three job decisions and a changed-source warning without disclosing ledger amounts |
+| D · [Corrections as tests](ROADMAP-PILOT.md#d-turn-a-correction-into-a-test) | Save an approved correction as a repeatable local check | Reproduce a miss and a pass. Keep answers out of the prompt and respect private sessions |
+| E · [Configuration protection](ROADMAP-PILOT.md#e-protect-a-working-configuration) | Keep a working setup when a faster one breaks a task | Show a regression before applying, restore after interruption and verify after restart |
+| F · [Memory recovery](ROADMAP-PILOT.md#f-recover-from-memory-pressure) | Recover a draft and retry safely after a failed load | Demonstrate no lost work, duplicate actions or silent precision changes |
+| G · [Community hardware results](ROADMAP-PILOT.md#g-share-a-hardware-result) | Share a reviewed, reproducible summary voluntarily | Prove redaction, provenance and local-only preview before inviting submissions |
+
+**Current implementation target — A, model selection and final review.** Keep the existing task choices for the first change. Show one reason, one relevant constraint and an alternative. Distinguish estimated fit, a received reply and a passed task. Next, use one versioned case for B before expanding coverage. C follows as a focused business workflow. Limit D and E to independently testable changes. Handle F whenever a reproducible failure threatens work. Start G with reviewed exports.
+
+**Scope control.** First-run testing continues on the current release. New capabilities enter promotion only after validation in the distributed build. Keep the last working version available if a change is unfinished. Track first-run and repeat-use results against the [pilot targets](#after-the-first-answer), independently of feature completion.
+
 ## Next Windows iteration
 
 **[Windows feature acceptance checks](WINDOWS-ACCEPTANCE.md)**
 
-These resume as first-user findings allow. Every speedup must be lossless or clearly labelled and opt-in, and is measured with coding and tool-call pass rates beside tok/s.
+These engineering investigations support the [pilot priorities](#pilot-development-priorities). Continue them when they resolve a pilot blocker or after the two leading outcomes are validated. Every speedup must be lossless or clearly labelled and opt-in, and is measured with coding and tool-call pass rates beside tok/s.
 
 1. **Large MoE models on 8 and 12 GiB.** [Re-measured on engine b13171](benchmarks/8-12-gib.md#re-measured-on-engine-b13171-december-18-2026), Vulcaris's placement is within 1% of llama.cpp's own for Qwen 3 30B-A3B and Qwen 2.5 Coder 7B, with matching or better coding and tool results and up to 0.8 GiB less VRAM. [Pinned expert loading](ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360) processes 12K-token prompts 34–39% faster on 8 and 12 GiB budgets. Next: more MoE models and physical 8 and 12 GiB cards; the budgets so far are simulated on a 16 GiB card. Compare adaptive placement, cache choices and CPU fallback against pinned baselines, keeping accuracy failures.
 2. **Tool-calling reliability.** The [12-task suite](ROADMAP-EVIDENCE.md#tool-calling-suite-in-v0380) runs from the CLI and Compare profiles, and [text tool-call recovery](ROADMAP-EVIDENCE.md#tool-calls-written-as-text-in-v0390) raised Qwen 2.5 Coder 7B from 60% to 75% of runs. Next: report the suite in Benchmark My PC.
@@ -108,6 +128,8 @@ Each entry links to its method and results. Earlier milestones are in the [evide
 - v0.24.0–v0.29.0 added the [installer](ROADMAP-EVIDENCE.md#windows-installer), [model discovery](ROADMAP-EVIDENCE.md#windows-model-discovery-in-v0250), [signed updates](ROADMAP-EVIDENCE.md#windows-update-verification-in-v0260), [adaptive expert placement](ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270), an [experimental AMD HIP engine](ROADMAP-EVIDENCE.md#experimental-amd-hip-engine-in-v0280) and the [connection center](ROADMAP-EVIDENCE.md#connect-to-benchlm-in-v0290).
 
 ## Delivery order
+
+The [pilot plan](ROADMAP-PILOT.md) sequences near-term work across these enduring milestones. A and B deliver parts of 1 and 2, C and D advance 3, E and F extend 1, and G helps collect evidence for 4. Completing a pilot feature does not close its full milestone.
 
 | Priority | User outcome | Dependency |
 | --- | --- | --- |

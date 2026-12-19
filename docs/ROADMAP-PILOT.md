@@ -1,0 +1,132 @@
+[Active roadmap](ROADMAP.md) / Windows pilot
+
+# Help people choose and keep a local AI they trust
+
+**Status at v0.42.1 — Planned improvements.** The starting points below are available today. Each proposed change needs its own implementation, validation and release record. The [roadmap](ROADMAP.md#delivery-order) retains its long-term milestone numbers. The letters here describe the order of work for the pilot only.
+
+A new user should leave with a useful answer and understand why the setup suits the job. A returning user should be able to show whether a change helped on the same task. **Correctness comes first.** A faster answer that misses a required check is a reason to investigate.
+
+## Delivery decisions
+
+| Order | Deliverable | Smallest useful result | If time runs short |
+| --- | --- | --- | --- |
+| [A](#a-personalized-setup) | Personalized setup | A clear recommendation, an alternative and an honest result after the first reply | Keep the existing task choices and reuse installed models |
+| [B](#b-personal-ai-report-card) | Personal AI report card | One model, one reproducible task, visible failures and an actionable next step | Defer additional categories and visual exports |
+| [C](#c-decisions-in-private-spaces) | Private workspaces | Preserve an owner’s decision with sources and flag a changed source | Limit the pilot to one reviewed conflict in one Space |
+| [D](#d-turn-a-correction-into-a-test) | Corrections as tests | Convert one corrected fact into an approved local check | Keep the Power workflow if consent or isolation is incomplete |
+| [E](#e-protect-a-working-configuration) | Configuration protection | Show regressions before switching and let users keep the current setup | Keep comparison read-only until recovery is proven |
+| [F](#f-recover-from-memory-pressure) | Memory recovery | Preserve work after a failed load and offer a safe retry | Defer automatic adaptation |
+| [G](#g-share-a-hardware-result) | Community results | Preview and copy a sanitized result for voluntary submission | Use existing reviewed exports and issue templates |
+
+**A and B lead.** Start B with the evidence available today. C is the next product expansion. D depends on safe local storage and the existing case runner. E consumes matched results from B and can later include D. F addresses reproducible reliability failures throughout. G can reuse B once a result can be exported safely.
+
+Prioritize installation blockers, lost work, privacy failures and incorrect recommendations over new features. If a later change is incomplete, retain the last verified behavior and record what was deferred. A public testing invitation can use the current release. It does not require all seven changes or establish stable v1.0 support.
+
+## A. Personalized setup
+
+**User question — What should I run on this PC for my work?**
+
+**Starting point.** The [setup wizard](guide/start.md#setup-wizard) already asks about chat, coding or images, checks hardware, offers models, runs a local prompt and saves the default on Finish. Extend [setup.js](../vulcaris/ui/setup.js), the existing `/api/recommend` handler in [server.py](../vulcaris/server.py) and [planner.py](../vulcaris/planner.py). Preserve the setup draft and existing model picker.
+
+1. **First change.** In model selection, show one plain-language reason for the suggested model, the constraint that matters most, and a way to inspect an alternative. Prefer existing data on fit, available memory, reserve, download size and installation status. Say when a figure is unknown. Explain a trade-off such as more context versus less memory for other apps. Never present capacity as measured ability.
+2. In the final review, distinguish *Estimated fit*, *Answered locally* and *Passed these checks*. A successful text reply proves only that a reply arrived. For images, make clear whether an image was actually tested. For coding, text that resembles code is not an executed test. Offer a next step into an eligible check from B. A user can go straight to Chat.
+3. Once supported by matching cases, add document and business tasks using real sample files. Map writing and research to relevant checks where available. Treat the largest model that fits as a preference, with memory reserve and download cost visible. Never invent a capability label to fill a gap.
+4. Keep Basic concise. In Power, expose the existing model identity, placement, context, cache precision, reserve, engine and evidence behind the recommendation. A manual choice stays available. No silent downloads, model swaps or changes in precision.
+
+**Acceptance checks**
+
+- [ ] Fresh setup with no model, an already installed compatible model, CPU only, limited graphics memory, insufficient disk space and unavailable hardware readings all yield a next action. Offline Lock with no installed model explains what is missing.
+- [ ] Back, change task, retry, close and reopen. A late response or changed configuration cannot mark the new selection tested. Closing before Finish leaves the default intact. Finish persists the reviewed selection across an offline restart.
+- [ ] A tester can explain why the choice was suggested, what was actually checked and how to switch. Record time to first useful answer separately from download time and count failed attempts.
+- [ ] Extend [wizard tests](../tests/test_setup_wizard.py). Inspect Basic and Power at laptop size, high DPI and keyboard-only. Check focus, progress, cancellation and error recovery.
+
+## B. Personal AI report card
+
+**User question — Which setup does this job correctly, and what does it cost in time and memory?**
+
+**Starting point.** Reuse [guided comparisons](guide/models.md#compare-models-on-a-task), [cases.py](../vulcaris/cases.py), [benchmark history](../vulcaris/benchmark_history.py) and [benchmark advice](../vulcaris/benchmark_advice.py). Keep the current distinction between a quick baseline, a checked task and a repeated comparison. Use the existing recommendation rules for each kind of result.
+
+1. Start with one installed model and an existing versioned case. Present the task, actual result, passed checks out of attempted checks, missed checks, elapsed time and peak memory when measured. Explain the next action in a sentence. Let the user inspect expected and received results locally.
+2. Offer a second compatible model or configuration. Match the task revision and inputs. Show what changed. If only one passes all required checks, explain why it is preferred. If neither passes, show both misses. If both pass, compare measured resource use and time without hiding ties or uncertainty.
+3. Group evidence by document extraction, arithmetic, coding, tool use and long-context recall only as tests become available. Show counts by category, sample sizes, test revisions and missing coverage. Never extrapolate a single field match into a general intelligence or safety rating.
+4. Keep the quick path short. Longer suites are opt-in, cancellable and show progress. A new test must not interrupt another active workload without consent. Offer sharing through G separately from the local report.
+
+**Evidence rules for A, B, D, E and G**
+
+| Evidence | Allowed conclusion |
+| --- | --- |
+| Hardware estimate | A model may fit under the stated assumptions |
+| Local startup and reply | This model answered on this PC |
+| Completed, scored case | These named checks passed or failed under the recorded conditions |
+| Matched repeated local trials | Recommend only within measured constraints and the existing eligibility rules |
+| Imported, simulated, stale or incomplete data | Show provenance and limits. Exclude from fresh local recommendations |
+
+Record task and model identity, relevant settings, engine, device, run count, timing scope and whether the model was warm. Distinguish measured GPU use from an estimate, unknown from zero, and cancellation, missing isolation or an unavailable metric from a wrong answer. Keep model loading separate from response timing. Mark stale evidence when a relevant identity changes. Retain failed trials and explain the reason for any recommendation.
+
+**Acceptance checks**
+
+- [ ] Exercise all-pass, partial failure, no passing choice, identical results, missing memory metrics, stale results, interrupted runs and imported records. Verify denominators and avoid double-counting retries.
+- [ ] Reproduce the report from saved local results after restart. Show that a faster candidate failing a required check cannot win. Preserve the existing reserve and measured-peak requirements in the case recommender.
+- [ ] Use a known failed check and a successful check in a short walkthrough. The tester should be able to name which setup they would keep and why. Run [case tests](../tests/test_cases.py) and [advice tests](../tests/test_benchmark_advice.py).
+
+## C. Decisions in Private Spaces
+
+**User question — Which rule did we settle on, and what needs another look today?**
+
+Build on [Private Spaces](guide/files.md#reuse-sources-across-chats), Working Briefs, [workflows](guide/workflows.md) and [spaces.py](../vulcaris/spaces.py). Start with the [five print-shop files](../examples/daily-sop/README.md). An owner finds two conflicting instructions, reviews both passages and records the decision that a rush order still requires a cleared deposit.
+
+- [ ] Let the owner pin the relevant passages, record the rule in their own words and approve, revise or retire it. Separate model suggestions from owner decisions. Keep source identifiers and versions scoped to that Space.
+- [ ] Use the decision when drafting a staff checklist. Show the owner which rule supports each affected instruction. Preview the staff copy separately and keep ledger amounts and private notes out of it. Require review before handing it to staff.
+- [ ] Change or remove one linked source. Flag the affected decision for review, preserve its previous rationale and avoid silently treating it as current. A partial document sample cannot establish that all conflicts were found.
+- [ ] Verify four ordered handoffs, release P-101 for setup, hold P-102 and P-103, and retain the instruction about whom to notify when a test sheet fails. Repeat offline after restart. Check a second Space cannot see the decision. Verify deletion and no unintended persistence in Private Session.
+
+Later consider possible conflicts across a folder, impact summaries and recurring reviews. Start with owner-selected evidence so that a missed passage cannot quietly become policy.
+
+## D. Turn a correction into a test
+
+**User question — Will another model make the same mistake?**
+
+Extend **Make a benchmark** in Chat. Begin with one factual field, such as whether the rush order may start. Show the question, selected source excerpt, expected field and comparison rule before saving. Ask the user to approve the test. Describe it as a local check. Saving a correction does not retrain the model.
+
+- [ ] Run the case against the current model and optionally another installed model. Keep expected values out of the inference prompt. Show the actual answer and a useful explanation of a mismatch.
+- [ ] Test a known wrong answer, a corrected answer, formatting differences and a changed source. Version edited checks so old results cannot silently apply to new expectations.
+- [ ] No automatic retention from private chats. Respect Space scope, local storage disclosures and deletion. Exclude source text and answers from ordinary result sharing. Leave executable checks in the existing isolated coding path.
+
+## E. Protect a working configuration
+
+**User question — What would I lose by applying this change?**
+
+Extend [engine update checks](DEMO-NOTES.md#should-you-keep-the-new-engine), [update_check.py](../vulcaris/update_check.py) and the existing preset comparison. Start with a reversible change to one setting. Show the current and proposed setups, required checks, load time, first-token time, generation rate and memory where available.
+
+- [ ] A required regression recommends keeping the current setup. Missing or unmatched evidence is inconclusive. Explain why. Preserve existing engine safety thresholds and app update protections.
+- [ ] Apply only on confirmation. Preserve the last working configuration and verify it after restart. Exercise cancellation, interruption, low disk space, missing old models and an incompatible previous runtime. If recovery cannot be guaranteed, keep the pilot read-only.
+- [ ] Repeat a known task after restoring. Confirm prior defaults, chat history and files remain intact. Distinguish reverting settings from rolling back an engine or restoring the application. Expand to model replacements and quantization changes after this path works.
+
+## F. Recover from memory pressure
+
+**User question — Can I keep working when another app needs memory?**
+
+Use the existing monitor, placement plan and spill warnings. Recover from a failed model load first. Preserve the draft, conversation and attachments. Show which resource ran short and offer a user-selected retry, smaller model or reduced context with its consequences visible.
+
+- [ ] Test a controlled allocation failure, a cancelled retry and a successful retry. Avoid retry loops, duplicate messages, orphaned processes or replay of an agent action. Never silently discard context or lower precision.
+- [ ] Distinguish planned use of system memory from unexpected spill. Record pressure before and after recovery. Protect other active clients. Label fault injection separately from physical-device results.
+- [ ] Defer background switching, automatic cache changes and restoration under fluctuating pressure until representative physical hardware tests demonstrate a benefit.
+
+## G. Share a hardware result
+
+**User question — How can I help someone with a similar PC without sharing my work?**
+
+Reuse [community_bench.py](../vulcaris/community_bench.py), [feedback.py](../vulcaris/feedback.py) and the [hardware issue form](https://github.com/bryanbans/Vulcaris/issues/new?template=hardware-benchmark.yml). Offer a local preview and deliberate copy or export. No automatic telemetry, upload or public submission.
+
+- [ ] Include approved hardware and software versions, model and settings, case revision, check counts, timing, measured memory, failures and physical versus simulated status. Clearly label CPU-only runs on a GPU machine.
+- [ ] Use an allowlist. Test with recognizable fake usernames, filenames, paths, machine identifiers, prompts, answers, private model names and secrets. Confirm none appear in the ordinary report, clipboard text or image metadata.
+- [ ] Verify cancel produces no export and Offline Lock permits local preview without remote traffic. Imported results stay unverified and cannot influence local recommendations. Keep runnable custom bundles behind their separate explicit disclosure.
+- [ ] Request physical 8 and 12 GiB cards, laptops, integrated graphics, AMD and Intel results. Keep simulation, repeat runs, maintainer results and preview-platform interest separate. A public leaderboard can wait.
+
+## Evidence and handoff
+
+For each completed change, update the [active roadmap](ROADMAP.md#maintaining-this-plan) in the same commit. Record status, tested revision, scenario, build type, hardware scope, expected and actual results, limitations, restoration path and next decision. Keep raw private evidence local. Link reproducible public evidence only after review.
+
+Follow [iteration checks](ROADMAP-VALIDATION.md#every-iteration) and the [Windows release criteria](ROADMAP.md#windows-release-criteria). Review the [pilot outcomes](ROADMAP.md#after-the-first-answer) separately from automated checks. Keep the sample size, assistance required, unsuccessful attempts and repeat use visible. A clean CI install cannot establish usability on independent hardware.
+
+Defer cloud integrations, unrestricted autonomous actions, hosted rankings, distributed execution, new media generation, mobile clients and platform expansion during the pilot. Resume Linux and macOS work only on explicit direction.
