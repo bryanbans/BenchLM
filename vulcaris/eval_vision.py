@@ -19,6 +19,7 @@ from vulcaris.profiles import now_utc_iso
 from vulcaris.storage import evals_dir
 
 CASE = "night-signals-v1"
+REPLY_LIMIT = 4096
 TIMES = {"saturday": ("18:10", "18:40", True), "matinee": ("18:35", "18:25", False)}
 QUESTION = (
     "Can I see Tide Lines and Glass Birds on Saturday? Give the original and revised "
@@ -246,6 +247,8 @@ def run_vision_eval(
                 )
         content = parts if has_image else "\n".join(p["text"] for p in parts)
         pieces = []
+        thought = 0
+        finish = None
         inference = time.perf_counter()
         for raw in engine.stream_chat_completions(
             {
@@ -253,7 +256,8 @@ def run_vision_eval(
                 "messages": [{"role": "user", "content": content}],
                 "temperature": 0,
                 "seed": 42,
-                "max_tokens": 384,
+                # Reasoning models think before answering. Leave room so a cut-off is rare, and record it.
+                "max_tokens": REPLY_LIMIT,
             }
         ):
             line = raw.decode().strip()
@@ -262,6 +266,8 @@ def run_vision_eval(
                 if packet.get("error"):
                     raise ValueError(str(packet["error"]))
                 for choice in packet.get("choices", []):
+                    finish = choice.get("finish_reason") or finish
+                    thought += len(choice.get("delta", {}).get("reasoning_content") or "")
                     piece = choice.get("delta", {}).get("content")
                     if piece:
                         if not pieces:
@@ -270,6 +276,14 @@ def run_vision_eval(
                             )
                         pieces.append(piece)
         report["answer"] = "".join(pieces)
+        report["reply_limit"] = REPLY_LIMIT
+        report["finish_reason"] = finish
+        report["reasoning_chars"] = thought
+        if finish == "length":
+            report["truncated"] = True
+            raise ValueError(f"The reply reached the {REPLY_LIMIT}-token limit before it finished"
+                             + (", while the model was still reasoning" if thought and not report["answer"].strip() else "")
+                             + ". This run was not scored.")
         if process is not engine.state.process:
             raise ValueError(
                 "The active engine changed during the run. Replay this case."

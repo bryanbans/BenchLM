@@ -586,6 +586,29 @@ def _create_handler(
                 self._send_json(_build_coding_dashboard_payload())
                 return
 
+            if path == "/api/cases/compare":
+                try:
+                    key = query.get("case_id", [""])[0]
+                    pair = [query.get(k, [""])[0] for k in ("a", "b")]
+                    if key in report_card.BUILTIN:
+                        body = report_card.print_shop_case() if key == report_card.PRINT_SHOP else None
+                        name = report_card.BUILTIN[key]["name"]
+                    else:
+                        body = get_case(key)
+                        name = body["name"]
+                    current = report_card.revision(body) if key == report_card.PRINT_SHOP else None
+                    history = [r for r in list_eval_reports() if r.get("case_id") == key]
+                    cards = []
+                    for model_id in pair:
+                        raw = next((r for r in history if r.get("model_id") == model_id), None)
+                        if raw is None:
+                            raise ValueError("Run both models on this case first.")
+                        cards.append(report_card.build(raw, case=body, case_name=name, current_revision=current))
+                    self._send_json(report_card.compare(*cards))
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
             if path == "/api/cases":
                 shop = report_card.print_shop_case()
                 cases: list[dict[str, Any]] = [

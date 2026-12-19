@@ -457,7 +457,9 @@ function renderGuideBenchmark() {
     const available = models.filter(model => id === 'guideBenchModel' || model.id !== byId('guideBenchModel').value);
     picker.replaceChildren(...available.map(model => new Option(model.name, model.id)));
     if (id === 'guideBenchCompare') picker.prepend(new Option('One model only', ''));
-    if (available.some(model => model.id === previous)) picker.value = previous;
+    // A second model is opt-in: it means another load and more time.
+    picker.value = available.some(model => model.id === previous) ? previous :
+      id === 'guideBenchCompare' ? '' : picker.value;
   }
   const model = byId('guideBenchModel').value;
   const compare = byId('guideBenchCompare').value;
@@ -482,7 +484,59 @@ function renderGuideBenchmark() {
     const saved = test.runs?.find(row => row.model_id === id && row.card);
     if (saved) result.append(reportCard(saved.card,'Last saved result'));
   }
+  if (compare && result.children.length === 2) showComparison(test.id,model,compare,result);
+  else if (!compare && result.children.length === 1) offerSecondModel(result);
   result.hidden = !result.children.length;
+}
+
+function offerSecondModel(result) {
+  const picker = byId('guideBenchCompare');
+  const other = [...picker.options].find(option => option.value);
+  if (!other) return;
+  const box = document.createElement('p');
+  box.className = 'rcOffer';
+  box.append('Check whether another installed model also gets this right. ');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn';
+  button.textContent = 'Compare with ' + other.textContent;
+  button.onclick = () => {picker.value = other.value; renderGuideBenchmark(); byId('guideBenchRun').focus();};
+  box.append(button);
+  result.append(box);
+}
+
+async function showComparison(caseId, a, b, result) {
+  const revision = taskGuideRevision;
+  let data;
+  try {
+    data = await localRequest('/api/cases/compare?case_id=' + encodeURIComponent(caseId) +
+      '&a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b));
+  } catch {return;}
+  if (revision !== taskGuideRevision || byId('guideCase').value !== caseId ||
+      byId('guideBenchModel').value !== a || byId('guideBenchCompare').value !== b) return;
+  result.querySelector('.rcCompare')?.remove();
+  const box = document.createElement('section');
+  box.className = 'rcCompare ' + data.verdict;
+  box.setAttribute('aria-label','Comparison');
+  const title = document.createElement('strong');
+  title.textContent = {one_passes:'One setup passed every check', neither_passes:'Neither passed every check',
+    both_pass:'Both passed every check', inconclusive:'Not comparable yet', not_comparable:'Not comparable'}[data.verdict];
+  const text = document.createElement('p');
+  text.textContent = data.headline;
+  box.append(title, text);
+  if (data.changes.length) {
+    const changed = document.createElement('p');
+    changed.className = 'rcEvidence';
+    changed.textContent = 'What changed · ' + data.changes.join(' · ');
+    box.append(changed);
+  }
+  for (const note of data.notes) {
+    const p = document.createElement('p');
+    p.className = 'rcEvidence';
+    p.textContent = note;
+    box.append(p);
+  }
+  result.prepend(box);
 }
 
 function reportCard(card, label = '') {
@@ -571,13 +625,18 @@ async function runGuideBenchmark() {
     guideBenchmarkBusy = false;
     replaying = false;
     for (const field of fields) field.disabled = false;
-    const kept = [...result.children];
+    const kept = [...result.children].filter(node => node.classList.contains('reportCard'));
     try {
       const data = await localRequest('/api/cases');
       if (revision === taskGuideRevision) guideCases = data.cases;
     } catch {}
     renderGuideBenchmark();
-    if (kept.length) {result.replaceChildren(...kept); result.hidden = false;}
+    if (kept.length) {
+      result.replaceChildren(...kept);
+      result.hidden = false;
+      if (kept.length === 2) showComparison(caseId,model,compare,result);
+      else if (!compare) offerSecondModel(result);
+    }
     await pollStatus();
   }
 }

@@ -64,6 +64,36 @@ class ReportCardTests(unittest.TestCase):
         self.assertEqual(card["memory"]["label"], "GPU memory not measured on this PC")
         self.assertIsNone(card["timing"]["answer_s"])
 
+    def test_empty_or_cut_off_reply_is_not_scored_as_wrong(self):
+        for extra in ({"answer": ""}, {"truncated": True}):
+            raw = run(json.dumps(GOOD))
+            raw.update(extra)
+            self.assertEqual(report_card.build(raw)["outcome"], "incomplete")
+
+    def test_reasoning_that_hits_the_reply_limit_is_recorded_and_not_scored(self):
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {"VULCARIS_HOME": td}):
+            eng = BenchEngine(hardware=_mock_hw(16, 32), config=BenchConfig(models_dir=td))
+            sent = []
+
+            def stream(payload):
+                sent.append(payload)
+                think = json.dumps({"choices": [{"delta": {"reasoning_content": "Let me think..."}}]}).encode()
+                stop = json.dumps({"choices": [{"delta": {}, "finish_reason": "length"}]}).encode()
+                return iter([b"data: " + think + b"\n\n", b"data: " + stop + b"\n\n", b"data: [DONE]\n\n"])
+
+            ready = {"lifecycle": "ready", "backend_mode": "llama-server", "gguf_path": None,
+                     "active_plan": {"gpu_layers": 28, "moe_offload_pattern": None}}
+            with (patch.object(eng, "stop"), patch.object(eng, "launch", return_value=ready),
+                  patch.object(eng, "stream_chat_completions", side_effect=stream)):
+                report, _ = run_vision_eval(eng, "qwen2.5-coder-7b", personal_case=report_card.print_shop_case(),
+                                            case_id=report_card.PRINT_SHOP, loose=True, evals_root=Path(td) / "evals")
+            self.assertGreaterEqual(sent[0]["max_tokens"], 4096)
+            self.assertTrue(report["truncated"])
+            self.assertEqual(report["checks"], {})
+            card = report_card.build(report)
+            self.assertEqual(card["outcome"], "incomplete")
+            self.assertIn("still reasoning", card["next_action"])
+
     def test_stale_revision_and_exceeded_reserve_are_flagged(self):
         card = report_card.build(run(json.dumps(GOOD), reserve_met=False), current_revision="def")
         self.assertTrue(card["stale"])
@@ -128,6 +158,77 @@ class ReportCardTests(unittest.TestCase):
             self.assertFalse(shop["vision"])
             self.assertEqual(shop["runs"][0]["card"]["outcome"], "passed")
             self.assertEqual(shop["runs"][0]["card"]["memory"]["label"], card["memory"]["label"])
+
+
+def card(model, answer=None, **extra):
+    return report_card.build(run(answer, model_id=model, model_name=model, **extra))
+
+
+class ComparisonTests(unittest.TestCase):
+    good, miss = json.dumps(GOOD), json.dumps(dict(GOOD, **{"P-102": "RELEASE"}))
+
+    def test_faster_candidate_that_misses_a_check_cannot_win(self):
+        slow = card("Big", self.good, total_elapsed_ms=30000.0, peak_vram_gb=12.0)
+        fast = card("Small", self.miss, total_elapsed_ms=5000.0, peak_vram_gb=3.0)
+        for a, b in ((slow, fast), (fast, slow)):
+            result = report_card.compare(a, b)
+            self.assertEqual((result["verdict"], result["preferred"]), ("one_passes", "Big"))
+            self.assertIn("Small missed P-102", result["headline"])
+            self.assertIn("outweighs any speed", result["headline"])
+        self.assertIn("Model: Big → Small", report_card.compare(slow, fast)["changes"])
+
+    def test_neither_passes_shows_both_misses(self):
+        other = card("B", json.dumps(dict(GOOD, **{"P-102": "RELEASE", "P-103": "RELEASE"})))
+        result = report_card.compare(card("A", self.miss), other)
+        self.assertEqual((result["verdict"], result["preferred"]), ("neither_passes", None))
+        for text in ("A missed P-102 (3 of 4)", "B missed P-102, P-103 (2 of 4)", "Both missed P-102"):
+            self.assertIn(text, result["headline"])
+
+    def test_both_pass_keeps_ties_and_unknowns_visible(self):
+        tie = report_card.compare(card("A", self.good), card("B", self.good, total_elapsed_ms=9200.0, peak_vram_gb=6.3))
+        self.assertEqual((tie["verdict"], tie["preferred"]), ("both_pass", None))
+        self.assertIn("about the same", tie["headline"])
+        self.assertIn("neither is clearly cheaper", tie["headline"])
+        self.assertIn("One run each", tie["notes"][0])
+
+        cheap = report_card.compare(card("A", self.good), card("B", self.good, total_elapsed_ms=6000.0, peak_vram_gb=3.0))
+        self.assertEqual(cheap["preferred"], "B")
+        self.assertIn("B used less GPU memory", cheap["headline"])
+
+        unknown = report_card.compare(card("A", self.good, peak_vram_gb=None),
+                                      card("B", self.good, peak_vram_gb=3.0, total_elapsed_ms=6000.0))
+        self.assertIn("memory is not compared", unknown["headline"])
+
+        mixed = report_card.compare(card("A", self.good, total_elapsed_ms=6000.0, peak_vram_gb=9.0),
+                                    card("B", self.good, peak_vram_gb=3.0))
+        self.assertIsNone(mixed["preferred"])
+
+        squeezed = report_card.compare(card("A", self.good, peak_vram_gb=3.0, reserve_met=False), card("B", self.good))
+        self.assertEqual(squeezed["preferred"], "B")
+        self.assertIn("exceeded your memory reserve", squeezed["headline"])
+
+    def test_unfinished_stale_imported_and_mismatched_runs_are_not_compared(self):
+        done = card("A", self.good)
+        cases = {
+            "inconclusive": card("B", None, error="Stopped."),
+            "not_comparable": card("B", self.good, case_id="other"),
+        }
+        for verdict, other in cases.items():
+            self.assertEqual(report_card.compare(done, other)["verdict"], verdict)
+            self.assertIsNone(report_card.compare(done, other)["preferred"])
+        self.assertIn("not a wrong answer", report_card.compare(done, cases["inconclusive"])["headline"])
+        stale = report_card.build(run(self.good, model_id="B", model_name="B"), current_revision="new")
+        self.assertEqual(report_card.compare(done, stale)["verdict"], "not_comparable")
+        imported = card("B", self.good, installation="someone-else")
+        self.assertFalse(imported["local"])
+        self.assertIn("another installation", report_card.compare(done, imported)["headline"])
+
+    def test_same_model_other_settings_names_the_difference(self):
+        a = card("M", self.good, settings={"context_length": 8192, "kv_quant": "f16", "reserve_gb": 0})
+        b = card("M", self.miss, settings={"context_length": 4096, "kv_quant": "q8_0", "reserve_gb": 0})
+        result = report_card.compare(a, b)
+        self.assertIn("Context: 8192 → 4096", result["changes"])
+        self.assertIn("M (8192 context, F16 cache)", result["headline"])
 
 
 if __name__ == "__main__":
