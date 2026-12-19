@@ -46,8 +46,6 @@ Two parts of an app write customer emails into its logs. Watch OpenCode use a lo
 
 The first edit broke existing calls. The second took **3.5 seconds** with the model already loaded and passed both file checks. [Run the OpenCode demo](examples/local-agent/README.md) · [Inspect the edits](docs/DEMO-NOTES.md#checking-the-code)
 
-*We recorded all three 60-second demos on one Windows PC and shortened the waits.*
-
 <a id="why-benchlm"></a><a id="what-benchlm-does"></a><a id="what-you-can-do"></a><a id="who-is-benchlm-for"></a><a id="quick-start"></a><a id="guided-workflows"></a><a id="up-and-running-in-3-steps"></a><a id="see-it-in-action"></a><a id="get-started-on-windows"></a><a id="start-your-first-local-session"></a>
 ## Get started on Windows
 
