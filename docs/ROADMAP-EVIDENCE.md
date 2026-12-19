@@ -734,3 +734,19 @@ The Windows ZIP and installer can now be built by the [Windows release build](..
 Run [50409740111](https://github.com/bryanbans/BenchLM/actions/runs/50409740111), at `7c274f7`, built v0.40.0 from unchanged application code. Compared with the published local v0.40.0 build, all 80 ZIP entries were present. Every entry except the two executables was byte-identical. Inside both executables, every bundled file, all 807 and 478 Python modules, and all 155 members of `base_library.zip` were identical. The executables themselves differ only in the order of the members of `base_library.zip`, so their SHA-256 differs. The first run, [50409357391](https://github.com/bryanbans/BenchLM/actions/runs/50409357391), differed in 21 text files only by CRLF line endings from the runner's Git checkout; the workflow now keeps LF. The CI-built CLI reported 0.40.0 and passed the sandbox check. The CI-built installer installed, ran the CLI and uninstalled cleanly.
 
 The workflow does not sign anything yet; it has marked places for signing the executables before packaging and the installer afterwards. The checksum file is still signed offline with the update key, which never leaves the maintainer's PC. Published releases up to v0.40.0 were built locally.
+
+## Live in-app update from v0.39.0 to v0.40.0
+
+On December 18, 2026, the published v0.39.0 installer (SHA-256 `64cf9cb1…`, matching its release checksum file) was installed per-user into a scratch folder on the test PC and started with a separate, empty BenchLM home. No engine or model was present. The test used the app's own update controls against the live GitHub release, not a local copy.
+
+| Step | Result |
+| --- | --- |
+| Check for updates in v0.39.0 | Found v0.40.0, downloaded and verified the signed checksum file and the installer in about 6 s: "v0.40.0 verified. Close BenchLM to install." The cached installer's SHA-256 was `5bc13f3f…`, the published v0.40.0 installer |
+| Close the window | The app started the cached installer silently; the registered version changed to 0.40.0 within 10 s and no BenchLM process remained |
+| Installed files | All 80 files in `versions/0.40.0` were byte-identical to the v0.40.0 ZIP. `versions/0.39.0` was kept |
+| Start menu | `BenchLM` opened 0.40.0; `BenchLM (previous version)` opened 0.39.0 |
+| Open v0.40.0 | Reported "Updated to v0.40.0.", removed the cached installer and the update record. A new check reported the latest stable version |
+| Open the previous version | v0.39.0 started from its own folder with the same home and data. It does not offer updates while a newer version is registered |
+| Uninstall | Removed both versions, both shortcuts and the registry entry. No BenchLM extraction folders were left in `%TEMP%`. The home folder was kept |
+
+Limitations: one PC and one Windows account that had run BenchLM before, so this is not a clean-account check. The update was started by the app's local API, which the desktop window calls, and the window was closed by sending it a close message, the same message as clicking the close button. A failed post-activation start was not tested here.
