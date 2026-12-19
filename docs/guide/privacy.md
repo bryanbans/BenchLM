@@ -46,6 +46,10 @@ Open another Space or project to check that the list changes. Scratch threads ha
 
 [Workflows](workflows.md) reads only the selected Space’s attached text and optionally its linked folder index. Private Session suspends scheduled work and cancels active workflow generation. Reports, source references, comparison metadata and schedules are unencrypted in `workflows.sqlite3`. Clear workflow history separately when removing project records. Automated runs produce local drafts only.
 
+## Saved checks
+
+[Checks from corrections](models.md#turn-a-correction-into-a-check) keep the question, the correct and wrong answers, a copy of the selected files and each run's full answer in unencrypted JSON under `corrections` inside Vulcaris home. They are saved only when you approve one. Private Session cannot save or run them. Deleting a check or its Space removes it and its results.
+
 ## Linked folders
 
 **Link folder and sync** authorizes recursive reading of supported files. Choose a folder you trust. Vulcaris stores the path, extracted text, search terms and optional embeddings in unencrypted SQLite under `spaces/knowledge` inside Vulcaris home. The embedding model is a separate, shared download from Hugging Face. Documents and queries are processed locally. The search worker uses a separate loopback engine and releases it after idle time.

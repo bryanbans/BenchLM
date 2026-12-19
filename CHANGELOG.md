@@ -2,6 +2,13 @@
 
 [Windows releases](https://github.com/bryanbans/Vulcaris/releases) · [Setup and verification](docs/guide/start.md) · [Test evidence](docs/ROADMAP-EVIDENCE.md)
 
+## Unreleased
+
+- **Correct this answer** under a chat reply turns a wrong fact into a local check. Write what to check, the correct answer, how to compare it and the passage that proves it, then approve it. Saving a check does not retrain or change a model. The correct answer is never sent to the model.
+- Run a saved check on the model that made the mistake and on another installed model. Each result explains a mismatch, for example a different value, a missing field or text that differs only in capitals under an exact comparison. Comparisons can ignore capitals and end punctuation, match exactly, compare numbers regardless of currency signs and thousands separators, or look for words in the answer.
+- A check refuses to save if its comparison would accept the wrong answer you recorded. Editing a check adds a version, and results from an earlier version are marked outdated.
+- A check made in a Space belongs to that Space, needs review when one of its files changes or is removed, and is deleted with the Space. Check results stay with the check, apart from benchmark history and result sharing. Private conversations cannot save checks.
+
 ## [0.43.0](https://github.com/bryanbans/Vulcaris/releases/tag/v0.43.0)
 
 - Setup explains its suggested model in one sentence, names the limit that matters most on this PC, such as graphics memory, storage or CPU-only, and offers a lighter or larger alternative with its memory and download trade-off. Readings Vulcaris could not take are marked unknown. Power shows the placement, context, cache precision, reserve, engine and evidence behind the suggestion.

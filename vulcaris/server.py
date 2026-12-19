@@ -27,7 +27,7 @@ from vulcaris.airlock import AIRLOCK, AirlockBlockedError
 from vulcaris.mcp_connector import connector_action, connector_endpoint
 from vulcaris.bench import build_redacted_diagnostics
 from vulcaris.calibrate import calibrate_model
-from vulcaris import decisions, report_card, staff_copy
+from vulcaris import corrections, decisions, report_card, staff_copy
 from vulcaris.optimize import Optimizer, recommendation
 from vulcaris.memory import memories
 from vulcaris.knowledge import Knowledge
@@ -342,6 +342,7 @@ def _create_handler(
                         return
                     if (vulcaris_home() / "memory.sqlite3").exists():
                         memories(vulcaris_home(), "workspace:" + sid, {"action": "clear"})
+                    corrections.delete_for_space(sid)
                     if knowledge:
                         with knowledge.lock:
                             knowledge.unlink(sid)
@@ -566,6 +567,24 @@ def _create_handler(
 
             if path == "/api/spaces":
                 self._send_json({"spaces": list_spaces(base_dir=spaces_root)})
+                return
+
+            if path == "/api/corrections" or path.startswith("/api/corrections/"):
+                if not self._check_auth() or not self._local_admin():
+                    return
+                try:
+                    if path == "/api/corrections":
+                        sid = query.get("space_id", [""])[0] or None
+                        space = load_space(sid, base_dir=spaces_root) if sid else None
+                        if sid and not space:
+                            raise ValueError("Space not found.")
+                        self._send_json({"corrections": corrections.listing(sid, space)})
+                    else:
+                        record = corrections.get(path.rsplit("/", 1)[1])
+                        space = load_space(record["space_id"], base_dir=spaces_root) if record.get("space_id") else None
+                        self._send_json(corrections.view(record, space))
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 
             if path.startswith("/api/spaces/"):
@@ -1238,6 +1257,29 @@ def _create_handler(
                     self._send_json({"error": str(exc)}, 400)
                 return
 
+            if path == "/api/corrections":
+                try:
+                    action = str(payload.get("action") or "")
+                    sid = payload.get("space_id") or None
+                    space = load_space(str(sid), base_dir=spaces_root) if sid else None
+                    if sid and not space:
+                        raise ValueError("Space not found.")
+                    if action in ("save", "revise") and AIRLOCK.ephemeral_mode:
+                        raise ValueError("Private conversations save nothing. Turn off Private to save a check.")
+                    if action == "save":
+                        record = corrections.save(payload, space)
+                    elif action == "revise":
+                        record = corrections.revise(str(payload.get("correction_id") or ""), payload, space)
+                    elif action == "delete":
+                        self._send_json({"deleted": corrections.delete(str(payload.get("correction_id") or ""))})
+                        return
+                    else:
+                        raise ValueError("Unknown correction action.")
+                    self._send_json(corrections.view(record, space))
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, 400)
+                return
+
             if path.startswith("/api/cases/"):
                 try:
                     key = payload.get("case_id")
@@ -1258,6 +1300,29 @@ def _create_handler(
                         result = export_bundle(key, list_eval_reports(), payload.get("include_sources") is True)
                     elif path == "/api/cases/import":
                         result = import_bundle(payload)
+                    elif path == "/api/cases/run" and str(key or "").startswith(corrections.PREFIX):
+                        if AIRLOCK.ephemeral_mode:
+                            raise ValueError("Private conversations save nothing. Turn off Private to run a saved check.")
+                        record = corrections.get(str(key)[len(corrections.PREFIX):])
+                        version = corrections.current(record)
+                        if not eval_lock.acquire(blocking=False):
+                            self._send_json({"error": "Another benchmark is running."}, 409)
+                            return
+                        try:
+                            report, _ = run_vision_eval(
+                                engine, payload["model_id"], "personal",
+                                evals_root=corrections.runs_dir(record["id"]),
+                                personal_case=corrections.case_for_version(version),
+                                reserve_gb=payload.get("reserve_gb", 0),
+                                context_length=payload.get("context_length"),
+                                kv_quant=payload.get("kv_quant"),
+                                case_id=key, checker=corrections.checker(version),
+                                extra={"task": "correction", "correction_version": version["version"],
+                                       "correction_revision": version["revision"]},
+                            )
+                        finally:
+                            eval_lock.release()
+                        result = {"report": report, "card": corrections.card(report, record)}
                     elif path == "/api/cases/run":
                         shop = key == report_card.PRINT_SHOP
                         builtin = key in ("night-signals-v1/saturday", "night-signals-v1/matinee")

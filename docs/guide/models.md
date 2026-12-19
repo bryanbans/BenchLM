@@ -92,7 +92,21 @@ Open **Guides → Run a benchmark**. Choose a case and one or two compatible ins
 
 ![A guided comparison shows correctness, elapsed time and memory for two models.](../images/guided-benchmark-demo.gif)
 
-To repeat a real failure, switch to **Power** and choose **Make a benchmark** in Chat. Enter the values a document answer must contain or assertions a Python solution must pass. Vulcaris keeps the expected answers out of the prompt. [Try the camera timing case](../../examples/nightshift/README.md#benchmark-a-fix).
+To check one wrong fact, use [Correct this answer](#turn-a-correction-into-a-check). To repeat a larger failure, switch to **Power** and choose **Make a benchmark** in Chat. Enter the values a document answer must contain or assertions a Python solution must pass. Vulcaris keeps the expected answers out of the prompt. [Try the camera timing case](../../examples/nightshift/README.md#benchmark-a-fix).
+
+### Turn a correction into a check
+
+When a reply gets one fact wrong, choose **Correct this answer** under it. Highlight the wrong part first to fill in **The wrong answer it gave**.
+
+1. Check the question. Name what to check, such as *P-102 verdict*, and enter the correct answer.
+2. Choose how to compare. **Same words** ignores capitals, spacing and end punctuation. **Exact text** does not. **Same number** reads `$1,200.00` as 1200. **Includes these words** accepts a longer answer that contains them.
+3. Choose the files to send with the check. Pick the passage that shows the correct answer: choose **Show page**, select the sentence and choose **Use selected text**.
+4. Open **What the model receives** to see the request. The correct and wrong answers are not in it. They are used only to score the reply.
+5. Tick **I checked the correct answer and the passage**, then choose **Approve and save check**.
+
+Vulcaris refuses a comparison that would accept the wrong answer you recorded, such as **Same words** for *hold* against *HOLD*. Run the saved check on the model that made the mistake and, under **Also run on**, on another installed model. Each card explains a miss in plain words. A model's answer can vary from run to run, so one pass does not prove it will never repeat the mistake.
+
+Saving a check does not retrain or change a model. Choose **Edit** to change it. Each edit becomes a new version, and results from an earlier version are marked outdated. A check made in a Space is listed in that Space's Working Brief, belongs to it only and is deleted with it. If one of its files changes or is removed, the check is marked **Needs review**. Runs keep using the copy saved with the check until you edit it. Other checks are listed under **Guides → Run a benchmark**. Checks and their results are stored in `corrections` inside Vulcaris home and are not included in benchmark exports or shared results.
 
 ## Give routing better evidence
 

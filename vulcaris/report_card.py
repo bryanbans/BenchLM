@@ -174,6 +174,10 @@ def _changes(a, b) -> list[str]:
     return out
 
 
+def _all(total: int) -> str:
+    return "the check" if total == 1 else f"all {total} checks"
+
+
 def _close(x, y, *, rel, abs_):
     return abs(x - y) <= max(abs_, rel * max(x, y))
 
@@ -203,7 +207,7 @@ def compare(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
 
     if pa != pb:
         win, lose, wn, ln = (a, b, na, nb) if pa else (b, a, nb, na)
-        headline = (f"Keep {wn}. It passed all {total} checks. {misses(lose, ln)} "
+        headline = (f"Keep {wn}. It passed {_all(total)}. {misses(lose, ln)} "
                     "A missed check outweighs any speed or memory advantage.")
         if win.get("memory", {}).get("reserve_met") is False:
             headline += f" {wn} did exceed your memory reserve, so other apps may be squeezed."
@@ -249,4 +253,4 @@ def compare(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
         parts.append("Both are correct here and neither is clearly cheaper. Keep the one you prefer.")
     return {**base, "verdict": "both_pass", "preferred": preferred[1]["model_id"] if preferred else None,
             "preferred_name": preferred[0] if preferred else None,
-            "headline": f"Both passed all {total} checks. " + " ".join(parts), "notes": notes}
+            "headline": f"Both passed {_all(total)}. " + " ".join(parts), "notes": notes}

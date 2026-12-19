@@ -127,6 +127,8 @@ def run_vision_eval(
     kv_quant=None,
     case_id=None,
     loose=False,
+    checker=None,
+    extra=None,
 ):
     start = time.perf_counter()
     case = personal_case if personal_case is not None else festival_case(variant)
@@ -168,6 +170,7 @@ def run_vision_eval(
             "gpu": engine.hardware.gpu_name,
             "vram_gb": engine.hardware.gpu_vram_gb,
         },
+        **(extra or {}),
     }
     sampler = ResourceSampler()
     try:
@@ -289,7 +292,8 @@ def run_vision_eval(
                 "The active engine changed during the run. Replay this case."
             )
         report["checks"] = (
-            score_fields(report["answer"], case["checks"], loose)
+            checker(report["answer"]) if checker is not None
+            else score_fields(report["answer"], case["checks"], loose)
             if personal_case is not None
             else score_answer(report["answer"], variant)
         )

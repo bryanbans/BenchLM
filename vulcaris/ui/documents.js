@@ -440,6 +440,7 @@ async function loadGuideBenchmark() {
     if (guideCases.some(item => item.id === previous)) cases.value = previous;
     renderGuideBenchmark();
     guideStatus();
+    correctionChecks.refreshLists();
   } catch (error) {
     if (revision === taskGuideRevision) guideStatus(error.message);
   }
@@ -553,11 +554,12 @@ function reportCard(card, label = '') {
   node(head,'strong',card.model_name);
   node(head,'span',(label ? label + ' · ' : '') + card.task);
   const score = card.outcome === 'incomplete' ? 'Not scored · the run did not finish' :
-    card.passed + ' of ' + card.attempted + ' checks passed';
+    card.passed + ' of ' + card.attempted + (card.attempted === 1 ? ' check passed' : ' checks passed');
   const line = node(box,'p',null,'rcScore');
   node(line,'b',score);
   if (card.missed.length) line.append(' · Missed: ' + card.missed.join(', '));
   if (card.stale) node(box,'p','Outdated · the case changed after this run.','rcWarn');
+  if (card.explanation) node(box,'p',card.explanation.reason,'rcExplain ' + (card.explanation.passed ? 'pass' : 'miss'));
   node(box,'p',card.next_action);
   const t = card.timing, num = v => v == null ? 'Not measured' : v.toLocaleString(undefined,{maximumFractionDigits:1}) + ' s';
   const list = node(box,'dl');
@@ -2285,6 +2287,7 @@ async function renderBriefPane() {
   const pane = byId('briefPane');
   if (!pane || pane.classList.contains('hidden')) return;
   decisionsPanel.render();
+  correctionChecks.refreshLists();
   const titleEl = byId('briefSpaceTitle');
   const listEl = byId('briefItemsList');
   const maskStatus = byId('briefRedactCount');
@@ -2961,4 +2964,305 @@ const staffCopy = (() => {
     }).catch(fail);
   }
   return {create, open};
+})();
+
+// Corrections saved as local checks. Saving one never retrains or changes a model.
+const correctionChecks = (() => {
+  let view = null, editing = false, spaceId = null, files = [], busy = false, picked = '';
+  const RULES = {
+    same_text: 'Same words (ignores capitals, spacing and end punctuation)',
+    exact: 'Exact text',
+    number: 'Same number (ignores currency signs and thousands separators)',
+    includes: 'Includes these words',
+  };
+  const dlg = () => byId('correctionDialog');
+  const el = (parent, tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    parent?.append(node);
+    return node;
+  };
+  const button = (parent, text, onclick, primary) => {
+    const b = el(parent,'button',text,'btn' + (primary ? ' primary' : ''));
+    b.type = 'button';
+    b.onclick = onclick;
+    return b;
+  };
+  const textOf = content => typeof content === 'string' ? content :
+    (content || []).filter(p => p.type === 'text').map(p => p.text).join('\n');
+  function available() {
+    const docs = spaceId ? (activeSpace?.sources || []) : allSources();
+    return docs.filter(s => s.kind !== 'image' && Array.isArray(s.pages) && s.pages.length);
+  }
+  function chosen() {
+    return [...byId('corrFiles').querySelectorAll('input:checked')].map(box => box.value);
+  }
+  function error(message = '') { byId('corrError').textContent = message; }
+
+  function syncPassage() {
+    const names = chosen();
+    const picker = byId('corrSource');
+    const keep = picker.value;
+    picker.replaceChildren(...names.map(n => new Option(n, n)));
+    if (names.includes(keep)) picker.value = keep;
+    byId('corrPassageBox').hidden = !names.length;
+    byId('corrPageText').hidden = true;
+    preview();
+  }
+  function preview() {
+    const field = byId('corrField').value.trim() || 'what to check';
+    const pages = chosen().flatMap(name => {
+      const s = files.find(f => f.name === name);
+      return (s?.pages || []).map((_, i) => '\n[Source: ' + name + ', p. ' + (i + 1) + '] …');
+    });
+    byId('corrPrompt').textContent = byId('corrQuestion').value.trim() +
+      '\nReturn only a JSON object with these keys: ' + JSON.stringify([field]) +
+      '. Return every value as a string. Use the supplied evidence.' + pages.join('');
+  }
+  function fillForm(data) {
+    byId('corrQuestion').value = data.question || '';
+    byId('corrField').value = data.field || '';
+    byId('corrExpected').value = data.expected || '';
+    byId('corrWrong').value = data.wrong || '';
+    byId('corrRule').value = data.rule || 'same_text';
+    files = available();
+    const box = byId('corrFiles');
+    box.replaceChildren();
+    const selected = new Set(data.files || files.map(f => f.name));
+    for (const f of files) {
+      const label = el(box,'label');
+      const input = el(label,'input');
+      input.type = 'checkbox';
+      input.value = f.name;
+      input.checked = selected.has(f.name);
+      input.onchange = syncPassage;
+      label.append(' ' + f.name);
+    }
+    byId('corrFilesBox').hidden = !files.length;
+    if (!files.length) el(box,'small','No text files are attached. The check will send the question only.');
+    syncPassage();
+    if (data.excerpt) {
+      byId('corrSource').value = data.excerpt.source;
+      byId('corrPage').value = data.excerpt.page;
+      byId('corrPassage').value = data.excerpt.text;
+    } else {
+      byId('corrPage').value = 1;
+      byId('corrPassage').value = '';
+    }
+    byId('corrApproved').checked = false;
+    error();
+    preview();
+  }
+  function showForm(on) {
+    editing = on;
+    byId('corrForm').hidden = !on;
+    byId('corrSaved').hidden = on || !view;
+    byId('corrCancelEdit').hidden = !(on && view);
+    byId('corrHeading').textContent = on && view ? 'Edit check · version ' + (view.version + 1) :
+      on ? 'Turn a correction into a check' : 'Check: ' + view.field;
+  }
+  function open(data) {
+    view = null;
+    spaceId = data.space_id || null;
+    byId('corrScope').textContent = spaceId ? ' and belongs to this Space only' : '';
+    byId('corrStatus').textContent = 'Local check';
+    fillForm(data);
+    showForm(true);
+    if (!dlg().open) dlg().showModal();
+    byId(data.field ? 'corrExpected' : 'corrField').focus();
+  }
+  function create(answer, question) {
+    if (airlockState.ephemeral_mode) {
+      sourceNotice('Private conversations save nothing. Turn off Private to save a check.');
+      return;
+    }
+    const pick = window.getSelection?.()?.toString()?.trim();
+    const asked = question || textOf(chatHistory.filter(m => m.role === 'user').at(-1)?.content);
+    open({question: asked, wrong: pick && answer.includes(pick) && pick.length <= 500 ? pick : '',
+          space_id: activeSpace?.id || null});
+  }
+  async function load(id) {
+    view = await localRequest('/api/corrections/' + encodeURIComponent(id));
+    spaceId = view.space_id || null;
+    render();
+  }
+  async function openSaved(id) {
+    try {
+      await load(id);
+      byId('corrScope').textContent = spaceId ? ' and belongs to this Space only' : '';
+      showForm(false);
+      if (!dlg().open) dlg().showModal();
+      byId('corrRun').focus();
+    } catch (e) { sourceNotice(e.message); }
+  }
+  function models() {
+    return allModels.map(row => row.model).filter(m => m.local_path);
+  }
+  function fillModels() {
+    const list = models();
+    const active = latestStatus?.active_model?.id;
+    for (const id of ['corrModel','corrModel2']) {
+      const picker = byId(id);
+      const prev = picker.value;
+      const rows = id === 'corrModel' ? list : list.filter(m => m.id !== byId('corrModel').value);
+      picker.replaceChildren(...rows.map(m => new Option(m.name, m.id)));
+      if (id === 'corrModel2') picker.prepend(new Option('One model only', ''));
+      picker.value = rows.some(m => m.id === prev) ? prev : id === 'corrModel' ? (rows.some(m => m.id === active) ? active : (rows[0]?.id || '')) : '';
+    }
+    return list;
+  }
+  function render() {
+    const v = view;
+    byId('corrStatus').textContent = 'Local check · version ' + v.version + (v.review.length ? ' · Needs review' : '');
+    const sum = byId('corrSummary');
+    sum.replaceChildren();
+    const dl = el(sum,'dl','', 'corrFacts');
+    for (const [k, val] of [['Question', v.question], ['What to check', v.field], ['Correct answer', v.expected],
+      ['Wrong answer it gave', v.wrong || 'Not recorded'], ['Compare as', v.rule_label],
+      ['Files sent', v.files.join(', ') || 'Question only'],
+      ['Passage', v.excerpt ? v.excerpt.source + ' p. ' + v.excerpt.page + ' · “' + v.excerpt.text + '”' : 'None']]) {
+      el(dl,'dt',k);
+      el(dl,'dd',val);
+    }
+    const warn = byId('corrReview');
+    warn.hidden = !v.review.length;
+    warn.textContent = v.review.length ? v.review.join(' ') +
+      ' Runs still use the files saved with this check. Choose Edit to update it from the current files.' : '';
+    const list = fillModels();
+    byId('corrRun').disabled = !list.length || busy;
+    if (!list.length) byId('corrRunStatus').textContent = 'Install a local model to run this check.';
+    const cmp = byId('corrComparison');
+    cmp.replaceChildren();
+    if (v.comparison) el(cmp,'p',v.comparison.headline,'rcCompare');
+    const runs = byId('corrRuns');
+    runs.replaceChildren();
+    if (!v.runs.length) el(runs,'p','Not run yet. Run it on the model that made the mistake, and optionally on another installed model.','decIntro');
+    for (const c of v.runs.slice(0, 6)) runs.append(reportCard(c, c.recorded_at_utc ? '' : 'Saved'));
+    const hist = byId('corrHistoryList');
+    hist.replaceChildren(...v.history.map(h => {
+      const li = document.createElement('li');
+      li.textContent = 'Version ' + h.version + ' · ' + new Date(h.approved_at * 1000).toLocaleString() +
+        ' · ' + h.field + ' = ' + h.expected + ' · ' + h.rule_label;
+      return li;
+    }));
+    byId('corrHistory').hidden = v.history.length < 2;
+  }
+  async function save(event) {
+    event.preventDefault();
+    error();
+    const passage = byId('corrPassage').value.trim();
+    const body = {
+      action: view ? 'revise' : 'save', correction_id: view?.id, space_id: spaceId,
+      question: byId('corrQuestion').value, field: byId('corrField').value, expected: byId('corrExpected').value,
+      wrong: byId('corrWrong').value, rule: byId('corrRule').value, approved: byId('corrApproved').checked,
+      excerpt: chosen().length ? {source: byId('corrSource').value, page: Number(byId('corrPage').value) || 1, text: passage} : null,
+    };
+    if (spaceId) body.files = chosen();
+    else body.sources = files.filter(f => chosen().includes(f.name)).map(f => ({name: f.name, kind: 'document', pages: f.pages}));
+    const btn = byId('corrSave');
+    btn.disabled = true;
+    try {
+      view = await localRequest('/api/corrections', body);
+      render();
+      showForm(false);
+      byId('corrRunStatus').textContent = 'Saved on this PC. Run it to see whether a model makes the same mistake.';
+      refreshLists();
+    } catch (e) { error(e.message); }
+    finally { btn.disabled = false; }
+  }
+  async function run() {
+    if (busy || guideBenchmarkBusy || replaying || launchInProgress || activeAbort || preparingSources) {
+      byId('corrRunStatus').textContent = 'Wait for the current task to finish before running a check.';
+      return;
+    }
+    const ids = [byId('corrModel').value, byId('corrModel2').value].filter((id, i, all) => id && all.indexOf(id) === i);
+    if (!ids.length) return;
+    busy = replaying = true;
+    const status = byId('corrRunStatus');
+    byId('corrRun').disabled = true;
+    try {
+      for (const id of ids) {
+        status.textContent = 'Running ' + (allModels.find(r => r.model.id === id)?.model.name || id) + '… The model loads first.';
+        await localRequest('/api/cases/run', {case_id: view.case_id, model_id: id, reserve_gb: reserveValue(),
+          context_length: Number(byId('ctxSelect').value), kv_quant: byId('kvSelect').value});
+      }
+      status.textContent = 'Finished. Results are kept with this check on this PC and are not shared.';
+    } catch (e) {
+      status.textContent = e.message;
+    } finally {
+      busy = replaying = false;
+      try { await load(view.id); } catch {}
+      byId('corrRun').disabled = false;
+      pollStatus();
+    }
+  }
+  async function remove() {
+    if (!confirm('Delete this check, its versions and its results from this PC?')) return;
+    try {
+      await localRequest('/api/corrections', {action: 'delete', correction_id: view.id});
+      dlg().close();
+      view = null;
+      refreshLists();
+    } catch (e) { byId('corrRunStatus').textContent = e.message; }
+  }
+  function showPage() {
+    const name = byId('corrSource').value, page = Number(byId('corrPage').value) || 1;
+    const text = files.find(f => f.name === name)?.pages?.[page - 1];
+    const pre = byId('corrPageText');
+    pre.textContent = text ?? name + ' has no page ' + page + '.';
+    picked = '';
+    pre.hidden = false;
+  }
+  function useSelection() {
+    const sel = window.getSelection?.();
+    const pick = sel && byId('corrPageText').contains(sel.anchorNode) ? sel.toString().trim() : picked;
+    if (pick) { byId('corrPassage').value = pick; error(); }
+    else error('Choose Show page, then select the passage in the page text.');
+  }
+  async function listInto(box, wrap, sid) {
+    if (!box) return;
+    let rows = [];
+    try { rows = (await localRequest('/api/corrections' + (sid ? '?space_id=' + encodeURIComponent(sid) : ''))).corrections; }
+    catch { rows = []; }
+    box.replaceChildren();
+    wrap.hidden = !rows.length;
+    for (const c of rows) {
+      const row = el(box,'div',null,'decCard' + (c.review.length ? ' review' : ''));
+      const top = el(row,'div',null,'decTop');
+      el(top,'b',c.field + ' = ' + c.expected);
+      el(top,'span',c.review.length ? 'Needs review' : 'Version ' + c.version,'badge');
+      el(row,'small',c.question.length > 140 ? c.question.slice(0, 139) + '…' : c.question);
+      if (c.review.length) el(row,'div',c.review.join(' '),'decWarn');
+      button(el(row,'div',null,'decActions'),'Open',() => openSaved(c.id));
+    }
+  }
+  function refreshLists() {
+    listInto(byId('briefChecks'), byId('briefChecksWrap'), activeSpace?.id || null);
+    listInto(byId('guideChecksList'), byId('guideChecks'), null);
+  }
+  function init() {
+    byId('corrRule').replaceChildren(...Object.entries(RULES).map(([k, v]) => new Option(v, k)));
+    byId('corrForm').onsubmit = save;
+    for (const id of ['corrQuestion','corrField']) byId(id).addEventListener('input', preview);
+    byId('corrShowPage').onclick = showPage;
+    byId('corrUseSel').onclick = useSelection;
+    byId('corrUseSel').onmousedown = event => event.preventDefault();
+    document.addEventListener('selectionchange', () => {
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed && byId('corrPageText').contains(sel.anchorNode)) picked = sel.toString().trim();
+    });
+    byId('corrCancelEdit').onclick = () => showForm(false);
+    byId('corrRun').onclick = run;
+    byId('corrModel').onchange = fillModels;
+    byId('corrEdit').onclick = () => {
+      spaceId = view.space_id || null;
+      fillForm(view);
+      showForm(true);
+      byId('corrExpected').focus();
+    };
+    byId('corrDelete').onclick = remove;
+  }
+  init();
+  return {create, openSaved, refreshLists};
 })();

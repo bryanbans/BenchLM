@@ -1591,6 +1591,46 @@
     .decForm .decPage {max-height:150px;overflow:auto;white-space:pre-wrap;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:6px;font-size:11.5px;user-select:text}
     .decForm .decErr {color:var(--danger)}
     .staff-dialog {width:min(980px,calc(100vw - 28px));display:none;gap:12px}
+    .corr-dialog {width:min(760px,calc(100vw - 28px));display:none;gap:12px}
+    .corr-dialog[open] {display:grid}
+    .corr-dialog > *,.corr-dialog .corrRow > *,#corrSaved > * {min-width:0}
+    .corr-dialog .corrForm {display:grid;gap:12px;margin:0}
+    .corr-dialog .corrForm[hidden] {display:none}
+    .corr-dialog label:not(.staffConfirm) {display:grid;gap:5px;font-size:13px;color:var(--text-secondary);min-width:0}
+    .corr-dialog select,.corr-dialog input:not([type=checkbox]),.corr-dialog textarea {padding:7px;background:var(--bg-subtle);color:var(--text);border:1px solid var(--border);border-radius:6px;font:inherit;font-size:13px}
+    #corrFiles label {display:inline-flex !important;align-items:center;gap:6px;color:var(--text)}
+    #corrFiles input {width:auto}
+    .corr-dialog legend {font-size:13px;font-weight:600;padding:0 4px}
+    .corr-dialog .corrIntro {margin:0;font-size:13px;color:var(--muted)}
+    .corr-dialog .corrRow {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+    .corr-dialog select,.corr-dialog input:not([type=checkbox]),.corr-dialog textarea {width:100%;box-sizing:border-box}
+    .corr-dialog fieldset {border:1px solid var(--border);border-radius:10px;padding:10px;display:grid;gap:8px;min-width:0}
+    #corrFiles {display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+    #corrPageText,#corrPrompt {color:var(--text);background:var(--bg-input, var(--bg));border:1px solid var(--border);border-radius:8px;padding:8px;max-height:220px;overflow:auto;white-space:pre-wrap;font-size:12px}
+    #corrSaved {display:grid;gap:10px}
+    #corrSaved[hidden] {display:none}
+    .corrFacts {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:0;font-size:13px}
+    .corrFacts dt {color:var(--muted)}
+    .corrFacts dd {margin:0;overflow-wrap:anywhere}
+    #corrRuns {display:grid;gap:12px}
+    #corrSaved p,#corrRunStatus {font-size:13px;margin:0}
+    #corrPreview small {color:var(--muted);font-weight:400;font-size:12px}
+    .rcExplain {font-weight:600}
+    .rcExplain.miss {color:var(--danger)}
+    .rcCompare {font-weight:600}
+    #briefChecksWrap,#briefChecks {display:grid;gap:8px}
+    #briefChecksWrap {padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:4px}
+    #briefChecksWrap h3 {font-size:13px;margin:0}
+    #briefChecksWrap small {font-size:11.5px;color:var(--muted)}
+    #guideChecks {display:grid;gap:8px;margin-top:12px}
+    #guideChecks[hidden] {display:none}
+    #guideChecks p {margin:0;font-size:12.5px;color:var(--muted)}
+    #corrReview {color:var(--danger);font-weight:600;font-size:13px;border:1px solid var(--danger-border);background:var(--danger-soft);border-radius:8px;padding:8px 10px}
+    #corrReview[hidden] {display:none}
+    #corrError {color:var(--danger);font-size:13px}
+    #corrError:empty {display:none}
+    .corr-dialog .decActions,.corr-dialog .staffActions {display:flex;gap:6px;flex-wrap:wrap}
+    .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
     .staff-dialog[open] {display:grid}
     .staff-dialog > *,.staffCols > section,.staffLine,.staffLine .row > * {min-width:0}
     .staff-dialog :is(textarea,select,input:not([type=checkbox])) {box-sizing:border-box;max-width:100%}
@@ -3193,6 +3233,7 @@
           </div>
 
           <section id="briefDecisionsWrap" aria-labelledby="decTitle" hidden><div class="decHead"><h3 id="decTitle">Decisions</h3><span id="decHeadAction"></span></div><div id="briefDecisions"></div></section>
+          <section id="briefChecksWrap" aria-labelledby="chkTitle" hidden><div class="decHead"><h3 id="chkTitle">Checks from corrections</h3></div><div id="briefChecks"></div></section>
           <div id="briefItemsList" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
       </aside>
@@ -3356,6 +3397,11 @@
         <button class="btn" type="button" onclick="openGuideAdvanced('finder')">Advanced benchmarks</button>
       </div>
       <div id="guideBenchResults" aria-live="polite" hidden></div>
+      <section id="guideChecks" aria-labelledby="guideChecksTitle" hidden>
+        <h3 id="guideChecksTitle">Checks from your corrections</h3>
+        <p>Saved with <b>Correct this answer</b> under a chat reply. Checks made in a Space are listed in that Space’s Working Brief.</p>
+        <div id="guideChecksList"></div>
+      </section>
     </section>
     <p role="status" id="guideStatus"></p>
   </dialog>
@@ -3397,6 +3443,43 @@
     <div id="staffProblems" class="staffProblems" role="alert"></div>
     <label class="staffConfirm"><input type="checkbox" id="staffReviewed"> I read every line of the staff preview</label>
     <div class="staffActions"><button type="button" class="btn primary" id="staffApprove">Approve for staff</button><button type="button" class="btn" id="staffCopyBtn">Copy</button><button type="button" class="btn" id="staffSave">Save .md</button><button type="button" class="btn" id="staffPrint">Print</button><button type="button" class="btn" id="staffDelete">Delete</button></div>
+  </dialog>
+  <dialog id="correctionDialog" class="setup-dialog corr-dialog" aria-labelledby="corrHeading">
+    <div class="staffTop"><div><small id="corrStatus"></small><h2 id="corrHeading">Turn a correction into a check</h2></div><button type="button" class="btn" onclick="this.closest('dialog').close()">Close</button></div>
+    <p class="corrIntro">A local check you can run on any installed model. Saving it does not retrain or change a model. It is kept on this PC<span id="corrScope"></span>.</p>
+    <form id="corrForm" class="corrForm">
+      <label>Question to ask again<textarea id="corrQuestion" rows="3" maxlength="4000" required></textarea></label>
+      <div class="corrRow">
+        <label>What to check<input id="corrField" maxlength="100" placeholder="P-102 verdict" required></label>
+        <label>Correct answer<input id="corrExpected" maxlength="500" required></label>
+      </div>
+      <div class="corrRow">
+        <label>The wrong answer it gave (optional)<input id="corrWrong" maxlength="500"></label>
+        <label>Compare as<select id="corrRule"></select></label>
+      </div>
+      <fieldset id="corrFilesBox"><legend>Files sent with the check</legend><div id="corrFiles"></div></fieldset>
+      <fieldset id="corrPassageBox"><legend>Passage that shows the correct answer</legend>
+        <div class="corrRow"><label>File<select id="corrSource"></select></label><label>Page<input id="corrPage" type="number" min="1" value="1"></label></div>
+        <label>Passage, copied exactly<textarea id="corrPassage" rows="2" maxlength="1200"></textarea></label>
+        <div class="decActions"><button type="button" class="btn" id="corrShowPage">Show page</button><button type="button" class="btn" id="corrUseSel">Use selected text</button></div>
+        <pre id="corrPageText" tabindex="0" hidden></pre>
+      </fieldset>
+      <details id="corrPreview"><summary>What the model receives</summary><pre id="corrPrompt"></pre><small>File text is sent where … appears. The correct and wrong answers stay with Vulcaris and are used only to score the reply.</small></details>
+      <label class="staffConfirm"><input type="checkbox" id="corrApproved"> I checked the correct answer and the passage</label>
+      <div role="alert" id="corrError" class="decErr"></div>
+      <div class="staffActions"><button class="btn primary" id="corrSave">Approve and save check</button><button type="button" class="btn" id="corrCancelEdit" hidden>Cancel edit</button></div>
+    </form>
+    <section id="corrSaved" hidden aria-labelledby="corrSavedHead">
+      <h3 id="corrSavedHead" class="sr-only">Saved check</h3>
+      <div id="corrSummary"></div>
+      <div id="corrReview" class="decWarn" hidden></div>
+      <div class="corrRow"><label>Run on<select id="corrModel"></select></label><label>Also run on<select id="corrModel2"></select></label></div>
+      <div class="staffActions"><button type="button" class="btn primary" id="corrRun">Run check</button><button type="button" class="btn" id="corrEdit">Edit</button><button type="button" class="btn" id="corrDelete">Delete</button></div>
+      <p role="status" id="corrRunStatus"></p>
+      <div id="corrComparison"></div>
+      <div id="corrRuns" aria-live="polite"></div>
+      <details id="corrHistory" hidden><summary>Versions</summary><ol id="corrHistoryList"></ol></details>
+    </section>
   </dialog>
   <dialog id="caseDialog" aria-labelledby="caseHeading"><form id="caseForm" class="case-form">
     <h2 id="caseHeading">Make a personal benchmark</h2>
@@ -6976,6 +7059,16 @@
         staffBtn.textContent = 'Prepare staff copy';
         staffBtn.onclick = () => staffCopy.create(acc);
         footer.appendChild(staffBtn);
+      }
+      if (!airlockState.ephemeral_mode) {
+        const lastAsked = chatHistory.filter(m => m.role === 'user').at(-1);
+        const fixBtn = document.createElement('button');
+        fixBtn.className = 'msg-action-btn';
+        fixBtn.title = 'Save the correct answer as a local check you can run on any installed model';
+        fixBtn.textContent = 'Correct this answer';
+        fixBtn.onclick = () => correctionChecks.create(acc, (typeof lastAsked?.content === 'string' ? lastAsked.content :
+          (lastAsked?.content || []).filter(p => p.type === 'text').map(p => p.text).join('\n')));
+        footer.appendChild(fixBtn);
       }
 
       const secondBtn = document.createElement('button');
