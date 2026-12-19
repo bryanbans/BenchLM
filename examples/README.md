@@ -1,5 +1,7 @@
 # Real-life workflows in Vulcaris
 
+**[Ask questions about five files](project-review/README.md)** — Compare two plans, a task list, a budget and meeting notes. Check each answer against the original files.
+
 **[One daily SOP from five private files](daily-sop/README.md)** — Resolve a conflict between the order desk, Finance and the press, then check a staff board against a ledger. [Check a private letter](private-documents/README.md) for a shorter exercise, or [run OpenCode locally](local-agent/README.md) to verify a two-file refactor. These examples are separate downloads.
 
 Open **Chat → Sample files** in Vulcaris to explore the built-in fictional document sets. After downloading the engine and a model, you can work through the files offline.

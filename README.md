@@ -7,7 +7,7 @@
 
 ## Powerful AI doesn’t have to live in the cloud.
 
-Vulcaris is a free, open-source Windows app that runs AI on your PC. Ask questions about private files, write code and test which models work best for you. **No account, subscription or paid API key required.**
+Vulcaris is a free, open-source Windows app that runs AI on your PC. Ask questions about your files, get help writing code and compare AI models. **No account or subscription required.**
 
 <p align="center">
   <a href="#put-local-ai-to-work">Watch demos</a> · <a href="#quick-start">Get started</a> · <a href="#hardware">Will it run?</a>
@@ -16,35 +16,37 @@ Vulcaris is a free, open-source Windows app that runs AI on your PC. Ask questio
 <a id="smart-secure-safe"></a><a id="choose-what-stays-private"></a><a id="keep-control-of-your-data-and-your-setup"></a><a id="document-analysis"></a><a id="chat-with-your-documents-completely-offline"></a><a id="evidence-based-answers"></a><a id="living-knowledge-base"></a><a id="private-memory"></a><a id="automated-ai-workflows"></a><a id="follow-an-answer-back-to-the-source"></a><a id="put-local-ai-to-work"></a><a id="put-private-local-ai-to-work"></a>
 ### Run bigger AI models on the PC you already own.
 
-We ran a **17.28 GiB model** on a PC with a **16 GiB graphics card**. Vulcaris made room by keeping part of the model in the PC’s main memory. Then we tested how fast it answered and what it got right.
+The AI model needed more memory than our graphics card had. Vulcaris used some of the computer’s main memory too. That let us run a **17.28 GiB model** with a **16 GiB graphics card**.
 
 <p align="center">
   <a href="https://bryanbans.github.io/Vulcaris/gpu.html"><img src="docs/images/watch-gpu.webp" alt="Watch in 60 seconds — Run a larger AI model by sharing memory on your PC"></a>
 </p>
 
-Across nine short replies, Qwen3 30B-A3B generated text at a median speed of **92 tokens per second**. It passed **one of two** exact-answer checks. [See the test setup and results](docs/DEMO-NOTES.md#running-a-larger-model)
+The AI wrote at a median speed of **92 tokens per second** across nine short replies. A token is a small piece of text. **One of two answers** matched what we expected. [See the test setup and results](docs/DEMO-NOTES.md#running-a-larger-model)
 
 <a id="turn-your-files-into-a-private-knowledge-base"></a>
-### Your data. Your AI. Your rules.
+### Ask questions about your files without uploading them.
 
-A rush order comes in. Finance says to wait for payment. The press guide says to start. With **Offline Lock** on, a print shop owner checks both rules and turns five private files into one daily checklist.
+Add PDFs, spreadsheets and notes to one chat. Ask a question in your own words. Click a link in the answer to read the original passage. You can do all of this offline.
 
 <p align="center">
-  <a href="https://bryanbans.github.io/Vulcaris/sop.html"><img src="docs/images/watch-sop.webp" alt="Watch in 60 seconds — Turn five private files into a daily checklist for a print shop"></a>
+  <a href="https://bryanbans.github.io/Vulcaris/sop.html"><img src="docs/images/watch-sop.webp" alt="Watch in 60 seconds — Ask a question about five files and check the answer against the originals"></a>
 </p>
 
-**One job ready, two on hold.** The model got all three decisions right after the owner settled the rule. The crew sees what to do without seeing the books. [Try the five fictional files](examples/daily-sop/README.md)
+The AI found that a new expense would put the project **$250 over budget**. It missed a deadline. We clicked the link to the meeting notes and found the date.
+
+[Download the five sample files](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-project-review.zip) · [Try the demo and check the answers](examples/project-review/README.md)
 
 <a id="build-and-test"></a><a id="projects"></a><a id="take-an-idea-from-conversation-to-working-code"></a><a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
-### Your AI coding assistant. Your PC. No subscription.
+### Get help writing code without a subscription.
 
-Two parts of an app write customer emails into its logs. Watch OpenCode use a local model through Vulcaris to replace them with internal IDs.
+Describe what you want to change. Vulcaris runs the AI on your PC. OpenCode uses it to edit your code across multiple files. You decide which changes to keep.
 
 <p align="center">
   <a href="https://bryanbans.github.io/Vulcaris/agent.html"><img src="docs/images/watch-agent.webp" alt="Watch in 60 seconds — See OpenCode fix a privacy bug across two files using Vulcaris"></a>
 </p>
 
-The first edit broke existing calls. The second took **3.5 seconds** with the model already loaded and passed both file checks. [Run the OpenCode demo](examples/local-agent/README.md) · [Inspect the edits](docs/DEMO-NOTES.md#checking-the-code)
+We asked OpenCode to stop an app from recording customer email addresses. The first fix broke other code. The second took **3.5 seconds** with the AI already running and passed both checks. [Run the OpenCode demo](examples/local-agent/README.md) · [Inspect the edits](docs/DEMO-NOTES.md#checking-the-code)
 
 <a id="why-benchlm"></a><a id="what-benchlm-does"></a><a id="what-you-can-do"></a><a id="who-is-benchlm-for"></a><a id="quick-start"></a><a id="guided-workflows"></a><a id="up-and-running-in-3-steps"></a><a id="see-it-in-action"></a><a id="get-started-on-windows"></a><a id="start-your-first-local-session"></a>
 ## Get started on Windows
@@ -96,7 +98,7 @@ These estimates assume a 4,096-token context. Longer conversations need more mem
 - **Private Session** keeps new messages out of saved chat history. Existing files remain on disk. Saved local databases are **unencrypted**.
 - **Check important answers.** A model can miss a rule or break working code. Open the source passages and test edits before relying on them.
 
-[Privacy and storage](docs/guide/privacy.md) · [What the owner caught in an earlier draft](docs/DEMO-NOTES.md#checking-the-daily-checklist)
+[Privacy and storage](docs/guide/privacy.md) · [What the AI missed](docs/DEMO-NOTES.md#checking-five-files)
 
 <a id="for-developers"></a>
 ## Documentation

@@ -4,7 +4,7 @@
 
 The [three recordings](../README.md#put-local-ai-to-work) show Vulcaris 0.42.1 on one Windows PC. We shortened waits and held results on screen for readability. The additional tests below include earlier versions and separate runs. Timings vary by machine.
 
-[Memory](#running-a-larger-model) · [Private files](#checking-the-daily-checklist) · [OpenCode](#checking-the-code) · [Model comparison](#choosing-between-two-models) · [Tuning](#compare-settings-on-your-own-pc) · [Routing](#see-why-studio-picked-a-model) · [Updates](#should-you-keep-the-new-engine)
+[Memory](#running-a-larger-model) · [Private files](#checking-five-files) · [OpenCode](#checking-the-code) · [Model comparison](#choosing-between-two-models) · [Tuning](#compare-settings-on-your-own-pc) · [Routing](#see-why-studio-picked-a-model) · [Updates](#should-you-keep-the-new-engine)
 
 ## Running a larger model
 
@@ -42,9 +42,17 @@ At the 12 GiB budget, three temperature-zero prompts produced identical 300-toke
 
 **Try it on your PC.** Run [Benchmark My PC](guide/models.md#benchmark-and-tune-your-pc) before changing settings. Compare time to first word, generation speed and checks passed. Keep the faster setup only if it still handles the task you need.
 
+## Checking five files
+
+[Watch the private files demo](https://bryanbans.github.io/Vulcaris/sop.html) · [Get the files, prompts and both answers](../examples/project-review/README.md)
+
+We attached two PDF plans, a text note and two CSV spreadsheets to a new chat with Offline Lock on. We used the packaged Windows app, Qwen3 30B-A3B, manual selection and an 8,192-token context. This was a separate run from the speed test in the first video.
+
+The [recorded answer](../examples/project-review/answer.txt) found a late test and a possible $250 overrun. We opened citations to all five sources. The answer missed the old publishing task and the March 12 decision deadline. A [more specific prompt](../examples/project-review/guided.txt) produced a [different mistake](../examples/project-review/guided-answer.txt). The model treated a decision about approval as an instruction to approve. Check the original passages before acting.
+
 ## Checking the daily checklist
 
-[Watch the private files demo](https://bryanbans.github.io/Vulcaris/sop.html)
+The print shop exercise below is a separate example for business owners.
 
 It’s 8:15 at a print shop. A customer needs a rush job today. Finance says to wait for the deposit. The press instructions say to start anyway. **Can the team start printing?**
 
