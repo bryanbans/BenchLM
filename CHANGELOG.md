@@ -7,6 +7,8 @@
 - Setup explains its suggested model in one sentence, names the limit that matters most on this PC, such as graphics memory, storage or CPU-only, and offers a lighter or larger alternative with its memory and download trade-off. Readings Vulcaris could not take are marked unknown. Power shows the placement, context, cache precision, reserve, engine and evidence behind the suggestion.
 - The final setup review separates **Estimated fit**, **Answered locally** and **Passed these checks**. A code reply is not presented as a run test and a text reply is not presented as an image test. A reply counts only for the model and settings that produced it.
 - With Offline Lock on and no model installed for the chosen task, setup says what is missing and how to continue.
+- **Run a benchmark** shows a report card for each run: checks passed out of attempted, missed checks, answer time with model loading listed separately, peak GPU memory or *not measured*, settings, a next step and an **Expected and received** table with the full answer. Unfinished runs are not counted as wrong answers, results from an earlier case version are marked outdated, and the latest result reappears after a restart.
+- A built-in **Print shop / Release decisions** case checks four answers from the five print-shop files with any installed text model. Setup's final step offers **Save and check a task**.
 
 ## [0.42.1](https://github.com/bryanbans/Vulcaris/releases/tag/v0.42.1)
 

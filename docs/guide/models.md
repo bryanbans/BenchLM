@@ -84,6 +84,10 @@ On our test PC, the router moved from a 7B model to a 30B model for code. The la
 
 Open **Guides → Run a benchmark**. Choose a case and one or two compatible installed models. Compare checks passed first, then elapsed time and peak GPU memory when available. A fast invoice answer is useful only if it extracts the right amounts.
 
+**Your report card.** Each run shows how many checks passed out of those attempted, which ones were missed, answer time and time to the first word with model loading listed separately, peak GPU memory or *not measured*, the settings used and a one-sentence next step. Open **Expected and received** to compare each value with the answer key and read the full answer on this PC. A run that stops before scoring says so and is not counted as a wrong answer. The latest saved result for each model reappears when you reopen the guide, including after a restart. A result recorded against an earlier version of a case is marked outdated. A card describes only the named checks under those settings, not the model in general.
+
+**Print shop / Release decisions** is a built-in text case that any installed chat model can run. It uses the five [print-shop files](../../examples/daily-sop/README.md), states the owner’s decision that there is no rush exception, and checks four answers: RELEASE or HOLD for P-101, P-102 and P-103, and who to notify when a test sheet does not match. Capitalization and spacing do not affect the score. The answer key is never sent to the model. The setup wizard offers **Save and check a task** to open it with your new model selected.
+
 ![A guided comparison shows correctness, elapsed time and memory for two models.](../images/guided-benchmark-demo.gif)
 
 To repeat a real failure, switch to **Power** and choose **Make a benchmark** in Chat. Enter the values a document answer must contain or assertions a Python solution must pass. Vulcaris keeps the expected answers out of the prompt. [Try the camera timing case](../../examples/nightshift/README.md#benchmark-a-fix).

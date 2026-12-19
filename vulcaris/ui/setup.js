@@ -462,6 +462,7 @@ const setupGuide = (() => {
       updateStatusUI(st);
       if (destination === 'benchmark') nativeBench.forModel(chosen.id);
       else if (destination === 'optimize') tuning.forModel(chosen,task);
+      else if (destination === 'check') openTaskGuide('benchmark',{caseId:'print-shop-v1/release',modelId:chosen.id});
       else {
         switchView('chat');
         if (suggest?.checked) useStarterPrompt(starter);
@@ -472,10 +473,10 @@ const setupGuide = (() => {
       add(body,'p','In chat, use the attachment button to add a screenshot, then ask a question about it.','guideHint');
     } else {
       const eligible = model.sha256 && !model.mmproj_filename && model.capabilities.includes('chat');
-      add(body,'p',eligible
-        ? 'Next, Benchmark My PC runs short scored checks and measures speed, or go straight to chat. You choose when a test starts.'
-        : 'Compare settings for this model, or go straight to chat. You choose when the test starts.','guideHint');
+      add(body,'p','Next, check it on a real task: four release decisions from five short print-shop files, scored against a known answer. '+
+        (eligible ? 'Benchmark My PC measures speed. ' : '')+'Or go straight to chat. You choose when a test starts.','guideHint');
       const actions = add(body,'div',null,'wizard-actions');
+      extra(actions,'Save and check a task',() => save('check'));
       if (eligible) extra(actions,'Save and benchmark',() => save('benchmark'));
       extra(actions,'Save and optimize',() => save('optimize'));
     }

@@ -1567,6 +1567,24 @@
     #guideBenchmark .case-form {grid-template-columns:repeat(2,minmax(0,1fr))}
     #guideBenchmark .case-form label:first-child {grid-column:1/-1}
     @media(max-width:460px) {#guideBenchmark .case-form {grid-template-columns:minmax(0,1fr)}}
+    #guideBenchResults {display:grid;gap:12px}
+    .reportCard {border:1px solid var(--border);border-left:4px solid var(--border-strong);border-radius:10px;padding:14px 16px;background:var(--bg-subtle);font-size:13px;min-width:0}
+    .reportCard.passed {border-left-color:#2f7d4f}
+    .reportCard.partial,.reportCard.failed {border-left-color:var(--danger)}
+    .reportCard header {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}
+    .reportCard header strong {font-size:15px}
+    .reportCard header span,.reportCard .rcEvidence {color:var(--text-secondary);font-size:12px}
+    .reportCard p {margin:6px 0}
+    .reportCard .rcScore b {font-size:15px}
+    .reportCard .rcWarn {color:var(--danger)}
+    .reportCard dl {display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:8px 0}
+    .reportCard dt {color:var(--text-secondary)}
+    .reportCard dd {margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    .reportCard summary {cursor:pointer;font-weight:650}
+    .reportCard table {width:100%;border-collapse:collapse;margin:8px 0;font-size:12px}
+    .reportCard th,.reportCard td {text-align:left;padding:4px 6px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+    .reportCard tr.miss td:last-child {color:var(--danger);font-weight:650}
+    .reportCard pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;background:var(--bg-card);padding:8px;border-radius:6px;font-size:12px}
     #guideStatus {font-size:13px;overflow-wrap:anywhere}
     #guideStatus:empty {display:none}
     .wizard-actions {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:14px}
@@ -3279,7 +3297,7 @@
         <button class="btn" id="guideBenchModels" type="button" hidden onclick="openGuideAdvanced('models')">Open Models</button>
         <button class="btn" type="button" onclick="openGuideAdvanced('finder')">Advanced benchmarks</button>
       </div>
-      <ul id="guideBenchResults" hidden></ul>
+      <div id="guideBenchResults" aria-live="polite" hidden></div>
     </section>
     <p role="status" id="guideStatus"></p>
   </dialog>

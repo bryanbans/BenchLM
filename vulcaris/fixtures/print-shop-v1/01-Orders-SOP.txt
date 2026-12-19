@@ -1,0 +1,4 @@
+Print shop | Order desk SOP | Fictional training file
+07:45 every workday — The coordinator opens the production board, checks the due time and attaches written approval for the latest proof to each job ticket.
+A verbal approval or an approval of an older proof is not enough. Mark missing approvals HOLD and request written sign-off from the customer.
+Flag same-day orders RUSH. Sales can promise a pickup time but cannot authorize production.

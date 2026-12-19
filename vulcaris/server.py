@@ -27,6 +27,7 @@ from vulcaris.airlock import AIRLOCK, AirlockBlockedError
 from vulcaris.mcp_connector import connector_action, connector_endpoint
 from vulcaris.bench import build_redacted_diagnostics
 from vulcaris.calibrate import calibrate_model
+from vulcaris import report_card
 from vulcaris.optimize import Optimizer, recommendation
 from vulcaris.memory import memories
 from vulcaris.knowledge import Knowledge
@@ -586,20 +587,19 @@ def _create_handler(
                 return
 
             if path == "/api/cases":
+                shop = report_card.print_shop_case()
                 cases: list[dict[str, Any]] = [
-                    {
-                        "id": "night-signals-v1/" + v,
-                        "name": "Festival / " + v.title(),
-                        "vision": True,
-                        "kind": "qa",
-                    }
-                    for v in ("saturday", "matinee")
+                    {"id": key, **meta, "revision": report_card.revision(shop) if key == report_card.PRINT_SHOP else None}
+                    for key, meta in report_card.BUILTIN.items()
                 ]
+                bodies: dict[str, Any] = {report_card.PRINT_SHOP: shop}
                 for case in read_records(vulcaris_home() / "cases"):
                     is_coding = case.get("kind") == "coding"
+                    bodies[digest(case)] = case
                     cases.append(
                         {
                             "id": digest(case),
+                            "category": "Coding" if is_coding else "Personal",
                             "name": case["name"],
                             "kind": "coding" if is_coding else "qa",
                             "vision": False
@@ -647,6 +647,9 @@ def _create_handler(
                         }
                         for r in rows[:12]
                     ]
+                    for run, raw in zip(case["runs"], rows[:12]):
+                        run["card"] = report_card.build(raw, case=bodies.get(case["id"]), case_name=case["name"],
+                                                        current_revision=case.get("revision"))
                 self._send_json({"cases": cases, "community": list(read_records(vulcaris_home() / "community"))})
                 return
 
@@ -1233,8 +1236,9 @@ def _create_handler(
                     elif path == "/api/cases/import":
                         result = import_bundle(payload)
                     elif path == "/api/cases/run":
+                        shop = key == report_card.PRINT_SHOP
                         builtin = key in ("night-signals-v1/saturday", "night-signals-v1/matinee")
-                        case = None if builtin else get_case(key)
+                        case = report_card.print_shop_case() if shop else None if builtin else get_case(key)
                         if not eval_lock.acquire(blocking=False):
                             self._send_json({"error": "Another benchmark is running."}, 409)
                             return
@@ -1257,10 +1261,14 @@ def _create_handler(
                                     reserve_gb=payload.get("reserve_gb", 0),
                                     context_length=payload.get("context_length"),
                                     kv_quant=payload.get("kv_quant"),
+                                    **({"case_id": key, "loose": True} if shop else {}),
                                 )
                         finally:
                             eval_lock.release()
-                        result = {"report": report}
+                        name = report_card.BUILTIN.get(key, {}).get("name") or (case or {}).get("name", "")
+                        result = {"report": report, "card": report_card.build(
+                            report, case=case, case_name=name,
+                            current_revision=report_card.revision(case) if shop else None)}
                     else:
                         self._send_json({"error": "Unknown case action."}, 404)
                         return

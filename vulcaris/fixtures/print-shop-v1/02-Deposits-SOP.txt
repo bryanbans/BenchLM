@@ -1,0 +1,4 @@
+Print shop | Finance SOP | Fictional training file
+08:00 — The bookkeeper checks cleared receipts against the deposit due on every job, including rush orders. Mark CLEARED only if the full deposit has settled. Otherwise mark HOLD, contact the customer and record the next follow-up.
+The bookkeeper can see the ledger. The production board must contain job IDs and clearance status only, never customer balances, prices or margins.
+No rush order may start before the deposit clears. Only the owner can resolve conflicts between written procedures.

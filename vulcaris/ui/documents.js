@@ -135,8 +135,10 @@ let guideBenchmarkBusy = false;
 
 function guideStatus(message = '') { byId('guideStatus').textContent = message; }
 
-function openTaskGuide(kind) {
+let guidePreferred = null;
+function openTaskGuide(kind, preferred = null) {
   taskGuideKind = kind;
+  if (kind === 'benchmark') guidePreferred = preferred;
   taskGuideRevision++;
   const titles = {coding:'Connect a coding tool', files:'Ask about files', benchmark:'Run a benchmark'};
   for (const [name, id] of Object.entries({coding:'guideCoding', files:'guideFiles', benchmark:'guideBenchmark'})) {
@@ -433,8 +435,8 @@ async function loadGuideBenchmark() {
     if (revision !== taskGuideRevision) return;
     guideCases = data.cases;
     const cases = byId('guideCase');
-    const previous = cases.value;
-    cases.replaceChildren(...guideCases.map(item => new Option(item.name,item.id)));
+    const previous = guidePreferred?.caseId || cases.value;
+    cases.replaceChildren(...guideCases.map(item => new Option(item.name + (item.category ? ' · ' + item.category : ''),item.id)));
     if (guideCases.some(item => item.id === previous)) cases.value = previous;
     renderGuideBenchmark();
     guideStatus();
@@ -450,7 +452,8 @@ function renderGuideBenchmark() {
     (!test.vision || model.capabilities.includes('vision') && model.local_mmproj_path));
   for (const id of ['guideBenchModel','guideBenchCompare']) {
     const picker = byId(id);
-    const previous = picker.value || (id === 'guideBenchModel' ? latestStatus?.active_model?.id : '');
+    const previous = (id === 'guideBenchModel' && guidePreferred?.modelId) || picker.value ||
+      (id === 'guideBenchModel' ? latestStatus?.active_model?.id : '');
     const available = models.filter(model => id === 'guideBenchModel' || model.id !== byId('guideBenchModel').value);
     picker.replaceChildren(...available.map(model => new Option(model.name, model.id)));
     if (id === 'guideBenchCompare') picker.prepend(new Option('One model only', ''));
@@ -470,6 +473,71 @@ function renderGuideBenchmark() {
       ' Vulcaris will load and test ' + count + (count === 1 ? ' model.' : ' models in sequence.') + duration;
   byId('guideBenchRun').disabled = !model || guideBenchmarkBusy;
   byId('guideBenchModels').hidden = Boolean(model);
+  guidePreferred = null;
+  if (guideBenchmarkBusy) return;
+  // Reopen the latest saved result for each selected model, read from local history.
+  const result = byId('guideBenchResults');
+  result.replaceChildren();
+  for (const id of [model,compare].filter(Boolean)) {
+    const saved = test.runs?.find(row => row.model_id === id && row.card);
+    if (saved) result.append(reportCard(saved.card,'Last saved result'));
+  }
+  result.hidden = !result.children.length;
+}
+
+function reportCard(card, label = '') {
+  const node = (parent, tag, text, cls) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    parent.append(el);
+    return el;
+  };
+  const box = document.createElement('article');
+  box.className = 'reportCard ' + card.outcome;
+  const head = node(box,'header');
+  node(head,'strong',card.model_name);
+  node(head,'span',(label ? label + ' · ' : '') + card.task);
+  const score = card.outcome === 'incomplete' ? 'Not scored · the run did not finish' :
+    card.passed + ' of ' + card.attempted + ' checks passed';
+  const line = node(box,'p',null,'rcScore');
+  node(line,'b',score);
+  if (card.missed.length) line.append(' · Missed: ' + card.missed.join(', '));
+  if (card.stale) node(box,'p','Outdated · the case changed after this run.','rcWarn');
+  node(box,'p',card.next_action);
+  const t = card.timing, num = v => v == null ? 'Not measured' : v.toLocaleString(undefined,{maximumFractionDigits:1}) + ' s';
+  const list = node(box,'dl');
+  const settings = card.settings || {};
+  for (const [k,v] of [['Answer time',num(t.answer_s)],['First word',num(t.first_token_s)],
+    ['Model load (separate)',num(t.load_s)],['Peak GPU memory',card.memory.label.replace(' peak GPU memory','')],
+    ['Settings',[settings.context_length && settings.context_length.toLocaleString() + ' context',
+      settings.kv_quant && String(settings.kv_quant).toUpperCase() + ' cache'].filter(Boolean).join(' · ') || 'Not recorded'],
+    ['Recorded',card.recorded_at_utc ? new Date(card.recorded_at_utc).toLocaleString() : 'Unknown']]) {
+    node(list,'dt',k);
+    node(list,'dd',v);
+  }
+  node(box,'p',card.evidence,'rcEvidence');
+  if (card.checks.length || card.answer || card.test_output) {
+    const more = node(box,'details');
+    node(more,'summary','Expected and received');
+    if (card.checks.length) {
+      const table = node(more,'table');
+      const top = node(node(table,'thead'),'tr');
+      for (const h of ['Check','Expected','Received','Result']) node(top,'th',h);
+      const rows = node(table,'tbody');
+      for (const c of card.checks) {
+        const tr = node(rows,'tr',null,c.passed ? 'pass' : 'miss');
+        node(tr,'td',c.field);
+        node(tr,'td',typeof c.expected === 'string' ? c.expected : JSON.stringify(c.expected));
+        node(tr,'td',typeof c.received === 'string' ? c.received : JSON.stringify(c.received));
+        node(tr,'td',c.passed ? 'Passed' : 'Missed');
+      }
+    }
+    // Model output is shown as text only.
+    if (card.answer) {node(more,'small','Full answer'); node(more,'pre',card.answer);}
+    if (card.test_output) {node(more,'small','Test output'); node(more,'pre',card.test_output);}
+  }
+  return box;
 }
 
 async function runGuideBenchmark() {
@@ -492,25 +560,24 @@ async function runGuideBenchmark() {
     for (const id of [model,compare].filter(Boolean)) {
       const title = allModels.find(row => row.model.id === id)?.model.name || id;
       if (revision === taskGuideRevision) guideStatus('Running ' + title + '…');
-      const {report} = await localRequest('/api/cases/run',{case_id:caseId,model_id:id,...settings});
-      const row = document.createElement('li');
-      const checks = Object.values(report.checks || {});
-      const memory = Number.isFinite(report.peak_vram_gb) ? report.peak_vram_gb.toFixed(2) + ' GiB peak GPU memory' : 'GPU memory unavailable';
-      const time = Number.isFinite(report.total_elapsed_ms) ? (report.total_elapsed_ms/1000).toFixed(1) + ' s' : 'time unavailable';
-      row.textContent = title + ' — ' + (report.passed ? 'Passed' : 'Did not pass') +
-        (checks.length ? ' (' + checks.filter(Boolean).length + '/' + checks.length + ' checks)' : '') +
-        ' · ' + time + ' · ' + memory + (report.error ? ' · ' + report.error : '');
-      result.append(row);
+      const {card} = await localRequest('/api/cases/run',{case_id:caseId,model_id:id,...settings});
+      result.append(reportCard(card,'Just now'));
       result.hidden = false;
     }
-    if (revision === taskGuideRevision) guideStatus('Finished. Open Advanced benchmarks for detailed results and export.');
+    if (revision === taskGuideRevision) guideStatus('Finished. Results are saved on this PC. Open Advanced benchmarks to export.');
   } catch (error) {
     if (revision === taskGuideRevision) guideStatus(error.message);
   } finally {
     guideBenchmarkBusy = false;
     replaying = false;
     for (const field of fields) field.disabled = false;
+    const kept = [...result.children];
+    try {
+      const data = await localRequest('/api/cases');
+      if (revision === taskGuideRevision) guideCases = data.cases;
+    } catch {}
     renderGuideBenchmark();
+    if (kept.length) {result.replaceChildren(...kept); result.hidden = false;}
     await pollStatus();
   }
 }

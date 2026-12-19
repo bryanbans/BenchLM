@@ -74,8 +74,12 @@ def festival_case(variant="saturday"):
 
 
 def score_answer(answer, variant):
+    return score_fields(answer, festival_expected(variant))
+
+
+def festival_expected(variant):
     original, revised, possible = TIMES[variant]
-    expected = dict(
+    return dict(
         zip(
             FIELDS,
             (
@@ -89,20 +93,26 @@ def score_answer(answer, variant):
             ),
         )
     )
-    return score_fields(answer, expected)
 
 
-def score_fields(answer, expected):
+def parse_answer(answer):
+    """The JSON object a case answer contains, or None when it is not one."""
     try:
-        parsed = json.loads(re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", answer))
+        parsed = json.loads(re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", answer or ""))
     except ValueError:
-        parsed = {}
-    if not isinstance(parsed, dict):
-        parsed = {}
-    return {
-        key: type(parsed.get(key)) is type(value) and parsed[key] == value
-        for key, value in expected.items()
-    }
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def same_value(received, expected, loose=False):
+    if loose and isinstance(received, str) and isinstance(expected, str):
+        return " ".join(received.split()).casefold() == " ".join(expected.split()).casefold()
+    return type(received) is type(expected) and received == expected
+
+
+def score_fields(answer, expected, loose=False):
+    parsed = parse_answer(answer) or {}
+    return {key: key in parsed and same_value(parsed[key], value, loose) for key, value in expected.items()}
 
 
 def run_vision_eval(
@@ -114,6 +124,8 @@ def run_vision_eval(
     reserve_gb=0,
     context_length=None,
     kv_quant=None,
+    case_id=None,
+    loose=False,
 ):
     start = time.perf_counter()
     case = personal_case if personal_case is not None else festival_case(variant)
@@ -129,7 +141,7 @@ def run_vision_eval(
         or not 0 <= settings["reserve_gb"] <= 1024
     ):
         raise ValueError("Invalid runtime settings.")
-    case_id = digest(case) if personal_case is not None else CASE + "/" + variant
+    case_id = case_id or (digest(case) if personal_case is not None else CASE + "/" + variant)
     model = engine.resolve_model(model_id)
 
     def elapsed():
@@ -138,6 +150,7 @@ def run_vision_eval(
     report = {
         "task": "personal-case" if personal_case is not None else CASE,
         "case_id": case_id,
+        "case_revision": digest({k: case.get(k) for k in ("prompt", "checks", "sources", "assertions", "files")})[:12],
         "installation": installation_id(),
         "settings": settings,
         "schema_version": "1.0",
@@ -262,7 +275,7 @@ def run_vision_eval(
                 "The active engine changed during the run. Replay this case."
             )
         report["checks"] = (
-            score_fields(report["answer"], case["checks"])
+            score_fields(report["answer"], case["checks"], loose)
             if personal_case is not None
             else score_answer(report["answer"], variant)
         )
