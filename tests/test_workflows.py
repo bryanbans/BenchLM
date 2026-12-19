@@ -1,3 +1,4 @@
+import itertools
 import json
 import os
 import tempfile
@@ -174,7 +175,8 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.worker.api(dict(action="run", consent=True, **old))
         self.call("run", consent=True)
-        with patch("vulcaris.workflows.time.monotonic", side_effect=[100, 131]):
+        # Other threads may read the clock too, so every read after the first is past the deadline.
+        with patch("vulcaris.workflows.time.monotonic", side_effect=itertools.chain([100], itertools.repeat(131))):
             self.worker.execute()
         self.assertEqual(self.last()["status"], "Timed out")
         self.call("run", consent=True)
