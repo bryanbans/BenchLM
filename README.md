@@ -17,12 +17,12 @@
 
 ## Three reasons to try Vulcaris
 
-1. **Bigger AI models. Same PC.**<br>
-   Use your PC’s main memory to run models too large for your graphics card alone.
-2. **Your data. Your AI. Your rules.**<br>
-   Ask questions about private documents offline. Check answers against the original passages.
-3. **Your own AI coding assistant. No subscription.**<br>
-   Build features and fix bugs across multiple files using OpenCode and a local AI model.
+1. **Run bigger AI models without buying a new graphics card.**<br>
+   If the whole model won’t fit on your graphics card, Vulcaris puts part of it in your PC’s main memory.
+2. **Turn a pile of paperwork into a plan.**<br>
+   Ask “Which jobs can we start today?” Get one checklist from five private files, even with the internet turned off.
+3. **Describe a bug. Watch AI fix it.**<br>
+   Use plain English. Your AI coding assistant edits the code on your PC. You decide what to keep. No subscription.
 
 <a id="smart-secure-safe"></a><a id="choose-what-stays-private"></a><a id="keep-control-of-your-data-and-your-setup"></a><a id="document-analysis"></a><a id="chat-with-your-documents-completely-offline"></a><a id="evidence-based-answers"></a><a id="living-knowledge-base"></a><a id="private-memory"></a><a id="automated-ai-workflows"></a><a id="follow-an-answer-back-to-the-source"></a><a id="put-local-ai-to-work"></a><a id="put-private-local-ai-to-work"></a>
 ## See Vulcaris in action
