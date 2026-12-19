@@ -68,7 +68,7 @@ At the 12 GiB budget, three temperature-zero prompts produced identical 300-toke
 **Try it on your PC.** Run [Benchmark My PC](docs/guide/models.md#benchmark-and-tune-your-pc) before changing settings. Compare time to first word, generation speed and checks passed. Keep the faster setup only if it still handles the task you need.
 
 <a id="turn-your-files-into-a-private-knowledge-base"></a>
-## Turn private documents into one daily checklist
+## Your data. Your AI. Your rules.
 
 It’s 8:15 at a print shop. A customer needs a rush job today. Finance says to wait for the deposit. The press instructions say to start anyway. **Can the team start printing?**
 
@@ -102,7 +102,7 @@ In a separate automated Windows run on an RTX 5070 Ti with the 30B model already
 
 <a id="build-and-test"></a><a id="projects"></a><a id="take-an-idea-from-conversation-to-working-code"></a>
 <a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
-## Your own AI coding agent, without a subscription
+## Your AI coding assistant. Your PC. No subscription.
 
 Ask an AI agent to fix a bug across two files while the model runs on your PC. We connected **OpenCode** to **Qwen 2.5 Coder 7B** through Vulcaris and asked it to replace customer email addresses in the app’s logs with internal IDs.
 
