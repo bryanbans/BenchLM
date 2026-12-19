@@ -2,7 +2,7 @@
 
 [Windows releases](https://github.com/bryanbans/Vulcaris/releases) · [Setup and verification](docs/guide/start.md) · [Test evidence](docs/ROADMAP-EVIDENCE.md)
 
-## 0.43.0 — Unreleased
+## [0.43.0](https://github.com/bryanbans/Vulcaris/releases/tag/v0.43.0)
 
 - Setup explains its suggested model in one sentence, names the limit that matters most on this PC, such as graphics memory, storage or CPU-only, and offers a lighter or larger alternative with its memory and download trade-off. Readings Vulcaris could not take are marked unknown. Power shows the placement, context, cache precision, reserve, engine and evidence behind the suggestion.
 - The final setup review separates **Estimated fit**, **Answered locally** and **Passed these checks**. A code reply is not presented as a run test and a text reply is not presented as an image test. A reply counts only for the model and settings that produced it.

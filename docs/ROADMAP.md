@@ -4,7 +4,7 @@
 
 [Now: ready for first users](#now-ready-for-first-users) · [Pilot development](#pilot-development-priorities) · [Next Windows iteration](#next-windows-iteration) · [Recent releases](#recent-releases) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/Vulcaris/releases/tag/v0.42.1) is **v0.42.1**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/Vulcaris/releases/tag/v0.43.0) is **v0.43.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -63,11 +63,11 @@ Before adding another featured example, ask first-time users which job they woul
 
 ### Windows pilot checks
 
-Packaged Studio access checks, saved chats, Projects, local inference and document extraction passed on the development PC. The Windows release workflow now checks a clean installation and upgrade from v0.42.0 on a fresh hosted runner. Independent Windows 10 and 11 user testing remains open.
+Packaged Studio access checks, saved chats, Projects, local inference and document extraction passed on the development PC. The Windows release workflow now checks a clean installation and upgrade from v0.42.1 on a fresh hosted runner. Independent Windows 10 and 11 user testing remains open.
 
-### Changes since v0.42.0
+### Changes in v0.43.0
 
-Studio shows download sizes in the model menu and keeps transfer progress visible above the setup buttons. Engine setup requires a SHA-256 for each archive. Chat renders simple Markdown tables. Feedback identifies the operating system and reads the installed engine receipt. Studio migrates the previous theme, routing and memory reserve settings. The updater looks up the repository by ID and distinguishes connection, signature and missing installer errors. See the [0.42.1 changelog](../CHANGELOG.md). [BenchLM upgrades](guide/start.md#upgrade-or-uninstall) still require one manual installation.
+Setup explains its suggested model, names the main limit on this PC and offers an alternative. Its final review separates estimated fit, a received reply and passed checks. **Run a benchmark** shows a report card for each run and compares two models on the same case, with correctness deciding before speed. In a Space, owners record decisions linked to exact passages, and staff copies need owner approval before export. See the [0.43.0 changelog](../CHANGELOG.md) and the [release checks](ROADMAP-EVIDENCE.md#windows-0430-release-checks). [BenchLM upgrades](guide/start.md#upgrade-or-uninstall) still require one manual installation.
 
 Recruit separately for Windows first runs and Linux or macOS preview interest. Record physical hardware separately from simulated budgets, VMs and forced CPU runs. Exclude preview interest, repeat tests and maintainer checks from both pilot counts.
 
@@ -75,7 +75,7 @@ Recruit separately for Windows first runs and Linux or macOS preview interest. R
 
 **First decision.** Help a new user answer “Which model should I try on this PC, and how will I know it works for me?” Start with the existing setup wizard, then connect it to task results. Preserve a direct path to Chat. Keep detailed controls in Power.
 
-The [Windows pilot plan](ROADMAP-PILOT.md) defines the smallest useful changes, acceptance checks, code references and fallback scope. All seven entries below describe **planned additions** to v0.42.1. Track implementation, validation and release separately.
+The [Windows pilot plan](ROADMAP-PILOT.md) defines the smallest useful changes, acceptance checks, code references and fallback scope. All seven entries below describe **planned additions** to v0.42.1. A1, A2, B1, B2 and C steps 1–2 shipped in v0.43.0. Track implementation, validation and release separately.
 
 | Order | Outcome | Evidence to collect |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ The [Windows pilot plan](ROADMAP-PILOT.md) defines the smallest useful changes, 
 | F · [Memory recovery](ROADMAP-PILOT.md#f-recover-from-memory-pressure) | Recover a draft and retry safely after a failed load | Demonstrate no lost work, duplicate actions or silent precision changes |
 | G · [Community hardware results](ROADMAP-PILOT.md#g-share-a-hardware-result) | Share a reviewed, reproducible summary voluntarily | Prove redaction, provenance and local-only preview before inviting submissions |
 
-**A, model selection and final review — implemented on `main`, unreleased.** Setup now shows one reason, the main constraint and an alternative, and its final review distinguishes estimated fit, a received reply and passed checks. See the [pilot record](ROADMAP-PILOT.md#a-personalized-setup) for what was verified and what remains. **B, a first report card — implemented on `main`, unreleased.** One installed model, the built-in print-shop case and a card that shows failures, timing and memory together. B step 2 adds a matched two-model comparison in which correctness decides before cost. **C, decisions in Private Spaces — steps 1 and 2 implemented on `main`, unreleased.** Owners record a rule linked to exact passages. Approved decisions reach chat in that Space, and a changed or removed file sends them back for review. A staff copy shows the rule behind each line, withholds private amounts and needs owner approval before export. **Current implementation target — the offline restart check for C, then B step 3, grouping by category, or D.** Limit D and E to independently testable changes. Handle F whenever a reproducible failure threatens work. Start G with reviewed exports.
+**A, model selection and final review — released in v0.43.0.** Setup now shows one reason, the main constraint and an alternative, and its final review distinguishes estimated fit, a received reply and passed checks. See the [pilot record](ROADMAP-PILOT.md#a-personalized-setup) for what was verified and what remains. **B, a first report card — released in v0.43.0.** One installed model, the built-in print-shop case and a card that shows failures, timing and memory together. B step 2 adds a matched two-model comparison in which correctness decides before cost. **C, decisions in Private Spaces — steps 1 and 2 released in v0.43.0.** Owners record a rule linked to exact passages. Approved decisions reach chat in that Space, and a changed or removed file sends them back for review. A staff copy shows the rule behind each line, withholds private amounts and needs owner approval before export. **Current implementation target — B step 3, grouping by category, or D.** Limit D and E to independently testable changes. Handle F whenever a reproducible failure threatens work. Start G with reviewed exports.
 
 **Scope control.** First-run testing continues on the current release. New capabilities enter promotion only after validation in the distributed build. Keep the last working version available if a change is unfinished. Track first-run and repeat-use results against the [pilot targets](#after-the-first-answer), independently of feature completion.
 
@@ -111,6 +111,7 @@ These engineering investigations support the [pilot priorities](#pilot-developme
 
 Each entry links to its method and results. Earlier milestones are in the [evidence record](ROADMAP-EVIDENCE.md) and the [engineering reference](ROADMAP-REFERENCE.md).
 
+- [v0.43.0](ROADMAP-EVIDENCE.md#windows-0430-release-checks) explains setup choices, adds benchmark report cards and two-model comparison, and adds owner decisions and reviewed staff copies in Spaces.
 - [v0.42.1](../CHANGELOG.md) tightens Studio access checks, shows setup progress and verifies engine downloads.
 - v0.42.0 introduces Vulcaris, formerly BenchLM, and adds reviewable feedback reports. [Install the first Vulcaris release manually](guide/start.md#upgrade-or-uninstall).
 - [v0.41.0](ROADMAP-EVIDENCE.md#fallback-after-a-failed-first-start-in-v0410) offers to open the previous version when the desktop closes or fails before its first window loads after an automatic update.

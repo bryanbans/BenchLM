@@ -60,9 +60,9 @@ We gave OpenCode meeting notes and asked for a task list and an email draft. It 
 ## Get started on Windows
 
 <p align="center">
-  <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-0.42.1-windows-x64-setup.exe"><img src="docs/images/get-windows.png" width="256" height="48" alt="Download Vulcaris 0.42.1 for Windows x64"></a><br>
-  <strong>v0.42.1</strong> ·
-  <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-0.42.1-windows-x64.zip">Portable ZIP</a>
+  <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.43.0/Vulcaris-0.43.0-windows-x64-setup.exe"><img src="docs/images/get-windows.png" width="256" height="48" alt="Download Vulcaris 0.43.0 for Windows x64"></a><br>
+  <strong>v0.43.0</strong> ·
+  <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.43.0/Vulcaris-0.43.0-windows-x64.zip">Portable ZIP</a>
 </p>
 
 > **Before installing**, [verify your download](docs/guide/start.md#verify-the-windows-download). The Windows installer and executables are unsigned, so Windows may show an unknown-publisher warning.
