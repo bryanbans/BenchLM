@@ -14,7 +14,7 @@ Vulcaris is a free, open-source Windows app that lets you run AI right on your c
 </p>
 
 <a id="smart-secure-safe"></a><a id="choose-what-stays-private"></a><a id="keep-control-of-your-data-and-your-setup"></a><a id="document-analysis"></a><a id="chat-with-your-documents-completely-offline"></a><a id="evidence-based-answers"></a><a id="living-knowledge-base"></a><a id="private-memory"></a><a id="automated-ai-workflows"></a><a id="follow-an-answer-back-to-the-source"></a><a id="put-local-ai-to-work"></a><a id="put-private-local-ai-to-work"></a>
-### Did you know you can run AI on your own PC?
+# Did you know you can run AI on your own PC?
 
 You might already have everything you need. Vulcaris checks what your PC can handle, helps you choose an AI model and walks you through your first chat. You can even get started without a dedicated graphics card.
 
@@ -27,7 +27,7 @@ You might already have everything you need. Vulcaris checks what your PC can han
 We ran a **17.28 GiB model** with a **16 GiB graphics card** by using some of the PC’s main memory. It reached a median speed of 92 tokens per second across nine short replies and passed one of two exact-answer checks. [See how we tested it](docs/DEMO-NOTES.md#running-a-larger-model)
 
 <a id="turn-your-files-into-a-private-knowledge-base"></a>
-### Your data. Your AI. Your rules.
+# Your data. Your AI. Your rules.
 
 Ever wanted to ask AI about a bank statement, a medical bill or a personal letter, then stopped because you didn’t want to upload it?
 
@@ -42,7 +42,7 @@ We asked one question about five files. The AI spotted a **$250 budget gap** but
 [Download the five sample files](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-project-review.zip) · [Try the demo and check the answers](examples/project-review/README.md)
 
 <a id="build-and-test"></a><a id="projects"></a><a id="take-an-idea-from-conversation-to-working-code"></a><a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
-### Your own AI agent. No subscription.
+# Your own AI agent. No subscription.
 
 An AI agent can take a task off your hands. You give it a goal, choose what it can access and review the work. With Vulcaris, you can run the AI that powers it on your own PC, without paying by the month or by the message.
 
