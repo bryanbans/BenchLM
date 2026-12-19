@@ -6430,6 +6430,39 @@
       return d.innerHTML;
     }
 
+    // Answer actions shared by new replies and replies reopened from a saved chat.
+    function appendAnswerActions(footer, acc, asked) {
+      const add = (text, title, onclick) => {
+        const b = document.createElement('button');
+        b.className = 'msg-action-btn';
+        b.textContent = text;
+        if (title) b.title = title;
+        b.onclick = () => onclick(b);
+        footer.appendChild(b);
+      };
+      const picked = () => {
+        const pick = window.getSelection?.()?.toString()?.trim();
+        return pick && acc.includes(pick) ? pick : acc;
+      };
+      add('Copy', '', b => {
+        navigator.clipboard.writeText(acc);
+        b.textContent = 'Copied';
+        setTimeout(() => b.textContent = 'Copy', 1200);
+      });
+      add('Pin to Brief', 'Save this answer (or highlighted text) to your Working Brief', () => pinTextToBrief(acc));
+      if (activeSpace?.id) {
+        add('Suggest as decision', 'Save this answer (or highlighted text) as a suggestion you can rewrite and approve',
+          () => decisionsPanel.suggest(picked()));
+        add('Prepare staff copy', 'Review this answer as a checklist for staff, without private amounts', () => staffCopy.create(acc));
+      }
+      if (!airlockState.ephemeral_mode) {
+        const question = typeof asked?.content === 'string' ? asked.content :
+          (asked?.content || []).filter(p => p.type === 'text').map(p => p.text).join('\n');
+        add('Correct this answer', 'Save the correct answer as a local check you can run on any installed model',
+          () => correctionChecks.create(acc, question));
+      }
+    }
+
     async function switchChatSession(id) {
       switchView('chat');
       if (activeAbort || preparingSources || !id || id === chatId) return;
@@ -6454,6 +6487,7 @@
         } catch {}
       }
       const priorSources = [...(activeSpace?.sources || [])];
+      let lastAsked = null;
       for (const m of chatHistory) {
         priorSources.push(...(m.sources || []));
         if (typeof m.content === 'string') {
@@ -6464,16 +6498,23 @@
           if (m.role === 'assistant') evidence.label(bubble, m.answerMode, m.sourceCount, m.evidenceRefs);
           knowledge.references(bubble, refs);
           if (m.role === 'user' && Array.isArray(m.memory?.ids)) memoryPanel.receipt(bubble.parentElement, m.memory.scope, m.memory.ids);
-          if (m.role === 'assistant' && m.model_id) {
-            const attribution = document.createElement('div');
-            attribution.className = 'msg-footer';
-            attribution.textContent = modelLabel(m.model_id);
-            bubble.parentElement.appendChild(attribution);
+          if (m.role === 'assistant') {
+            const footer = document.createElement('div');
+            footer.className = 'msg-footer';
+            if (m.model_id) {
+              const attribution = document.createElement('span');
+              attribution.textContent = modelLabel(m.model_id);
+              footer.appendChild(attribution);
+            }
+            if (!m.stopped || m.content.trim()) appendAnswerActions(footer, m.content, lastAsked);
+            bubble.parentElement.appendChild(footer);
           }
+          if (m.role === 'user') lastAsked = m;
         } else if (Array.isArray(m.content)) {
           const txt = m.content.filter(p => p.type === 'text').map(p => p.text).join('\n');
           const img = m.content.find(p => p.type === 'image_url')?.image_url?.url || null;
           addBubble(m.role, txt, img);
+          if (m.role === 'user') lastAsked = m;
         }
       }
       document.getElementById('headerTitle').textContent = getActiveChatTitle();
@@ -7027,49 +7068,7 @@
       attribution.textContent = modelLabel(runModelId) +
         (promptUsage ? ' · ' + promptUsage.toLocaleString() + ' prompt tokens' : '');
       footer.appendChild(attribution);
-      const copyBtn = document.createElement('button');
-      copyBtn.className = 'msg-action-btn';
-      copyBtn.textContent = 'Copy';
-      copyBtn.onclick = () => {
-        navigator.clipboard.writeText(acc);
-        copyBtn.textContent = 'Copied';
-        setTimeout(() => copyBtn.textContent = 'Copy', 1200);
-      };
-      footer.appendChild(copyBtn);
-
-      const pinBtn = document.createElement('button');
-      pinBtn.className = 'msg-action-btn';
-      pinBtn.title = 'Save this answer (or highlighted text) to your Working Brief';
-      pinBtn.textContent = 'Pin to Brief';
-      pinBtn.onclick = () => pinTextToBrief(acc);
-      footer.appendChild(pinBtn);
-      if (activeSpace?.id) {
-        const decideBtn = document.createElement('button');
-        decideBtn.className = 'msg-action-btn';
-        decideBtn.title = 'Save this answer (or highlighted text) as a suggestion you can rewrite and approve';
-        decideBtn.textContent = 'Suggest as decision';
-        decideBtn.onclick = () => {
-          const pick = window.getSelection?.()?.toString()?.trim();
-          decisionsPanel.suggest(pick && acc.includes(pick) ? pick : acc);
-        };
-        footer.appendChild(decideBtn);
-        const staffBtn = document.createElement('button');
-        staffBtn.className = 'msg-action-btn';
-        staffBtn.title = 'Review this answer as a checklist for staff, without private amounts';
-        staffBtn.textContent = 'Prepare staff copy';
-        staffBtn.onclick = () => staffCopy.create(acc);
-        footer.appendChild(staffBtn);
-      }
-      if (!airlockState.ephemeral_mode) {
-        const lastAsked = chatHistory.filter(m => m.role === 'user').at(-1);
-        const fixBtn = document.createElement('button');
-        fixBtn.className = 'msg-action-btn';
-        fixBtn.title = 'Save the correct answer as a local check you can run on any installed model';
-        fixBtn.textContent = 'Correct this answer';
-        fixBtn.onclick = () => correctionChecks.create(acc, (typeof lastAsked?.content === 'string' ? lastAsked.content :
-          (lastAsked?.content || []).filter(p => p.type === 'text').map(p => p.text).join('\n')));
-        footer.appendChild(fixBtn);
-      }
+      appendAnswerActions(footer, acc, chatHistory.filter(m => m.role === 'user').at(-1));
 
       const secondBtn = document.createElement('button');
       secondBtn.className = 'msg-action-btn';
