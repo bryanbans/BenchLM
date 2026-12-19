@@ -17,12 +17,12 @@
 
 ## Three reasons to try Vulcaris
 
-1. **Find the right AI for your PC.**<br>
-   See which AI models your computer can run, then compare their speed and accuracy on tasks you care about.
-2. **Get answers from your files without uploading them.**<br>
-   Ask questions, summarize documents and check the original sources, even when you’re offline.
-3. **Build software with AI, no subscription required.**<br>
-   Describe what you want in plain English. An AI assistant running on your PC can write, explain and fix code.
+1. **Get more from the PC you already own.**<br>
+   Vulcaris helps you run bigger AI models. Test them on your own work to see which ones get it right and how fast they respond.
+2. **Use AI on the work you’d never upload.**<br>
+   Ask questions across confidential files and check the answers against the original passages. It all works offline.
+3. **Get an AI assistant without another monthly bill.**<br>
+   Write, research and build software on your PC. Whether you ask once or a hundred times, Vulcaris charges **$0**.
 
 <a id="smart-secure-safe"></a><a id="choose-what-stays-private"></a><a id="keep-control-of-your-data-and-your-setup"></a><a id="document-analysis"></a><a id="chat-with-your-documents-completely-offline"></a><a id="evidence-based-answers"></a><a id="living-knowledge-base"></a><a id="private-memory"></a><a id="automated-ai-workflows"></a><a id="follow-an-answer-back-to-the-source"></a><a id="put-local-ai-to-work"></a><a id="put-private-local-ai-to-work"></a>
 ## See Vulcaris in action
