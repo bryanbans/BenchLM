@@ -4,11 +4,11 @@ import threading
 import unittest
 from unittest.mock import Mock, patch
 
-from benchlm.engine import BenchEngine
-from benchlm.models import get_model
-from benchlm.placement import placement_eligible
-from benchlm.planner import _expert_window, plan_execution
-from benchlm.storage import BenchConfig
+from vulcaris.engine import BenchEngine
+from vulcaris.models import get_model
+from vulcaris.placement import placement_eligible
+from vulcaris.planner import _expert_window, plan_execution
+from vulcaris.storage import BenchConfig
 from tests.test_benchlm import _mock_hw
 
 

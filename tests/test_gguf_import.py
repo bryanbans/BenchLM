@@ -13,11 +13,11 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from benchlm.engine import BenchEngine
-from benchlm.gguf import GGUF_MAGIC, inspect_gguf
-from benchlm.gguf_check import check_gguf, explain_engine_failure, split_parts
-from benchlm.hardware import HardwareProfile
-from benchlm.storage import BenchConfig
+from vulcaris.engine import BenchEngine
+from vulcaris.gguf import GGUF_MAGIC, inspect_gguf
+from vulcaris.gguf_check import check_gguf, explain_engine_failure, split_parts
+from vulcaris.hardware import HardwareProfile
+from vulcaris.storage import BenchConfig
 
 STR, U32, ARR = 8, 4, 9
 
@@ -187,8 +187,8 @@ class GGUFCheckTests(unittest.TestCase):
 
     def test_not_enough_memory_reports_need_and_have(self) -> None:
         path = write_gguf(self.dir / "huge.gguf")
-        with patch("benchlm.gguf_check.model_from_gguf") as spec:
-            from benchlm.models import model_from_gguf as real
+        with patch("vulcaris.gguf_check.model_from_gguf") as spec:
+            from vulcaris.models import model_from_gguf as real
             spec.side_effect = lambda info: replace(real(info), size_gb=900.0)
             report = check_gguf(path, replace(hw(vram=8, ram=16), disk_free_gb=20))
         self.assertEqual(status_of(report, "memory"), "fail")
@@ -252,7 +252,7 @@ class ImportFlowTests(unittest.TestCase):
         self.models.mkdir()
         self.outside = root / "my-models"
         self.outside.mkdir()
-        self.env = patch.dict("os.environ", {"BENCHLM_HOME": str(root / "home")})
+        self.env = patch.dict("os.environ", {"VULCARIS_HOME": str(root / "home")})
         self.env.start()
 
     def tearDown(self) -> None:
@@ -286,7 +286,7 @@ class ImportFlowTests(unittest.TestCase):
         self.assertEqual(status["diagnosis"]["status"], "fail")
 
     def test_server_check_import_and_remove_keep_the_file(self) -> None:
-        from benchlm.server import create_server
+        from vulcaris.server import create_server
 
         path = write_gguf(self.outside / "keep-me-q4_k_m.gguf")
         engine = self._engine()

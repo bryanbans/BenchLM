@@ -7,9 +7,9 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from benchlm.models import get_model
-from benchlm.optimize import Optimizer, candidates, choose, fingerprint, measure, recommendation
-from benchlm.planner import plan_execution
+from vulcaris.models import get_model
+from vulcaris.optimize import Optimizer, candidates, choose, fingerprint, measure, recommendation
+from vulcaris.planner import plan_execution
 from tests.test_benchlm import _mock_hw
 
 
@@ -19,9 +19,9 @@ class TestOptimizer(unittest.TestCase):
         self.model = get_model("qwen2.5-coder-3b")
         self.settings = next(candidates(self.hw, self.model, 0))
 
-    @patch("benchlm.optimize.AIRLOCK")
+    @patch("vulcaris.optimize.AIRLOCK")
     def test_validation_requires_matching_preset_task_and_privacy(self, lock):
-        from benchlm.screening import CODING
+        from vulcaris.screening import CODING
         opt = Optimizer(Mock(), threading.Lock())
         lock.ephemeral_mode = False
         opt.saved = Mock(side_effect=lambda task: dict(timestamp=42, winners={"Balanced": 0},
@@ -37,12 +37,12 @@ class TestOptimizer(unittest.TestCase):
         screen["protocol"]["tuning"]["timestamp"] = 41
         self.assertNotIn("validation", opt.reviewed_presets("coding")["rows"][0])
 
-    @patch("benchlm.optimize.BenchEngine")
-    @patch("benchlm.community_bench.benchmark")
+    @patch("vulcaris.optimize.BenchEngine")
+    @patch("vulcaris.community_bench.benchmark")
     def test_native_history_lock_and_cancellation(self, benchmark, worker):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        home = patch("benchlm.optimize.benchlm_home", return_value=Path(folder.name))
+        home = patch("vulcaris.optimize.vulcaris_home", return_value=Path(folder.name))
         home.start()
         self.addCleanup(home.stop)
         engine = Mock()
@@ -51,7 +51,7 @@ class TestOptimizer(unittest.TestCase):
         engine.all_models.return_value = [replace(self.model, local_path="installed")]
         worker.return_value.all_models.return_value = engine.all_models.return_value
         worker.return_value.hardware = engine.refresh_hardware.return_value
-        identity = patch("benchlm.optimize.fingerprint", return_value="stamp")
+        identity = patch("vulcaris.optimize.fingerprint", return_value="stamp")
         identity.start()
         self.addCleanup(identity.stop)
         lock = threading.Lock()
@@ -132,8 +132,8 @@ class TestOptimizer(unittest.TestCase):
         self.assertEqual(choose(rows, "coding"), {"Fastest": 0, "Balanced": 1, "Context & Precision": 2})
         self.assertEqual(choose([rows[-1], {"failure": "OOM"}], "chat"), {})
 
-    @patch("benchlm.optimize.ResourceSampler")
-    @patch("benchlm.optimize._stream_timed_turn")
+    @patch("vulcaris.optimize.ResourceSampler")
+    @patch("vulcaris.optimize._stream_timed_turn")
     def test_timing_median_and_cleanup(self, turn, sampler):
         worker = Mock()
         worker.state = Mock(lifecycle="ready", backend_mode="llama-server", oom_retries=0,
@@ -180,7 +180,7 @@ class TestOptimizer(unittest.TestCase):
                        speed=20, first_ms=50, tier=plan.tier_mode, layers=plan.gpu_layers,
                        experts=plan.moe_offload_pattern)
             request = {"action": "apply", "choice": "Balanced"}
-            with patch("benchlm.optimize.benchlm_home", return_value=Path(td)):
+            with patch("vulcaris.optimize.vulcaris_home", return_value=Path(td)):
                 job.path("chat").write_text(json.dumps(dict(task="chat", timestamp=1, rows=[row], winners={"Balanced": 0})))
                 job.action(request)
                 engine.launch.assert_called_once_with(**self.settings, _remember=True)
@@ -205,7 +205,7 @@ class MeasuredRecommendationTests(unittest.TestCase):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
         folder = Path(root.name)
-        home = patch("benchlm.optimize.benchlm_home", return_value=folder)
+        home = patch("vulcaris.optimize.vulcaris_home", return_value=folder)
         home.start()
         self.addCleanup(home.stop)
         binary = folder / "server"
@@ -254,9 +254,9 @@ class MeasuredRecommendationTests(unittest.TestCase):
         self.path.write_text(json.dumps(dict(task="coding", timestamp=1234, rows=[self.row],
                                             winners={"Best Quality": 0})), "utf8")
 
-    @patch("benchlm.optimize.BenchEngine")
-    @patch("benchlm.community_bench.verify_sha256", return_value=True)
-    @patch("benchlm.community_bench.measure")
+    @patch("vulcaris.optimize.BenchEngine")
+    @patch("vulcaris.community_bench.verify_sha256", return_value=True)
+    @patch("vulcaris.community_bench.measure")
     def test_retests_use_verified_settings_and_keep_fixed_baseline(self, measure_chat, verify, worker):
         self.engine.refresh_hardware.return_value = self.hw
         worker.return_value = self.engine
@@ -305,9 +305,9 @@ class MeasuredRecommendationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Preset changed"):
             run(preset=target)
 
-    @patch("benchlm.downloader.verify_sha256", return_value=True)
+    @patch("vulcaris.downloader.verify_sha256", return_value=True)
     def test_restart_restores_previous_passing_plan(self, verify):
-        from benchlm.screening import launch_view
+        from vulcaris.screening import launch_view
         self.engine.refresh_hardware.return_value = self.hw
         self.engine.state.lifecycle = "ready"
         self.engine.state.active_model = self.model

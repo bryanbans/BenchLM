@@ -29,7 +29,7 @@ COLLECT = """() => {
 
 
 def sample(page, streaming):
-    from benchlm.message_probe import distribution
+    from vulcaris.message_probe import distribution
     box = page.locator("#promptInput")
     box.fill("")
     box.click()
@@ -107,12 +107,12 @@ def main():
     if args.export.exists() or (args.screenshot and (args.screenshot.exists() or args.screenshot == args.export)):
         parser.error("Use new output paths.")
     with tempfile.TemporaryDirectory() as folder:
-        os.environ["BENCHLM_HOME"] = folder
+        os.environ["VULCARIS_HOME"] = folder
         from playwright.sync_api import sync_playwright
-        from benchlm.server import create_server
-        from benchlm.models import get_model
-        from benchlm.downloader import verify_sha256
-        from benchlm.screening import runtime_digest
+        from vulcaris.server import create_server
+        from vulcaris.models import get_model
+        from vulcaris.downloader import verify_sha256
+        from vulcaris.screening import runtime_digest
 
         spec = get_model(MODEL)
         file = source / "models" / spec.default_filename

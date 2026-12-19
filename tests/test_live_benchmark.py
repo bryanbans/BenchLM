@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from benchlm.bench import run_benchmark
+from vulcaris.bench import run_benchmark
 
 
 class LiveBenchmarkTests(unittest.TestCase):
@@ -16,7 +16,7 @@ class LiveBenchmarkTests(unittest.TestCase):
             b'data: {"choices":[{"delta":{"content":"hello"},"finish_reason":"stop"}]}',
             b'data: {"choices":[],"usage":{"completion_tokens":8}}',
             b'data: [DONE]']
-        with patch("benchlm.bench.time.sleep", side_effect=lambda _: setattr(self.engine.state, "lifecycle", "ready")) as wait:
+        with patch("vulcaris.bench.time.sleep", side_effect=lambda _: setattr(self.engine.state, "lifecycle", "ready")) as wait:
             report = run_benchmark(self.engine, require_live=True)
             wait.assert_called_once()
         self.assertEqual([row["completion_tokens"] for row in report["runs"]], [8, 8])

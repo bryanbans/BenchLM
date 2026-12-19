@@ -1,7 +1,7 @@
-include benchlm.py benchlm_desktop.py benchlm_cli_entry.py benchlm.bat
-recursive-include examples *.txt *.md *.pdf *.docx *.xlsx
-recursive-include packaging *.ps1 *.sh
-include benchlm/ui/benchlm.ico
+include vulcaris.py vulcaris_desktop.py vulcaris_cli_entry.py vulcaris.bat
+recursive-include examples *.json *.txt *.md *.pdf *.docx *.xlsx
+recursive-include packaging *.ps1 *.sh *.iss *.txt
+include vulcaris/ui/vulcaris.ico
 recursive-include tests *.py
 recursive-include packaging *.py
 include packaging/WINDOWS-NOTICES.md

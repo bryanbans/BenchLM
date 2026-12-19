@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from benchlm_desktop import DesktopApi
+from vulcaris_desktop import DesktopApi
 
 
 class Markup(HTMLParser):
@@ -16,7 +16,7 @@ class Markup(HTMLParser):
         super().__init__()
         self.ids = {}
         self.references = []
-        self.feed((Path(__file__).parents[1] / "benchlm" / "ui" / page).read_text(encoding="utf8"))
+        self.feed((Path(__file__).parents[1] / "vulcaris" / "ui" / page).read_text(encoding="utf8"))
 
     def handle_starttag(self, tag, attrs):
         fields = dict(attrs)
@@ -29,7 +29,7 @@ class Markup(HTMLParser):
 class WorkspaceInterface(TestCase):
     @skipUnless(shutil.which("node"), "Requires a JavaScript runtime")
     def test_vision_grid_matches_windows_reference_sizes(self):
-        script = (Path(__file__).parents[1] / "benchlm/ui/documents.js").read_text(encoding="utf8")
+        script = (Path(__file__).parents[1] / "vulcaris/ui/documents.js").read_text(encoding="utf8")
         grid = script[script.index("function visionGridTokens"):script.index("async function imageBudget")]
         subprocess.run(["node", "-e", grid + """
             const assert = require('node:assert/strict');

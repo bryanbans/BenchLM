@@ -5,16 +5,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from benchlm.manifest import recommend_for_hardware
-from benchlm.models import get_model
-from benchlm.planner import plan_automatic
-from benchlm.queue_study import TraceEngine, run
+from vulcaris.manifest import recommend_for_hardware
+from vulcaris.models import get_model
+from vulcaris.planner import plan_automatic
+from vulcaris.queue_study import TraceEngine, run
 from tests.test_benchlm import _mock_hw
 
 
 class QueueStudyTests(unittest.TestCase):
     def test_studio_disconnect_during_status_write(self):
-        from benchlm.server import _create_handler
+        from vulcaris.server import _create_handler
         handler = _create_handler(Mock(), "127.0.0.1", 0)
         request = Mock()
         request.wfile.write.side_effect = ConnectionAbortedError()
@@ -25,7 +25,7 @@ class QueueStudyTests(unittest.TestCase):
             handler._send_json(request, {"ok": True})
 
     def trace(self):
-        with patch("benchlm.engine.BenchEngine.__init__", return_value=None):
+        with patch("vulcaris.engine.BenchEngine.__init__", return_value=None):
             worker = TraceEngine(None)
         worker._log("[llama-server] 0.59.999.000 D que          post: new task, id = 5/1, front = 0")
         worker._log("[llama-server] 0.59.999.002 D que          post: new task, id = 6, front = 0")
@@ -53,9 +53,9 @@ class QueueStudyTests(unittest.TestCase):
             worker.attach([dict(condition="occupied", first_ms=25)])
 
     @unittest.skipUnless(os.name == "nt", "Windows benchmark")
-    @patch("benchlm.queue_study.runtime_digest", return_value="runtime")
-    @patch("benchlm.queue_study.verify_sha256", return_value=True)
-    @patch("benchlm.queue_study.TraceEngine")
+    @patch("vulcaris.queue_study.runtime_digest", return_value="runtime")
+    @patch("vulcaris.queue_study.verify_sha256", return_value=True)
+    @patch("vulcaris.queue_study.TraceEngine")
     def test_failure_redaction_shutdown_and_exclusive_export(self, engine, verify, digest):
         worker = engine.return_value
         model_id = "qwen2.5-coder-7b"

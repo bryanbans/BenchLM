@@ -1,21 +1,21 @@
-[BenchLM](../../README.md) / [User guide](../README.md) / **Models**
+[Vulcaris](../../README.md) / [User guide](../README.md) / **Models**
 
 # Choose a model and measure performance
 
 [Start](start.md) · [Files](files.md) · **Models** · [Projects](code.md) · [Tools](tools.md) · [Privacy](privacy.md) · [Help](help.md)
 
-**Automatic** is the default for local Studio Chat. With one model installed, you can start working immediately. With several, BenchLM can switch models as the task changes. It only chooses installed models.
+**Automatic** is the default for local Studio Chat. With one model installed, you can start working immediately. With several, Vulcaris can switch models as the task changes. It only chooses installed models.
 
 ## Try native AMD HIP on Windows
 
 AMD Radeon and Ryzen AI Max users can try the experimental HIP engine on Windows x64. Check [AMD's Windows compatibility matrix](https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/compatibility/compatibilityryz/windows/windows_compatibility.html) and install the matching AMD driver and ROCm 10 runtime using [AMD's llama.cpp guide](https://rocm.docs.amd.com/projects/ai-ecosystem/en/latest/inference/llamacpp.html).
 
 1. Stop any model running in Studio. With Offline Lock off, open **Setup wizard → Check engine**. If an engine is installed, choose **Change engine**.
-2. Select **AMD HIP / ROCm · Experimental**, check the download size, then install. BenchLM verifies the pinned llama.cpp archive and checks that exactly one ROCm GPU reports usable memory before activation. A failed probe keeps the existing engine.
+2. Select **AMD HIP / ROCm · Experimental**, check the download size, then install. Vulcaris verifies the pinned llama.cpp archive and checks that exactly one ROCm GPU reports usable memory before activation. A failed probe keeps the existing engine.
 3. Choose a small text model, test a reply, then try a larger model only if the memory estimate fits. On a Ryzen AI Max integrated GPU, the planner budgets shared RAM once using the reported GPU memory and available system RAM.
 4. Inspect the model's launch information and GPU offload in **Monitor & Logs**. Enable Offline Lock after installing the engine and models. If HIP fails, return to setup and choose Vulkan or CPU only.
 
-Alternatively, with Studio closed, use `benchlm setup --backend rocm --dry-run` and `benchlm setup --backend rocm` (use `benchlm-cli.exe` from the Windows portable folder). The HIP path is experimental. Physical AMD inference, multi-GPU, full-window accuracy and speed claims remain unqualified. No driver or system settings are changed by BenchLM.
+Alternatively, with Studio closed, use `vulcaris setup --backend rocm --dry-run` and `vulcaris setup --backend rocm` (use `vulcaris-cli.exe` from the Windows portable folder). The HIP path is experimental. Physical AMD inference, multi-GPU, full-window accuracy and speed claims remain unqualified. No driver or system settings are changed by Vulcaris.
 
 ## Benchmark and tune your PC
 
@@ -25,7 +25,7 @@ Alternatively, with Studio closed, use `benchlm setup --backend rocm --dry-run` 
 4. Select **Fastest**, **Balanced** or **Context & Precision**, then **Compare with baseline**. Retest the preset using the same test length. The baseline retest uses chat. The five-pair comparison below follows the saved task. A fast model can still miss an answer.
 5. Start a passing preset from **Optimize My PC**. Use [a task benchmark](#compare-models-on-a-task) for a document or coding problem that matters to you.
 
-BenchLM uses **Context & Precision** to describe a preference for context length and cache precision. The short checks cannot establish overall quality.
+Vulcaris uses **Context & Precision** to describe a preference for context length and cache precision. The short checks cannot establish overall quality.
 
 ![Studio presents measured settings and the trials used to select a preset.](../images/optimize-my-pc.png)
 
@@ -33,13 +33,13 @@ BenchLM uses **Context & Precision** to describe a preference for context length
 
 To check a saved recommendation, open **Optimize My PC**, choose the preset and select **Compare with baseline**. In **Quick screening**, choose the five-pair llama.cpp comparison directly. It supplies its own native reference. Coding uses ten new Python questions. Return to the preset to see how many checks each side passed when the latest screen matches those settings. A miss blocks a speed conclusion. Starting the preset remains your choice.
 
-With **Quick screening** selected and no preset attached, choose **Compare stock and BenchLM**. Allow time for ten launches. The order varies in each pair. The results show the median and range for five warm replies per side, plus ten distinct exact-answer checks per side. Open **Review all ten checks** to see whether a reply missed the answer, added text or hit the token limit. The time for correct answers excludes misses. Compare the pass lists before comparing times. Earlier screens repeated two questions and are labeled separately.
+With **Quick screening** selected and no preset attached, choose **Compare stock and Vulcaris**. Allow time for ten launches. The order varies in each pair. The results show the median and range for five warm replies per side, plus ten distinct exact-answer checks per side. Open **Review all ten checks** to see whether a reply missed the answer, added text or hit the token limit. The time for correct answers excludes misses. Compare the pass lists before comparing times. Earlier screens repeated two questions and are labeled separately.
 
 Studio shows the lowest available system RAM it sampled. If it falls below 1.5 GiB, close heavy apps or choose a smaller model. A timing interval requires six or more comparable Studio sessions and passing checks. Repeating a run without restarting counts toward the same session.
 
 Open **Launch settings and raw timings** for the command settings and individual measurements. A lower time with a missed check is a reason to investigate. This screen never applies a winner.
 
-Start a passing catalog text preset in **Optimize My PC**. After the model starts, BenchLM checks the launch against the measured settings. Open **Benchmark history → Verified launches** to restart the latest or restore the previous distinct preset, even after reopening Studio. Check the model, task, precision and GPU reserve before switching. Private sessions do not add entries. Older runs without launch evidence retain the original compatibility checks.
+Start a passing catalog text preset in **Optimize My PC**. After the model starts, Vulcaris checks the launch against the measured settings. Open **Benchmark history → Verified launches** to restart the latest or restore the previous distinct preset, even after reopening Studio. Check the model, task, precision and GPU reserve before switching. Private sessions do not add entries. Older runs without launch evidence retain the original compatibility checks.
 
 ## Sustained tests and history
 
@@ -54,10 +54,10 @@ Studio retains up to 100 completed summaries in a local, unencrypted database. P
 A report from a CPU-only laptop, integrated GPU or 4–8 GB card helps others judge what fits. On the actual device, install a catalog text model that fits. Open **Benchmark My PC**, choose **Quick**, run the baseline and review the JSON under **Save or share results**. For the Windows ZIP, you can also open PowerShell in the extracted folder and run this example with the listed model installed.
 
 ```powershell
-.\benchlm-cli.exe bench-hardware qwen2.5-coder-1.5b --export result.json
+.\vulcaris-cli.exe bench-hardware qwen2.5-coder-1.5b --export result.json
 ```
 
-Review the file yourself. A [hardware report](https://github.com/bryanbans/BenchLM/issues/new?template=hardware-benchmark.yml) is optional and public. Include the actual hardware, OS, runtime, power mode and any limits you imposed. Use a standalone Quick baseline. Leave out private paths, usernames, logs and screenshots containing personal details. If setup failed before a report was created, describe the failing step and error with identifying information removed.
+Review the file yourself. A [hardware report](https://github.com/bryanbans/Vulcaris/issues/new?template=hardware-benchmark.yml) is optional and public. Include the actual hardware, OS, runtime, power mode and any limits you imposed. Use a standalone Quick baseline. Leave out private paths, usernames, logs and screenshots containing personal details. If setup failed before a report was created, describe the failing step and error with identifying information removed.
 
 ## Choose a priority
 
@@ -78,7 +78,7 @@ Use **Model** beside the message box in Basic or Power. Studio remembers the set
 
 On our test PC, the router moved from a 7B model to a 30B model for code. The larger model passed two local coding checks out of three. The smaller one passed one. [See measured results](../benchmarks/8-12-gib.md). Staying on the same model can be correct if it still fits best.
 
-**Why can a long chat slow down?** The model and the text it needs to remember share memory. BenchLM can adjust cache precision or split work between GPU and CPU. A fresh chat with just the relevant excerpts can leave more room. Studio loads one model at a time, so switching can delay the first word.
+**Why can a long chat slow down?** The model and the text it needs to remember share memory. Vulcaris can adjust cache precision or split work between GPU and CPU. A fresh chat with just the relevant excerpts can leave more room. Studio loads one model at a time, so switching can delay the first word.
 
 ## Compare models on a task
 
@@ -86,7 +86,7 @@ Open **Guides → Run a benchmark**. Choose a case and one or two compatible ins
 
 ![A guided comparison shows correctness, elapsed time and memory for two models.](../images/guided-benchmark-demo.gif)
 
-To repeat a real failure, switch to **Power** and choose **Make a benchmark** in Chat. Enter the values a document answer must contain or assertions a Python solution must pass. BenchLM keeps the expected answers out of the prompt. [Try the camera timing case](../../examples/nightshift/README.md#benchmark-a-fix).
+To repeat a real failure, switch to **Power** and choose **Make a benchmark** in Chat. Enter the values a document answer must contain or assertions a Python solution must pass. Vulcaris keeps the expected answers out of the prompt. [Try the camera timing case](../../examples/nightshift/README.md#benchmark-a-fix).
 
 ## Give routing better evidence
 
@@ -102,44 +102,44 @@ For **Fastest**, measure model speed in **Power → Hardware & benchmarks → Me
 
 In **Models**, choose a task and select **Recommend**. Try **Use less memory** on a busy PC. Recommendations use the built-in catalog and work with Offline Lock enabled. Review the suggestion before choosing a download or changing the running model.
 
-For more options, open the Hugging Face search and enter a public model name. Online search sends your query to Hugging Face. Reviewing a repository requests its file metadata. BenchLM compares sizes locally against free disk space, available RAM and dedicated GPU memory after reserves. Shared GPU memory counts only once. Actual capacity depends on context, cache and runtime overhead. Check the Studio planner after download.
+For more options, open the Hugging Face search and enter a public model name. Online search sends your query to Hugging Face. Reviewing a repository requests its file metadata. Vulcaris compares sizes locally against free disk space, available RAM and dedicated GPU memory after reserves. Shared GPU memory counts only once. Actual capacity depends on context, cache and runtime overhead. Check the Studio planner after download.
 
 Search lists IQ, K-quant, MXFP4, NVFP4 and 16-bit files. NVFP4 and MXFP4 are listed but never the automatic pick.
 
-**Which file to download.** BenchLM marks one file as recommended:
+**Which file to download.** Vulcaris marks one file as recommended:
 
 - If a file of 4-bit precision or better fits on your GPU, the highest quality one that fits, up to Q6_K. Q8_0 and 16-bit files are larger and slower for little gain, so they are never the automatic pick.
 - Otherwise the file closest to Q4_K_M that fits in GPU memory and RAM together. Part of the model then runs from RAM, where a smaller file is faster.
 - A file below 4 bits only when nothing else fits. Those files are marked **Lower accuracy**.
 
-**Split models.** Large models are often published in parts, such as `model-Q6_K-00001-of-00002.gguf`, sometimes in a folder per quantization. BenchLM lists a complete set as one model with its total size, downloads each part, and checks the size and SHA-256 of every part. Sets with a missing part are not offered. Split files you add to the models folder yourself also appear once, by their first part, after every part is present. Deleting the model deletes every part.
+**Split models.** Large models are often published in parts, such as `model-Q6_K-00001-of-00002.gguf`, sometimes in a folder per quantization. Vulcaris lists a complete set as one model with its total size, downloads each part, and checks the size and SHA-256 of every part. Sets with a missing part are not offered. Split files you add to the models folder yourself also appear once, by their first part, after every part is present. Deleting the model deletes every part.
 
-**Architecture.** The review says whether BenchLM has tested the model's architecture. Tested architectures (Qwen 2, Qwen 3, Qwen 3 MoE, Gemma 3, Llama and gpt-oss) have run end to end in BenchLM on Windows, in most cases with one model. Others the engine supports, such as GLM 4, Phi 3 and Mistral, are marked experimental: they should run, but memory estimates may be less accurate. Embedding, audio and vision repositories are excluded. Use the built-in vision catalog for images.
+**Architecture.** The review says whether Vulcaris has tested the model's architecture. Tested architectures (Qwen 2, Qwen 3, Qwen 3 MoE, Gemma 3, Llama and gpt-oss) have run end to end in Vulcaris on Windows, in most cases with one model. Others the engine supports, such as GLM 4, Phi 3 and Mistral, are marked experimental: they should run, but memory estimates may be less accurate. Embedding, audio and vision repositories are excluded. Use the built-in vision catalog for images.
 
-**Where a file came from.** For each download, BenchLM saves a source record beside the model file: the repository, the exact revision, each file's SHA-256 and size, and the license the publisher listed. **Models** shows it under each model, for example "From org/model at revision 1a2b3c4d5e6f · License: apache-2.0 · SHA-256 checked". A file you added yourself shows "Source not recorded".
+**Where a file came from.** For each download, Vulcaris saves a source record beside the model file: the repository, the exact revision, each file's SHA-256 and size, and the license the publisher listed. **Models** shows it under each model, for example "From org/model at revision 1a2b3c4d5e6f · License: apache-2.0 · SHA-256 checked". A file you added yourself shows "Source not recorded".
 
-Built-in catalog downloads are pinned to a fixed Hub commit, so a publisher re-uploading a file later can't make a download fail its checksum. If a download still doesn't match, BenchLM deletes it and asks you to try again; that means it was damaged in transit.
+Built-in catalog downloads are pinned to a fixed Hub commit, so a publisher re-uploading a file later can't make a download fail its checksum. If a download still doesn't match, Vulcaris deletes it and asks you to try again; that means it was damaged in transit.
 
-Review the publisher and license before downloading. Gated models and adapters are excluded. BenchLM pins the repository revision, checks each SHA-256 and reads the GGUF architecture before adding a file. These checks establish consistency with the publisher's metadata. Choose publishers you trust.
+Review the publisher and license before downloading. Gated models and adapters are excluded. Vulcaris pins the repository revision, checks each SHA-256 and reads the GGUF architecture before adding a file. These checks establish consistency with the publisher's metadata. Choose publishers you trust.
 
 From the terminal:
 
 ```powershell
-.\benchlm-cli.exe discover qwen3                                  # search
-.\benchlm-cli.exe discover unsloth/Qwen3-1.7B-GGUF                # review files and the recommendation
-.\benchlm-cli.exe discover unsloth/Qwen3-1.7B-GGUF --download recommended
+.\vulcaris-cli.exe discover qwen3                                  # search
+.\vulcaris-cli.exe discover unsloth/Qwen3-1.7B-GGUF                # review files and the recommendation
+.\vulcaris-cli.exe discover unsloth/Qwen3-1.7B-GGUF --download recommended
 ```
 
 ## Large models across GPU and system memory
 
-A mixture-of-experts (MoE) model routes each token through a subset of its weights. BenchLM reads the installed GGUF to measure expert blocks. When the full model exceeds GPU memory, it can keep attention on the GPU and assign some expert blocks to the CPU. The plan shows the estimated split. Free memory can change between preview and launch.
+A mixture-of-experts (MoE) model routes each token through a subset of its weights. Vulcaris reads the installed GGUF to measure expert blocks. When the full model exceeds GPU memory, it can keep attention on the GPU and assign some expert blocks to the CPU. The plan shows the estimated split. Free memory can change between preview and launch.
 
 On a single dedicated CUDA GPU, the planner considers a smaller prompt processing batch when you set a GPU reserve, usable RAM is smaller than the model, or a memory retry is in progress. It uses the smaller batch only if another complete expert block fits on the GPU. The context and cache precision stay the same. Long prompts may take longer to process. The planner requires tensor and attention metadata for this choice.
 
 A GPU reserve also skips the automatic speed comparison, including previously saved results. This keeps a faster launch from silently replacing the memory plan. The reserve is a planning target. Other applications and runtime overhead affect actual free memory.
 
-On a qualifying hybrid CUDA startup failure due to GPU memory, BenchLM tries a GPU budget 1 GiB below the failed estimate before moving all routed experts to RAM. This temporary limit does not change the saved GPU reserve. An explicit CPU-only launch remains on the CPU. See the [Windows measurements](../ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270).
+On a qualifying hybrid CUDA startup failure due to GPU memory, Vulcaris tries a GPU budget 1 GiB below the failed estimate before moving all routed experts to RAM. This temporary limit does not change the saved GPU reserve. An explicit CPU-only launch remains on the CPU. See the [Windows measurements](../ROADMAP-EVIDENCE.md#adaptive-expert-placement-in-v0270).
 
 ### Quick inference check
 
-Run `benchlm-cli.exe bench qwen3-30b-a3b --json` from the installed version folder with that model and the local runtime available. Substitute your installed model ID as needed. The command waits for startup, then measures two short coding turns. It requests non-thinking mode, temperature zero and up to 1,024 generated tokens per turn. An error, incomplete reply or missing token count stops the benchmark. The reported rate includes prompt processing time. These timings do not grade the generated code.
+Run `vulcaris-cli.exe bench qwen3-30b-a3b --json` from the installed version folder with that model and the local runtime available. Substitute your installed model ID as needed. The command waits for startup, then measures two short coding turns. It requests non-thinking mode, temperature zero and up to 1,024 generated tokens per turn. An error, incomplete reply or missing token count stops the benchmark. The reported rate includes prompt processing time. These timings do not grade the generated code.

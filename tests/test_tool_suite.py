@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest import mock
 
-from benchlm import tool_suite as ts
+from vulcaris import tool_suite as ts
 
 
 def _oai_call(name, args, call_id="c1"):
@@ -90,8 +90,8 @@ class ToolSuiteTests(unittest.TestCase):
         trace = ts.Trace(calls=[ts.Call("read_file", {"path": "src/pricing.py"}),
                                 ts.Call("write_file", {"path": "src/pricing.py", "content": good})])
         verdict = mock.Mock(verdict={"passed": True})
-        with mock.patch("benchlm.sandbox.verify_isolation_boundary") as iso, \
-                mock.patch("benchlm.sandbox.run_isolated_grading", return_value=verdict) as grade:
+        with mock.patch("vulcaris.sandbox.verify_isolation_boundary") as iso, \
+                mock.patch("vulcaris.sandbox.run_isolated_grading", return_value=verdict) as grade:
             iso.return_value.available = True
             self.assertTrue(_task("edit_file").grade(trace))
         self.assertEqual(grade.call_args.args[0], {"pricing.py": good})
@@ -105,7 +105,7 @@ class ToolSuiteTests(unittest.TestCase):
                           "input": {"path": "src/pricing.py", "content": "def total(items):\n    return 0\n"}}]},
             {"content": [{"type": "text", "text": "Done."}]},
         ]
-        with mock.patch("benchlm.sandbox.verify_isolation_boundary") as iso:
+        with mock.patch("vulcaris.sandbox.verify_isolation_boundary") as iso:
             iso.return_value.available = False
             report, _ = self.run_task("edit_file", responses)
         self.assertEqual((report["runs_total"], report["tasks_ungraded"]), (0, 1))
@@ -126,7 +126,7 @@ class ProfileComparisonSuiteTests(unittest.TestCase):
     def test_each_profile_records_the_suite_and_its_time(self):
         import tempfile
         from pathlib import Path
-        from benchlm import eval_profiles
+        from vulcaris import eval_profiles
         engine = mock.Mock()
         engine.resolve_model.return_value = mock.Mock(id="m", name="M", quantization="Q4_K_M", local_path="m.gguf",
                                                       context_length=32768)

@@ -8,9 +8,9 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from benchlm.airlock import AIRLOCK
-from benchlm.memory import memories
-from benchlm.server import create_server
+from vulcaris.airlock import AIRLOCK
+from vulcaris.memory import memories
+from vulcaris.server import create_server
 from tests.test_projects import Engine
 
 
@@ -47,7 +47,7 @@ class MemoryTests(unittest.TestCase):
         self.assertFalse(self.call("reject", id=revised["id"]))
 
     def test_retention_and_limits(self):
-        with patch("benchlm.memory.time.time", return_value=0):
+        with patch("vulcaris.memory.time.time", return_value=0):
             key = self.call("create", text="expires", days=1)[0]["id"]
             self.call("approve", id=key)
             keep = self.call("create", text="keep", days=0)[0]["id"]
@@ -68,7 +68,7 @@ class MemoryTests(unittest.TestCase):
         self.assertFalse(list(self.home.iterdir()))
 
     def test_loopback_api(self):
-        with patch.dict(os.environ, BENCHLM_HOME=str(self.home)):
+        with patch.dict(os.environ, VULCARIS_HOME=str(self.home)):
             server, _ = create_server(port=0, engine=Engine())
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)

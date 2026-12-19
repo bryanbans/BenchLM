@@ -3,11 +3,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from benchlm import active_settings
-from benchlm.engine import BenchEngine
-from benchlm.models import get_model
-from benchlm.planner import plan_execution
-from benchlm.storage import BenchConfig
+from vulcaris import active_settings
+from vulcaris.engine import BenchEngine
+from vulcaris.models import get_model
+from vulcaris.planner import plan_execution
+from vulcaris.storage import BenchConfig
 from tests.test_benchlm import _mock_hw
 
 

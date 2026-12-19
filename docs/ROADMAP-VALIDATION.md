@@ -1,4 +1,4 @@
-# BenchLM validation procedures
+# Vulcaris validation procedures
 
 [Active roadmap](ROADMAP.md) · [Evidence through 65e5e51](ROADMAP-EVIDENCE.md) · [Platform checkpoints](PLATFORM-VALIDATION.md)
 
@@ -12,7 +12,7 @@ Use these procedures to evaluate the [product milestones](ROADMAP.md#delivery-or
 
 ### Comparison protocol
 
-1. Maintain three comparison paths. Run pinned stock `llama-server --fit on`, the actual BenchLM default including placement selection, and an independently tuned supported configuration. Save the fixed planner result separately for diagnosis. Keep exploratory comparisons outside the public dataset until reproducible.
+1. Maintain three comparison paths. Run pinned stock `llama-server --fit on`, the actual Vulcaris default including placement selection, and an independently tuned supported configuration. Save the fixed planner result separately for diagnosis. Keep exploratory comparisons outside the public dataset until reproducible.
 2. Match model and projector hashes, quantization, runtime build where possible, tokenizer, template, input tokens, output limits, context, sampling, seed, reasoning, cache state and task revision. Record the variable under test. Separate identical-artifact trials from best-available solutions to the same task when formats or models differ.
 3. Capture CPU, memory configuration, GPU and dedicated/shared memory, driver, OS, backend, power mode, free resources and thermal conditions where available. Separate cold load, warm inference, cached prefixes and fresh prompts. Record tuning time and how many uses recover that cost.
 4. Use identical warm-up, randomize paired order and start with five pairs per configuration for screening. Repeat across sessions for claims. Report sample counts, medians, dispersion and paired 95% confidence intervals. Gather enough observations for tail latency and accuracy bounds. Mark sparse or overlapping decision ranges inconclusive.
@@ -79,7 +79,7 @@ These are targets, not measured results. Use the confidence bound on the unfavor
 
 ## Stage 4. Budget hardware validation
 
-**Decision to enable** — Can a first-time user install, tune and use BenchLM on this class of PC?
+**Decision to enable** — Can a first-time user install, tune and use Vulcaris on this class of PC?
 
 **Before promoting a new download**
 
@@ -190,13 +190,13 @@ Use the [Windows context protocol](GUIDE.md#reproduce-the-windows-context-study)
 ### Every iteration
 
 1. Start from GitHub `main`. Identify the stage, user outcome and regression risk. Keep new Python work within the standard library and preserve the exact 17-package Windows audit in `packaging/package_windows_release.py`. Review any dependency change explicitly.
-2. Use an isolated `BENCHLM_HOME`. Run focused checks and `python -m unittest discover -s tests -t . -v` for implementation changes. Test packaged sandbox behavior separately, record environment-dependent failures and investigate regressions without weakening isolation.
+2. Use an isolated `VULCARIS_HOME`. Run focused checks and `python -m unittest discover -s tests -t . -v` for implementation changes. Test packaged sandbox behavior separately, record environment-dependent failures and investigate regressions without weakening isolation.
 3. For performance changes, attach matched results and limitations. For UI changes, verify Basic and Power visually. For documentation, check links, examples and the staged diff.
 4. Update the [active roadmap](ROADMAP.md) in the same commit. Keep the [README](../README.md), [user guide](README.md), [setup walkthrough](guide/start.md#setup-wizard) and [technical reference](GUIDE.md) aligned with shipped behavior. Lead major updates with benefits and a reproducible walkthrough.
 5. Commit and push each verified iteration to `main`, confirm the remote revision and review relevant CI. Keep private measurements and identifying details out of public artifacts.
 
 ## Windows update release gate
 
-After auditing the ZIP and building the installer, run `packaging/sign_updates.ps1 -Directory <absolute release directory>` with the original publisher’s Windows profile. The non-exportable per-user RSA key must match the public key in `benchlm/updates.py`. Never initialize a replacement during release packaging. A lost key requires a separate trust transition or a manual reinstall.
+After auditing the ZIP and building the installer, run `packaging/sign_updates.ps1 -Directory <absolute release directory>` with the original publisher’s Windows profile. The non-exportable per-user RSA key must match the public key in `vulcaris/updates.py`. Never initialize a replacement during release packaging. A lost key requires a separate trust transition or a manual reinstall.
 
 Verify the signature and both Windows hashes. Publish `windows-SHA256SUMS.txt.sig` beside the unchanged checksum file. Download and recheck all seven assets. Exercise Offline Lock, stable version ordering, altered bytes, failed startup, retained settings and conversations, previous-version launch and reinstallation. Keep the initial Authenticode status distinct from update verification.

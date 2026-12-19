@@ -1,4 +1,6 @@
-# BenchLM development evidence
+# Vulcaris development evidence
+
+Vulcaris was called BenchLM through v0.41.0. Earlier reports retain the names, commands and measurements used at the time.
 
 [Active roadmap](ROADMAP.md) · [Validation procedures](ROADMAP-VALIDATION.md) · [Earlier engineering history](ROADMAP-REFERENCE.md)
 

@@ -1,4 +1,4 @@
-"""Correctness gates for optimizations. Timing is reported by benchlm.perf."""
+"""Correctness gates for optimizations. Timing is reported by vulcaris.perf."""
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -6,8 +6,8 @@ from threading import Thread
 from unittest import TestCase
 from unittest.mock import patch
 
-from benchlm import gguf, spaces
-from benchlm.projects import Projects
+from vulcaris import gguf, spaces
+from vulcaris.projects import Projects
 from tests.test_projects import Engine
 
 
@@ -61,7 +61,7 @@ class PerformanceTests(TestCase):
         self.assertTrue(out[0]["threads"]["a"]["pinned"])
 
     def test_transaction_rollback_preserves_index_and_memory(self):
-        with patch("benchlm.project_store.searchable", side_effect=ValueError("fault")):
+        with patch("vulcaris.project_store.searchable", side_effect=ValueError("fault")):
             with self.assertRaises(ValueError):
                 self.ws.api(dict(action="rename", thread="a", title="Broken"))
         self.assertEqual(self.ws.data["threads"]["a"]["title"], "Gate")

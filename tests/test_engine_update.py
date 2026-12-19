@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from benchlm import engine_update as eu
+from vulcaris import engine_update as eu
 
 
 def make_engine(folder: Path, build: int, backend="cuda"):
@@ -35,7 +35,7 @@ class EngineUpdateTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = Path(self.tmp.name)
-        patcher = mock.patch.dict(os.environ, {"BENCHLM_HOME": str(self.home)})
+        patcher = mock.patch.dict(os.environ, {"VULCARIS_HOME": str(self.home)})
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(self.tmp.cleanup)
@@ -58,9 +58,9 @@ class EngineUpdateTests(unittest.TestCase):
     def measure(self, speeds):
         bench, calls = self.fake_bench(speeds)
         hw = mock.Mock(llama_server_path=None)
-        with mock.patch("benchlm.hardware.detect_hardware", return_value=hw), \
-                mock.patch("benchlm.engine.BenchEngine") as engine, \
-                mock.patch("benchlm.engine_update.replace", side_effect=lambda h, **kw: mock.Mock(**kw)):
+        with mock.patch("vulcaris.hardware.detect_hardware", return_value=hw), \
+                mock.patch("vulcaris.engine.BenchEngine") as engine, \
+                mock.patch("vulcaris.engine_update.replace", side_effect=lambda h, **kw: mock.Mock(**kw)):
             engine.side_effect = lambda hardware, config: mock.Mock(hardware=hardware)
             comparison = eu.measure(mock.Mock(models_dir="m"), "qwen2.5-coder-7b", self.stage_candidate(), bench=bench)
         return comparison, calls

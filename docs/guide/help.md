@@ -1,4 +1,4 @@
-[BenchLM](../../README.md) / [User guide](../README.md) / **Help**
+[Vulcaris](../../README.md) / [User guide](../README.md) / **Help**
 
 # Troubleshooting and common questions
 
@@ -8,7 +8,7 @@
 
 ## Setup and launch
 
-**The ZIP opens but Studio won’t start.** Extract the full archive before launching **BenchLM.exe**. Review the WebView2 and Visual C++ prerequisites in `WINDOWS-NOTICES.md` in that folder. Check the [download checksum](start.md#set-up-studio) if extraction fails.
+**The ZIP opens but Studio won’t start.** Extract the full archive before launching **Vulcaris.exe**. Review the WebView2 and Visual C++ prerequisites in `WINDOWS-NOTICES.md` in that folder. Check the [download checksum](start.md#set-up-studio) if extraction fails.
 
 **I get sample replies.** If the model label says Demo, open **Models** and start a downloaded model. Use **Settings → Setup guide** if the engine has not been installed yet.
 
@@ -16,7 +16,7 @@
 
 **The engine stops while loading.** Close other GPU-heavy applications and try a smaller model. In the [terminal](tools.md#run-a-terminal-session), inspect **Logs** and try `/cpu` for the active model. Use `/repair` for a damaged engine installation when connected.
 
-**Restore a working Studio launch.** After a completed local Studio reply, BenchLM saves the model launch settings and fingerprints locally. If a later launch fails, choose **Restore last working launch**. On desktop restart, BenchLM can reopen that launch when the saved preferences still match. It rechecks the model, projector, engine, hardware and available memory first; if a file or the PC changed, choose a model and check it again. Hashing large models may take time. Private Session replies do not update the saved launch. This record contains local model paths and settings, not prompts or answers.
+**Restore a working Studio launch.** After a completed local Studio reply, Vulcaris saves the model launch settings and fingerprints locally. If a later launch fails, choose **Restore last working launch**. On desktop restart, Vulcaris can reopen that launch when the saved preferences still match. It rechecks the model, projector, engine, hardware and available memory first; if a file or the PC changed, choose a model and check it again. Hashing large models may take time. Private Session replies do not update the saved launch. This record contains local model paths and settings, not prompts or answers.
 
 ## Model choice
 
@@ -44,7 +44,7 @@
 
 ## Report a problem
 
-[Open a GitHub issue](https://github.com/bryanbans/BenchLM/issues) with the BenchLM version, OS, model, steps to reproduce, expected result and actual result. Use a sample file where possible. Remove API keys, personal paths, prompts and document contents from screenshots and logs.
+[Open a GitHub issue](https://github.com/bryanbans/Vulcaris/issues) with the Vulcaris version, OS, model, steps to reproduce, expected result and actual result. Use a sample file where possible. Remove API keys, personal paths, prompts and document contents from screenshots and logs.
 
 ---
 

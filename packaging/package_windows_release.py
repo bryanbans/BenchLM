@@ -17,7 +17,7 @@ out = dist / "github"
 out.mkdir(exist_ok=True)
 site = Path(sys.prefix) / "Lib/site-packages"
 base = Path(sys.base_prefix)
-names = ("BenchLM.exe", "benchlm-cli.exe")
+names = ("Vulcaris.exe", "vulcaris-cli.exe")
 modules = set()
 for name in names:
     archive = CArchiveReader(str(dist / name))
@@ -37,7 +37,7 @@ def notices(z, dist_info, label):
 
 assert ssl.OPENSSL_VERSION.startswith("OpenSSL 3.0.16 ")
 version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
-archive_path = out / f"BenchLM-{version}-windows-x64.zip"
+archive_path = out / f"Vulcaris-{version}-windows-x64.zip"
 with ZipFile(archive_path, "w", compression=ZIP_DEFLATED) as z:
     for name in names:
         z.write(dist / name, name)
@@ -48,7 +48,7 @@ with ZipFile(archive_path, "w", compression=ZIP_DEFLATED) as z:
     z.write(build / "proxy-license.txt", "licenses/proxy_tools-0.1.0/LICENSE.txt")
     with ZipFile(build / "webview2.nupkg") as sdk:
         hashes = {hashlib.sha256(sdk.read(n)).digest() for n in sdk.namelist() if n.endswith(".dll")}
-        desktop = CArchiveReader(str(dist / "BenchLM.exe"))
+        desktop = CArchiveReader(str(dist / "Vulcaris.exe"))
         for name in desktop.toc:
             if "Microsoft.Web.WebView2" in name or name.endswith("WebView2Loader.dll"):
                 assert hashlib.sha256(desktop.extract(name)).digest() in hashes, name

@@ -15,7 +15,7 @@ Open a local copy of [index.html](index.html) in a browser. No install or networ
 
 ## Recreate the Studio demo
 
-Start a local coding model in BenchLM and open Chat. The recording used Qwen 2.5 Coder 7B with the Quality profile. Paste this prompt followed by the full contents of [starter.html](starter.html) in the same message.
+Start a local coding model in Vulcaris and open Chat. The recording used Qwen 2.5 Coder 7B with the Quality profile. Paste this prompt followed by the full contents of [starter.html](starter.html) in the same message.
 
 > Finish this Nightshift camera planner. Replace only the TODO with JavaScript that sets count and value using textContent. Show the number of complete frames, Math.floor(600 / (Number(slider.value) + 2)), and show the selected exposure with " s" in value. Keep all styles, SVG and markup. Return the entire file in a single html code block, no explanation.
 
@@ -48,4 +48,4 @@ On a build with isolated Python execution, open **Power → Hardware & benchmark
 
 Paste the three assertions above into the checks field, one per line. **Test starter code against checks** should fail all three. Save the case and compare one or two installed models. Check the returned patch and the test outcomes before comparing elapsed time.
 
-[Back to BenchLM](../../README.md) · [Projects guide](../../docs/PROJECTS.md)
+[Back to Vulcaris](../../README.md) · [Projects guide](../../docs/PROJECTS.md)

@@ -46,7 +46,7 @@ jobs:
       - name: Build the executables
         run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build_exe.ps1
 
-      # Code signing of BenchLM.exe and benchlm-cli.exe goes here, before they are packaged.
+      # Code signing of Vulcaris.exe and vulcaris-cli.exe goes here, before they are packaged.
 
       - name: Package and audit the ZIP
         run: .build-venv\Scripts\python.exe packaging\package_windows_release.py
@@ -63,11 +63,11 @@ jobs:
           cd dist/github
           cat windows-SHA256SUMS.txt
           sha256sum -c windows-SHA256SUMS.txt
-          sha256sum ../BenchLM.exe ../benchlm-cli.exe | tee executables-SHA256SUMS.txt
+          sha256sum ../Vulcaris.exe ../vulcaris-cli.exe | tee executables-SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v6
         with:
-          name: BenchLM-windows-${{ github.sha }}
+          name: Vulcaris-windows-${{ github.sha }}
           path: |
             dist/github/*.zip
             dist/github/*-setup.exe

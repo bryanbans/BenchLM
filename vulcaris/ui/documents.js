@@ -1,0 +1,2490 @@
+/* Local source workspace shared by ordinary chats and the festival walkthrough. */
+let pendingSources = 0;
+const byId = id => document.getElementById(id);
+function reserveValue() { return Number(byId('reserveInput').value) || 0; }
+byId('reserveInput').value = localStorage.getItem('benchlm_reserve') || '0';
+function setReserve(value) {
+  localStorage.setItem('benchlm_reserve', value);
+  onTuningChanged();
+  byId('reserveNote').textContent = 'Apply tuning to launch with this target.';
+}
+function updateReserveNote(free) {
+  const goal = reserveValue();
+  byId('reserveNote').textContent = free == null ? 'Live headroom unavailable.' :
+    Number(free).toFixed(1) + ' GiB free now' + (goal && free < goal ? ' · Below target. Reduce GPU offload or close another GPU app.' : '.');
+}
+
+function sourceNotice(message = '') {
+  byId('sourceNotice').textContent = message;
+}
+
+async function localRequest(path, body) {
+  const response = await fetch(path, body === undefined ? {} : {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+  });
+  const data = await response.json();
+  if (!response.ok || data.error) {
+    const error = new Error(data.error || response.statusText);
+    error.code = data.code;
+    throw error;
+  }
+  return data;
+}
+
+function dataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Could not read ' + file.name));
+    reader.readAsDataURL(file);
+  });
+}
+
+function allSources() {
+  const spaceSources = (typeof activeSpace === 'object' && activeSpace?.sources) ? activeSpace.sources : [];
+  const msgSources = chatHistory.flatMap(message => message.sources || []);
+  const byName = new Map();
+  for (const s of [...spaceSources, ...msgSources]) {
+    if (s && s.name && !byName.has(s.name)) byName.set(s.name, s);
+  }
+  return Array.from(byName.values());
+}
+
+async function handleFiles(fileList, targetSpaceId = null, replacements = new Map()) {
+  const session = chatId;
+  const files = Array.from(fileList);
+  const results = [];
+  switchView('chat');
+  pendingSources++;
+  sourceNotice(targetSpaceId ? 'Adding files to your Private Space…' : 'Reading local files…');
+  const errors = [];
+  try {
+    for (const file of files) {
+      try {
+        if (file.size > 20 * 1024 * 1024) throw new Error('Choose a file smaller than 20 MiB.');
+        if (/[\r\n\[\]]/.test(file.name)) throw new Error('Rename this file without brackets or line breaks.');
+        const isPdf = file.name.toLowerCase().endsWith('.pdf');
+        if (isPdf && session === chatId) sourceNotice('Reading ' + file.name + ' locally. Scanned pages may take longer.');
+        const url = await dataUrl(file);
+        let extracted;
+        if (isPdf && routingMode() !== 'manual') {
+          const body = {name:file.name, data:url.split(',')[1]};
+          try {
+            extracted = await localRequest('/api/extract-document', {...body, probe_scan:true});
+          } catch (error) {
+            if (error.code !== 'scan_needs_vision') throw error;
+          }
+          if (session !== chatId) return [];
+          if (!extracted || extracted.needs_vision) {
+            sourceNotice('Scanned pages detected. Choosing a local vision model…');
+            try { await routeChat('', [], true, true); }
+            catch (error) { error.code = 'scan_needs_vision'; throw error; }
+            extracted = null;
+          }
+        }
+        if (targetSpaceId) {
+          const payload = file.type.startsWith('image/')
+            ? {space_id: targetSpaceId, name: file.name, image_data_url: url}
+            : {space_id: targetSpaceId, name: file.name, data: url.split(',')[1]};
+          const updatedSpace = await localRequest('/api/spaces/sources/add', payload);
+          if (typeof setActiveSpaceObject === 'function') setActiveSpaceObject(updatedSpace);
+          const added = updatedSpace.sources?.find(source => source.name === file.name);
+          if (added?.scan_notice) errors.push(file.name + ' — ' + added.scan_notice);
+          continue;
+        }
+        const source = file.type.startsWith('image/')
+          ? {name: file.name, kind: 'image', content: url}
+          : extracted || await localRequest('/api/extract-document', {name: file.name, data: url.split(',')[1]});
+        if (isPdf) source.pdf = url.split(',')[1];
+        if (session !== chatId) return [];
+        const replaced = replacements.get(file.name);
+        const index = attachedContextFiles.indexOf(replaced);
+        if (index === -1 && [...allSources(), ...attachedContextFiles].some(s => s.name === source.name)) {
+          throw new Error('This filename is already in this chat or active Space. Rename the new copy to distinguish its citations.');
+        }
+        if (index === -1) attachedContextFiles.push(source);
+        else attachedContextFiles[index] = source;
+        results.push({file, source, needsVision: Boolean(source.needs_vision)});
+        if (source.scan_notice) errors.push(file.name + ' — ' + source.scan_notice);
+      } catch (error) {
+        results.push({file, error: error.message, needsVision: error.code === 'scan_needs_vision'});
+        errors.push(file.name + ' — ' + error.message);
+      }
+    }
+  } finally {
+    pendingSources--;
+    if (targetSpaceId && typeof refreshSpacesList === 'function') {
+      await refreshSpacesList();
+    }
+    if (session === chatId) {
+      sourceNotice(errors.join(' '));
+      renderContextChips();
+    }
+  }
+  return results;
+}
+
+let taskGuideKind;
+let taskGuideRevision = 0;
+let guidedFiles = [];
+let guidedFileSession;
+let guideFileBusy = false;
+let guideCases = [];
+let guideConnection;
+let guideBenchmarkBusy = false;
+
+function guideStatus(message = '') { byId('guideStatus').textContent = message; }
+
+function openTaskGuide(kind) {
+  taskGuideKind = kind;
+  taskGuideRevision++;
+  const titles = {coding:'Connect a coding tool', files:'Ask about files', benchmark:'Run a benchmark'};
+  for (const [name, id] of Object.entries({coding:'guideCoding', files:'guideFiles', benchmark:'guideBenchmark'})) {
+    byId(id).hidden = kind !== name;
+  }
+  byId('taskGuideTitle').textContent = titles[kind];
+  guideStatus();
+  byId('taskGuide').showModal();
+  byId('taskGuideTitle').focus();
+  if (kind === 'coding') prepareCodingGuide();
+  if (kind === 'files') {
+    switchView('chat');
+    if (guidedFileSession !== chatId) {
+      guidedFiles = [];
+      guidedFileSession = chatId;
+    }
+    byId('guideFilePicker').accept = byId('contextFilePicker').accept;
+    renderGuidedFiles();
+  }
+  if (kind === 'benchmark') {
+    if (guideBenchmarkBusy) guideStatus('Benchmark running…');
+    else loadGuideBenchmark();
+  }
+}
+
+async function openGuideAdvanced(view) {
+  byId('taskGuide').close();
+  switchView(view);
+  if (view === 'finder') {
+    await loadLibrary(byId('guideCase').value);
+    for (const [target, guided] of [['caseModel','guideBenchModel'], ['caseCompare','guideBenchCompare']]) {
+      const picker = byId(target);
+      const id = byId(guided).value;
+      if (Array.from(picker.options).some(option => option.value === id)) picker.value = id;
+    }
+    if (currentView === 'finder') byId('libraryCase').scrollIntoView({block:'center'});
+  }
+}
+
+function guideModelReady(status, workload) {
+  return status.backend_mode === 'llama-server' && status.lifecycle === 'ready' &&
+    status.active_model?.capabilities.includes(workload) && (workload !== 'vision' || status.mmproj_path);
+}
+
+async function guideRecommendation(workload) {
+  return localRequest('/api/recommend?workload=' + workload + '&reserve_gb=' + reserveValue());
+}
+
+async function startGuideModel(model, workload) {
+  if (activeAbort || preparingSources || launchInProgress || replaying || guideBenchmarkBusy) {
+    throw new Error('Wait for the current task to finish before starting another model.');
+  }
+  await selectAndLaunchModel(model.id, false, true);
+  for (let time = 0; time < 120; time++) {
+    const status = await localRequest('/api/status');
+    if (status.active_model?.id === model.id && guideModelReady(status, workload)) return status;
+    if (status.lifecycle !== 'loading') throw new Error(status.last_error || 'Model did not start. Use the recovery controls in chat.');
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  throw new Error('The model is still starting. Check the model in chat, then return here.');
+}
+
+async function prepareCodingGuide() {
+  const revision = ++taskGuideRevision;
+  const action = byId('guideModelAction');
+  const info = byId('guideModelInfo');
+  const client = byId('guideClient').value;
+  guideConnection = null;
+  byId('guideKey').value = '';
+  byId('guideConfigSection').hidden = true;
+  action.hidden = true;
+  guideStatus();
+  info.textContent = 'Checking your local model…';
+  try {
+    const status = await localRequest('/api/status');
+    if (revision !== taskGuideRevision) return;
+    if (!guideModelReady(status, 'coding')) {
+      const rec = await guideRecommendation('coding');
+      if (revision !== taskGuideRevision) return;
+      info.textContent = rec.can_start
+        ? rec.model.name + (rec.installed ? ' · Installed' : ' · ' + rec.download_gb + ' GiB download') + ' · ' + rec.plan.fit_label
+        : 'Vulcaris could not find a coding model that fits this computer. Open Models to review available options.';
+      action.hidden = false;
+      action.disabled = false;
+      const hasEngine = Boolean(hwInfo?.llama_server_path);
+      action.textContent = !hasEngine ? 'Open engine setup' : !rec.can_start ? 'Browse models' : rec.installed ? 'Start recommended model' : 'Download recommended model';
+      action.onclick = async () => {
+        if (!hasEngine || !rec.can_start) {
+          byId('taskGuide').close();
+          if (!hasEngine) openSetupWizard();
+          else switchView('models');
+          return;
+        }
+        action.disabled = true;
+        try {
+          if (rec.installed) {
+            guideStatus('Starting ' + rec.model.name + '…');
+            await startGuideModel(rec.model, 'coding');
+            if (revision === taskGuideRevision) await prepareCodingGuide();
+          } else {
+            await pullModelById(rec.model.id);
+            if (revision !== taskGuideRevision) return;
+            action.textContent = 'Check download again';
+            action.onclick = prepareCodingGuide;
+            guideStatus('Check again when the download is ready. You can review progress in Models.');
+          }
+        } catch (error) {
+          if (revision === taskGuideRevision) guideStatus(error.message);
+        } finally {
+          action.disabled = false;
+        }
+      };
+      return;
+    }
+    const model = status.active_model;
+    const data = await localRequest('/api/integrations?model_id=' + encodeURIComponent(model.id));
+    if (revision !== taskGuideRevision) return;
+    const codex = client === 'Codex CLI';
+    const snippet = data.snippets[codex ? 'Codex CLI (OpenAI Responses)' : 'Claude Code (Anthropic API)'];
+    const modelArgument = "'" + model.id.replaceAll("'", "''") + "'";
+    const clientKey = data.requires_api_key ? 'YOUR_VULCARIS_API_KEY' : 'vulcaris-local';
+    const powershell = [
+      "$env:ANTHROPIC_BASE_URL = '" + data.anthropic_url + "'",
+      "$env:ANTHROPIC_AUTH_TOKEN = '" + clientKey + "'",
+      'claude --model ' + modelArgument,
+    ].join('\n');
+    byId('guideConfig').textContent = codex ? snippet : powershell;
+    info.textContent = model.name + ' is running locally.';
+    byId('guideConfigHelp').textContent = codex
+      ? 'Merge these settings into ~/.codex/config.toml, then run codex from your project.'
+      : 'Run these commands from your project in PowerShell. Replace the placeholder if you set an API key.';
+    if (data.requires_api_key) {
+      byId('guideConfigHelp').textContent += codex ? ' Set VULCARIS_API_KEY in that terminal.' : '';
+    }
+    byId('guideKeyLabel').hidden = !data.requires_api_key;
+    guideConnection = {client, model:model.id, endpoint:codex ? '/v1/responses' : '/v1/messages', baseline:null};
+    if (!data.requires_api_key) {
+      const activity = await guideActivity();
+      if (revision !== taskGuideRevision) return;
+      guideConnection.baseline = activity.recent[0]?.id || 0;
+    }
+    byId('guideConfigSection').hidden = false;
+    guideStatus(data.requires_api_key ? 'Enter your Vulcaris key and check once before sending the test prompt.' : '');
+  } catch (error) {
+    if (revision === taskGuideRevision) {
+      info.textContent = 'Could not prepare the connection.';
+      guideStatus(error.message);
+    }
+  }
+}
+
+async function guideActivity() {
+  const key = byId('guideKey').value;
+  const response = await fetch('/api/activity', key ? {headers:{Authorization:'Bearer ' + key}} : {});
+  if (response.status === 401) throw new Error('Enter the Vulcaris API key to check for a client response.');
+  if (!response.ok) throw new Error('Could not read local API activity.');
+  return response.json();
+}
+
+async function checkGuidedClient(button) {
+  const check = guideConnection;
+  if (!check) return;
+  button.disabled = true;
+  try {
+    if (check.baseline == null) {
+      const data = await guideActivity();
+      if (check !== guideConnection) return;
+      check.baseline = data.recent[0]?.id || 0;
+      guideStatus('Ready to check. Send the test prompt in ' + check.client + ', then check again.');
+      return;
+    }
+    guideStatus('Checking for a completed local response…');
+    let request;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const data = await guideActivity();
+      if (check !== guideConnection) return;
+      request = data.recent.find(row => row.id > check.baseline && row.endpoint === check.endpoint &&
+        row.client === check.client && row.model === check.model && !row.demo);
+      if (request || attempt === 3) break;
+      await new Promise(resolve => setTimeout(resolve, 600));
+    }
+    guideStatus(request?.outcome === 'ok'
+      ? check.client + ' connected. Vulcaris served a local response.'
+      : request?.outcome === 'error' ? 'The client reached Vulcaris, but the request failed. Open Advanced coding tools to inspect activity.'
+      : 'No completed local response from ' + check.client + ' yet. Check the client configuration, send the test prompt, then try again.');
+  } catch (error) {
+    if (check === guideConnection) guideStatus(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function copyGuideConfig() {
+  try {
+    await navigator.clipboard.writeText(byId('guideConfig').textContent);
+    guideStatus('Setup copied.');
+  } catch {
+    byId('guideConfig').focus();
+    guideStatus('Clipboard unavailable. Select and copy the setup text.');
+  }
+}
+
+function renderGuidedFiles() {
+  const result = byId('guideFileResults');
+  result.replaceChildren(...guidedFiles.map(({file,source,error}) => {
+    const row = document.createElement('li');
+    const ocr = source?.ocr_pages?.length || 0;
+    row.textContent = file.name + ' — ' + (error || source.scan_notice ||
+      (ocr ? ocr + ' scanned page(s) read. Original pages available from citations.' : 'Ready to use in chat.'));
+    return row;
+  }));
+  result.hidden = !result.childElementCount;
+  byId('guideAsk').hidden = !attachedContextFiles.length;
+  byId('guideAsk').disabled = guideFileBusy;
+  byId('guideScanRetry').hidden = !guidedFiles.some(file => file.needsVision);
+  byId('guideVisionModels').hidden = byId('guideScanRetry').hidden;
+  byId('guideScanRetry').disabled = guideFileBusy;
+  byId('guidePickFiles').disabled = guideFileBusy;
+}
+
+async function addGuidedFiles(input) {
+  const files = Array.from(input.files);
+  input.value = '';
+  if (!files.length || guideFileBusy) return;
+  await importGuidedFiles(files);
+}
+
+async function importGuidedFiles(files, replacements) {
+  const session = chatId;
+  guideFileBusy = true;
+  guideStatus('Reading files on this computer…');
+  renderGuidedFiles();
+  try {
+    const results = await handleFiles(files, null, replacements);
+    if (session !== chatId) return;
+    for (const item of results) {
+      const index = guidedFiles.findIndex(previous => previous.file === item.file);
+      if (index === -1) guidedFiles.push(item);
+      else if (item.error && guidedFiles[index].source) guidedFiles[index] = {...item, source:guidedFiles[index].source};
+      else guidedFiles[index] = item;
+    }
+    if (taskGuideKind === 'files') guideStatus();
+  } finally {
+    guideFileBusy = false;
+    renderGuidedFiles();
+  }
+}
+
+async function retryGuidedScans() {
+  if (guideFileBusy) return;
+  const session = chatId;
+  guideFileBusy = true;
+  renderGuidedFiles();
+  try {
+    const status = await localRequest('/api/status');
+    if (!guideModelReady(status, 'vision')) {
+      const rec = await guideRecommendation('vision');
+      if (!rec.can_start || !rec.installed) {
+        guideStatus(rec.can_start
+          ? 'Download ' + rec.model.name + ' and its projector in Models. Return here to retry with the same files.'
+          : 'No compatible vision model was recommended for this computer. Check the available options in Models.');
+        return;
+      }
+      guideStatus('Starting ' + rec.model.name + '…');
+      await startGuideModel(rec.model, 'vision');
+    }
+    if (session !== chatId) return;
+    const scans = guidedFiles.filter(item => item.needsVision);
+    await importGuidedFiles(scans.map(item => item.file), new Map(scans.filter(item => item.source).map(item => [item.file.name,item.source])));
+  } catch (error) {
+    guideStatus(error.message);
+  } finally {
+    guideFileBusy = false;
+    renderGuidedFiles();
+  }
+}
+
+function askAboutGuidedFiles() {
+  const input = byId('promptInput');
+  if (!input.value.trim()) {
+    input.value = 'Summarize the attached files. Cite the pages that support each key point.';
+    input.dispatchEvent(new Event('input'));
+  }
+  byId('taskGuide').close();
+  input.focus();
+}
+
+async function loadGuideBenchmark() {
+  const revision = taskGuideRevision;
+  byId('guideBenchRun').disabled = true;
+  guideStatus('Loading benchmark cases and installed models…');
+  try {
+    const data = await localRequest('/api/cases');
+    if (revision !== taskGuideRevision) return;
+    guideCases = data.cases;
+    const cases = byId('guideCase');
+    const previous = cases.value;
+    cases.replaceChildren(...guideCases.map(item => new Option(item.name,item.id)));
+    if (guideCases.some(item => item.id === previous)) cases.value = previous;
+    renderGuideBenchmark();
+    guideStatus();
+  } catch (error) {
+    if (revision === taskGuideRevision) guideStatus(error.message);
+  }
+}
+
+function renderGuideBenchmark() {
+  const test = guideCases.find(item => item.id === byId('guideCase').value);
+  if (!test) return;
+  const models = allModels.map(row => row.model).filter(model => model.local_path &&
+    (!test.vision || model.capabilities.includes('vision') && model.local_mmproj_path));
+  for (const id of ['guideBenchModel','guideBenchCompare']) {
+    const picker = byId(id);
+    const previous = picker.value || (id === 'guideBenchModel' ? latestStatus?.active_model?.id : '');
+    const available = models.filter(model => id === 'guideBenchModel' || model.id !== byId('guideBenchModel').value);
+    picker.replaceChildren(...available.map(model => new Option(model.name, model.id)));
+    if (id === 'guideBenchCompare') picker.prepend(new Option('One model only', ''));
+    if (available.some(model => model.id === previous)) picker.value = previous;
+  }
+  const model = byId('guideBenchModel').value;
+  const compare = byId('guideBenchCompare').value;
+  const count = compare ? 2 : 1;
+  const estimates = [model,compare].filter(Boolean).map(id => test.runs.find(row => row.model_id === id &&
+    row.passed && row.total_elapsed_ms != null)?.total_elapsed_ms);
+  const duration = estimates.length && estimates.every(Number.isFinite)
+    ? ' Previous passing runs took about ' + Math.ceil(estimates.reduce((a,b)=>a+b,0)/1000) + ' seconds total.'
+    : ' Duration depends on model load and hardware.';
+  byId('guideBenchPlan').textContent = !model
+    ? 'Install ' + (test.vision ? 'a vision model with its projector' : 'a local model') + ' in Models to run this case.'
+    : (test.kind === 'coding' ? 'Checks a code edit in the isolated sandbox.' : 'Checks an answer against known source facts.') +
+      ' Vulcaris will load and test ' + count + (count === 1 ? ' model.' : ' models in sequence.') + duration;
+  byId('guideBenchRun').disabled = !model || guideBenchmarkBusy;
+  byId('guideBenchModels').hidden = Boolean(model);
+}
+
+async function runGuideBenchmark() {
+  if (guideBenchmarkBusy || replaying || launchInProgress || activeAbort || preparingSources) {
+    guideStatus('Wait for the current task to finish before starting a benchmark.');
+    return;
+  }
+  guideBenchmarkBusy = true;
+  replaying = true;
+  const revision = taskGuideRevision;
+  const result = byId('guideBenchResults');
+  const fields = ['guideCase','guideBenchModel','guideBenchCompare'].map(byId);
+  const [caseId,model,compare] = fields.map(field => field.value);
+  const settings = {reserve_gb:reserveValue(),context_length:Number(byId('ctxSelect').value),kv_quant:byId('kvSelect').value};
+  for (const field of fields) field.disabled = true;
+  byId('guideBenchRun').disabled = true;
+  result.replaceChildren();
+  result.hidden = true;
+  try {
+    for (const id of [model,compare].filter(Boolean)) {
+      const title = allModels.find(row => row.model.id === id)?.model.name || id;
+      if (revision === taskGuideRevision) guideStatus('Running ' + title + '…');
+      const {report} = await localRequest('/api/cases/run',{case_id:caseId,model_id:id,...settings});
+      const row = document.createElement('li');
+      const checks = Object.values(report.checks || {});
+      const memory = Number.isFinite(report.peak_vram_gb) ? report.peak_vram_gb.toFixed(2) + ' GiB peak GPU memory' : 'GPU memory unavailable';
+      const time = Number.isFinite(report.total_elapsed_ms) ? (report.total_elapsed_ms/1000).toFixed(1) + ' s' : 'time unavailable';
+      row.textContent = title + ' — ' + (report.passed ? 'Passed' : 'Did not pass') +
+        (checks.length ? ' (' + checks.filter(Boolean).length + '/' + checks.length + ' checks)' : '') +
+        ' · ' + time + ' · ' + memory + (report.error ? ' · ' + report.error : '');
+      result.append(row);
+      result.hidden = false;
+    }
+    if (revision === taskGuideRevision) guideStatus('Finished. Open Advanced benchmarks for detailed results and export.');
+  } catch (error) {
+    if (revision === taskGuideRevision) guideStatus(error.message);
+  } finally {
+    guideBenchmarkBusy = false;
+    replaying = false;
+    for (const field of fields) field.disabled = false;
+    renderGuideBenchmark();
+    await pollStatus();
+  }
+}
+
+byId('taskGuide').addEventListener('close', () => {
+  taskGuideRevision++;
+  byId('guideKey').value = '';
+  guideConnection = null;
+});
+byId('guideFiles').addEventListener('dragover', event => event.preventDefault());
+byId('guideFiles').addEventListener('drop', event => {
+  event.preventDefault();
+  if (!guideFileBusy && event.dataTransfer.files.length) importGuidedFiles(Array.from(event.dataTransfer.files));
+});
+
+function sourceLabel(source) {
+  if (!source.pages) return source.name + ' · image';
+  const ocr = source.ocr_pages?.length ? ' · ' + source.ocr_pages.length + ' OCR' : '';
+  return source.name + ' · ' + source.pages.length + ' pg' + ocr + ' · ~' + source.estimated_tokens.toLocaleString() + ' tokens';
+}
+
+function renderContextChips() {
+  const box = byId('attachedChips');
+  box.replaceChildren();
+  box.classList.toggle('hidden', !attachedContextFiles.length);
+  attachedContextFiles.forEach((source, index) => {
+    const chip = document.createElement('span');
+    chip.className = 'att-chip';
+    const inspect = document.createElement('button');
+    inspect.textContent = sourceLabel(source);
+    inspect.onclick = () => inspectSource(source, 1);
+    const remove = document.createElement('button');
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remove ' + source.name);
+    remove.onclick = () => { attachedContextFiles.splice(index, 1); renderContextChips(); };
+    chip.append(inspect, remove);
+    box.append(chip);
+  });
+}
+
+let sourceRevision = 0;
+function inspectSource(source, page, claim = '') {
+  const dialog = byId('sourceDialog');
+  byId('sourceHeading').textContent = source.name;
+  const textLabel = source.ocr_pages?.includes(page) ? 'OCR text' : 'Extracted text';
+  byId('sourcePage').textContent = source.pages ? textLabel + ' · Page ' + page + ' of ' + source.pages.length : 'Original image';
+  const body = byId('sourceBody');
+  body.replaceChildren();
+  const revision = ++sourceRevision;
+  byId('originalContent').replaceChildren();
+  const original = byId('originalPage');
+  const canRenderPdf = Boolean(source.pdf || (source.has_pdf && source.space_id));
+  original.hidden = !canRenderPdf;
+  original.disabled = false;
+  original.textContent = 'View original PDF page';
+  original.onclick = async () => {
+    original.disabled = true;
+    try {
+      const data = source.pdf
+        ? await localRequest('/api/document-page', {data:source.pdf, page})
+        : await localRequest('/api/spaces/document-page', {space_id:source.space_id, name:source.name, page});
+      if (revision !== sourceRevision) return;
+      const image = document.createElement('img');
+      image.alt = source.name + ', page ' + page;
+      image.src = data.image;
+      byId('originalContent').append(image);
+      original.hidden = true;
+      image.scrollIntoView({block:'nearest'});
+    } catch (e) { if (revision === sourceRevision) {original.textContent = e.message; original.disabled = false;} }
+  };
+  if (source.pages) {
+    const text = source.pages[page-1] || 'No readable text on this page.';
+    const terms = [...claim.matchAll(/["“]([^"”]{4,140})["”]|\b(\d{1,2}:\d{2})\b/g)].map(m => m[1] || m[2]);
+    const exact = terms.find(term => text.includes(term));
+    if (exact) {
+      const at = text.indexOf(exact);
+      const mark = document.createElement('mark'); mark.textContent = exact;
+      body.append(document.createTextNode(text.slice(0,at)), mark, document.createTextNode(text.slice(at+exact.length)));
+    } else body.textContent = text;
+  }
+  else {
+    const image = document.createElement('img');
+    image.alt = source.name;
+    image.src = source.content;
+    const bounds = source.region;
+    if (bounds && claim.includes(bounds.label) && source.name === 'Board.png') {
+      const figure = document.createElement('div');
+      figure.className = 'board-region';
+      const outline = document.createElement('span');
+      outline.setAttribute('aria-label', 'Printed start time');
+      figure.append(image, outline);
+      body.append(figure);
+    } else body.append(image);
+  }
+  for (const [id, offset] of [['prevSource', -1], ['nextSource', 1]]) {
+    byId(id).hidden = !source.pages || page + offset < 1 || page + offset > source.pages.length;
+    byId(id).onclick = () => inspectSource(source, page + offset);
+  }
+  body.scrollTop = 0;
+  if (!dialog.open) dialog.showModal();
+}
+
+// Only issue labels for pages passed to this turn. Never repair a guessed filename.
+function pageCitations(pages, sources) {
+  const names = new Map();
+  const labels = new Map();
+  for (const {name, page} of pages) {
+    if (!Number.isSafeInteger(page) || page < 1 || !name || /[\[\]\r\n]/.test(name)) continue;
+    const candidates = sources.filter(s => s.name === name && (!s.ref || s.page === page));
+    if (candidates.length !== 1) continue;
+    const source = candidates[0];
+    if (!source.ref && (!Array.isArray(source.pages) || page > source.pages.length)) continue;
+    if (!names.has(name)) names.set(name, names.size + 1);
+    labels.set('[D' + names.get(name) + 'P' + page + ']', '[Source: ' + name + ', p. ' + page + ']');
+  }
+  return {
+    instruction: labels.size ? '\nAfter each document fact, copy the supporting page ID including square brackets. Use only the relevant IDs from this list: ' + [...labels.keys()].join(' ') + '. Never cite unrelated pages.' : '',
+    header({name, page}) {
+      const key = '[D' + names.get(name) + 'P' + page + ']';
+      return labels.has(key) ? key + ' ' + name : 'Unlabeled passage';
+    },
+    expand(text) {
+      if (!labels.size) return text;
+      // Keep examples, code and existing source tags literal. Never expand partial streamed labels.
+      return text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*(?:`|$)|\[Source:[^\]\n]*\]|\[D\d+P\d+\]/g,
+        token => labels.get(token) || token);
+    }
+  };
+}
+
+function appendCitations(parent, text, sources) {
+  for (const token of text.split(/(\[Source:\s*[^\]\n]+\]|\[D\d+P\d+\])/gi)) {
+    const match = /^\[Source:\s*(.+?)(?:,\s*p\.\s*(\d+))?\]$/i.exec(token);
+    const matches = match && sources.filter(s => s.name === match[1] && (!s.ref || s.page === Number(match[2])));
+    const source = matches?.length === 1 ? matches[0] : null;
+    const page = Number(match?.[2] || 1);
+    if (source?.ref && match[2] && page === source.page) {
+      const b = document.createElement('button');
+      b.className = 'source-link';
+      b.textContent = token;
+      b.onclick = () => knowledge.inspect(source, parent.textContent.replace(token, ''));
+      parent.append(b);
+    } else if (source && !source.ref && (source.pages ? match[2] && page >= 1 && page <= source.pages.length : !match[2])) {
+      const button = document.createElement('button');
+      button.className = 'source-link';
+      button.textContent = token;
+      button.onclick = () => {
+        const line = parent.textContent.split('\n').find(line => line.includes(token)) || '';
+        inspectSource(source, page, line.replace(token, ''));
+      };
+      parent.append(button);
+    } else if (sources.length && (match || /^\[D\d+P\d+\]$/i.test(token))) {
+      const unresolved = document.createElement('span');
+      unresolved.className = 'unresolved-source';
+      unresolved.textContent = token + ' (unverified reference)';
+      parent.append(unresolved);
+    } else parent.append(document.createTextNode(token));
+  }
+}
+
+// A reply the user stopped is kept as the partial text it showed. The model is told it was cut short.
+const STOP_NOTES = {
+  partial: '[Reply stopped by user before it finished.]',
+  empty: '[Reply stopped by user before any text appeared.]'
+};
+function stoppedText(content) {
+  return content.trim() ? content + '\n\n' + STOP_NOTES.partial : STOP_NOTES.empty;
+}
+
+function modelMessage(message) {
+  const {role, sources} = message;
+  const content = message.stopped && typeof message.content === 'string' ? stoppedText(message.content) : message.content;
+  if (!sources?.length) return {role, content};
+  const parts = [{type: 'text', text: content}];
+  for (const source of sources) {
+    if (source.pages) {
+      source.pages.forEach((text, i) => parts.push({type: 'text', text: '\n[Source: ' + source.name + ', p. ' + (i+1) + ']\n' + text}));
+    } else {
+      parts.push({type: 'text', text: '\n[Source: ' + source.name + ']'}, {type: 'image_url', image_url: {url: source.content}});
+    }
+  }
+  return {role, content: parts};
+}
+
+async function exportMarkdown(latest, redact = false) {
+  const messages = latest ? chatHistory.filter(m => m.role === 'assistant').slice(-1) : chatHistory;
+  if (!messages.length) return sourceNotice('Send a message first to export an answer.');
+  const blocks = messages.map(m => {
+    const text = typeof m.content === 'string' ? m.content : m.content.filter(p => p.type === 'text').map(p => p.text).join('\n');
+    return '## ' + (m.role === 'user' ? 'You' : 'Vulcaris') + '\n\n' + text;
+  });
+  const sources = allSources();
+  if (sources.length) blocks.push('## Sources\n\n' + sources.map(s => '- ' + s.name + (s.pages ? ' (' + s.pages.length + ' pages)' : ' (image)')).join('\n'));
+  let fullMd = '# ' + getActiveChatTitle() + '\n\n' + blocks.join('\n\n') + '\n';
+  if (redact) {
+    try {
+      const scrubbed = await localRequest('/api/redact', {text: fullMd});
+      fullMd = scrubbed.redacted_text;
+      sourceNotice(scrubbed.total_redactions
+        ? `Exported with ${scrubbed.total_redactions} personal identifier(s) masked locally.`
+        : 'Exported (no SSNs, account IDs, emails, or phone numbers detected).');
+    } catch (e) {
+      return sourceNotice('Could not mask personal IDs: ' + e.message);
+    }
+  }
+  const blob = new Blob([fullMd], {type: 'text/markdown;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const suffix = redact ? '-redacted.md' : '.md';
+  a.download = (latest ? 'Vulcaris-answer' : 'Vulcaris-chat') + suffix;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+const routingHelp = {
+  automatic: 'Match each message to an installed model using the task, memory fit and local tests.',
+  fastest: 'Prefer GPU residency and measured generation speed. Unmeasured models use a size estimate.',
+  quality: 'Favor passing coding results, model capacity and cache precision, even if responses take longer.',
+  manual: 'Keep the model selected at the top of Chat. Select a vision model before importing scans.'
+};
+function routingMode() { return byId('routingMode').value; }
+function initRouting() {
+  const value = localStorage.getItem('benchlm_routing');
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  byId('routingMode').value = local && Object.hasOwn(routingHelp, value) ? value : local ? 'automatic' : 'manual';
+  byId('routingMode').disabled = !local;
+  byId('routingMode').title = routingHelp[routingMode()];
+}
+function setRoutingMode(mode) {
+  const menu = byId('routingMode');
+  menu.value = mode;
+  menu.title = routingHelp[mode];
+  localStorage.setItem('benchlm_routing', mode);
+  byId('routeInfo').hidden = false;
+  byId('routeInfo').open = false;
+  byId('routeSummary').textContent = menu.selectedOptions[0].textContent + ' · ' + routingHelp[mode];
+  byId('routeReason').textContent = 'Applies to Studio Chat. Choose a model in the header to switch to Manual. Projects keeps its assigned model.';
+}
+function chatTokens(question) {
+  const chars = chatHistory.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : 0) + 16,
+    question.length + byId('sysPrompt').value.length + (activeSpace?.assistant_instructions?.length || 0));
+  return Math.ceil(chars / 3);
+}
+// Empirical Qwen2.5-VL grid on the Windows runtime. Other projectors can differ.
+function visionGridTokens(width, height) {
+  const x = width / 28, y = height / 28;
+  const area = x * y;
+  if (area < 8 || area > 2048) {
+    const scale = Math.sqrt((area < 8 ? 8 : 2048) / area);
+    return Math.ceil(x * scale) * Math.ceil(y * scale) + 2;
+  }
+  return Math.max(1, Math.round(x)) * Math.max(1, Math.round(y)) + 2;
+}
+
+async function imageBudget(url, modelId) {
+  if (!modelId.startsWith('qwen2.5-vl-') || !/^data:image\/(png|jpeg|webp|gif|bmp);base64,/i.test(url))
+    return {tokens:1024, rough:true};
+  const image = new Image();
+  image.src = url;
+  try {
+    await image.decode();
+    if (image.naturalWidth && image.naturalHeight)
+      return {tokens:visionGridTokens(image.naturalWidth, image.naturalHeight), rough:false};
+  } catch {}
+  return {tokens:1024, rough:true};
+}
+
+async function routeChat(question, sources, vision, scan = false, memory = '', preview = false) {
+  if (activeAbort || guideBenchmarkBusy || launchInProgress || byId('routingMode').disabled) throw Error('Wait for the current task before changing models.');
+  const session = chatId, menu = byId('routingMode'), mode = menu.value;
+  const info = byId('routeInfo');
+  const docs = sources.filter(s => s.kind !== "image").reduce((n, s) => n + (Number(s.estimated_tokens) ||
+    (s.pages || []).reduce((total, page) => total + Math.ceil(page.length / 4), 0)), 0);
+  if (!preview) {
+    menu.disabled = true;
+    info.hidden = true;
+  }
+  try {
+    let visual = 0;
+    for (const source of sources) {
+      if (source.kind === 'image') {
+        const estimate = await imageBudget(source.content, visionModel()?.id || '');
+        visual += estimate.tokens;
+      }
+    }
+    if (session !== chatId || mode !== routingMode()) throw Error('Routing changed. Try again.');
+    const route = await localRequest('/api/route', {
+      mode, start:!preview, preset:scan ? 'vision' : byId('presetSelect').value,
+      prompt:question.slice(0, 8000), vision, documents:!!sources.length, reserve_gb:reserveValue(),
+      code_context:sources.some(s => /\.(py|js|ts|tsx|cpp|rs|go|java|sql)$/i.test(s.name)) ||
+        (/\b(test|fix|change|update|rewrite|optimise|optimize|modify|extend)\b/i.test(question) &&
+          /\x60{3}/.test(chatHistory.at(-1)?.content || '')),
+      input_tokens:scan ? 2048 : chatTokens(question + memory) + (vision ? Math.max(1024, visual) : 0) + (sources.length ? 1200 : 0),
+      document_tokens:docs
+    });
+    if (preview) return route;
+    const name = allModels.find(r => r.model.id === route.model_id)?.model.name || route.model_id;
+    if (session !== chatId) throw Error('Chat changed during model selection.');
+    sourceNotice((route.reused ? 'Using ' : 'Starting ') + name + ' locally…');
+    const deadline = Date.now() + 180000;
+    let st = await localRequest('/api/status');
+    while (st.lifecycle === 'loading' && Date.now() < deadline && session === chatId) {
+      await new Promise(resolve => setTimeout(resolve, 300));
+      st = await localRequest('/api/status');
+    }
+    if (session !== chatId || st.active_model?.id !== route.model_id || st.lifecycle !== 'ready' ||
+        st.backend_mode !== 'llama-server' || (vision && !st.mmproj_path)) {
+      throw Error(st.last_error || 'Model changed or is unavailable. Check Models and retry.');
+    }
+    selectedModelId = route.model_id;
+    demoModelId = null;
+    autoTuningModel = route.model_id;
+    lastLaunchRequest = {model_id:route.model_id, context_length:route.context_length,
+      reserve_gb:route.reserve_gb, runtime_profile:route.runtime_profile};
+    updateStatusUI(st);
+    renderModelSelectors();
+    info.hidden = false;
+    byId('routeSummary').textContent = name.replace(/ Instruct$/i, '') + ' · ' + route.reason;
+    const plan = st.active_plan;
+    const free = route.free_vram_gb == null ? 'Live VRAM unavailable' : route.free_vram_gb + ' GiB free before routing';
+    byId('routeReason').textContent = [menu.selectedOptions[0].textContent, route.task,
+      plan.fit_label, plan.recommended_context.toLocaleString() + ' tokens', plan.kv_quant + ' cache', free,
+      plan.vram_allocated_gb + ' GiB planned on GPU',
+      route.measured_tps && mode !== 'fastest' ? route.measured_tps.toFixed(1) + ' tokens/s measured' : '',
+      'Local only'].filter(Boolean).join(' · ');
+    return st;
+  } finally {
+    if (!preview) menu.disabled = false;
+  }
+}
+
+function visionModel() {
+  const installed = allModels.map(row => row.model).filter(m => m.local_path && m.capabilities.includes('vision'));
+  return installed.find(m => m.id === selectedModelId) || installed[0];
+}
+
+async function readyForSources(images) {
+  let status = await localRequest('/api/status');
+  const model = status.active_model?.id === selectedModelId ? status.active_model
+    : allModels.map(row => row.model).find(m => m.id === selectedModelId);
+  if (images && !model?.capabilities.includes('vision'))
+    throw Error('Manual mode keeps your model. Select a vision model or choose Automatic for images.');
+  if (!model?.local_path) throw new Error('Open Models and download ' + (images ? 'a vision model and its projector.' : 'a local model.'));
+  if (status.active_model?.id !== model.id || ['idle', 'error'].includes(status.lifecycle) || status.active_plan?.reserve_gb !== reserveValue() || status.backend_mode === 'demo') {
+    selectedModelId = model.id;
+    renderModelSelectors();
+    status = await localRequest('/api/launch', {model_id: model.id, context_length: Number(byId('ctxSelect').value), kv_quant: byId('kvSelect').value, reserve_gb: reserveValue(), gpu_offload: byId('gpuToggle').checked});
+  }
+  const deadline = Date.now() + 120000;
+  while (status.lifecycle === 'loading' && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 250));
+    status = await localRequest('/api/status');
+  }
+  if (status.active_model?.id !== model.id || status.lifecycle !== 'ready' || status.backend_mode !== 'llama-server' || (images && !status.mmproj_path)) {
+    throw new Error(status.last_error || 'Check the engine and downloaded model files in Models, then try again.');
+  }
+  selectedModelId = model.id;
+  updateStatusUI(status);
+  return status;
+}
+
+async function tryFestival() {
+  if (pendingSources || activeAbort) return;
+  try {
+    const fixture = await localRequest('/api/festival-case');
+    if (attachedContextFiles.length || byId('promptInput').value.trim()) {
+      return sourceNotice('Start an empty chat to try the festival without replacing your draft.');
+    }
+    attachedContextFiles = fixture.sources;
+    byId('promptInput').value = fixture.prompt;
+    renderContextChips();
+    await sendMessage();
+  } catch (error) { sourceNotice(error.message); }
+}
+
+async function runVisionEvalUI() {
+  const button = byId('visionEvalBtn');
+  button.disabled = true;
+  const note = byId('visionNote');
+  note.textContent = 'Loading the vision model and checking both sources of schedule information…';
+  try {
+    const data = await localRequest('/api/eval-vision', {model_id: visionModel()?.id || 'qwen2.5-vl-7b', variant: byId('caseVariant').value, reserve_gb:reserveValue()});
+    note.textContent = data.report.error || 'Completed on this PC.';
+    await Promise.all([loadEvalHistory(), loadLibrary()]);
+  } catch (error) { note.textContent = error.message; }
+  finally { button.disabled = false; }
+}
+
+function renderVisionHistory(reports) {
+  const list = byId('visionHistory');
+  list.replaceChildren();
+  for (const r of reports.filter(e => e.task === 'night-signals-v1').slice(0, 6)) {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    const hits = Object.values(r.checks).filter(Boolean).length;
+    summary.textContent = (r.passed ? 'Passed' : 'Failed') + ' · ' + hits + '/7 · ' + r.model_name + ' · ' + r.variant;
+    const result = document.createElement('p');
+    result.textContent = 'Total ' + (r.total_elapsed_ms / 1000).toFixed(2) + ' s · Load ' + (r.setup_ms ?? '—') + ' ms · First token ' + (r.ttft_ms ?? '—') + ' ms · Sampled peak ' + (r.peak_vram_gb ?? '—') + ' GiB VRAM';
+    const checks = document.createElement('p');
+    checks.textContent = Object.entries(r.checks).map(([k,v]) => (v ? '✓ ' : '× ') + k.replaceAll('_',' ')).join(' · ');
+    details.append(summary, result, checks);
+    if (r.error) details.append(document.createTextNode(r.error));
+    list.append(details);
+  }
+  if (!list.children.length) list.textContent = 'No festival runs recorded yet.';
+}
+let caseLibrary = {cases:[], community:[]};
+let replaying = false;
+
+const pythonCaseFilename = /^[A-Za-z_][A-Za-z0-9_]{0,60}\.py$/;
+let caseDraftVersion = 0;
+
+function caseFileRows() {
+  return Array.from(byId('caseFileRows').children);
+}
+
+function setCaseStatus(message, error = false) {
+  const status = byId('caseError');
+  status.style.color = error ? 'var(--danger)' : 'var(--accent-text)';
+  status.textContent = message;
+}
+
+function updateCaseFileCount() {
+  const rows = caseFileRows();
+  const editable = rows.filter(row => row.querySelector('select').value === 'editable').length;
+  byId('caseFileCount').textContent = rows.length + ' of 6 files · ' + editable + ' editable (1–4 required)';
+  byId('addCaseFileBtn').disabled = rows.length >= 6;
+}
+
+function appendCaseFile(name, content, editable, starter) {
+  const row = document.createElement('div');
+  row.className = 'case-file-row';
+  row.dataset.starter = starter ? 'yes' : 'no';
+  row.innerHTML = '<div class="case-file-fields"><label>Filename<input maxlength="64" placeholder="solution.py"></label>'
+    + '<label>Model access<select><option value="editable">Editable by model</option>'
+    + '<option value="readonly">Read-only caller / helper</option></select></label>'
+    + '<button type="button" class="btn">Remove</button></div>'
+    + '<details><summary>Edit starter code</summary><label>Python source<textarea rows="5" maxlength="32768"></textarea></label></details>';
+  const filename = row.querySelector('input');
+  filename.value = name;
+  row.querySelector('textarea').value = content;
+  row.querySelector('select').value = editable ? 'editable' : 'readonly';
+  const remove = row.querySelector('button');
+  remove.setAttribute('aria-label', 'Remove ' + (name || 'file'));
+  filename.addEventListener('input', () => remove.setAttribute('aria-label', 'Remove ' + (filename.value || 'file')));
+  row.addEventListener('change', updateCaseFileCount);
+  remove.onclick = () => {
+    row.remove();
+    caseDraftVersion++;
+    setCaseStatus('');
+    updateCaseFileCount();
+    byId('addCaseFileBtn').focus();
+  };
+  byId('caseFileRows').append(row);
+  updateCaseFileCount();
+  return filename;
+}
+
+function resetCaseFiles(sources = []) {
+  caseDraftVersion++;
+  byId('caseFileRows').replaceChildren();
+  if (sources.length) {
+    sources.forEach((source, index) => appendCaseFile(source.name, source.pages.join('\n'), index === 0, true));
+  } else {
+    appendCaseFile('solution.py', '', true, false);
+  }
+}
+
+function addBlankCaseFile() {
+  if (caseFileRows().length >= 6) return;
+  const canEdit = caseFileRows().filter(row => row.querySelector('select').value === 'editable').length < 4;
+  caseDraftVersion++;
+  appendCaseFile('', '', canEdit, false).focus();
+}
+
+async function attachCaseFiles(files) {
+  const version = caseDraftVersion;
+  const rows = caseFileRows();
+  const placeholder = rows.length === 1 && rows[0].dataset.starter === 'no'
+    && rows[0].querySelector('input').value === 'solution.py'
+    && !rows[0].querySelector('textarea').value
+    && rows[0].querySelector('select').value === 'editable';
+  const existing = placeholder ? [] : rows;
+  try {
+    if (existing.length + files.length > 6) throw new Error('Choose up to six Python files in total.');
+    const names = new Set(existing.map(row => row.querySelector('input').value.trim().toLowerCase()));
+    const loaded = [];
+    for (const file of files) {
+      if (!pythonCaseFilename.test(file.name)) throw new Error('Use Python module filenames such as solution.py.');
+      if (names.has(file.name.toLowerCase())) throw new Error('A file named ' + file.name + ' already exists.');
+      if (file.size > 128 * 1024) throw new Error(file.name + ' exceeds the starter code limit.');
+      const content = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
+      if (content.length > 32768) throw new Error(file.name + ' exceeds the starter code limit.');
+      loaded.push({name: file.name, content});
+      names.add(file.name.toLowerCase());
+    }
+    if (version !== caseDraftVersion || !byId('caseDialog').open) return;
+    if (placeholder) rows[0].remove();
+    const needsEditable = !existing.some(row => row.querySelector('select').value === 'editable');
+    loaded.forEach((file, index) => appendCaseFile(file.name, file.content, needsEditable && index === 0, true));
+    caseDraftVersion++;
+    setCaseStatus('Files attached. Review which files the model may edit.');
+  } catch (e) {
+    if (version === caseDraftVersion) setCaseStatus(e.message, true);
+  }
+}
+
+byId('caseFilePicker').onchange = event => {
+  const files = Array.from(event.target.files);
+  event.target.value = '';
+  if (files.length) attachCaseFiles(files);
+};
+const caseDropZone = byId('codingCaseFields');
+caseDropZone.ondragover = event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  caseDropZone.classList.add('dragging');
+};
+caseDropZone.ondragleave = event => {
+  if (!caseDropZone.contains(event.relatedTarget)) caseDropZone.classList.remove('dragging');
+};
+caseDropZone.ondrop = event => {
+  event.preventDefault();
+  caseDropZone.classList.remove('dragging');
+  const files = Array.from(event.dataTransfer.files);
+  if (files.length) attachCaseFiles(files);
+};
+byId('caseForm').addEventListener('input', () => {
+  caseDraftVersion++;
+  setCaseStatus('');
+});
+
+async function dryRunCaseUI() {
+  const version = caseDraftVersion;
+  const button = byId('dryRunCaseBtn');
+  button.disabled = true;
+  setCaseStatus('Running checks in the isolated sandbox…');
+  try {
+    const result = await localRequest('/api/cases/dry-run', buildCasePayloadFromDialog());
+    if (version !== caseDraftVersion || !byId('caseDialog').open) return;
+    const checks = Object.entries(result.checks);
+    const title = result.status === 'completed'
+      ? checks.filter(([, passed]) => passed).length + ' of ' + checks.length + ' checks passed.'
+      : result.detail;
+    setCaseStatus(title, result.status !== 'completed');
+    if (checks.length) {
+      const list = document.createElement('ul');
+      for (const [label, passed] of checks) {
+        const item = document.createElement('li');
+        item.textContent = (passed ? 'PASS  ' : 'FAIL  ') + label;
+        list.append(item);
+      }
+      byId('caseError').append(list);
+    }
+  } catch (e) {
+    if (version === caseDraftVersion) setCaseStatus(e.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function syncCaseEditorMode() {
+  caseDraftVersion++;
+  const isCoding = byId('newCaseKind').value === 'coding';
+  byId('codingCaseFields').classList.toggle('hidden', !isCoding);
+  byId('verifyCaseSyntaxBtn').classList.toggle('hidden', !isCoding);
+  byId('dryRunCaseBtn').classList.toggle('hidden', !isCoding);
+  byId('newCaseChecksLabel').textContent = isCoding ? 'Python assertions (hidden during generation)' : 'Answer checks';
+  byId('newCaseChecks').placeholder = isCoding
+    ? 'parse_duration("1h 30m") == 90\nparse_duration("45m") == 45\nraises ValueError: parse_duration("-5m")'
+    : 'Revised start time = 18:40\nScreen assignment = unconfirmed';
+  byId('newCaseChecksHelp').textContent = isCoding
+    ? 'Enter one Python check per line (expr == expected, assert ..., or raises ValueError: ...). Vulcaris withholds checks during inference and runs them inside the isolated sandbox.'
+    : 'Enter one field = expected answer per line. Vulcaris asks for the fields and keeps the expected answers hidden during the run.';
+  byId('caseSources').hidden = isCoding;
+  byId('caseError').textContent = '';
+}
+
+function buildCasePayloadFromDialog() {
+  const kind = byId('newCaseKind').value;
+  if (kind === 'coding') {
+    const starter_files = [];
+    const editable_files = [];
+    const names = new Set();
+    for (const row of caseFileRows()) {
+      const name = row.querySelector('input').value.trim();
+      if (!pythonCaseFilename.test(name)) throw new Error('Use Python module filenames such as solution.py.');
+      if (names.has(name.toLowerCase())) throw new Error('Duplicate filename: ' + name);
+      names.add(name.toLowerCase());
+      const content = row.querySelector('textarea').value;
+      const editable = row.querySelector('select').value === 'editable';
+      if (editable) editable_files.push(name);
+      if (!editable || row.dataset.starter === 'yes' || content.trim()) starter_files.push({name, content});
+    }
+    if (editable_files.length < 1 || editable_files.length > 4) {
+      throw new Error('Choose between one and four editable Python files.');
+    }
+    const assertions = byId('newCaseChecks').value
+      .split('\n')
+      .map(s => s.trim())
+      .filter(s => s && !s.startsWith('#'));
+    return {
+      kind: 'coding',
+      name: byId('newCaseName').value,
+      prompt: byId('newCasePrompt').value,
+      editable_files,
+      starter_files,
+      assertions,
+    };
+  }
+  const checks = Object.create(null);
+  for (const line of byId('newCaseChecks').value.split('\n').filter(s=>s.trim())) {
+    const at = line.indexOf('=');
+    const field = line.slice(0,at).trim();
+    if (at <= 0 || !line.slice(at+1).trim() || Object.hasOwn(checks,field)) throw new Error('Use a distinct field = expected answer on each line.');
+    checks[field] = line.slice(at+1).trim();
+  }
+  return {name:byId('newCaseName').value, prompt:byId('newCasePrompt').value, checks, sources:allSources()};
+}
+
+async function validateCaseDraftUI() {
+  const version = caseDraftVersion;
+  try {
+    await localRequest('/api/cases/validate', buildCasePayloadFromDialog());
+    if (version === caseDraftVersion) setCaseStatus('Checks parsed cleanly and are ready for sandboxed grading.');
+  } catch (e) {
+    if (version === caseDraftVersion) setCaseStatus(e.message, true);
+  }
+}
+
+function openCaseEditor() {
+  const question = chatHistory.filter(m => m.role === 'user').at(-1);
+  if (!question) return sourceNotice('Ask a question before saving a case.');
+  const prompt = typeof question.content === 'string' ? question.content : question.content.filter(p => p.type === 'text').map(p => p.text).join('\n');
+  const pythonSources = [...new Map(allSources().filter(s => s.pages && pythonCaseFilename.test(s.name))
+    .map(s => [s.name.toLowerCase(), s])).values()];
+  const looksLikeCoding = pythonSources.length > 0 || /```(?:python|py)\b/i.test(chatHistory.map(m => typeof m.content === 'string' ? m.content : '').join('\n'));
+  byId('caseHeading').textContent = 'Make a personal benchmark';
+  byId('newCaseKind').value = looksLikeCoding && !allSources().some(s => s.kind === 'image' || s.name.toLowerCase().endsWith('.pdf')) ? 'coding' : 'qa';
+  byId('newCasePrompt').value = prompt;
+  byId('newCaseName').value = prompt.slice(0, 66);
+  resetCaseFiles(pythonSources.slice(0, 6));
+  byId('newCaseChecks').value = '';
+  byId('caseSources').textContent = 'Saved locally with this case: ' + (allSources().map(s=>s.name).join(', ') || 'question only');
+  syncCaseEditorMode();
+  byId('caseDialog').showModal();
+  if (pythonSources.length > 6 && byId('newCaseKind').value === 'coding') {
+    setCaseStatus('Loaded six chat files. Remove a file to attach a different one.');
+  }
+}
+
+function openStandaloneCodingCaseEditor() {
+  byId('caseHeading').textContent = 'New personal coding case';
+  byId('newCaseKind').value = 'coding';
+  byId('newCaseName').value = '';
+  byId('newCasePrompt').value = '';
+  resetCaseFiles();
+  byId('newCaseChecks').value = '';
+  byId('caseSources').textContent = '';
+  syncCaseEditorMode();
+  byId('caseDialog').showModal();
+}
+
+byId('caseForm').onsubmit = async event => {
+  event.preventDefault();
+  const save = byId('saveCaseBtn');
+  save.disabled = true;
+  try {
+    const payload = buildCasePayloadFromDialog();
+    const data = await localRequest('/api/cases/save', payload);
+    byId('caseDialog').close();
+    switchView('finder');
+    await loadLibrary(data.id);
+    byId('caseNote').textContent = payload.kind === 'coding'
+      ? 'Personal coding case saved locally. Choose one or two models to run it inside the isolated sandbox.'
+      : 'Saved locally. Choose a model to replay this case.';
+    byId('libraryCase').scrollIntoView({block:'center'});
+  } catch(e) { setCaseStatus(e.message, true); }
+  finally { save.disabled = false; }
+};
+
+let libraryRequest = 0;
+async function loadLibrary(preferred) {
+  const request = ++libraryRequest;
+  try {
+    const data = await localRequest('/api/cases');
+    if (request !== libraryRequest) return;
+    caseLibrary = data;
+    const picker = byId('libraryCase');
+    const selected = preferred || picker.value;
+    picker.replaceChildren(...data.cases.map(c => {
+      const tag = c.kind === 'coding' ? ' [Coding]' : (c.vision ? ' [Vision]' : ' [Doc]');
+      return new Option(c.name + tag, c.id);
+    }));
+    if (data.cases.some(c=>c.id === selected)) picker.value = selected;
+    renderLibraryCase();
+  } catch (e) { byId('caseNote').textContent = e.message; }
+}
+
+function currentCase() { return caseLibrary.cases.find(c=>c.id===byId('libraryCase').value); }
+
+function renderLibraryCase() {
+  const c = currentCase();
+  if (!c) return;
+  const kindBadge = byId('caseKindBadge');
+  if (kindBadge) {
+    if (c.kind === 'coding') {
+      kindBadge.className = 'badge accent';
+      kindBadge.textContent = 'Coding · Isolated sandbox';
+    } else if (c.vision) {
+      kindBadge.className = 'badge';
+      kindBadge.textContent = 'Vision & Docs';
+    } else {
+      kindBadge.className = 'badge';
+      kindBadge.textContent = 'Document Q&A';
+    }
+  }
+  const models = allModels.map(row=>row.model).filter(m=>m.local_path && (!c.vision || m.capabilities.includes('vision')));
+  for (const id of ['caseModel','caseCompare']) {
+    const picker = byId(id);
+    const selected = picker.value;
+    picker.replaceChildren(...models.map(m=>new Option(m.name,m.id)));
+    if (id === 'caseCompare') picker.prepend(new Option('One model only',''));
+    picker.value = models.some(m=>m.id===selected) ? selected : id==='caseCompare' ? '' : models[0]?.id || '';
+  }
+  byId('runCase').disabled = replaying || !models.length;
+  byId('caseNote').textContent = models.length ? '' : 'Download a compatible model in Models to run this case.';
+  byId('includeLabel').hidden = c.id.startsWith('night-signals-v1/');
+  byId('includeCase').checked = false;
+  if (byId('includeCaseText')) {
+    byId('includeCaseText').textContent = c.kind === 'coding'
+      ? 'Include prompt, starter code, and Python checks'
+      : 'Include question, checks and source contents';
+  }
+
+  const compBox = byId('caseCompareSummary');
+  if (compBox) {
+    compBox.replaceChildren();
+    if (c.comparison?.headline) {
+      compBox.classList.remove('hidden');
+      const strong = document.createElement('div');
+      strong.className = 'coding-compare-headline';
+      strong.textContent = c.comparison.headline;
+      compBox.appendChild(strong);
+    } else {
+      compBox.classList.add('hidden');
+    }
+  }
+
+  const best = byId('caseBest');
+  best.replaceChildren();
+  if (c.recommendation) {
+    const r = c.recommendation;
+    const heading = document.createElement('strong');
+    heading.textContent = 'Lowest measured memory on this case · ' + r.model_id;
+    const evidence = document.createElement('div');
+    evidence.textContent = r.count + (r.count === 1 ? ' passing run' : ' passing runs') + ' · Median peak ' + r.peak.toFixed(2) + ' GiB · Median time ' + (r.ms/1000).toFixed(2) + ' s';
+    best.append(heading,evidence);
+    const use = document.createElement('button'); use.className='btn'; use.textContent='Use this setup';
+    use.onclick = async () => {
+      try {
+        selectedModelId = r.model_id;
+        byId('ctxSelect').value = String(r.settings.context_length);
+        byId('kvSelect').value = r.settings.kv_quant;
+        byId('reserveInput').value = String(r.settings.reserve_gb);
+        setReserve(String(r.settings.reserve_gb));
+        byId('gpuToggle').checked = true;
+        byId('ggufInput').value = '';
+        await selectAndLaunchModel(r.model_id);
+      } catch(e) { byId('caseNote').textContent = e.message; }
+    };
+    best.append(use);
+  }
+  const runs = byId('caseRuns'); runs.replaceChildren();
+  for (const r of c.runs) {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    const vramTxt = (typeof r.peak_vram_gb === 'number' && isFinite(r.peak_vram_gb)) ? r.peak_vram_gb.toFixed(2) + ' GiB peak' : 'VRAM unmeasured';
+    const verdictTxt = r.execution_available === false ? 'Sandbox unavailable' : (r.passed ? 'Passed' : 'Failed');
+    summary.textContent = verdictTxt + ' · ' + r.model_id + ' · ' + ((r.total_elapsed_ms || 0)/1000).toFixed(2) + ' s · ' + vramTxt;
+    const checks = document.createElement('p');
+    checks.textContent = Object.entries(r.checks || {}).map(([key,ok])=>(ok?'✓ ':'× ')+key).join(' · ');
+    const answer = document.createElement('pre');
+    answer.textContent = [r.error, r.answer, r.test_output ? ('--- Sandbox unittest output ---\n' + r.test_output) : ''].filter(Boolean).join('\n\n');
+    details.append(summary,checks,answer);
+    if (r.settings?.reserve_gb) details.append(document.createTextNode('Headroom target ' + r.settings.reserve_gb + ' GiB · ' + (r.reserve_met === null ? 'unmeasured' : r.reserve_met ? 'met in samples' : 'below target in samples')));
+    runs.append(details);
+  }
+  const community = byId('communityRuns'); community.replaceChildren();
+  for (const r of caseLibrary.community) {
+    const p = document.createElement('p');
+    const title = caseLibrary.cases.find(x => x.id===r.case_id)?.name || 'Private case ' + r.case_id.slice(0,10);
+    p.textContent = title + ' · ' + r.gpu + ' (' + (r.vram_gb ?? '—') + ' GiB) · ' + r.model_id + ' · ' + (r.passed ? 'Passed' : 'Failed') + ' · ' + (r.total_elapsed_ms == null ? 'time unavailable' : (r.total_elapsed_ms/1000).toFixed(2)+' s') + ' · Imported, unverified';
+    community.append(p);
+  }
+  if (!community.children.length) community.textContent = 'Import a bundle to see results from another PC.';
+}
+
+async function replayCase() {
+  if (replaying) return;
+  const id = byId('libraryCase').value;
+  const ids = [...new Set([byId('caseModel').value,byId('caseCompare').value].filter(Boolean))];
+  replaying = true;
+  byId('runCase').disabled = true;
+  const settings = {reserve_gb:reserveValue(),context_length:Number(byId('ctxSelect').value),kv_quant:byId('kvSelect').value};
+  try {
+    for (const [index,model] of ids.entries()) {
+      byId('caseNote').textContent = 'Running ' + model + ' (' + (index+1) + ' of ' + ids.length + ')…';
+      await localRequest('/api/cases/run',{case_id:id,model_id:model,...settings});
+    }
+    await Promise.all([loadLibrary(id),loadEvalHistory(),pollStatus()]);
+    byId('caseNote').textContent = 'Finished. Open a run to inspect its checks and answer.';
+  } catch(e) { byId('caseNote').textContent=e.message; }
+  finally { replaying=false; byId('runCase').disabled=!byId('caseModel').value; }
+}
+
+async function exportCaseFile() {
+  try {
+    const bundle = await localRequest('/api/cases/export',{case_id:byId('libraryCase').value,include_sources:byId('includeCase').checked});
+    const url = URL.createObjectURL(new Blob([JSON.stringify(bundle,null,2)],{type:'application/json'}));
+    const a = document.createElement('a'); a.href=url;a.download='Vulcaris-case-'+bundle.case_id.replace('/','-').slice(0,24)+'.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    byId('caseNote').textContent = bundle.case ? 'Export includes the question, checks and source contents.' : 'Export contains the case ID and redacted measurements.';
+  } catch(e) { byId('caseNote').textContent=e.message; }
+}
+
+async function importCaseFile(input) {
+  try {
+    const file = input.files[0];
+    if (!file) return;
+    if (file.size>48*1024*1024) throw new Error('Choose a bundle smaller than 48 MiB.');
+    const record = await localRequest('/api/cases/import',JSON.parse(await file.text()));
+    await loadLibrary(record.case_id);
+    byId('caseNote').textContent = record.runs + ' community run(s) imported. ' + (record.runnable ? 'Case available to replay.' : 'The fixture was private; these measurements are reference only.');
+  } catch(e) { byId('caseNote').textContent=e.message; }
+  finally {input.value='';}
+}
+
+let activityBusy = false;
+let activityRowsSignature = '';
+let connectionRowsSignature = '';
+
+function clearConnectionActivity() {
+  byId('connectionRecent').hidden = true;
+  byId('connectionRecentRows').replaceChildren();
+  connectionRowsSignature = '';
+}
+
+function renderApiActivity(data) {
+  const recent = data.recent || [];
+  const lastExternal = recent.find(row => row.client !== 'Desktop UI' && row.outcome === 'ok');
+  const connection = data.active ? data.active + ' API request(s) in flight'
+    : lastExternal ? 'Last external response · ' + lastExternal.client
+        + (lastExternal.demo ? ' · Demo' : '') + ' · ' + activityTime(lastExternal.timestamp)
+      : 'No external responses recorded';
+  byId('apiConnectionSummary').textContent = connection + ' · ' + data.requests + ' recent requests';
+  if (currentView === 'connect') {
+    const rows = recent.slice(0,5);
+    const signature = JSON.stringify(rows);
+    byId('connectionRecent').hidden = !rows.length;
+    if (connectionRowsSignature !== signature) {
+      connectionRowsSignature = signature;
+      byId('connectionRecentRows').replaceChildren(...rows.map(buildActivityRow));
+    }
+  }
+  byId('activityMetrics').textContent = [
+    data.requests + ' recent · ' + data.active + ' in flight',
+    'Median TTFT ' + (data.median_ttft_ms == null ? '—' : data.median_ttft_ms + ' ms'),
+    'Median prompt ' + (data.median_prompt_tok_s == null ? '—' : data.median_prompt_tok_s + ' tok/s'),
+    'Median generation ' + (data.median_generation_tok_s == null ? '—' : data.median_generation_tok_s + ' tok/s'),
+    data.tool_calls + ' tool calls',
+  ].join('  /  ');
+  const state = recent.length
+    ? 'Retains up to 50 requests in memory. Expand a request for timing and GPU headroom.'
+    : 'Send a request from a coding client or Vulcaris chat to see activity here.';
+  if (byId('activityState').textContent !== state) byId('activityState').textContent = state;
+  byId('clearActivityBtn').disabled = !data.requests && !data.active;
+
+  window.latestActivityRows = recent;
+  const signature = JSON.stringify(recent);
+  if (signature === activityRowsSignature) return;
+  activityRowsSignature = signature;
+  const list = byId('activityRows');
+  const previous = new Map(Array.from(list.children, el => [el.dataset.id, el]));
+  const wanted = new Set(recent.map(row => String(row.id)));
+  for (const node of Array.from(list.children)) {
+    if (!wanted.has(node.dataset.id)) node.remove();
+  }
+  recent.forEach((row, index) => {
+    const id = String(row.id);
+    if (list.children[index]?.dataset.id === id) return;
+    const details = previous.get(id) || buildActivityRow(row);
+    list.insertBefore(details, list.children[index] || null);
+  });
+}
+
+function activityTime(timestamp) {
+  return new Date(timestamp).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'});
+}
+
+function buildActivityRow(row) {
+  const details = document.createElement('details');
+  details.dataset.id = row.id;
+  details.className = 'activity-row';
+  const heading = document.createElement('summary');
+  const protocols = { openai: 'OpenAI', responses: 'OpenAI Responses', anthropic: 'Anthropic' };
+  const protocol = protocols[row.protocol] || row.protocol;
+  const outcome = {ok: 'OK', cancelled: 'Cancelled', error: 'Error'}[row.outcome];
+  heading.textContent = [activityTime(row.timestamp), row.client, protocol, outcome,
+    row.tool_calls ? row.tool_calls + ' tool calls' : null,
+    row.recovered_tool_calls ? row.recovered_tool_calls + ' recovered from text' : null, row.demo ? 'Demo' : null].filter(Boolean).join(' · ');
+  const request = document.createElement('p');
+  request.textContent = [row.endpoint, row.model || 'Model unavailable', row.stream ? 'Stream' : 'JSON',
+    row.messages + ' messages', (row.input_tokens_estimated ? '≈' : '') + row.input_tokens + ' input tokens',
+    row.declared_tools + ' tools declared'].join(' · ');
+  const timings = document.createElement('p');
+  timings.textContent = [
+    'TTFT ' + (row.ttft_ms == null ? '—' : row.ttft_ms + ' ms'),
+    row.prompt_tok_s == null ? 'Prompt —' : 'Prompt ' + row.prompt_tok_s + ' tok/s',
+    row.generation_tok_s == null ? 'Generation —'
+      : (row.generation_estimated ? '≈' : '') + row.generation_tok_s + ' tok/s',
+    row.draft_tokens ? 'Speculative ' + row.draft_accepted + '/' + row.draft_tokens + ' accepted ('
+      + Math.round(row.draft_accepted / row.draft_tokens * 100) + '%)' : null,
+    row.elapsed_ms + ' ms total',
+    row.vram_free_gib == null ? 'VRAM unavailable' : row.vram_free_gib.toFixed(2) + ' GiB free',
+  ].filter(Boolean).join(' · ');
+  details.append(heading, request, timings);
+  return details;
+}
+
+async function refreshApiActivity() {
+  if (activityBusy || !['monitor', 'connect'].includes(currentView)) return;
+  activityBusy = true;
+  try {
+    const key = currentView === 'connect' ? byId('connectionKey').value : '';
+    if (currentView === 'connect' && connectionData?.requires_api_key) {
+      if (!key) {
+        clearConnectionActivity();
+        byId('apiConnectionSummary').textContent = 'Enter your API key to see local activity';
+        return;
+      }
+      const response = await fetch('/api/activity',{headers:{Authorization:'Bearer '+key}});
+      if (!response.ok) throw new Error(response.status === 401 ? 'API key rejected' : 'Could not read API activity');
+      renderApiActivity(await response.json());
+    } else renderApiActivity(await localRequest('/api/activity'));
+  } catch (e) {
+    if (currentView === 'connect') clearConnectionActivity();
+    const message = 'API activity unavailable. ' + e.message;
+    if (byId('activityState').textContent !== message) byId('activityState').textContent = message;
+    byId('apiConnectionSummary').textContent = currentView === 'connect' ? message : 'API activity unavailable';
+  } finally {
+    activityBusy = false;
+  }
+}
+
+async function clearApiActivity() {
+  if (activityBusy) return;
+  activityBusy = true;
+  byId('clearActivityBtn').disabled = true;
+  try {
+    renderApiActivity(await localRequest('/api/activity/clear', {}));
+  } catch (e) {
+    byId('activityState').textContent = 'Could not clear activity. ' + e.message;
+    byId('clearActivityBtn').disabled = false;
+  } finally {
+    activityBusy = false;
+  }
+}
+
+/* ==========================================================================
+   Airlock Offline Shield, Private Spaces, Working Brief & Second Opinion
+   ========================================================================== */
+let airlockState = {
+  airlock_locked: false,
+  ephemeral_mode: false,
+  device_offline: false,
+  loopback_only: true,
+  bound_host: '127.0.0.1',
+  external_chat_bytes: 0,
+};
+let savedSpaces = [];
+let activeSpace = null;
+let editingSpaceId = null;
+let mcpSpaceId = null;
+let mcpEntries = [];
+let mcpResult = null;
+let mcpBusy = false;
+let samplePacks = [];
+let briefMaskIds = false;
+
+async function refreshAirlockUI() {
+  try {
+    const snap = await localRequest('/api/airlock');
+    if (snap.ephemeral_mode !== airlockState.ephemeral_mode && chatHistory.length) temporaryChat = true;
+    airlockState = snap;
+    renderAirlockBadge(snap);
+  } catch {}
+}
+
+function renderAirlockBadge(snap) {
+  if (typeof hubPrivacy === "function") hubPrivacy(snap);
+  if (snap.ephemeral_mode) benchHistory.privateMode();
+  memoryPanel.privateMode(snap.ephemeral_mode);
+  workflows.privacy(snap);
+  knowledge.privateMode(snap.ephemeral_mode || !snap.loopback_only);
+  const pill = byId('airlockPillLabel');
+  const dot = byId('airlockDot');
+  if (!pill || !dot) return;
+  const privSuffix = snap.ephemeral_mode ? ' · Private' : '';
+  byId('agentAccess').textContent = snap.ephemeral_mode || snap.airlock_locked ? 'Disabled' : 'Approval required';
+  if (snap.device_offline) {
+    dot.style.background = '#10b981';
+    pill.textContent = 'Offline' + privSuffix;
+  } else if (snap.airlock_locked) {
+    dot.style.background = '#10b981';
+    pill.textContent = 'Locked' + privSuffix;
+  } else if (snap.loopback_only) {
+    dot.style.background = 'var(--gpu)';
+    pill.textContent = 'Local' + privSuffix;
+  } else {
+    dot.style.background = 'var(--ssd)';
+    pill.textContent = snap.bound_host + privSuffix;
+  }
+
+  const lockToggle = byId('airlockLockToggle');
+  if (lockToggle) lockToggle.checked = Boolean(snap.airlock_locked);
+  const ephToggle = byId('ephemeralToggle');
+  if (ephToggle) ephToggle.checked = Boolean(snap.ephemeral_mode);
+
+  const netFact = byId('airlockNetFact');
+  if (netFact) {
+    netFact.textContent = snap.device_offline
+      ? 'No connection detected'
+      : snap.airlock_locked ? 'Blocked inside Vulcaris (Offline Lock ON)'
+      : snap.device_offline == null ? 'Network status unavailable' : 'Network address detected';
+  }
+  const bindFact = byId('airlockBindFact');
+  if (bindFact) bindFact.textContent = snap.bound_host + (snap.loopback_only ? ' (this PC only)' : '');
+  const dirFact = byId('airlockStorageFact');
+  if (dirFact && snap.storage_dir) dirFact.textContent = snap.storage_dir;
+}
+
+async function toggleAirlockLock(checkbox) {
+  checkbox.disabled = true;
+  try {
+    const snap = await localRequest('/api/airlock', {airlock_locked: checkbox.checked});
+    airlockState = snap;
+    renderAirlockBadge(snap);
+  } catch (e) {
+    try {
+      const snap = await localRequest('/api/airlock');
+      airlockState = snap;
+      renderAirlockBadge(snap);
+    } catch {
+      checkbox.checked = !checkbox.checked;
+    }
+    sourceNotice(e.message);
+  } finally {
+    checkbox.disabled = false;
+  }
+}
+
+async function toggleEphemeralSession(checkbox) {
+  if (activeAbort || preparingSources || pendingSources || launchInProgress) {
+    checkbox.checked = !checkbox.checked;
+    sourceNotice('Finish the current operation before switching privacy.');
+    return;
+  }
+  checkbox.disabled = true;
+  try {
+    const snap = await localRequest('/api/airlock', {ephemeral_mode: checkbox.checked});
+    airlockState = snap;
+    renderAirlockBadge(snap);
+    clearActiveSpace();
+    newChatSession();
+    sourceNotice(snap.ephemeral_mode
+      ? 'Private Session ON — new messages stay in memory and are not saved to disk.'
+      : 'Private Session OFF — chats save locally on this PC.');
+  } catch (e) {
+    checkbox.checked = !checkbox.checked;
+  } finally {
+    checkbox.disabled = false;
+  }
+}
+
+async function loadSamplePacks() {
+  try {
+    const data = await localRequest('/api/sample-packs');
+    samplePacks = data.packs || [];
+    renderSamplePackCards();
+  } catch {}
+}
+
+function renderSamplePackCards() {
+  const box = byId('guidedSpacesGrid');
+  if (!box) return;
+  box.replaceChildren();
+  for (const pack of samplePacks) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'starter-card guided-space-card';
+    const tag = document.createElement('span');
+    tag.className = 'guided-persona-tag';
+    tag.textContent = pack.persona;
+    const title = document.createElement('span');
+    title.className = 'starter-card-title';
+    title.textContent = pack.title;
+    const desc = document.createElement('span');
+    desc.className = 'starter-card-desc';
+    desc.textContent = pack.description;
+    const filesLine = document.createElement('span');
+    filesLine.className = 'guided-files-row';
+    filesLine.textContent = (pack.files || []).join(' · ');
+    btn.append(tag, title, desc, filesLine);
+    btn.onclick = () => loadSamplePackSpace(pack.id);
+    box.appendChild(btn);
+  }
+}
+
+async function loadSamplePackSpace(packId) {
+  if (activeAbort || preparingSources) return;
+  sourceNotice('Creating your local Private Space with sample files…');
+  try {
+    const res = await localRequest('/api/spaces/from-sample', {pack_id: packId});
+    await refreshSpacesList();
+    newChatSession();
+    setActiveSpaceObject(res.space);
+    if (res.default_mode && byId('presetSelect')) {
+      byId('presetSelect').value = res.default_mode;
+      applyPreset();
+    }
+    if (res.starter_prompt) {
+      const inp = byId('promptInput');
+      inp.value = res.starter_prompt;
+      inp.style.height = 'auto';
+      inp.style.height = Math.min(160, inp.scrollHeight) + 'px';
+      inp.focus();
+    }
+    sourceNotice(`Loaded "${res.space.name}" with ${res.space.sources.length} local files. Press Send to analyze.`);
+  } catch (e) {
+    sourceNotice(e.message);
+  }
+}
+
+async function refreshSpacesList() {
+  try {
+    const data = await localRequest('/api/spaces');
+    savedSpaces = data.spaces || [];
+    renderSpacesSidebar();
+  } catch {}
+}
+
+function renderSpacesSidebar() {
+  const list = byId('spacesSidebarList');
+  if (!list) return;
+  list.replaceChildren();
+  const countLbl = byId('spacesCountLabel');
+  if (countLbl) countLbl.textContent = savedSpaces.length ? String(savedSpaces.length) : '';
+
+  if (!savedSpaces.length) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'padding:6px 10px;font-size:11.5px;color:var(--muted-2);';
+    empty.textContent = 'Keep folders of PDFs, Word, & Excel files ready across chats.';
+    list.appendChild(empty);
+    return;
+  }
+
+  for (const sp of savedSpaces) {
+    const item = document.createElement('div');
+    const isAct = activeSpace?.id === sp.id;
+    item.className = 'chat-item' + (isAct ? ' active' : '');
+    item.onclick = () => activateSpace(sp.id);
+
+    const top = document.createElement('div');
+    top.className = 'chat-item-top';
+    const title = document.createElement('span');
+    title.className = 'chat-item-title';
+    title.textContent = sp.name;
+    const badge = document.createElement('span');
+    badge.className = 'chat-item-time';
+    badge.textContent = sp.source_count ? sp.source_count + ' attached' : '';
+    top.append(title, badge);
+
+    const sub = document.createElement('div');
+    sub.className = 'chat-item-sub';
+    sub.textContent = (sp.total_pages ? `${sp.total_pages} pg` : 'Private Space') + (sp.pin_count ? ` · ${sp.pin_count} in Brief` : '');
+
+    const del = document.createElement('button');
+    del.className = 'chat-del-btn';
+    del.title = 'Delete Private Space';
+    del.textContent = '×';
+    del.onclick = async e => {
+      e.stopPropagation();
+      if (!confirm(`Delete Private Space "${sp.name}" and its linked index, pinned brief and workspace memories from this PC?`)) return;
+      if (activeAbort || preparingSources || launchInProgress) return;
+      const result = await fetch(`/api/spaces/${encodeURIComponent(sp.id)}`, {method:'DELETE'});
+      if (!result.ok) return sourceNotice('Could not remove Space. Check privacy settings and retry.');
+      if (activeSpace?.id === sp.id) { newChatSession(); clearActiveSpace(); }
+      await refreshSpacesList();
+    };
+
+    item.append(top, sub, del);
+    list.appendChild(item);
+  }
+}
+
+function setActiveSpaceObject(spaceObj) {
+  if (activeSpace?.id !== spaceObj.id) memoryPanel.reset();
+  activeSpace = spaceObj;
+  renderSpacesSidebar();
+  renderActiveSpaceBar();
+  renderBriefPane();
+}
+
+async function activateSpace(spaceId) {
+  if (activeAbort || preparingSources) return;
+  try {
+    const sp = await localRequest(`/api/spaces/${encodeURIComponent(spaceId)}`);
+    if (activeAbort || preparingSources) return;
+    if (activeSpace?.id !== sp.id && chatHistory.length) newChatSession();
+    switchView('chat');
+    setActiveSpaceObject(sp);
+    if (sp.default_mode && byId('presetSelect') && chatHistory.length === 0) {
+      byId('presetSelect').value = sp.default_mode;
+      applyPreset();
+    }
+    if (typeof renderChatSidebar === 'function') renderChatSidebar();
+  } catch (e) {
+    sourceNotice(e.message);
+  }
+}
+
+function clearActiveSpace() {
+  memoryPanel.reset();
+  activeSpace = null;
+  byId('briefPane')?.classList.add('hidden');
+  renderSpacesSidebar();
+  renderActiveSpaceBar();
+  if (typeof renderChatSidebar === 'function') renderChatSidebar();
+}
+
+function openCreateSpaceDialog(space = null) {
+  if (activeAbort || preparingSources || pendingSources) return;
+  editingSpaceId = space?.id || null;
+  byId('spaceDialogHeading').textContent = space ? 'Private Space settings' : 'New Private Space';
+  byId('saveSpaceBtn').textContent = space ? 'Save changes' : 'Create Space';
+  byId('spaceNameInput').value = space?.name || '';
+  byId('spaceDescInput').value = space?.description || '';
+  byId('spaceModeSelect').value = space?.default_mode || 'general';
+  byId('spaceAssistantInput').value = space?.assistant_instructions || '';
+  const templates = savedSpaces.filter(item => item.has_assistant && item.id !== editingSpaceId);
+  byId('spaceAssistantCopyLabel').classList.toggle('hidden', !templates.length);
+  byId('spaceAssistantCopy').replaceChildren(new Option('Choose a Private Space', ''), ...templates.map(item => new Option(item.name, item.id)));
+  byId('spaceDialogError').textContent = '';
+  byId('spaceDialog').showModal();
+  byId('spaceNameInput').focus();
+}
+
+async function copySpaceAssistant() {
+  const select = byId('spaceAssistantCopy');
+  if (!select.value) return;
+  const id = select.value;
+  const currentSpace = editingSpaceId;
+  const input = byId('spaceAssistantInput');
+  const original = input.value;
+  try {
+    const template = await localRequest(`/api/spaces/${encodeURIComponent(id)}`);
+    if (byId('spaceDialog').open && editingSpaceId === currentSpace && select.value === id && input.value === original) {
+      input.value = template.assistant_instructions || '';
+    }
+  } catch (e) {
+    byId('spaceDialogError').textContent = e.message;
+  }
+}
+
+async function saveSpaceFromDialog(ev) {
+  ev.preventDefault();
+  const btn = byId('saveSpaceBtn');
+  btn.disabled = true;
+  try {
+    const sp = await localRequest('/api/spaces', {
+      id: editingSpaceId,
+      name: byId('spaceNameInput').value,
+      description: byId('spaceDescInput').value,
+      default_mode: byId('spaceModeSelect').value,
+      assistant_instructions: byId('spaceAssistantInput').value,
+    });
+    byId('spaceDialog').close();
+    await refreshSpacesList();
+    if (activeAbort || preparingSources) return;
+    if (activeSpace?.id !== sp.id && chatHistory.length) newChatSession();
+    switchView('chat');
+    setActiveSpaceObject(sp);
+    if (sp.default_mode && byId('presetSelect')) {
+      byId('presetSelect').value = sp.default_mode;
+      applyPreset();
+    }
+    sourceNotice(editingSpaceId ? `Saved "${sp.name}".` : `Created "${sp.name}". Use + Add files to attach documents.`);
+  } catch (e) {
+    byId('spaceDialogError').textContent = e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function onSpaceFilesPicked(ev) {
+  if (activeSpace?.id && ev.target.files?.length) {
+    handleFiles(ev.target.files, activeSpace.id);
+  }
+  ev.target.value = '';
+}
+
+function openMcpConnector() {
+  if (!activeSpace || mcpBusy) return;
+  mcpSpaceId = activeSpace.id;
+  mcpEntries = [];
+  byId('mcpEndpoint').value = activeSpace.mcp_endpoint || '';
+  byId('mcpSelection').replaceChildren();
+  byId('mcpChoices').classList.add('hidden');
+  byId('mcpStatus').textContent = '';
+  selectMcpEntry();
+  byId('mcpDialog').showModal();
+}
+
+function selectedMcpEntry() {
+  return mcpEntries[byId('mcpSelection').selectedIndex - 1];
+}
+
+function selectMcpEntry() {
+  const entry = selectedMcpEntry();
+  mcpResult = null;
+  byId('mcpPreview').classList.add('hidden');
+  byId('mcpAttach').classList.add('hidden');
+  byId('mcpRun').classList.toggle('hidden', !entry);
+  byId('mcpDescription').textContent = entry?.description || '';
+  byId('mcpDescription').classList.toggle('hidden', !entry?.description);
+  byId('mcpArgumentLabel').classList.toggle('hidden', entry?.kind !== 'call');
+  const properties = entry?.inputSchema?.properties || {};
+  const defaults = Object.fromEntries((entry?.inputSchema?.required || []).map(key => {
+    const field = properties[key] || {};
+    return [key, field.default ?? ({string: '', boolean: false, number: 0, integer: 0, array: [], object: {}}[field.type] ?? null)];
+  }));
+  byId('mcpArguments').value = JSON.stringify(defaults, null, 2);
+}
+
+async function mcpRequest(action, body) {
+  return await localRequest('/api/spaces/mcp/' + action, {space_id: mcpSpaceId, ...body});
+}
+
+async function withMcpStatus(message, work) {
+  if (mcpBusy) return;
+  mcpBusy = true;
+  const status = byId('mcpStatus');
+  const controls = [...byId('mcpDialog').querySelectorAll('button,input,select,textarea')];
+  controls.forEach(control => control.disabled = true);
+  status.textContent = message;
+  try { await work(status); }
+  catch (error) { status.textContent = error.message; }
+  finally {
+    mcpBusy = false;
+    controls.forEach(control => control.disabled = false);
+  }
+}
+
+function saveMcpEndpoint(disconnect = false) {
+  const endpoint = disconnect ? '' : byId('mcpEndpoint').value.trim();
+  if (!endpoint && !disconnect) {
+    byId('mcpStatus').textContent = 'Enter a local Streamable HTTP endpoint.';
+    return;
+  }
+  mcpEntries = [];
+  byId('mcpChoices').classList.add('hidden');
+  selectMcpEntry();
+  return withMcpStatus(disconnect ? 'Disconnecting…' : 'Connecting to the local server…', async status => {
+    const saved = await mcpRequest('save', {endpoint});
+    if (activeSpace?.id === saved.id) setActiveSpaceObject(saved);
+    byId('mcpEndpoint').value = saved.mcp_endpoint || '';
+    if (disconnect) {
+      status.textContent = 'Connector removed from this Space.';
+      return;
+    }
+    const catalog = await mcpRequest('browse');
+    mcpEntries = [
+      ...catalog.resources.filter(item => typeof item.uri === 'string').map(item => ({...item, kind: 'read', target: item.uri})),
+      ...catalog.tools.filter(item => typeof item.name === 'string').map(item => ({...item, kind: 'call', target: item.name})),
+    ];
+    byId('mcpSelection').replaceChildren(new Option('Choose an item'), ...mcpEntries.map(entry =>
+      new Option((entry.kind === 'read' ? 'Resource · ' : 'Tool · ') + (entry.title || entry.name || entry.target))));
+    byId('mcpChoices').classList.toggle('hidden', !mcpEntries.length);
+    status.textContent = mcpEntries.length ? 'Connected. Choose an item to preview.' : 'Connected. No listed resources or eligible tools.';
+  });
+}
+
+function runMcpEntry() {
+  const entry = selectedMcpEntry();
+  if (!entry || mcpBusy) return;
+  mcpResult = null;
+  byId('mcpPreview').classList.add('hidden');
+  byId('mcpAttach').classList.add('hidden');
+  return withMcpStatus('Reading from the local server…', async status => {
+    let args;
+    if (entry.kind === 'call') {
+      try { args = JSON.parse(byId('mcpArguments').value); }
+      catch { throw new Error('Enter valid JSON for the tool inputs.'); }
+      if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('Tool inputs must be a JSON object.');
+    }
+    const result = await mcpRequest(entry.kind, {target: entry.target, arguments: args});
+    mcpResult = {...result, label: entry.name || entry.target};
+    byId('mcpPreview').textContent = result.text;
+    byId('mcpPreview').classList.remove('hidden');
+    byId('mcpAttach').classList.remove('hidden');
+    status.textContent = result.truncated ? 'Preview shortened to 32,000 characters.' : 'Preview ready.';
+  });
+}
+
+function attachMcpResult() {
+  if (!mcpResult || mcpBusy || activeSpace?.id !== mcpSpaceId) return;
+  if (activeAbort || preparingSources || pendingSources) {
+    byId('mcpStatus').textContent = 'Wait for the current chat or attachment to finish.';
+    return;
+  }
+  const safeLabel = mcpResult.label.replace(/[\r\n\[\]/\\]/g, ' ').slice(0, 70);
+  const label = 'MCP - ' + safeLabel;
+  const used = new Set([...allSources(), ...attachedContextFiles].map(source => source.name));
+  let name = label + '.txt';
+  for (let index = 2; used.has(name); index++) name = label + ' (' + index + ').txt';
+  attachedContextFiles.push({
+    kind: 'document', name, pages: [mcpResult.text], estimated_tokens: Math.ceil(mcpResult.text.length / 4),
+  });
+  renderContextChips();
+  byId('mcpDialog').close();
+  sourceNotice('MCP result attached to this chat.');
+}
+
+async function removeSpaceSource(sourceName) {
+  if (!activeSpace?.id) return;
+  try {
+    const updated = await localRequest('/api/spaces/sources/remove', {
+      space_id: activeSpace.id,
+      name: sourceName,
+    });
+    setActiveSpaceObject(updated);
+    await refreshSpacesList();
+  } catch (e) {
+    sourceNotice(e.message);
+  }
+}
+
+function renderActiveSpaceBar() {
+  const bar = byId('activeSpaceBar');
+  if (!bar) return;
+  if (!activeSpace) {
+    bar.classList.add('hidden');
+    bar.replaceChildren();
+    return;
+  }
+  bar.classList.remove('hidden');
+  bar.replaceChildren();
+
+  const topRow = document.createElement('div');
+  topRow.className = 'space-bar-top';
+
+  const left = document.createElement('div');
+  left.className = 'space-bar-title-wrap';
+  const badge = document.createElement('span');
+  badge.className = 'badge accent';
+  badge.textContent = 'Private Space';
+  const title = document.createElement('strong');
+  title.style.fontSize = '13px';
+  title.textContent = activeSpace.name;
+  const sub = document.createElement('span');
+  sub.style.cssText = 'font-size:11.5px;color:var(--muted);';
+  const totalPages = (activeSpace.sources || []).reduce((n, s) => n + (s.pages ? s.pages.length : 1), 0);
+  sub.textContent = totalPages ? `${(activeSpace.sources || []).length} attached · ${totalPages} pages` : "";
+  left.append(badge, title, sub);
+
+  const actions = document.createElement('div');
+  actions.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;';
+
+  const addFilesBtn = document.createElement('button');
+  addFilesBtn.type = 'button';
+  addFilesBtn.className = 'btn';
+  addFilesBtn.style.cssText = 'padding:4px 9px;font-size:11.5px;';
+  addFilesBtn.textContent = '+ Add files';
+  addFilesBtn.onclick = () => byId('spaceFilePicker').click();
+
+  const briefBtn = document.createElement('button');
+  briefBtn.type = 'button';
+  briefBtn.className = 'btn primary';
+  briefBtn.style.cssText = 'padding:4px 10px;font-size:11.5px;';
+  const pinCnt = (activeSpace.pins || []).length;
+  briefBtn.textContent = `Working Brief (${pinCnt})`;
+  briefBtn.onclick = () => toggleBriefPane();
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'btn';
+  closeBtn.style.cssText = 'padding:4px 8px;font-size:11.5px;';
+  closeBtn.title = 'Exit Space and return to general chat';
+  closeBtn.textContent = 'Exit Space';
+  closeBtn.onclick = () => {
+    if (activeAbort || preparingSources || launchInProgress) return;
+    if (chatHistory.length) newChatSession();
+    clearActiveSpace();
+  };
+
+  const settingsBtn = document.createElement('button');
+  settingsBtn.type = 'button';
+  settingsBtn.className = 'btn';
+  settingsBtn.style.cssText = 'padding:4px 8px;font-size:11.5px;';
+  settingsBtn.textContent = 'Space settings';
+  settingsBtn.onclick = () => openCreateSpaceDialog(activeSpace);
+
+  const connectorBtn = document.createElement('button');
+  connectorBtn.type = 'button';
+  connectorBtn.className = 'btn';
+  connectorBtn.style.cssText = 'padding:4px 8px;font-size:11.5px;';
+  connectorBtn.textContent = 'MCP connector';
+  connectorBtn.onclick = openMcpConnector;
+
+  knowledge.attach(actions);
+  actions.append(addFilesBtn, briefBtn, settingsBtn, connectorBtn, closeBtn);
+  topRow.append(left, actions);
+  bar.appendChild(topRow);
+
+  const chips = document.createElement('div');
+  chips.className = 'attached-chips';
+  for (const src of (activeSpace.sources || [])) {
+    const chip = document.createElement('span');
+    chip.className = 'att-chip';
+    const inspectBtn = document.createElement('button');
+    inspectBtn.type = 'button';
+    inspectBtn.style.cssText = 'font-size:11.5px;color:var(--text-secondary);';
+    inspectBtn.textContent = sourceLabel(src);
+    inspectBtn.onclick = () => inspectSource(src, 1);
+    const rmBtn = document.createElement('button');
+    rmBtn.type = 'button';
+    rmBtn.textContent = '×';
+    rmBtn.title = 'Remove ' + src.name + ' from Space';
+    rmBtn.onclick = () => removeSpaceSource(src.name);
+    chip.append(inspectBtn, rmBtn);
+    chips.appendChild(chip);
+  }
+  if ((activeSpace.sources || []).length) bar.appendChild(chips);
+}
+
+/* ---------- Working Brief & Checklist Drawer (+ 1-Click ID Masking) ---------- */
+function toggleBriefPane(forceOpen = null) {
+  const pane = byId('briefPane');
+  if (!pane) return;
+  const shouldOpen = forceOpen !== null ? forceOpen : pane.classList.contains('hidden');
+  if (shouldOpen) {
+    byId('previewPane')?.classList.add('hidden');
+    pane.classList.remove('hidden');
+    renderBriefPane();
+  } else {
+    pane.classList.add('hidden');
+  }
+}
+
+async function ensureSpaceForPin() {
+  if (activeSpace?.id) return activeSpace;
+  const title = (typeof getActiveChatTitle === 'function' && getActiveChatTitle() !== 'New chat')
+    ? getActiveChatTitle()
+    : 'Personal Working Brief';
+  const sp = await localRequest('/api/spaces', {
+    name: title,
+    description: 'Created from chat to organize takeaways, questions, and checklists.',
+    default_mode: byId('presetSelect')?.value || 'general',
+  });
+  await refreshSpacesList();
+  setActiveSpaceObject(sp);
+  return sp;
+}
+
+async function pinTextToBrief(rawText, defaultCategory = 'Takeaways & Questions') {
+  const selection = window.getSelection?.()?.toString()?.trim();
+  const chosen = (selection && rawText.includes(selection)) ? selection : rawText.trim();
+  if (!chosen) return;
+  try {
+    const sp = await ensureSpaceForPin();
+    const cat = byId('briefCategorySelect')?.value || defaultCategory;
+    const updated = await localRequest('/api/spaces/pins/add', {
+      space_id: sp.id,
+      text: chosen.slice(0, 6000),
+      category: cat,
+    });
+    setActiveSpaceObject(updated);
+    await refreshSpacesList();
+    toggleBriefPane(true);
+  } catch (e) {
+    sourceNotice('Could not pin to Working Brief: ' + e.message);
+  }
+}
+
+async function addManualBriefPin(ev) {
+  ev.preventDefault();
+  const inp = byId('briefManualInput');
+  const txt = inp.value.trim();
+  if (!txt) return;
+  inp.disabled = true;
+  try {
+    const sp = await ensureSpaceForPin();
+    const cat = byId('briefCategorySelect')?.value || 'Takeaways & Questions';
+    const updated = await localRequest('/api/spaces/pins/add', {
+      space_id: sp.id,
+      text: txt,
+      category: cat,
+    });
+    inp.value = '';
+    setActiveSpaceObject(updated);
+    await refreshSpacesList();
+  } catch (e) {
+    sourceNotice(e.message);
+  } finally {
+    inp.disabled = false;
+  }
+}
+
+async function toggleBriefPinCheck(pinId, checked) {
+  if (!activeSpace?.id) return;
+  try {
+    const updated = await localRequest('/api/spaces/pins/update', {
+      space_id: activeSpace.id,
+      pin_id: pinId,
+      checked,
+    });
+    setActiveSpaceObject(updated);
+  } catch {}
+}
+
+async function deleteBriefPin(pinId) {
+  if (!activeSpace?.id) return;
+  try {
+    const updated = await localRequest('/api/spaces/pins/delete', {
+      space_id: activeSpace.id,
+      pin_id: pinId,
+    });
+    setActiveSpaceObject(updated);
+    await refreshSpacesList();
+  } catch {}
+}
+
+async function renderBriefPane() {
+  const pane = byId('briefPane');
+  if (!pane || pane.classList.contains('hidden')) return;
+  const titleEl = byId('briefSpaceTitle');
+  const listEl = byId('briefItemsList');
+  const maskStatus = byId('briefRedactCount');
+  if (!activeSpace) {
+    titleEl.textContent = 'Working Brief';
+    listEl.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:12px 0;">Pin any answer (or highlight a sentence and click <strong>Pin to Brief</strong>) to build an appointment sheet, checklist, or study guide.</div>';
+    maskStatus.textContent = '';
+    return;
+  }
+
+  titleEl.textContent = activeSpace.name;
+  const pins = activeSpace.pins || [];
+  if (!pins.length) {
+    listEl.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:12px 0;">No takeaways pinned yet. Click <strong>Pin to Brief</strong> below any Vulcaris answer, or add a checklist item above.</div>';
+    maskStatus.textContent = '';
+    return;
+  }
+
+  let displayTexts = pins.map(p => p.text);
+  if (briefMaskIds) {
+    const customRaw = (byId('briefCustomRedact')?.value || '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+    try {
+      const joined = pins.map(p => p.text).join('\n<<<__PIN_SEP__>>>\n');
+      const res = await localRequest('/api/redact', {text: joined, custom_terms: customRaw});
+      displayTexts = res.redacted_text.split('\n<<<__PIN_SEP__>>>\n');
+      maskStatus.textContent = res.total_redactions
+        ? `Masked ${res.total_redactions} personal ID(s) locally`
+        : 'Checked — 0 personal IDs detected';
+    } catch {
+      maskStatus.textContent = '';
+    }
+  } else {
+    maskStatus.textContent = '';
+  }
+
+  listEl.replaceChildren();
+  pins.forEach((pin, idx) => {
+    const card = document.createElement('div');
+    card.className = 'brief-pin-card' + (pin.checked ? ' checked' : '');
+
+    const top = document.createElement('div');
+    top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
+    const catLbl = document.createElement('span');
+    catLbl.className = 'badge';
+    catLbl.textContent = pin.category || 'Takeaway';
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'msg-action-btn';
+    delBtn.textContent = 'Remove';
+    delBtn.onclick = () => deleteBriefPin(pin.id);
+    top.append(catLbl, delBtn);
+
+    const row = document.createElement('label');
+    row.style.cssText = 'display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-top:6px;';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = Boolean(pin.checked);
+    cb.style.marginTop = '3px';
+    cb.onchange = () => toggleBriefPinCheck(pin.id, cb.checked);
+
+    const body = document.createElement('div');
+    body.className = 'brief-pin-body';
+    renderInlineTextInto(body, displayTexts[idx] || pin.text, allSources());
+    row.append(cb, body);
+
+    card.append(top, row);
+    listEl.appendChild(card);
+  });
+}
+
+function onBriefMaskToggled(cb) {
+  briefMaskIds = cb.checked;
+  byId('briefCustomRedactWrap')?.classList.toggle('hidden', !briefMaskIds);
+  renderBriefPane();
+}
+
+async function exportOrPrintBrief(mode) {
+  if (!activeSpace?.id) return sourceNotice('Pin at least one item first.');
+  const customRaw = (byId('briefCustomRedact')?.value || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+  try {
+    const data = await localRequest('/api/spaces/brief', {
+      space_id: activeSpace.id,
+      redact: briefMaskIds,
+      custom_terms: customRaw,
+    });
+    if (mode === 'copy') {
+      await navigator.clipboard.writeText(data.markdown);
+      sourceNotice(data.redacted
+        ? `Copied Working Brief (${data.total_redactions} personal IDs masked locally).`
+        : 'Copied Working Brief to clipboard.');
+    } else if (mode === 'md') {
+      const blob = new Blob([data.markdown], {type: 'text/markdown;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (activeSpace.name.replace(/[^A-Za-z0-9_-]+/g, '-') || 'Working-Brief')
+        + (data.redacted ? '-redacted.md' : '.md');
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } else if (mode === 'print') {
+      const win = window.open('', '_blank', 'width=820,height=900');
+      if (!win) return sourceNotice('Use "Save .md" if pop-ups are disabled in this window.');
+      const escaped = data.markdown
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      win.document.write(
+        '<!doctype html><html><head><meta charset="utf-8"><title>' + activeSpace.name + ' — Vulcaris Working Brief</title>'
+        + '<style>body{font-family:Segoe UI,system-ui,sans-serif;max-width:720px;margin:36px auto;padding:0 20px;color:#111827;line-height:1.6}'
+        + 'pre{white-space:pre-wrap;font-family:inherit;font-size:14px} .hdr{font-size:12px;color:#6b7280;border-bottom:1px solid #e5e7eb;padding-bottom:8px;margin-bottom:18px}</style></head>'
+        + '<body><div class="hdr">Prepared privately on this PC with Vulcaris'
+        + (data.redacted ? ` · Personal identifiers masked (${data.total_redactions})` : '')
+        + '</div><pre>' + escaped + '</pre><script>window.print();<\/script></body></html>'
+      );
+      win.document.close();
+    }
+  } catch (e) {
+    sourceNotice(e.message);
+  }
+}
+
+/* ---------- 1-Click "Second Opinion" Inline Model Comparison ---------- */
+function extractKeyTokensForDiff(text) {
+  const moneyAndPct = [...text.matchAll(/\$[\d,]+(?:\.\d+)?|\b\d+(?:\.\d+)?%|\b\d{1,2}:\d{2}\b/g)].map(m => m[0]);
+  const cites = [...text.matchAll(/\[Source:\s*([^\]\n]+)\]/gi)].map(m => m[1].trim());
+  return {
+    figures: [...new Set(moneyAndPct)],
+    citations: [...new Set(cites)],
+  };
+}
+
+function buildSecondOpinionDiffSummary(primaryText, secondText, primaryModelName, secondModelName) {
+  const a = extractKeyTokensForDiff(primaryText);
+  const b = extractKeyTokensForDiff(secondText);
+  const sharedFigs = a.figures.filter(f => b.figures.includes(f));
+  const onlyAFigs = a.figures.filter(f => !b.figures.includes(f));
+  const onlyBFigs = b.figures.filter(f => !a.figures.includes(f));
+  const sharedCites = a.citations.filter(c => b.citations.includes(c));
+
+  const parts = [];
+  if (sharedFigs.length) parts.push(`Both models cited matching figures (${sharedFigs.slice(0, 5).join(', ')})`);
+  if (sharedCites.length) parts.push(`referenced the same source pages (${sharedCites.slice(0, 3).join('; ')})`);
+  let line = parts.length ? parts.join(' and ') + '.' : 'Compare how each model framed its reasoning and source citations below.';
+  if (onlyAFigs.length || onlyBFigs.length) {
+    const diffs = [];
+    if (onlyAFigs.length) diffs.push(`${primaryModelName} mentioned ${onlyAFigs.slice(0, 3).join(', ')}`);
+    if (onlyBFigs.length) diffs.push(`${secondModelName} mentioned ${onlyBFigs.slice(0, 3).join(', ')}`);
+    line += ' Numbers to double-check in sources: ' + diffs.join(' vs. ') + '.';
+  }
+  return line;
+}
+
+async function triggerSecondOpinion(msgRowEl, outboundSnapshot, primaryText, primaryModelId, folderRefs = [], citations) {
+  if (activeAbort || preparingSources || launchInProgress) {
+    return sourceNotice('Wait for the current generation to finish before running a second opinion.');
+  }
+  const installed = allModels.map(r => r.model).filter(m => m.local_path && m.id !== primaryModelId);
+  if (!installed.length) {
+    return showActionBanner(
+      'Download a second local model in Models (for example DeepSeek-R1 14B or Qwen 2.5 7B) to cross-check answers side by side.',
+      'Open Models',
+      () => switchView('models'),
+      true
+    );
+  }
+
+  let box = msgRowEl.querySelector('.second-opinion-card');
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'second-opinion-card';
+    msgRowEl.appendChild(box);
+  }
+  box.replaceChildren();
+
+  const header = document.createElement('div');
+  header.className = 'second-opinion-hdr';
+  const titleSpan = document.createElement('strong');
+  titleSpan.textContent = 'Second opinion · Choose a second local model on this PC:';
+  const picker = document.createElement('select');
+  picker.className = 'tool-pill-select';
+  installed.forEach(m => picker.appendChild(new Option(m.name.replace(/\s+Instruct$/i, ''), m.id)));
+  const goBtn = document.createElement('button');
+  goBtn.type = 'button';
+  goBtn.className = 'btn primary';
+  goBtn.style.cssText = 'padding:4px 10px;font-size:11.5px;';
+  goBtn.textContent = 'Run verification';
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'msg-action-btn';
+  closeBtn.textContent = 'Close';
+  closeBtn.onclick = () => box.remove();
+
+  header.append(titleSpan, picker, goBtn, closeBtn);
+  const diffBar = document.createElement('div');
+  diffBar.className = 'second-opinion-diff hidden';
+  const body = document.createElement('div');
+  body.className = 'msg-asst-body';
+  body.sourceFiles = [...allSources(), ...folderRefs];
+  box.append(header, diffBar, body);
+  scrollChatBottom();
+
+  const runComparison = async () => {
+    const secondId = picker.value;
+    const secondModel = installed.find(m => m.id === secondId) || installed[0];
+    const primaryModel = allModels.map(r => r.model).find(m => m.id === primaryModelId);
+    goBtn.disabled = true;
+    picker.disabled = true;
+    diffBar.classList.remove('hidden');
+    diffBar.textContent = `Loading ${secondModel.name} locally to verify this answer…`;
+    body.textContent = '';
+
+    const prevModelId = selectedModelId;
+    let acc2 = '';
+    const t0 = performance.now();
+    try {
+      selectedModelId = secondId;
+      renderModelSelectors();
+      await readyForSources(false);
+      for (const item of folderRefs) {
+        if (activeSpace?.id !== item.space) throw Error('Open the original Space first.');
+        await localRequest('/api/knowledge', {action:'inspect', space_id:item.space, ref:item.ref});
+      }
+      diffBar.textContent = `Streaming independent reading from ${secondModel.name}…`;
+      const resp = await fetch('/v1/chat/completions', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-BenchLM-Client': 'desktop'},
+        body: JSON.stringify({model: secondId, messages: outboundSnapshot, stream: true}),
+      });
+      if (!resp.ok) throw new Error(await resp.text());
+      const reader = resp.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      while (true) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, {stream: true});
+        const lines = buf.split('\n');
+        buf = lines.pop();
+        for (const raw of lines) {
+          const line = raw.trim();
+          if (!line.startsWith('data:') || line === 'data: [DONE]') continue;
+          try {
+            const obj = JSON.parse(line.slice(5).trim());
+            const delta = obj.choices?.[0]?.delta?.content || '';
+            if (delta) {
+              acc2 += delta;
+              renderFormattedInto(body, citations.expand(acc2));
+              scrollChatBottom();
+            }
+          } catch {}
+        }
+      }
+      acc2 = citations.expand(acc2);
+      const elapsedS = ((performance.now() - t0) / 1000).toFixed(1);
+      const pName = primaryModel?.name?.replace(/\s+Instruct$/i, '') || primaryModelId;
+      const sName = secondModel.name.replace(/\s+Instruct$/i, '');
+      diffBar.textContent = `${sName} (${elapsedS} s) — `
+        + buildSecondOpinionDiffSummary(primaryText, acc2, pName, sName);
+
+      const actRow = document.createElement('div');
+      actRow.className = 'msg-footer';
+      actRow.style.marginTop = '8px';
+      const pin2 = document.createElement('button');
+      pin2.type = 'button';
+      pin2.className = 'msg-action-btn';
+      pin2.textContent = 'Pin second opinion to Brief';
+      pin2.onclick = () => pinTextToBrief(acc2);
+      actRow.appendChild(pin2);
+      box.appendChild(actRow);
+    } catch (e) {
+      diffBar.textContent = 'Second opinion could not complete: ' + e.message;
+    } finally {
+      selectedModelId = prevModelId;
+      renderModelSelectors();
+      goBtn.disabled = false;
+      picker.disabled = false;
+      goBtn.textContent = 'Re-run';
+    }
+  };
+
+  goBtn.onclick = runComparison;
+  if (installed.length === 1) {
+    await runComparison();
+  }
+}
+
+/* ---------- Local Zero-Capability Sandbox Python Runner ---------- */
+async function runCodeInSandbox(codeWrapEl, code) {
+  let outBox = codeWrapEl.querySelector('.sandbox-exec-box');
+  if (!outBox) {
+    outBox = document.createElement('div');
+    outBox.className = 'sandbox-exec-box';
+    codeWrapEl.appendChild(outBox);
+  }
+  outBox.textContent = 'Running inside isolated local sandbox (no network, no user-folder access)…';
+  const dataFiles = {};
+  for (const s of allSources()) {
+    if (s.pages && /\.(csv|tsv|txt|json|md)$/i.test(s.name)) {
+      dataFiles[s.name] = s.pages.join('\n');
+    }
+  }
+  try {
+    const res = await localRequest('/api/sandbox/execute', {code, data_files: dataFiles});
+    outBox.replaceChildren();
+    const hdr = document.createElement('div');
+    hdr.className = 'sandbox-exec-hdr';
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + (res.ok ? 'accent' : 'danger');
+    badge.textContent = res.available
+      ? (res.ok ? `Verified in Sandbox · ${res.elapsed_ms} ms` : 'Sandbox Error')
+      : 'Sandbox Unavailable';
+    const note = document.createElement('span');
+    note.textContent = 'Zero network · Zero access to PC files';
+    hdr.append(badge, note);
+
+    const pre = document.createElement('pre');
+    pre.textContent = [res.stdout, res.stderr].filter(Boolean).join('\n').trim() || '(Finished with no printed output — use print(...) to display values)';
+    outBox.append(hdr, pre);
+  } catch (e) {
+    outBox.textContent = 'Sandbox run failed: ' + e.message;
+  }
+}
+
+

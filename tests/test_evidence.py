@@ -8,7 +8,7 @@ from pathlib import Path
 @unittest.skipUnless(shutil.which("node"), "Requires Node for browser logic")
 class EvidenceTests(unittest.TestCase):
     def check_js(self, script):
-        source = Path(__file__).resolve().parents[1] / "benchlm/ui/evidence.js"
+        source = Path(__file__).resolve().parents[1] / "vulcaris/ui/evidence.js"
         setup = """
 const assert = require('node:assert/strict');
 const rows = evidence.passages([

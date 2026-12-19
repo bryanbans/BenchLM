@@ -9,9 +9,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from benchlm import discovery as hub
-from benchlm.gguf import GGUF_MAGIC, inspect_gguf, scan_local_ggufs, split_part_paths
-from benchlm.provenance import describe, read_provenance, record_path, write_provenance
+from vulcaris import discovery as hub
+from vulcaris.gguf import GGUF_MAGIC, inspect_gguf, scan_local_ggufs, split_part_paths
+from vulcaris.provenance import describe, read_provenance, record_path, write_provenance
 from tests.test_gguf_import import U32, _s, write_gguf
 
 
@@ -72,8 +72,8 @@ class SplitGgufTests(unittest.TestCase):
         self.assertEqual(split_part_paths("a/model.gguf"), [Path("a/model.gguf")])
 
     def test_delete_removes_every_part_and_the_record(self):
-        from benchlm.downloader import DownloadManager
-        from benchlm.gguf_check import spec_for_file
+        from vulcaris.downloader import DownloadManager
+        from vulcaris.gguf_check import spec_for_file
 
         paths = write_split(self.root)
         record_path(paths[0]).write_text("{}", encoding="utf-8")
@@ -151,14 +151,14 @@ class HubReviewTests(unittest.TestCase):
                 self.review()
 
     def test_split_download_checks_each_part(self):
-        from benchlm.downloader import download_file
+        from vulcaris.downloader import download_file
 
         model = self.service.selected(next(f for f in self.review()["files"] if f["parts"] == 2)["id"])
         second = model.parts[1]
         body = b"x" * 10
         response = BytesIO(body)
         response.headers = {}
-        with patch("urllib.request.urlopen", return_value=response), patch("benchlm.downloader.AIRLOCK", locked=False):
+        with patch("urllib.request.urlopen", return_value=response), patch("vulcaris.downloader.AIRLOCK", locked=False):
             with self.assertRaisesRegex(ValueError, "did not match its expected SHA-256"):
                 download_file(model.url_for(second.local), self.path / second.local,
                               expected_sha256=second.sha256, hub=model)
@@ -186,9 +186,9 @@ class ProvenanceTests(unittest.TestCase):
             self.assertIsNone(read_provenance(root / part.local))
 
     def test_catalog_record_and_model_list(self):
-        from benchlm.engine import BenchEngine
-        from benchlm.models import get_model
-        from benchlm.storage import BenchConfig
+        from vulcaris.engine import BenchEngine
+        from vulcaris.models import get_model
+        from vulcaris.storage import BenchConfig
         from tests.test_benchlm import _mock_hw
 
         with tempfile.TemporaryDirectory() as temp:
@@ -212,8 +212,8 @@ if __name__ == "__main__":
 class CatalogPinTests(unittest.TestCase):
     def test_every_catalog_file_is_pinned_to_a_commit(self) -> None:
         import re
-        from benchlm.downloader import hf_resolve_url
-        from benchlm.models import load_catalog
+        from vulcaris.downloader import hf_resolve_url
+        from vulcaris.models import load_catalog
         for spec in load_catalog():
             self.assertRegex(spec.revision or "", r"^[0-9a-f]{40}$", spec.id)
             url = hf_resolve_url(spec.hf_repo, spec.default_filename, spec.revision)
@@ -223,8 +223,8 @@ class CatalogPinTests(unittest.TestCase):
 
     def test_catalog_source_record_keeps_revision_and_license(self) -> None:
         import tempfile
-        from benchlm.models import load_catalog
-        from benchlm.provenance import read_provenance, write_provenance
+        from vulcaris.models import load_catalog
+        from vulcaris.provenance import read_provenance, write_provenance
         spec = next(s for s in load_catalog() if s.id == "qwen2.5-coder-1.5b")
         with tempfile.TemporaryDirectory() as td:
             folder = Path(td)

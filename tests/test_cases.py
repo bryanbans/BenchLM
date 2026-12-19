@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from benchlm.cases import (
+from vulcaris.cases import (
     export_bundle,
     get_case,
     import_bundle,
@@ -16,14 +16,14 @@ from benchlm.cases import (
     summarize_case_comparison,
     validate_case,
 )
-from benchlm.documents import extract_document, page_preview
-from benchlm.engine import BenchEngine
-from benchlm.eval_coding import run_personal_coding_case
-from benchlm.eval_vision import festival_case, score_answer
-from benchlm.storage import BenchConfig
+from vulcaris.documents import extract_document, page_preview
+from vulcaris.engine import BenchEngine
+from vulcaris.eval_coding import run_personal_coding_case
+from vulcaris.eval_vision import festival_case, score_answer
+from vulcaris.storage import BenchConfig
 from tests.test_benchlm import _mock_hw
 from tests.isolation import require_isolation
-from benchlm.sandbox import IsolationStatus
+from vulcaris.sandbox import IsolationStatus
 
 
 class CaseTests(unittest.TestCase):
@@ -62,7 +62,7 @@ class CaseTests(unittest.TestCase):
         }
         with (
             tempfile.TemporaryDirectory() as td,
-            patch.dict(os.environ, {"BENCHLM_HOME": td}),
+            patch.dict(os.environ, {"VULCARIS_HOME": td}),
         ):
             key = save_case(case)
             summary = export_bundle(key, [])
@@ -70,7 +70,7 @@ class CaseTests(unittest.TestCase):
             portable = export_bundle(key, [], include_sources=True)
             with (
                 tempfile.TemporaryDirectory() as dest,
-                patch.dict(os.environ, {"BENCHLM_HOME": dest}),
+                patch.dict(os.environ, {"VULCARIS_HOME": dest}),
             ):
                 self.assertFalse(import_bundle(summary)["runnable"])
                 self.assertTrue(import_bundle(portable)["runnable"])
@@ -82,7 +82,7 @@ class CaseTests(unittest.TestCase):
     def test_rank_uses_comparable_local_successful_runs_and_headroom(self):
         with (
             tempfile.TemporaryDirectory() as td,
-            patch.dict(os.environ, {"BENCHLM_HOME": td}),
+            patch.dict(os.environ, {"VULCARIS_HOME": td}),
         ):
             r = dict(
                 passed=True,
@@ -114,8 +114,8 @@ class CaseTests(unittest.TestCase):
     def test_personal_coding_case_withholds_assertions_and_exchanges_safely(self):
         unavailable = IsolationStatus(available=False, verified=False, mechanism="test-disabled",
                                       network_blocked=False, user_files_blocked=False, detail="Unavailable")
-        with patch("benchlm.eval_coding.verify_isolation_boundary", return_value=unavailable), \
-             patch("benchlm.eval_coding.run_isolated_grading") as grade:
+        with patch("vulcaris.eval_coding.verify_isolation_boundary", return_value=unavailable), \
+             patch("vulcaris.eval_coding.run_isolated_grading") as grade:
             self._personal_coding_case(live=False)
             grade.assert_not_called()
 
@@ -148,7 +148,7 @@ class CaseTests(unittest.TestCase):
             ],
         }
 
-        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {"BENCHLM_HOME": td}):
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {"VULCARIS_HOME": td}):
             key = save_case(coding_case)
             self.assertEqual(get_case(key), coding_case)
 
@@ -221,7 +221,7 @@ class CaseTests(unittest.TestCase):
             redacted = export_bundle(key, [])
             self.assertNotIn("parse_duration", json.dumps(redacted))
             portable = export_bundle(key, [], include_sources=True)
-            with tempfile.TemporaryDirectory() as dest, patch.dict(os.environ, {"BENCHLM_HOME": dest}):
+            with tempfile.TemporaryDirectory() as dest, patch.dict(os.environ, {"VULCARIS_HOME": dest}):
                 self.assertFalse(import_bundle(redacted)["runnable"])
                 self.assertTrue(import_bundle(portable)["runnable"])
                 self.assertEqual(get_case(key), coding_case)

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from benchlm import feedback
+from vulcaris import feedback
 
 
 def gpu(name, vram):

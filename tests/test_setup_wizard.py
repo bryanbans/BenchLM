@@ -8,12 +8,12 @@ import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
-from benchlm.engine import BenchEngine
-from benchlm.hardware import engine_hardware
-from benchlm.models import get_model
-from benchlm.server import create_server
-from benchlm.setup_engine import bootstrap_llama_server
-from benchlm.storage import BenchConfig
+from vulcaris.engine import BenchEngine
+from vulcaris.hardware import engine_hardware
+from vulcaris.models import get_model
+from vulcaris.server import create_server
+from vulcaris.setup_engine import bootstrap_llama_server
+from vulcaris.storage import BenchConfig
 from tests.test_benchlm import _mock_hw
 
 
@@ -23,10 +23,10 @@ class WizardTests(unittest.TestCase):
                  "cudart-llama-bin-win-cuda-13.0-x64.zip"]
         assets = [{"name": name, "browser_download_url": "https://example.invalid/" + name,
                    "size": size * 2**20} for name, size in zip(names, [10, 15, 20])]
-        with (patch("benchlm.setup_engine.platform.system", return_value="Windows"),
-              patch("benchlm.setup_engine.platform.machine", return_value="AMD64"),
-              patch("benchlm.setup_engine.fetch_latest_release", return_value={"assets": assets}),
-              patch("benchlm.setup_engine._download_asset") as download):
+        with (patch("vulcaris.setup_engine.platform.system", return_value="Windows"),
+              patch("vulcaris.setup_engine.platform.machine", return_value="AMD64"),
+              patch("vulcaris.setup_engine.fetch_latest_release", return_value={"assets": assets}),
+              patch("vulcaris.setup_engine._download_asset") as download):
             preview = bootstrap_llama_server(_mock_hw(8, 12), dry_run=True)
         self.assertEqual(preview["download_mib"], 25)
         self.assertEqual(preview["archives"], names[:2])
@@ -63,7 +63,7 @@ class WizardTests(unittest.TestCase):
                     return json.load(result)
 
             try:
-                with patch("benchlm.long_context._runtime_json") as runtime:
+                with patch("vulcaris.long_context._runtime_json") as runtime:
                     for model, origin, status in [(target, "https://example.com", 403), ("other", root, 409)]:
                         with self.assertRaises(urllib.error.HTTPError) as bad:
                             count(model, origin)
@@ -77,7 +77,7 @@ class WizardTests(unittest.TestCase):
                 server.server_close()
 
     def test_model_choice_and_finish_require_real_ready_model(self):
-        with tempfile.TemporaryDirectory() as td, patch("benchlm.server.save_config") as save:
+        with tempfile.TemporaryDirectory() as td, patch("vulcaris.server.save_config") as save:
             cfg = BenchConfig(models_dir=td, default_model="original")
             engine = BenchEngine(hardware=_mock_hw(4, 10), config=cfg)
             server, _ = create_server(port=0, engine=engine, spaces_root=Path(td) / "spaces")

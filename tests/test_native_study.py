@@ -8,9 +8,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from benchlm import cli, code_screen
-from benchlm.native_study import review_batch, stage, summarize
-from benchlm.screening import coding_result, decision, scenarios, study_fixtures
+from vulcaris import cli, code_screen
+from vulcaris.native_study import review_batch, stage, summarize
+from vulcaris.screening import coding_result, decision, scenarios, study_fixtures
 
 
 def session(index, delta):
@@ -91,8 +91,8 @@ class TestNativeStudy(unittest.TestCase):
             self.assertIn("Return only the printed output.", group[-1][1][0])
 
     def test_executable_study_controls_and_evidence(self):
-        from benchlm.native_study import batch_prompt
-        from benchlm.screening import fixture_digest
+        from vulcaris.native_study import batch_prompt
+        from vulcaris.screening import fixture_digest
 
         base = study_fixtures("coding")
         fixtures = code_screen.study_checks(base)
@@ -145,7 +145,7 @@ class TestNativeStudy(unittest.TestCase):
             run["protocol"]["fixtures_sha256"] = "different"
         self.assertIn("fixtures changed", summarize(self.runs, 6, "coding")["conclusion"])
 
-    @patch("benchlm.native_study.run_study")
+    @patch("vulcaris.native_study.run_study")
     def test_cli_executable_batch_options(self, study):
         with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             args = ["bench-hardware", "m", "--paired", "--candidate", "balanced", "--native-study", "6",
@@ -187,8 +187,8 @@ class TestNativeStudy(unittest.TestCase):
         self.runs[2]["pairs"][0]["stock"]["events"][-1]["generated"] = 79
         self.assertIsNone(summarize(self.runs, 6, "coding")["timing_interval_ms"])
 
-    @patch("benchlm.optimize.fingerprint", return_value="stamp")
-    @patch("benchlm.optimize.measure")
+    @patch("vulcaris.optimize.fingerprint", return_value="stamp")
+    @patch("vulcaris.optimize.measure")
     def test_selection_excludes_inaccurate_or_pressured_trials(self, measure, fingerprint):
         worker = Mock()
         worker.all_models.return_value = [SimpleNamespace(id="m")]
@@ -208,17 +208,17 @@ class TestNativeStudy(unittest.TestCase):
         result = stage(*args, {})
         self.assertEqual(result["threads"], 16)
         self.assertEqual(len(result["trials"]), 3)
-        with patch("benchlm.native_study.compare") as compare:
+        with patch("vulcaris.native_study.compare") as compare:
             stage(*args, result)
             self.assertEqual(compare.call_args.kwargs["native_threads"], 16)
-            from benchlm.optimize import PROMPTS
+            from vulcaris.optimize import PROMPTS
             self.assertNotEqual(compare.call_args.kwargs["timed_prompt"], PROMPTS["coding"])
             self.assertEqual(measure.call_count, 3)
         with self.assertRaisesRegex(ValueError, "inputs changed"):
             stage(*args, dict(result, identity={}))
 
-    @patch("benchlm.optimize.fingerprint", return_value="stamp")
-    @patch("benchlm.optimize.measure")
+    @patch("vulcaris.optimize.fingerprint", return_value="stamp")
+    @patch("vulcaris.optimize.measure")
     def test_batch_grid_and_tuning_prompt(self, measure, fingerprint):
         worker = Mock()
         worker.all_models.return_value = [SimpleNamespace(id="m")]
@@ -241,12 +241,12 @@ class TestNativeStudy(unittest.TestCase):
         result = stage(*args, {}, True)
         self.assertEqual(len(result["trials"]), 9)
         self.assertEqual((result["threads"], result["batch"]), (4, (512, 128)))
-        with patch("benchlm.native_study.compare") as compare:
+        with patch("vulcaris.native_study.compare") as compare:
             stage(*args, result, True)
             self.assertEqual(compare.call_args.kwargs["native_batch"], (512, 128))
             self.assertNotEqual(compare.call_args.kwargs["timed_prompt"], measure.call_args.kwargs["timed_prompt"])
 
-        with patch("benchlm.code_screen.require_isolation") as verify, patch("benchlm.native_study.compare") as compare:
+        with patch("vulcaris.code_screen.require_isolation") as verify, patch("vulcaris.native_study.compare") as compare:
             executable = stage(*args, {}, True, True)
             self.assertEqual(executable["identity"]["study"], code_screen.STUDY)
             def grid(search):
@@ -299,7 +299,7 @@ class TestNativeStudy(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid native"):
             review_batch(report)
 
-    @patch("benchlm.native_study.fresh")
+    @patch("vulcaris.native_study.fresh")
     def test_cli_redaction_and_failure_retention(self, fresh):
         with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             path = Path(folder) / "report.json"

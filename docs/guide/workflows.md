@@ -1,4 +1,4 @@
-[BenchLM](../../README.md) / [User guide](../README.md) / **Workflows**
+[Vulcaris](../../README.md) / [User guide](../README.md) / **Workflows**
 
 # Automate local reports
 
@@ -26,7 +26,7 @@ Use **Workflows** in the Studio sidebar to turn project documents into recurring
 ## Compare reports and check evidence
 
 - Weekly reviews prefer the most recent retained success from the previous Monday–Sunday period. When unavailable, the most recent retained success is used. Other schedules use the latest success. Manual runs also count. The comparison date is shown. With no baseline, the first report stands alone.
-- BenchLM compares indexed filenames and versions. A rename counts as a removal and an addition. The report uses one passage of up to 800 characters per selected document, prioritizing new and changed sources and then keyword relevance. A previous report contributes up to 3,200 characters. The coverage summary distinguishes the sample from the file inventory.
+- Vulcaris compares indexed filenames and versions. A rename counts as a removal and an addition. The report uses one passage of up to 800 characters per selected document, prioritizing new and changed sources and then keyword relevance. A previous report contributes up to 3,200 characters. The coverage summary distinguishes the sample from the file inventory.
 - Model-generated claims can be incomplete or wrong. Open source references before acting. Changed or removed passages can become unavailable. If a report is cut short, adjust the output limit. Editing and saving a workflow starts a fresh comparison baseline. Old reports stay in history within the retention limit.
 
 ## Limits and missed runs
@@ -42,6 +42,6 @@ Studio checks the schedule roughly every 15 seconds while running. Choose daily,
 
 One workflow runs at a time. Other local work can delay startup. The execution timer begins when a run starts, including model loading. If the chosen model is unavailable or has too little context, check **Models**, reduce passages or raise the time limit, then try **Run now**. Interrupted work is recorded after its deadline instead of being silently replayed.
 
-**Private Session** stops workflow generation and suspends scheduling. Schedules, report drafts, file references and comparison metadata live in unencrypted `workflows.sqlite3` in BenchLM home. **Clear history** removes finished runs and the comparison baseline. **Delete** removes the workflow and its history. Deleting a Space does not erase existing workflow reports. Exports and backups are separate copies.
+**Private Session** stops workflow generation and suspends scheduling. Schedules, report drafts, file references and comparison metadata live in unencrypted `workflows.sqlite3` in Vulcaris home. **Clear history** removes finished runs and the comparison baseline. **Delete** removes the workflow and its history. Deleting a Space does not erase existing workflow reports. Exports and backups are separate copies.
 
 [All topics](../README.md) · [Privacy](privacy.md) · [Troubleshooting](help.md)

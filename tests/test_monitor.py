@@ -9,8 +9,8 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from benchlm import monitor as M
-from benchlm.telemetry import ApiActivity, RequestMetrics
+from vulcaris import monitor as M
+from vulcaris.telemetry import ApiActivity, RequestMetrics
 
 GIB = 2**30
 
@@ -263,9 +263,9 @@ class PromptSpeedTests(unittest.TestCase):
 
 class MonitorApiTests(unittest.TestCase):
     def test_endpoint_and_ui_assets(self):
-        from benchlm.engine import BenchEngine
-        from benchlm.server import create_server
-        from benchlm.storage import BenchConfig
+        from vulcaris.engine import BenchEngine
+        from vulcaris.server import create_server
+        from vulcaris.storage import BenchConfig
         from tests.test_benchlm import _mock_hw
 
         with tempfile.TemporaryDirectory() as temp:

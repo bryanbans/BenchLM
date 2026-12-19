@@ -1,22 +1,22 @@
 <h1 align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/images/readme-hero-mobile.png">
-    <img src="docs/images/readme-hero.png" alt="BenchLM — Local AI, from first chat to full control. Guided setup without a terminal and model recommendations that fit your PC. Full-quality defaults, benchmarks and fine-grained control for power users. Chat privately, work with files, write code and connect your tools on Windows. Real Studio screens show guided model selection and measured configuration comparisons.">
+    <img src="docs/images/readme-hero.png" alt="Vulcaris — Local AI, from first chat to full control. Guided setup without a terminal and model recommendations that fit your PC. Full-quality defaults, benchmarks and fine-grained control for power users. Chat privately, work with files, write code and connect your tools on Windows. The Studio home screen shows how to begin a task or compare settings.">
   </picture>
 </h1>
 
 <p align="center">
-  <strong>Local AI studio and inference workbench for Windows x64</strong><br>
-  Get your first model running without a terminal, then chat, code, benchmark and tune as your needs grow.
+  <strong>Private AI for your work, on your Windows PC</strong><br>
+  Check answers against your documents, build software and measure how well each model works on your hardware.
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/BenchLM-0.41.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20BenchLM-Windows%20x64-2563eb?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download BenchLM for Windows x64"></a>
+  <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.42.0/Vulcaris-0.42.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20Vulcaris-Windows%20x64-A84319?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download Vulcaris for Windows x64"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/BenchLM-0.41.0-windows-x64.zip">Portable ZIP</a> ·
-  <a href="https://github.com/bryanbans/BenchLM/releases/tag/v0.41.0">v0.41.0 release notes</a> ·
+  <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.42.0/Vulcaris-0.42.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/Vulcaris/releases/tag/v0.42.0">v0.42.0 release notes</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify download</a> ·
   <a href="docs/CODE-SIGNING.md">Code signing policy</a>
 </p>
@@ -41,18 +41,20 @@
 <a id="start-your-first-local-session"></a>
 ## Your first local AI session, with no terminal
 
-Choose what you want to do, and BenchLM guides you through the rest. The setup wizard checks your PC, installs or reuses the software that runs your model (the inference engine) with your approval, recommends a model for chat, coding or images, and lets you test a local reply before opening Studio.
+Choose what you want to do, and Vulcaris guides you through the rest. The setup wizard checks your PC, installs or reuses the software that runs your model (the inference engine) with your approval, recommends a model for chat, coding or images, and lets you test a local reply before opening Studio.
 
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/images/readme-setup-mobile.webp">
-    <img src="docs/images/readme-setup.webp" alt="The Studio setup wizard detects hardware, lets you choose chat, coding or images, and tests a recommended local model before starting a session.">
+    <img src="docs/images/readme-setup.webp" alt="The setup wizard checks available memory and lets you choose chat, coding or images. The model card shows estimated fit and download size.">
   </picture>
 </p>
 
-1. [Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/BenchLM-0.41.0-windows-x64-setup.exe) or [portable ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/BenchLM-0.41.0-windows-x64.zip) and [verify your download](docs/guide/start.md#verify-the-windows-download).
+1. [Download the Windows x64 installer](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.0/Vulcaris-0.42.0-windows-x64-setup.exe) or [portable ZIP](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.0/Vulcaris-0.42.0-windows-x64.zip) and [verify your download](docs/guide/start.md#verify-the-windows-download).
 2. Choose your task, review the engine and model, and approve the downloads you need.
 3. Test your model and open a chat, or start your first benchmark.
+
+**Upgrading from BenchLM?** [Run the installer once manually](docs/guide/start.md#upgrade-or-uninstall) to keep using your existing profile.
 
 The package includes Python. Initial engine and model downloads require a connection. The installer is unsigned, so Windows may display an unknown-publisher warning.
 
@@ -64,7 +66,7 @@ The package includes Python. Initial engine and model downloads require a connec
 - **Basic** is the default, focused workspace for guided model recommendations, everyday chat, working with files and writing code.
 - **Power** reveals manual GPU, memory and context controls, live hardware monitoring, API activity and runtime logs, custom task benchmarks, Git review and external-agent tools.
 
-Automatic model routing, **Benchmark My PC**, **Optimize My PC**, performance profiles and **Connect to BenchLM** work in both modes. Use the **Basic / Power** selector in the Studio header whenever you want more or fewer controls. Your models and conversations stay in place.
+Automatic model routing, **Benchmark My PC**, **Optimize My PC**, performance profiles and **Connect to Vulcaris** work in both modes. Use the **Basic / Power** selector in the Studio header whenever you want more or fewer controls. Your models and conversations stay in place.
 
 <a id="hardware"></a>
 <a id="models"></a>
@@ -74,16 +76,16 @@ Automatic model routing, **Benchmark My PC**, **Optimize My PC**, performance pr
 <a id="bring-your-hardware-and-your-models"></a>
 ## Get a model that fits your PC
 
-Know what your PC can handle before you spend time downloading a model. BenchLM checks your **available graphics memory (VRAM), system RAM and disk space**, then recommends a model and size for your task. You can review how much memory it will need and how much text it can work with at once (context), or explore more models on Hugging Face.
+Know what your PC can handle before you spend time downloading a model. Vulcaris checks your **available graphics memory (VRAM), system RAM and disk space**, then recommends a model and size for your task. You can review how much memory it will need and how much text it can work with at once (context), or explore more models on Hugging Face.
 
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/images/readme-models-mobile.webp">
-    <img src="docs/images/readme-models.webp" alt="Studio recommends a model and estimates memory and storage. The GGUF importer checks file completeness, architecture, quantization, tokenizer, vision projector and memory fit.">
+    <img src="docs/images/readme-models.webp" alt="Studio lists model sizes and estimated fit. The GGUF dialog accepts a local file and an optional vision projector.">
   </picture>
 </p>
 
-You can start on a Windows x64 PC without a dedicated graphics card. As a starting estimate for a 4,096-token context window (tokens are pieces of text), try a small 1.5-billion-parameter (1.5B) model with around 4 GiB of free RAM, or explore 3B and 7B options with 8 GiB or more. If you have a dedicated GPU, BenchLM can check its acceleration and plan how to use its memory alongside your RAM.
+You can start on a Windows x64 PC without a dedicated graphics card. As a starting estimate for a 4,096-token context window (tokens are pieces of text), try a small 1.5-billion-parameter (1.5B) model with around 4 GiB of free RAM, or explore 3B and 7B options with 8 GiB or more. If you have a dedicated GPU, Vulcaris can check its acceleration and plan how to use its memory alongside your RAM.
 
 Use your CPU, NVIDIA CUDA or Vulkan acceleration for compatible graphics cards, including AMD and Intel graphics. Native AMD HIP remains experimental, with physical discrete AMD validation pending.
 
@@ -93,7 +95,7 @@ Use your CPU, NVIDIA CUDA or Vulkan acceleration for compatible graphics cards, 
 
 Keep your existing GGUF model files wherever you store them. **No copying, converting, repacking or surprise downloads.** You can open compatible split files, vision models and newer tensor formats such as NVFP4 through the engine.
 
-When you download from the catalog, you can see exactly which version of the model you have and its recorded license. BenchLM pins downloads to repository revisions, verifies file size and SHA-256 checksums, and cleans up its stale temporary extraction folders at startup and uninstall.
+When you download from the catalog, you can see exactly which version of the model you have and its recorded license. Vulcaris pins downloads to repository revisions, verifies file size and SHA-256 checksums, and cleans up its stale temporary extraction folders at startup and uninstall.
 
 [Choose a model and check your hardware](docs/guide/models.md) · [Open your own GGUF](docs/GUIDE.md#open-your-own-gguf) · [Check acceleration](docs/GUIDE.md#acceleration-check)
 
@@ -106,9 +108,9 @@ When you download from the catalog, you can see exactly which version of the mod
 
 Whether you chose a recommendation or brought your own model, **Quality (lossless)** preserves its published weights, keeps the model's working memory at FP16 precision (the KV cache), and leaves reasoning unrestricted within your request's limits.
 
-**BenchLM never uses hidden quality cuts to gain speed.** It won't skip experts or layers, silently lower cache precision, override the sampling settings sent by your app, or cut reasoning and replies short to report faster results. Prompts that exceed the context window are rejected.
+**Vulcaris never uses hidden quality cuts to gain speed.** It won't skip experts or layers, silently lower cache precision, override the sampling settings sent by your app, or cut reasoning and replies short to report faster results. Prompts that exceed the context window are rejected.
 
-You can see exactly how your model runs. Open **Model settings** in Studio or run `benchlm-cli status` to inspect every effective setting, including the actual runtime command in the CLI. Each is marked **Full quality**, **Wording may vary**, **Reduced precision** or **Can change answers**.
+You can see exactly how your model runs. Open **Model settings** in Studio or run `vulcaris-cli status` to inspect every effective setting, including the actual runtime command in the CLI. Each is marked **Full quality**, **Wording may vary**, **Reduced precision** or **Can change answers**.
 
 <p align="center">
   <picture>
@@ -117,7 +119,7 @@ You can see exactly how your model runs. Open **Model settings** in Studio or ru
   </picture>
 </p>
 
-You can opt into a smaller cache with Balanced (Q8_0) or Max Speed (Q4_0), or set a reasoning limit. BenchLM labels the quality impact and lets you compare coding and tool-call pass rates alongside speed before switching.
+You can opt into a smaller cache with Balanced (Q8_0) or Max Speed (Q4_0), or set a reasoning limit. Vulcaris labels the quality impact and lets you compare coding and tool-call pass rates alongside speed before switching.
 
 [Quality guarantees and evidence](docs/ROADMAP-EVIDENCE.md#settings-in-effect-in-v0340) · [Performance profiles](docs/GUIDE.md#performance-profiles) · [Every effective setting](docs/GUIDE.md#see-every-setting-in-effect) · [Compare profiles on your PC](docs/GUIDE.md#compare-profiles-on-your-machine)
 
@@ -129,11 +131,11 @@ You can opt into a smaller cache with Balanced (Q8_0) or Max Speed (Q4_0), or se
 <a id="run-a-30b-model-at-816-gib-vram-targets"></a>
 ## Run larger AI models with the memory you already have
 
-When a large model exceeds your graphics card's memory, BenchLM can share the work between your GPU and CPU. For supported mixture-of-experts (MoE) models, it places expert weights across graphics memory and system RAM and keeps attention on the GPU when applicable.
+When a large model exceeds your graphics card's memory, Vulcaris can share the work between your GPU and CPU. For supported mixture-of-experts (MoE) models, it places expert weights across graphics memory and system RAM and keeps attention on the GPU when applicable.
 
-For long documents and code, you can also benefit from faster input processing. Introduced in [v0.36.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.36.0), pinned (page-locked) RAM loading keeps experts in memory the GPU can access efficiently on CUDA when sufficient RAM is free.
+For long documents and code, you can also benefit from faster input processing. Introduced in [v0.36.0](https://github.com/bryanbans/Vulcaris/releases/tag/v0.36.0), pinned (page-locked) RAM loading keeps experts in memory the GPU can access efficiently on CUDA when sufficient RAM is free.
 
-In published tests with Qwen3 30B-A3B, a 30-billion-parameter model, BenchLM generated roughly **42–47 tokens/s** while planning around 8 or 12 GiB of graphics memory on a 16 GiB card. Pinned loading processed 12,000-token prompts (prefill) at up to **39% more tokens per second**.
+In published tests with Qwen3 30B-A3B, a 30-billion-parameter model, Vulcaris generated roughly **42–47 tokens/s** while planning around 8 or 12 GiB of graphics memory on a 16 GiB card. Pinned loading processed 12,000-token prompts (prefill) at up to **39% more tokens per second**.
 
 <p align="center">
   <picture>
@@ -142,7 +144,7 @@ In published tests with Qwen3 30B-A3B, a 30-billion-parameter model, BenchLM gen
   </picture>
 </p>
 
-Pinned loading preserves the model weights. In tests, it produced identical 300-token answers to three temperature-zero prompts at the 12 GiB budget. BenchLM also reserves 0.9 GiB of graphics memory for MoE models to help prevent Windows moving GPU allocations into slower shared system memory. The margin prevented spills in the measured launches. Earlier spills made prompt processing up to 20 times slower.
+Pinned loading preserves the model weights. In tests, it produced identical 300-token answers to three temperature-zero prompts at the 12 GiB budget. Vulcaris also reserves 0.9 GiB of graphics memory for MoE models to help prevent Windows moving GPU allocations into slower shared system memory. The margin prevented spills in the measured launches. Earlier spills made prompt processing up to 20 times slower.
 
 *All three configurations ran on one physical RTX 5070 Ti with 16 GiB VRAM. Physical 8 and 12 GiB cards remain to be tested.* [Full measurements and caveats](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360).
 
@@ -182,7 +184,7 @@ Select [Power mode](#basic-or-power) in the Studio header, then open **Monitor &
   </picture>
 </p>
 
-When you're serving several chats or coding tools, BenchLM can handle parallel requests with full context for each running request when the model and caches fit on the GPU. You can cancel individual requests, clear idle caches and preview how much context a message and its images will need before sending. Hardware-aware model routing, the standalone CLI and local administration APIs give you further control.
+When you're serving several chats or coding tools, Vulcaris can handle parallel requests with full context for each running request when the model and caches fit on the GPU. You can cancel individual requests, clear idle caches and preview how much context a message and its images will need before sending. Hardware-aware model routing, the standalone CLI and local administration APIs give you further control.
 
 [Live monitoring](docs/GUIDE.md#live-resource-monitor) · [Memory warning evidence](docs/ROADMAP-EVIDENCE.md#spill-warnings-in-v0361) · [Parallel requests](docs/GUIDE.md#parallel-requests) · [Context planner](docs/GUIDE.md#plan-for-a-specific-request) · [Measured concurrency results](docs/ROADMAP-EVIDENCE.md#parallel-requests-in-v0310)
 
@@ -199,7 +201,7 @@ See what actually works well on your PC. **Benchmark My PC** measures your start
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/images/readme-tuning-mobile.webp">
-    <img src="docs/images/readme-tuning.webp" alt="BenchLM Studio benchmark history compares two local runs with speed, first-token latency, startup, RAM, VRAM and answer check results.">
+    <img src="docs/images/readme-tuning.webp" alt="Vulcaris Studio benchmark history compares two local runs with speed, first-token latency, startup, RAM, VRAM and answer check results.">
   </picture>
 </p>
 
@@ -211,7 +213,7 @@ In the matched 30B coding study, the model passed both tool-call checks, complet
 <a id="update-without-losing-a-working-setup"></a>
 ## Update a working setup with confidence
 
-Keep a setup that works for you and update when you're ready. BenchLM's optional installed-app updater verifies a signed checksum and tests the new desktop's startup in the background before switching. If you need your previous app, it's one click away in the Start menu.
+Keep a setup that works for you and update when you're ready. Vulcaris's optional installed-app updater verifies a signed checksum and tests the new desktop's startup in the background before switching. If you need your previous app, it's one click away in the Start menu.
 
 <p align="center">
   <picture>
@@ -220,7 +222,7 @@ Keep a setup that works for you and update when you're ready. BenchLM's optional
   </picture>
 </p>
 
-After an app or engine change, rerun the same benchmark and see whether replies are faster or slower, startup or the delay before the reply begins has changed, or fewer answer checks pass. BenchLM v0.36.0 and later offer this comparison in Studio and through `benchlm-cli update-check`. The previous-app shortcut uses existing data, and full engine rollback remains on the roadmap.
+After an app or engine change, rerun the same benchmark and see whether replies are faster or slower, startup or the delay before the reply begins has changed, or fewer answer checks pass. Vulcaris v0.36.0 and later offer this comparison in Studio and through `vulcaris-cli update-check`. The previous-app shortcut uses existing data, and full engine rollback remains on the roadmap.
 
 [Verified updates and recovery](docs/guide/start.md#upgrade-or-uninstall) · [Update benchmark evidence](docs/ROADMAP-EVIDENCE.md#benchmark-check-after-updates) · [Roadmap](docs/ROADMAP.md)
 
@@ -238,7 +240,7 @@ After an app or engine change, rerun the same benchmark and see whether replies 
 <a id="put-private-local-ai-to-work"></a>
 ## Work privately with your files, code and tools
 
-Once your engine and models are installed, you can work without an internet connection. **Offline Lock** blocks remote connections from BenchLM. For conversations you prefer to leave unsaved, **Private Session** keeps new chat messages out of saved history.
+Once your engine and models are installed, you can work without an internet connection. **Offline Lock** blocks remote connections from Vulcaris. For conversations you prefer to leave unsaved, **Private Session** keeps new chat messages out of saved history.
 
 <p align="center">
   <picture>
@@ -270,7 +272,7 @@ Watch an idea become an interactive app beside your conversation. Test generated
 <a id="bring-local-ai-to-your-development-tools"></a>
 ### Power the development tools you already use
 
-Use your local model in the editor or coding agent you already work with. **Connect to BenchLM** in Basic or Power mode gives you copyable settings and connection tests for VS Code, Continue, Claude Code, Codex CLI, OpenCode, Open WebUI and compatible clients. Your model is served through OpenAI-compatible **Chat Completions and Responses** or Anthropic-compatible **Messages** APIs.
+Use your local model in the editor or coding agent you already work with. **Connect to Vulcaris** in Basic or Power mode gives you copyable settings and connection tests for VS Code, Continue, Claude Code, Codex CLI, OpenCode, Open WebUI and compatible clients. Your model is served through OpenAI-compatible **Chat Completions and Responses** or Anthropic-compatible **Messages** APIs.
 
 [Connect a client](docs/GUIDE.md#connect-coding-tools) · [Try OpenCode locally](examples/opencode/README.md) · [Watch the client activity demo](docs/images/codex-231.gif) · [CLI and API reference](docs/GUIDE.md)
 
@@ -283,29 +285,29 @@ Saved local databases are unencrypted. External clients manage their own permiss
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/BenchLM-0.41.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20BenchLM-Windows%20x64-2563eb?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download BenchLM for Windows x64"></a>
+  <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.42.0/Vulcaris-0.42.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20Vulcaris-Windows%20x64-A84319?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download Vulcaris for Windows x64"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/BenchLM-0.41.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.42.0/Vulcaris-0.42.0-windows-x64.zip">Portable ZIP</a> ·
   <a href="docs/guide/start.md">Setup walkthrough</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify download</a> ·
   <a href="docs/CODE-SIGNING.md">Code signing policy</a>
 </p>
 
 <a id="for-developers"></a>
-## Explore BenchLM
+## Explore Vulcaris
 
 - **Learn** — [User guide](docs/README.md) · [Sample workflows](examples/README.md) · [Model and hardware guide](docs/guide/models.md)
 - **Build** — [CLI and API reference](docs/GUIDE.md) · [Build from source](docs/GUIDE.md#quick-start-from-source) · [Projects reference](docs/PROJECTS.md)
 - **Investigate** — [Published benchmarks](docs/benchmarks/8-12-gib.md) · [Roadmap and evidence](docs/ROADMAP.md) · [Platform validation](docs/PLATFORM-VALIDATION.md)
 
-*Studio screenshots and recordings show earlier releases with sample data. Interface labels may change, shortened waits are used in recordings, and answers vary by model and task.*
+*Vulcaris was formerly BenchLM. Some screenshots, recordings and benchmark reports retain the earlier name and interface. Interface labels may change, shortened waits are used in recordings, and answers vary by model and task.*
 
-## Support BenchLM
+## Support Vulcaris
 
 <p align="center">
-  BenchLM is independently built and free under the <a href="LICENSE">MIT license</a>.<br>
+  Vulcaris is independently built and free under the <a href="LICENSE">MIT license</a>.<br>
   Your support helps expand testing to more laptops and affordable GPUs.
 </p>
 
@@ -314,8 +316,8 @@ Saved local databases are unencrypted. External clients manage their own permiss
 </p>
 
 <p align="center">
-  ⭐ Star BenchLM if the project is useful to you ·
-  <a href="https://github.com/bryanbans/BenchLM/issues/new">Suggest a feature or report an issue</a>
+  ⭐ Star Vulcaris if the project is useful to you ·
+  <a href="https://github.com/bryanbans/Vulcaris/issues/new">Suggest a feature or report an issue</a>
 </p>
 
 <p align="center">

@@ -6,11 +6,11 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from unittest.mock import patch
 
-from benchlm.engine import BenchEngine
+from vulcaris.engine import BenchEngine
 from tests.isolation import require_isolation
-from benchlm.server import create_server
-from benchlm.terminal import LocalAPI, Workspace
-from benchlm.verify_tools import _headers, _read_anthropic_sse, verify_external_coding_workflows
+from vulcaris.server import create_server
+from vulcaris.terminal import LocalAPI, Workspace
+from vulcaris.verify_tools import _headers, _read_anthropic_sse, verify_external_coding_workflows
 from tests.test_benchlm import _mock_hw
 
 
@@ -49,7 +49,7 @@ class MilestoneFourTests(unittest.TestCase):
         self.assertEqual(workspace.history[-1]["content"], "Pass")
         workspace.history[-1]["content"] += "\x1b[2J"
         self.assertNotIn("\x1b", workspace.render(64, 19))
-        self.assertEqual(json.loads(self.request("/api/activity"))["recent"][0]["client"], "BenchLM Terminal")
+        self.assertEqual(json.loads(self.request("/api/activity"))["recent"][0]["client"], "Vulcaris Terminal")
 
     def test_terminal_attached_session_cannot_reconfigure_engine(self):
         workspace = Workspace(LocalAPI(self.server.server_port), attached=True, color=False)
@@ -209,9 +209,9 @@ class MilestoneFourTests(unittest.TestCase):
             "tool_uses": [{"id": "call_1", "name": "run_pytest", "input": None}], "ttft_ms": 10,
         }
         with (
-            patch("benchlm.verify_tools._post_json", side_effect=[openai, {"input_tokens": 10}]),
-            patch("benchlm.verify_tools._read_anthropic_sse", return_value=first) as read,
-            patch("benchlm.verify_tools.verify_isolation_boundary") as isolation,
+            patch("vulcaris.verify_tools._post_json", side_effect=[openai, {"input_tokens": 10}]),
+            patch("vulcaris.verify_tools._read_anthropic_sse", return_value=first) as read,
+            patch("vulcaris.verify_tools.verify_isolation_boundary") as isolation,
         ):
             isolation.return_value.available = False
             report = verify_external_coding_workflows(self.root, roundtrips_only=True)

@@ -5,7 +5,7 @@ import time
 import unittest
 from pathlib import Path
 
-from benchlm.tempclean import STALE_SUFFIX, sweep, sweep_in_background
+from vulcaris.tempclean import STALE_SUFFIX, sweep, sweep_in_background
 
 
 def bundle(root: Path, name: str, *, ours: bool = True, age_s: float = 3600) -> Path:
@@ -26,6 +26,14 @@ class TempCleanTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
+
+    def test_recognizes_vulcaris_bundles(self) -> None:
+        stale = bundle(self.root, "_MEI5011")
+        (stale / "benchlm").rename(stale / "vulcaris")
+        old = time.time() - 3600
+        os.utime(stale, (old, old))
+        self.assertEqual(sweep(self.root)["removed"], 1)
+        self.assertFalse(stale.exists())
 
     def test_removes_only_stale_benchlm_bundles(self) -> None:
         stale = bundle(self.root, "_MEI1001")

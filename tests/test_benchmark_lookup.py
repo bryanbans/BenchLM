@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from benchlm.benchmark_lookup import flatten, load_reports, lookup, published_dir, query
+from vulcaris.benchmark_lookup import flatten, load_reports, lookup, published_dir, query
 
 ROOT = Path(__file__).resolve().parent.parent
 

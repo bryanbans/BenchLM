@@ -1,4 +1,4 @@
-"""Placement check: BenchLM starts with whichever of its plan and llama.cpp's fit decodes faster."""
+"""Placement check: Vulcaris starts with whichever of its plan and llama.cpp's fit decodes faster."""
 
 import tempfile
 import unittest
@@ -6,12 +6,12 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from benchlm import placement
-from benchlm.engine import BenchEngine
-from benchlm.hardware import GPUDevice, HardwareProfile
-from benchlm.models import get_model
-from benchlm.planner import plan_execution
-from benchlm.storage import BenchConfig
+from vulcaris import placement
+from vulcaris.engine import BenchEngine
+from vulcaris.hardware import GPUDevice, HardwareProfile
+from vulcaris.models import get_model
+from vulcaris.planner import plan_execution
+from vulcaris.storage import BenchConfig
 
 
 def _hw(vram: float = 16.0, ram: float = 60.0, binary: str | None = None) -> HardwareProfile:
@@ -124,7 +124,7 @@ class PlacementRaceTest(unittest.TestCase):
         with patch.object(self.engine, "_start_engine_process", side_effect=self._start), \
                 patch.object(self.engine, "_wait_for_health", return_value=healthy), \
                 patch.object(self.engine, "api_vram_free_now", return_value=None), \
-                patch("benchlm.engine.measure_upstream", side_effect=[
+                patch("vulcaris.engine.measure_upstream", side_effect=[
                     {"decode_tok_per_sec": s, "prefill_tok_per_sec": 500.0} for s in speeds]):
             self.engine._run_placement_race(self.proc_a, "http://127.0.0.1:4142", self.ctx)
 
@@ -156,7 +156,7 @@ class PlacementRaceTest(unittest.TestCase):
         with patch.object(self.engine, "_start_engine_process", side_effect=self._start), \
                 patch.object(self.engine, "_wait_for_health", side_effect=[False, True]), \
                 patch.object(self.engine, "api_vram_free_now", return_value=None), \
-                patch("benchlm.engine.measure_upstream", return_value={"decode_tok_per_sec": 40.0}):
+                patch("vulcaris.engine.measure_upstream", return_value={"decode_tok_per_sec": 40.0}):
             self.engine._run_placement_race(self.proc_a, "http://127.0.0.1:4142", self.ctx)
         self.assertEqual(self.engine.state.lifecycle, "ready")
         self.assertNotIn("--fit", self.engine.state.process.cmd)
@@ -171,7 +171,7 @@ class PlacementRaceTest(unittest.TestCase):
             return proc
         with patch.object(self.engine, "_start_engine_process", side_effect=user_stops), \
                 patch.object(self.engine, "api_vram_free_now", return_value=None), \
-                patch("benchlm.engine.measure_upstream", return_value={"decode_tok_per_sec": 40.0}):
+                patch("vulcaris.engine.measure_upstream", return_value={"decode_tok_per_sec": 40.0}):
             self.engine._run_placement_race(self.proc_a, "http://127.0.0.1:4142", self.ctx)
         self.assertTrue(self.started[0].stopped)
         self.assertNotIn("race-key", placement.load_results())
@@ -197,8 +197,8 @@ class PlacementLaunchTest(unittest.TestCase):
         def popen(cmd, **_kwargs):
             self.commands.append(cmd)
             return FakeProc(cmd)
-        with patch("benchlm.engine.subprocess.Popen", side_effect=popen), \
-                patch("benchlm.engine.threading.Thread"):
+        with patch("vulcaris.engine.subprocess.Popen", side_effect=popen), \
+                patch("vulcaris.engine.threading.Thread"):
             return self.engine.launch("llama-3.3-70b", context_length=8192, placement=mode)
 
     def test_first_fastest_launch_starts_benchlm_placement_and_compares(self):
@@ -210,7 +210,7 @@ class PlacementLaunchTest(unittest.TestCase):
         class Always(dict):
             def get(self, _key, _default=None):
                 return placement.new_result(placement.NATIVE_FIT, {})
-        with patch("benchlm.engine.load_results", return_value=Always()):
+        with patch("vulcaris.engine.load_results", return_value=Always()):
             status = self._launch("fastest")
         self.assertEqual(status["placement"]["phase"], "saved")
         self.assertIn("--fit", self.commands[0])
@@ -220,8 +220,8 @@ class PlacementLaunchTest(unittest.TestCase):
         def launch(**opts):
             return self.engine.launch("llama-3.3-70b", reuse=True, **opts)
 
-        with patch("benchlm.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
-                patch("benchlm.engine.threading.Thread"):
+        with patch("vulcaris.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
+                patch("vulcaris.engine.threading.Thread"):
             launch()
             first = self.engine.state.process
             self.assertTrue(launch()["reused"])
@@ -243,8 +243,8 @@ class PlacementLaunchTest(unittest.TestCase):
         self.assertNotIn("--fit", self.commands[0])
 
     def test_invalid_launch_options_keep_working_process(self):
-        with patch("benchlm.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
-                patch("benchlm.engine.threading.Thread"):
+        with patch("vulcaris.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
+                patch("vulcaris.engine.threading.Thread"):
             self.engine.launch("llama-3.3-70b")
             original = self.engine.state.process
             for options in ({"reserve_gb": -1}, {"reserve_gb": float("nan")},
@@ -260,8 +260,8 @@ class PlacementLaunchTest(unittest.TestCase):
         def launch(**opts):
             return self.engine.launch("llama-3.3-70b", reuse=True, **opts)
 
-        with patch("benchlm.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
-                patch("benchlm.engine.threading.Thread"):
+        with patch("vulcaris.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
+                patch("vulcaris.engine.threading.Thread"):
             launch(automatic=True, placement="plan")
             original = self.engine.state.process
             context = self.engine.state.active_plan.recommended_context

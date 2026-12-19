@@ -48,7 +48,7 @@ config = {"models_dir": str(models), "default_model": "qwen2.5-coder-7b", "defau
 bad = root / "corrupt.gguf"
 bad.write_bytes(b"intentionally invalid GGUF for isolated startup recovery test")
 repo = Path(__file__).resolve().parents[1]
-env = {**os.environ, "BENCHLM_HOME": str(root), "PYTHONPATH": str(repo)}
+env = {**os.environ, "VULCARIS_HOME": str(root), "PYTHONPATH": str(repo)}
 base = "http://127.0.0.1:4141"
 
 def request(path, data=None, desktop=False):
@@ -78,7 +78,7 @@ def await_status(target, timeout=120):
     raise TimeoutError(f"wanted {target}: {last}")
 
 def start_desktop():
-    command = [str(args.desktop_exe.resolve(strict=True))] if args.desktop_exe else [sys.executable, str(repo / "benchlm_desktop.py")]
+    command = [str(args.desktop_exe.resolve(strict=True))] if args.desktop_exe else [sys.executable, str(repo / "vulcaris_desktop.py")]
     return subprocess.Popen(command, cwd=str(repo), env=env,
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 

@@ -7,11 +7,11 @@ from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
 
-from benchlm import recovery
-from benchlm.airlock import AIRLOCK
-from benchlm.engine import BenchEngine
-from benchlm.models import get_model
-from benchlm.storage import BenchConfig
+from vulcaris import recovery
+from vulcaris.airlock import AIRLOCK
+from vulcaris.engine import BenchEngine
+from vulcaris.models import get_model
+from vulcaris.storage import BenchConfig
 from tests.test_benchlm import _mock_hw
 from tests.test_placement import FakeProc
 
@@ -20,7 +20,7 @@ class LaunchRecoveryTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.env = patch.dict("os.environ", {"BENCHLM_HOME": self.temp.name})
+        self.env = patch.dict("os.environ", {"VULCARIS_HOME": self.temp.name})
         self.env.start()
         self.addCleanup(self.env.stop)
         self.root = Path(self.temp.name)
@@ -43,8 +43,8 @@ class LaunchRecoveryTest(unittest.TestCase):
                 raise OSError("injected process creation failure")
             return FakeProc(cmd)
         start.fail = False
-        with patch("benchlm.engine.subprocess.Popen", side_effect=start), \
-                patch("benchlm.engine.threading.Thread") as thread:
+        with patch("vulcaris.engine.subprocess.Popen", side_effect=start), \
+                patch("vulcaris.engine.threading.Thread") as thread:
             self.engine.launch(self.model.id, context_length=4096, kv_quant="f16", reserve_gb=0.5,
                                _threads=4, reuse=True)
             self.engine.state.lifecycle = "ready"
@@ -88,7 +88,7 @@ class LaunchRecoveryTest(unittest.TestCase):
         recovery.save(record)
         path = self.root / "last-working-launch.json"
         before = path.read_bytes()
-        with patch("benchlm.recovery.os.replace", side_effect=OSError("injected")):
+        with patch("vulcaris.recovery.os.replace", side_effect=OSError("injected")):
             with self.assertRaises(OSError):
                 recovery.save(record)
         self.assertEqual(path.read_bytes(), before)
@@ -120,7 +120,7 @@ class LaunchRecoveryTest(unittest.TestCase):
             except ValueError as exc:
                 errors.append(str(exc))
 
-        with patch("benchlm.recovery.load", side_effect=checked), \
+        with patch("vulcaris.recovery.load", side_effect=checked), \
                 patch.object(self.engine, "launch") as launch:
             worker = threading.Thread(target=restore)
             worker.start()
@@ -136,7 +136,7 @@ class LaunchRecoveryTest(unittest.TestCase):
         original = self.engine.state
         original.lifecycle = "loading"
         self.engine.stop()
-        with patch("benchlm.recovery.load") as load, patch.object(self.engine, "launch") as launch:
+        with patch("vulcaris.recovery.load") as load, patch.object(self.engine, "launch") as launch:
             with self.assertRaisesRegex(ValueError, "changed"):
                 self.engine.restore_working(_startup_state=original)
             load.assert_not_called()
@@ -148,8 +148,8 @@ class LaunchRecoveryTest(unittest.TestCase):
                     "reserve_gb": 0.5, "automatic": True, "runtime_profile": "quality", "placement": "plan",
                     "_threads": None, "_gpu_layers_override": None, "_force_full_moe_cpu": False,
                     "_native_batch": None}
-        with patch("benchlm.recovery.load", return_value=settings), \
-                patch("benchlm.engine.plan_automatic", return_value=SimpleNamespace(tier_mode="insufficient", ssd_mmap_gb=0)) as plan, \
+        with patch("vulcaris.recovery.load", return_value=settings), \
+                patch("vulcaris.engine.plan_automatic", return_value=SimpleNamespace(tier_mode="insufficient", ssd_mmap_gb=0)) as plan, \
                 patch.object(self.engine, "launch") as launch:
             with self.assertRaisesRegex(ValueError, "no longer fits"):
                 self.engine.restore_working()
@@ -157,8 +157,8 @@ class LaunchRecoveryTest(unittest.TestCase):
             launch.assert_not_called()
 
     def test_completed_reply_can_be_recorded_after_engine_stops(self):
-        with patch("benchlm.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
-                patch("benchlm.engine.threading.Thread") as thread:
+        with patch("vulcaris.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
+                patch("vulcaris.engine.threading.Thread") as thread:
             self.engine.launch(self.model.id, context_length=4096, reuse=True)
             self.engine.state.lifecycle = "ready"
             self.engine.remember_working()
@@ -168,8 +168,8 @@ class LaunchRecoveryTest(unittest.TestCase):
         self.assertTrue(recovery.exists())
 
     def test_private_session_does_not_record_a_completed_reply(self):
-        with patch("benchlm.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
-                patch("benchlm.engine.threading.Thread") as thread:
+        with patch("vulcaris.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
+                patch("vulcaris.engine.threading.Thread") as thread:
             self.engine.launch(self.model.id, reuse=True)
             self.engine.state.lifecycle = "ready"
             AIRLOCK.set_ephemeral_mode(True)
@@ -179,8 +179,8 @@ class LaunchRecoveryTest(unittest.TestCase):
         self.assertFalse(recovery.exists())
 
     def test_reply_from_previous_process_cannot_record_a_new_launch(self):
-        with patch("benchlm.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
-                patch("benchlm.engine.threading.Thread") as thread:
+        with patch("vulcaris.engine.subprocess.Popen", side_effect=lambda cmd, **kw: FakeProc(cmd)), \
+                patch("vulcaris.engine.threading.Thread") as thread:
             self.engine.launch(self.model.id, reuse=True)
             old = self.engine.state.process
             self.engine.launch(self.model.id, context_length=4096, reuse=True)

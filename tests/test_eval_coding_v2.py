@@ -12,9 +12,9 @@ import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
-from benchlm.cases import installation_id
-from benchlm.engine import BenchEngine
-from benchlm.eval_coding import (
+from vulcaris.cases import installation_id
+from vulcaris.engine import BenchEngine
+from vulcaris.eval_coding import (
     LEGACY_TASK_SPEC,
     SUITE_ID,
     SUITE_TASKS,
@@ -26,10 +26,10 @@ from benchlm.eval_coding import (
     run_coding_eval,
     summarize_coding_comparison,
 )
-from benchlm.sandbox import IsolationStatus, run_isolated_grading
+from vulcaris.sandbox import IsolationStatus, run_isolated_grading
 from tests.isolation import require_isolation
-from benchlm.server import create_server
-from benchlm.storage import BenchConfig
+from vulcaris.server import create_server
+from vulcaris.storage import BenchConfig
 from tests.test_benchlm import _mock_hw
 
 
@@ -103,7 +103,7 @@ def calculate_order_total(*args, **kwargs):
             user_files_blocked=False,
             detail="Sandbox intentionally unavailable in unit test.",
         )
-        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {"BENCHLM_HOME": td}):
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {"VULCARIS_HOME": td}):
             eval_dir = Path(td) / "evals"
             eng = BenchEngine(hardware=_mock_hw(vram=16.0, ram_avail=32.0), config=BenchConfig(models_dir=td))
             fake_sse = [
@@ -111,7 +111,7 @@ def calculate_order_total(*args, **kwargs):
                 b"data: [DONE]\n\n",
             ]
             with (
-                patch("benchlm.eval_coding.verify_isolation_boundary", return_value=unavailable),
+                patch("vulcaris.eval_coding.verify_isolation_boundary", return_value=unavailable),
                 patch.object(eng, "stream_chat_completions", return_value=iter(fake_sse)),
             ):
                 rep, saved = run_coding_eval(
@@ -128,7 +128,7 @@ def calculate_order_total(*args, **kwargs):
             self.assertIn("box_office.py", rep["tasks"][0]["submitted_files"])
 
     def test_historical_compatibility_comparison_and_async_api(self) -> None:
-        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {"BENCHLM_HOME": td}):
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {"VULCARIS_HOME": td}):
             inst = installation_id()
             # 1. Historical v1 report must NOT be treated as a v2 3-task suite result
             legacy_v1 = {

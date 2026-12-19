@@ -8,7 +8,7 @@ from pathlib import Path
 @unittest.skipUnless(shutil.which("node"), "Requires Node for browser logic")
 class CitationTests(unittest.TestCase):
     def test_only_exact_retrieved_pages_become_links(self):
-        js = (Path(__file__).resolve().parents[1] / "benchlm/ui/documents.js").read_text(encoding="utf8")
+        js = (Path(__file__).resolve().parents[1] / "vulcaris/ui/documents.js").read_text(encoding="utf8")
         code = js[js.index("function pageCitations("):js.index("function stoppedText(")]
         checks = r"""
 const assert = require('node:assert/strict');

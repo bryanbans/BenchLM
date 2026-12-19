@@ -1,6 +1,6 @@
-# Real-life workflows in BenchLM
+# Real-life workflows in Vulcaris
 
-Open **Chat → Sample files** in BenchLM to explore the built-in fictional document sets. After downloading the engine and a model, you can work through the files offline.
+Open **Chat → Sample files** in Vulcaris to explore the built-in fictional document sets. After downloading the engine and a model, you can work through the files offline.
 
 **[Nightshift camera planner](nightshift/README.md)** is a separate coding example. Finish a live HTML preview, review a Python timing bug and turn it into a repeatable model comparison.
 

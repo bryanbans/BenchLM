@@ -3,9 +3,9 @@ import time
 import unittest
 from dataclasses import replace
 
-from benchlm.models import get_model
-from benchlm.planner import choose_parallel, plan_execution
-from benchlm.scheduler import Admission, QueueFull
+from vulcaris.models import get_model
+from vulcaris.planner import choose_parallel, plan_execution
+from vulcaris.scheduler import Admission, QueueFull
 from tests.test_placement import _hw
 
 
@@ -196,7 +196,7 @@ class ModelFileTests(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        from benchlm.engine import _is_own_file
+        from vulcaris.engine import _is_own_file
 
         small = get_model("qwen2.5-coder-1.5b")
         with tempfile.TemporaryDirectory() as temp:
@@ -216,9 +216,9 @@ class RequestApiTests(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        from benchlm.engine import BenchEngine
-        from benchlm.server import create_server
-        from benchlm.storage import BenchConfig
+        from vulcaris.engine import BenchEngine
+        from vulcaris.server import create_server
+        from vulcaris.storage import BenchConfig
         from tests.test_benchlm import _mock_hw
 
         self.temp = tempfile.TemporaryDirectory()
@@ -299,7 +299,7 @@ class RequestApiTests(unittest.TestCase):
         self.assertEqual(self.call("/api/engine/cache/clear", {})[0], 409)
 
     def test_parallel_setting_is_saved(self):
-        from benchlm.storage import load_config
+        from vulcaris.storage import load_config
 
         origin = {"Origin": self.root}
         self.assertEqual(self.call("/api/settings/parallel-requests", {"parallel": "8"}, origin)[0], 400)

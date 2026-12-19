@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from benchlm import active_settings
-from benchlm.engine import BenchEngine, EngineState
+from vulcaris import active_settings
+from vulcaris.engine import BenchEngine, EngineState
 
 
 BASE = ["C:/bin/llama-server.exe", "-m", "m.gguf", "--host", "127.0.0.1", "--port", "5000", "-c", "16384",
@@ -89,9 +89,9 @@ class ReasoningSettingTests(unittest.TestCase):
 
     def test_engine_adds_the_saved_choice_to_the_launch(self):
         from pathlib import Path
-        from benchlm.planner import plan_execution
-        from benchlm.models import load_catalog
-        from benchlm.storage import BenchConfig
+        from vulcaris.planner import plan_execution
+        from vulcaris.models import load_catalog
+        from vulcaris.storage import BenchConfig
         from tests.test_benchlm import _mock_hw
         spec = next(s for s in load_catalog() if s.id == "qwen2.5-coder-1.5b")
         plan = plan_execution(spec, _mock_hw(vram=8, ram_avail=16))
@@ -100,7 +100,7 @@ class ReasoningSettingTests(unittest.TestCase):
         eng.upstream_port = 5555
         for choice, expected in (("default", None), ("off", ["--reasoning", "off"]), ("1024", ["--reasoning-budget", "1024"])):
             eng.config = BenchConfig(models_dir=".", reasoning=choice)
-            with tempfile.TemporaryDirectory() as td, mock.patch("benchlm.engine.benchlm_home", return_value=Path(td)):
+            with tempfile.TemporaryDirectory() as td, mock.patch("vulcaris.engine.vulcaris_home", return_value=Path(td)):
                 cmd = eng._launch_command("llama-server", plan, Path("m.gguf"), None)
             flags = [a for a in cmd if a.startswith("--reasoning")]
             self.assertEqual(flags, [] if expected is None else [expected[0]], choice)
@@ -109,8 +109,8 @@ class ReasoningSettingTests(unittest.TestCase):
 
     def test_saved_choice_is_validated(self):
         import json, os, tempfile
-        from benchlm.storage import load_config
-        with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ, {"BENCHLM_HOME": td}):
+        from vulcaris.storage import load_config
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ, {"VULCARIS_HOME": td}):
             from pathlib import Path
             Path(td, "config.json").write_text(json.dumps({"reasoning": "999"}))
             self.assertEqual(load_config().reasoning, "default")
@@ -123,7 +123,7 @@ class SpeculativeSettingTests(unittest.TestCase):
         return {item["name"]: item for item in active_settings.describe(cmd)}
 
     def test_off_by_default_and_adds_nothing(self):
-        from benchlm.storage import BenchConfig
+        from vulcaris.storage import BenchConfig
         self.assertEqual(BenchConfig(models_dir=".").speculative, "off")
         self.assertEqual(active_settings.speculative_flags("off"), [])
         self.assertNotIn("Speculative decoding", self.by_name(BASE))
@@ -139,9 +139,9 @@ class SpeculativeSettingTests(unittest.TestCase):
     def test_engine_adds_the_saved_choice_and_validates_it(self):
         import json, os
         from pathlib import Path
-        from benchlm.planner import plan_execution
-        from benchlm.models import load_catalog
-        from benchlm.storage import BenchConfig, load_config
+        from vulcaris.planner import plan_execution
+        from vulcaris.models import load_catalog
+        from vulcaris.storage import BenchConfig, load_config
         from tests.test_benchlm import _mock_hw
         spec = next(s for s in load_catalog() if s.id == "qwen2.5-coder-1.5b")
         plan = plan_execution(spec, _mock_hw(vram=8, ram_avail=16))
@@ -150,10 +150,10 @@ class SpeculativeSettingTests(unittest.TestCase):
         eng.upstream_port = 5555
         for choice, present in (("off", False), ("repeat", True)):
             eng.config = BenchConfig(models_dir=".", speculative=choice)
-            with tempfile.TemporaryDirectory() as td, mock.patch("benchlm.engine.benchlm_home", return_value=Path(td)):
+            with tempfile.TemporaryDirectory() as td, mock.patch("vulcaris.engine.vulcaris_home", return_value=Path(td)):
                 cmd = eng._launch_command("llama-server", plan, Path("m.gguf"), None)
             self.assertEqual("--spec-type" in cmd, present, choice)
-        with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ, {"BENCHLM_HOME": td}):
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ, {"VULCARIS_HOME": td}):
             Path(td, "config.json").write_text(json.dumps({"speculative": "draft-eagle3"}))
             self.assertEqual(load_config().speculative, "off")
             Path(td, "config.json").write_text(json.dumps({"speculative": "repeat"}))

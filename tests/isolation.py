@@ -1,7 +1,7 @@
 """Require live AppContainer coverage on Windows and probe optional POSIX workers."""
 import os
 
-from benchlm.sandbox import verify_isolation_boundary
+from vulcaris.sandbox import verify_isolation_boundary
 
 
 def require_isolation(test):

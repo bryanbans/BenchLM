@@ -1,10 +1,10 @@
-# BenchLM roadmap
+# Vulcaris roadmap
 
 **Help people choose an AI their computer can run, prove it works for their tasks, and turn it into a private assistant they can use every day.**
 
 [Now: ready for first users](#now-ready-for-first-users) · [Next Windows iteration](#next-windows-iteration) · [Recent releases](#recent-releases) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/BenchLM/releases/tag/v0.41.0) is **v0.41.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/Vulcaris/releases/tag/v0.42.0) is **v0.42.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -21,7 +21,7 @@ This is the authoritative product plan. The [Windows release](https://github.com
 
 macOS and Linux remain paused. Preserve their code, validation history and [resumption instructions](PLATFORM-VALIDATION.md). Resume only on explicit direction. No Windows milestone depends on restarting either preview.
 
-## Where BenchLM stands
+## Where Vulcaris stands
 
 | Area | Available foundation | What remains open |
 | --- | --- | --- |
@@ -36,16 +36,16 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 
 ## Now: ready for first users
 
-BenchLM has many capabilities and almost no outside users. The next milestone is evidence from people who did not build it, not more features. Feature work pauses except for fixes that first users need.
+Vulcaris has many capabilities and almost no outside users. The next milestone is evidence from people who did not build it, not more features. Feature work pauses except for fixes that first users need.
 
-1. **A clean first run.** On a Windows account that has never run BenchLM, time each step from download to a correct first answer: the publisher warning, install, engine download, model choice and download, cancellation and resume, then an offline restart and a packaged upgrade. Report hands-on steps separately from download time. Fix whatever makes a step unclear.
-2. **A way to report back.** **Send feedback** in the sidebar and the setup wizard shows a short report to review and copy into a public [first-run](https://github.com/bryanbans/BenchLM/issues/new?template=first-run.yml) or [problem](https://github.com/bryanbans/BenchLM/issues/new?template=problem.yml) form. It names hardware models only and leaves out paths, user and computer names, chats and logs. In source; ships with the next release. Benchmark My PC already exports a reviewed result for the [hardware form](https://github.com/bryanbans/BenchLM/issues/new?template=hardware-benchmark.yml).
+1. **A clean first run.** On a Windows account that has never run Vulcaris, time each step from download to a correct first answer: the publisher warning, install, engine download, model choice and download, cancellation and resume, then an offline restart and a packaged upgrade. Report hands-on steps separately from download time. Fix whatever makes a step unclear.
+2. **A way to report back.** **Send feedback** in the sidebar and the setup wizard shows a short report to review and copy into a public [first-run](https://github.com/bryanbans/Vulcaris/issues/new?template=first-run.yml) or [problem](https://github.com/bryanbans/Vulcaris/issues/new?template=problem.yml) form. It names hardware models only and leaves out paths, user and computer names, chats and logs. Available in v0.42.0. Benchmark My PC already exports a reviewed result for the [hardware form](https://github.com/bryanbans/Vulcaris/issues/new?template=hardware-benchmark.yml).
 3. **Trusted installation.** [Code signing](CODE-SIGNING.md) through the SignPath Foundation is under review. The release workflow has marked places to sign both executables and the installer once accepted.
 4. **One clear promise.** Lead with: find out what your PC can really run, then make it run better without hidden quality loss. Discovery, optimization and everyday use support that promise; the other tools stay one step further in.
 5. **Three demonstrations.** What can this PC run, a 30B model on limited GPU memory, and a local coding assistant. Each uses real, reproducible numbers from the [evidence record](ROADMAP-EVIDENCE.md).
 6. **Hardware from other people.** Treat first-user benchmark and setup reports as the start of [hardware qualification](#4-qualify-windows-hardware), especially physical 8 and 12 GiB NVIDIA cards, AMD and Intel GPUs, integrated graphics and CPU-only laptops.
 
-**Done when** at least five people who had not used BenchLM install it from the release page, get a useful local answer and can say why they would use it, with no help beyond the documentation. Record where each one hesitated or stopped.
+**Done when** at least five people who had not used Vulcaris install it from the release page, get a useful local answer and can say why they would use it, with no help beyond the documentation. Record where each one hesitated or stopped.
 
 ## Next Windows iteration
 
@@ -53,7 +53,7 @@ BenchLM has many capabilities and almost no outside users. The next milestone is
 
 These resume as first-user findings allow. Every speedup must be lossless or clearly labelled and opt-in, and is measured with coding and tool-call pass rates beside tok/s.
 
-1. **Large MoE models on 8 and 12 GiB.** [Re-measured on engine b13171](benchmarks/8-12-gib.md#re-measured-on-engine-b13171-december-18-2026), BenchLM's placement is within 1% of llama.cpp's own for Qwen 3 30B-A3B and Qwen 2.5 Coder 7B, with matching or better coding and tool results and up to 0.8 GiB less VRAM. [Pinned expert loading](ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360) processes 12K-token prompts 34–39% faster on 8 and 12 GiB budgets. Next: more MoE models and physical 8 and 12 GiB cards; the budgets so far are simulated on a 16 GiB card. Compare adaptive placement, cache choices and CPU fallback against pinned baselines, keeping accuracy failures.
+1. **Large MoE models on 8 and 12 GiB.** [Re-measured on engine b13171](benchmarks/8-12-gib.md#re-measured-on-engine-b13171-december-18-2026), Vulcaris's placement is within 1% of llama.cpp's own for Qwen 3 30B-A3B and Qwen 2.5 Coder 7B, with matching or better coding and tool results and up to 0.8 GiB less VRAM. [Pinned expert loading](ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360) processes 12K-token prompts 34–39% faster on 8 and 12 GiB budgets. Next: more MoE models and physical 8 and 12 GiB cards; the budgets so far are simulated on a 16 GiB card. Compare adaptive placement, cache choices and CPU fallback against pinned baselines, keeping accuracy failures.
 2. **Tool-calling reliability.** The [12-task suite](ROADMAP-EVIDENCE.md#tool-calling-suite-in-v0380) runs from the CLI and Compare profiles, and [text tool-call recovery](ROADMAP-EVIDENCE.md#tool-calls-written-as-text-in-v0390) raised Qwen 2.5 Coder 7B from 60% to 75% of runs. Next: report the suite in Benchmark My PC.
 3. **Memory pressure and recovery.** Adapt when other apps take GPU memory or RAM, recover from out-of-memory errors without losing the conversation, and load very large models reliably. [Spill warnings](ROADMAP-EVIDENCE.md#spill-warnings-in-v0361) are the current foundation.
 4. **Newer MoE architectures.** Validate memory estimates for hybrid MoE families such as Qwen 3 Next before listing them as tested.
@@ -67,6 +67,7 @@ These resume as first-user findings allow. Every speedup must be lossless or cle
 
 Each entry links to its method and results. Earlier milestones are in the [evidence record](ROADMAP-EVIDENCE.md) and the [engineering reference](ROADMAP-REFERENCE.md).
 
+- v0.42.0 introduces Vulcaris, formerly BenchLM, and adds reviewable feedback reports. [Install the first Vulcaris release manually](guide/start.md#upgrade-or-uninstall).
 - [v0.41.0](ROADMAP-EVIDENCE.md#fallback-after-a-failed-first-start-in-v0410) offers to open the previous version when the desktop closes or fails before its first window loads after an automatic update.
 - [v0.40.0](ROADMAP-EVIDENCE.md#engine-updates-with-a-speed-check-in-v0400) updates the llama.cpp engine only when the new build is measured to be no slower on your PC, and rolls back in one step.
 - [v0.39.0](ROADMAP-EVIDENCE.md#tool-calls-written-as-text-in-v0390) turns tool calls written as text into real tool calls, streamed or not.

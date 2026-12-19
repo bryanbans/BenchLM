@@ -4,9 +4,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from benchlm.engine import BenchEngine
-from benchlm.models import get_model
-from benchlm.storage import BenchConfig
+from vulcaris.engine import BenchEngine
+from vulcaris.models import get_model
+from vulcaris.storage import BenchConfig
 from tests.test_benchlm import _mock_hw
 
 
@@ -20,7 +20,7 @@ class FailedStartupTest(unittest.TestCase):
             hw = _mock_hw(16, 32)
             hw.llama_server_path = str(binary)
             engine = BenchEngine(hardware=hw, config=BenchConfig(models_dir=root))
-            with patch("benchlm.engine.subprocess.Popen", side_effect=OSError("injected startup failure")):
+            with patch("vulcaris.engine.subprocess.Popen", side_effect=OSError("injected startup failure")):
                 status = engine.launch(model.id)
             self.assertEqual(status["lifecycle"], "error")
             request = {"model": model.id, "messages": [{"role": "user", "content": "hello"}]}

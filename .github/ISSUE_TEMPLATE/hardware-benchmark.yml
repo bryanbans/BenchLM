@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         In Benchmark My PC, run a standalone Quick baseline with an installed catalog text model.
-        Windows ZIP users can also run `.\benchlm-cli.exe bench-hardware qwen2.5-coder-1.5b --export result.json` in PowerShell.
+        Windows ZIP users can also run `.\vulcaris-cli.exe bench-hardware qwen2.5-coder-1.5b --export result.json` in PowerShell.
         For a setup failure, describe the first failing step below instead of attaching a report.
         Review the file before posting. This issue is public. Leave out serial numbers, usernames, paths and logs.
   - type: dropdown
@@ -30,7 +30,7 @@ body:
   - type: input
     id: runtime
     attributes:
-      label: OS, BenchLM version and llama.cpp build (if installed)
+      label: OS, Vulcaris version and llama.cpp build (if installed)
       description: Include power mode and any unusual background load if known.
     validations:
       required: true

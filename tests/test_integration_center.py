@@ -6,9 +6,9 @@ import unittest
 import urllib.request
 from pathlib import Path
 
-from benchlm.engine import BenchEngine, build_integration_snippets
-from benchlm.server import create_server
-from benchlm.storage import BenchConfig
+from vulcaris.engine import BenchEngine, build_integration_snippets
+from vulcaris.server import create_server
+from vulcaris.storage import BenchConfig
 from tests.test_benchlm import _mock_hw
 
 
@@ -23,12 +23,12 @@ class IntegrationCenterTests(unittest.TestCase):
             self.assertIn(root, snippets[name])
         self.assertIn("http://127.0.0.1:1337", snippets["Claude Code (Anthropic API)"])
         legacy = json.loads(snippets["OpenCode 1"])
-        self.assertEqual(legacy["provider"]["benchlm"]["options"]["baseURL"], root)
+        self.assertEqual(legacy["provider"]["vulcaris"]["options"]["baseURL"], root)
         self.assertEqual(legacy["permission"], "deny")
         current = json.loads(snippets["OpenCode 2"])
-        self.assertEqual(current["providers"]["benchlm"]["settings"]["baseURL"], root)
-        self.assertEqual(current["model"], "benchlm/" + model)
-        self.assertIn(model, current["providers"]["benchlm"]["models"])
+        self.assertEqual(current["providers"]["vulcaris"]["settings"]["baseURL"], root)
+        self.assertEqual(current["model"], "vulcaris/" + model)
+        self.assertIn(model, current["providers"]["vulcaris"]["models"])
 
     def test_api_returns_placeholder_and_actual_server_port(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -41,7 +41,7 @@ class IntegrationCenterTests(unittest.TestCase):
                     data = json.load(response)
                 self.assertEqual(data["base_url"], root + "/v1")
                 self.assertTrue(data["requires_api_key"])
-                self.assertIn("YOUR_BENCHLM_API_KEY", data["snippets"]["Continue (YAML)"])
+                self.assertIn("YOUR_VULCARIS_API_KEY", data["snippets"]["Continue (YAML)"])
                 self.assertNotIn("private-test-key", json.dumps(data))
             finally:
                 server.shutdown()

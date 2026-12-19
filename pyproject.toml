@@ -3,8 +3,8 @@ requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "benchlm"
-version = "0.41.0"
+name = "vulcaris"
+version = "0.42.0"
 description = "Benchmark and tune local AI models for your PC. Chat, code and work with files offline."
 readme = "README.md"
 license = "MIT"
@@ -13,14 +13,14 @@ requires-python = ">=3.10"
 dependencies = ["pypdf>=6,<8", "Pillow>=10.1", "pypdfium2>=4,<6"]
 
 [tool.setuptools.package-data]
-benchlm = ["fixtures/*.pdf", "ui/*.js", "ui/*.html", "ui/*.svg", "manifest.json", "benchmarks/*.json"]
+vulcaris = ["fixtures/*.pdf", "ui/*.js", "ui/*.html", "ui/*.svg", "manifest.json", "benchmarks/*.json"]
 
 [project.urls]
-Repository = "https://github.com/bryanbans/BenchLM"
-Issues = "https://github.com/bryanbans/BenchLM/issues"
+Repository = "https://github.com/bryanbans/Vulcaris"
+Issues = "https://github.com/bryanbans/Vulcaris/issues"
 
 [project.scripts]
-benchlm = "benchlm.cli:main"
+vulcaris = "vulcaris.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["benchlm*"]
+include = ["vulcaris*"]

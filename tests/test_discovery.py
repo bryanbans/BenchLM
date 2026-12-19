@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from benchlm import discovery as hub
+from vulcaris import discovery as hub
 
 
 def artifact(label, char="b"):
@@ -63,13 +63,13 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_corrupt_download_and_existing_file(self):
         from io import BytesIO
-        from benchlm.downloader import download_file
+        from vulcaris.downloader import download_file
 
         model = self.service.selected(self.review()[0]["id"])
         dest = self.path / model.default_filename
         response = BytesIO(b"corrupt")
         response.headers = {}
-        with patch("urllib.request.urlopen", return_value=response), patch("benchlm.downloader.AIRLOCK", locked=False):
+        with patch("urllib.request.urlopen", return_value=response), patch("vulcaris.downloader.AIRLOCK", locked=False):
             with self.assertRaisesRegex(ValueError, "did not match its expected SHA-256"):
                 download_file(model.url, dest, expected_sha256=model.sha256, hub=model)
             self.assertFalse(dest.exists())

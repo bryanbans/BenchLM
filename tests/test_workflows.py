@@ -12,11 +12,11 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from benchlm.airlock import AIRLOCK
-from benchlm.knowledge import Knowledge
-from benchlm.server import create_server
-from benchlm.spaces import add_source_to_space, create_or_update_space, remove_source_from_space
-from benchlm.workflows import Workflows, next_due, validate
+from vulcaris.airlock import AIRLOCK
+from vulcaris.knowledge import Knowledge
+from vulcaris.server import create_server
+from vulcaris.spaces import add_source_to_space, create_or_update_space, remove_source_from_space
+from vulcaris.workflows import Workflows, next_due, validate
 from tests.test_projects import Engine
 
 
@@ -64,7 +64,7 @@ class WorkflowTests(unittest.TestCase):
 
     def run_once(self):
         self.call("run", consent=True)
-        with patch("benchlm.workflows.generate", self.generate):
+        with patch("vulcaris.workflows.generate", self.generate):
             self.assertTrue(self.worker.execute())
         return self.last()
 
@@ -113,7 +113,7 @@ class WorkflowTests(unittest.TestCase):
         preview = self.call("preview", spec=self.spec)
         self.call("approve", run=run["id"], signature=preview["signature"])
         self.add("additional.txt", "A new commitment.")
-        with patch("benchlm.workflows.generate", self.generate):
+        with patch("vulcaris.workflows.generate", self.generate):
             self.worker.execute()
         self.assertEqual(self.last()["status"], "Failed")
         self.assertFalse(self.prompts)
@@ -144,7 +144,7 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.call("inspect", run=first["id"], index=0)
         self.call("run", consent=True)
-        with patch("benchlm.workflows.generate", side_effect=ValueError("Busy")):
+        with patch("vulcaris.workflows.generate", side_effect=ValueError("Busy")):
             self.worker.execute()
         result = self.run_once()
         self.assertIn("Draft 1", self.prompts[-1])
@@ -174,7 +174,7 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.worker.api(dict(action="run", consent=True, **old))
         self.call("run", consent=True)
-        with patch("benchlm.workflows.time.monotonic", side_effect=[100, 131]):
+        with patch("vulcaris.workflows.time.monotonic", side_effect=[100, 131]):
             self.worker.execute()
         self.assertEqual(self.last()["status"], "Timed out")
         self.call("run", consent=True)
@@ -187,7 +187,7 @@ class WorkflowTests(unittest.TestCase):
     def test_scheduler_automatic_run_and_delayed_review(self):
         f = self.save(policy="automatic")
         self.worker.schedule(f["due"])
-        with patch("benchlm.workflows.generate", self.generate):
+        with patch("vulcaris.workflows.generate", self.generate):
             self.assertTrue(self.worker.execute())
         self.assertEqual(self.last()["status"], "Completed")
         self.worker.schedule(self.call("state")["flows"][0]["due"])
@@ -278,7 +278,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(self.last()["report"])
 
     def test_loopback_origin(self):
-        with patch.dict(os.environ, BENCHLM_HOME=str(self.home)):
+        with patch.dict(os.environ, VULCARIS_HOME=str(self.home)):
             server, _ = create_server(port=0, engine=self.engine)
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)

@@ -2,9 +2,9 @@ name: Source tests
 on:
   push:
     branches: [main]
-    paths: ['benchlm/**', 'tests/**', 'packaging/**', '*.py', 'pyproject.toml', '.github/workflows/tests.yml']
+    paths: ['vulcaris/**', 'tests/**', 'packaging/**', '*.py', 'pyproject.toml', '.github/workflows/tests.yml']
   pull_request:
-    paths: ['benchlm/**', 'tests/**', 'packaging/**', '*.py', 'pyproject.toml', '.github/workflows/tests.yml']
+    paths: ['vulcaris/**', 'tests/**', 'packaging/**', '*.py', 'pyproject.toml', '.github/workflows/tests.yml']
   workflow_dispatch:
     inputs:
       include_previews:

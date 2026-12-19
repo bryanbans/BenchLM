@@ -1,10 +1,10 @@
-[BenchLM](../README.md) / **User guide**
+[Vulcaris](../README.md) / **User guide**
 
-# BenchLM user guide
+# Vulcaris user guide
 
 [Start](guide/start.md) · [Evidence](guide/evidence.md) · [Files](guide/files.md) · [Workflows](guide/workflows.md) · [Models](guide/models.md) · [Projects](guide/code.md) · [Tools](guide/tools.md) · [Privacy](guide/privacy.md) · [Help](guide/help.md)
 
-**New to BenchLM?** [Set up a local model](guide/start.md#setup-wizard), [measure it on your PC](guide/models.md#benchmark-and-tune-your-pc) and compare settings. These tools work in Basic and Power.
+**New to Vulcaris?** [Set up a local model](guide/start.md#setup-wizard), [measure it on your PC](guide/models.md#benchmark-and-tune-your-pc) and compare settings. These tools work in Basic and Power.
 
 ## Choose a task
 
@@ -45,4 +45,4 @@
 - [Projects reference](PROJECTS.md) covers permissions, worktrees, agent workflows and stored history.
 - [Sample files and prompts](../examples/README.md) let you try workflows without sharing your own data.
 
-This guide covers the published [BenchLM 0.27.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.27.0). For the CLI commands, see [long-context testing](GUIDE.md#long-context-accuracy-and-capacity). Demos show earlier releases with shortened waits. Labels can differ and model answers vary.
+This guide covers the published [Vulcaris 0.27.0](https://github.com/bryanbans/Vulcaris/releases/tag/v0.27.0). For the CLI commands, see [long-context testing](GUIDE.md#long-context-accuracy-and-capacity). Demos show earlier releases with shortened waits. Labels can differ and model answers vary.

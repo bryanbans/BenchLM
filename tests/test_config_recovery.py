@@ -11,17 +11,17 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from benchlm.storage import BenchConfig, load_config, save_config
-from benchlm.airlock import AIRLOCK
-from benchlm.engine import BenchEngine
-from benchlm.server import create_server
+from vulcaris.storage import BenchConfig, load_config, save_config
+from vulcaris.airlock import AIRLOCK
+from vulcaris.engine import BenchEngine
+from vulcaris.server import create_server
 from tests.test_benchlm import _mock_hw
 
 
 class ConfigRecoveryTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Requires Node for browser logic")
     def test_lock_error_refreshes_the_actual_guard_state(self):
-        source = (Path(__file__).resolve().parents[1] / "benchlm/ui/documents.js").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[1] / "vulcaris/ui/documents.js").read_text(encoding="utf-8")
         start = source.index("async function toggleAirlockLock(")
         end = source.index("async function toggleEphemeralSession(", start)
         js = """
@@ -43,11 +43,11 @@ toggleAirlockLock(checkbox).then(() => {
         subprocess.run(["node", "-"], input=js.encode(), check=True, timeout=10)
 
     def test_failed_replace_preserves_settings_and_offline_lock(self):
-        with tempfile.TemporaryDirectory() as root, patch.dict("os.environ", {"BENCHLM_HOME": root}):
+        with tempfile.TemporaryDirectory() as root, patch.dict("os.environ", {"VULCARIS_HOME": root}):
             previous = BenchConfig(models_dir=root, airlock_locked=True, default_context=16384)
             path = save_config(previous)
             original = path.read_bytes()
-            with patch("benchlm.storage.os.replace", side_effect=OSError("interrupted replacement")):
+            with patch("vulcaris.storage.os.replace", side_effect=OSError("interrupted replacement")):
                 with self.assertRaises(OSError):
                     save_config(replace(previous, airlock_locked=False, default_context=8192))
             self.assertEqual(path.read_bytes(), original)
@@ -55,7 +55,7 @@ toggleAirlockLock(checkbox).then(() => {
             self.assertEqual(list(Path(root).glob(".config-*.tmp")), [])
 
     def test_offline_lock_save_failure_keeps_guard_enabled_and_reports_error(self):
-        with tempfile.TemporaryDirectory() as root, patch.dict("os.environ", {"BENCHLM_HOME": root}):
+        with tempfile.TemporaryDirectory() as root, patch.dict("os.environ", {"VULCARIS_HOME": root}):
             cfg = BenchConfig(models_dir=root, airlock_locked=True)
             save_config(cfg)
             engine = BenchEngine(hardware=_mock_hw(16, 32), config=cfg)
@@ -66,7 +66,7 @@ toggleAirlockLock(checkbox).then(() => {
             try:
                 req = urllib.request.Request(url, data=json.dumps({"airlock_locked": False}).encode(),
                                              headers={"Content-Type": "application/json"})
-                with patch("benchlm.server.save_config", side_effect=OSError("disk error")):
+                with patch("vulcaris.server.save_config", side_effect=OSError("disk error")):
                     with self.assertRaises(urllib.error.HTTPError) as caught:
                         urllib.request.urlopen(req, timeout=5)
                 self.assertEqual(caught.exception.code, 500)
@@ -78,7 +78,7 @@ toggleAirlockLock(checkbox).then(() => {
                 self.assertFalse(AIRLOCK.snapshot()["airlock_locked"])
                 enable = urllib.request.Request(url, data=json.dumps({"airlock_locked": True}).encode(),
                                                 headers={"Content-Type": "application/json"})
-                with patch("benchlm.server.save_config", side_effect=OSError("disk error")):
+                with patch("vulcaris.server.save_config", side_effect=OSError("disk error")):
                     with self.assertRaises(urllib.error.HTTPError) as caught:
                         urllib.request.urlopen(enable, timeout=5)
                 self.assertEqual(caught.exception.code, 500)

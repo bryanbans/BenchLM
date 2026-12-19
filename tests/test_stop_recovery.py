@@ -11,11 +11,11 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.request import Request, urlopen
 
-from benchlm.engine import BenchEngine
-from benchlm.server import create_server
+from vulcaris.engine import BenchEngine
+from vulcaris.server import create_server
 from tests.test_benchlm import _mock_hw
 
-UI = Path(__file__).resolve().parents[1] / "benchlm" / "ui"
+UI = Path(__file__).resolve().parents[1] / "vulcaris" / "ui"
 CHUNK = b'data: {"choices":[{"index":0,"delta":{"content":"word "}}]}\n\n'
 DONE = b'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
 
@@ -104,7 +104,7 @@ class StopReleasesUpstream(unittest.TestCase):
         self.assertEqual(outcomes, {"cancelled": 1, "ok": 1})
 
     def test_abandoned_upstream_read_exception_is_recorded_as_cancelled(self):
-        from benchlm.telemetry import current_request
+        from vulcaris.telemetry import current_request
 
         def interrupted(_payload):
             current_request.get().abandon()

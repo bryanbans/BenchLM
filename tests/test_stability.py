@@ -4,10 +4,10 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from benchlm.benchmark_advice import explain_run
-from benchlm.calibrate import _stream_timed_turn
-from benchlm.optimize import measure
-from benchlm.stability import duration_seconds, sustained
+from vulcaris.benchmark_advice import explain_run
+from vulcaris.calibrate import _stream_timed_turn
+from vulcaris.optimize import measure
+from vulcaris.stability import duration_seconds, sustained
 from tests.test_benchlm import _mock_hw
 
 
@@ -48,9 +48,9 @@ class StabilityTests(unittest.TestCase):
         self.assertIsNone(result["phases"][2]["decode_tok_s"])
         self.assertIn("Few replies", str(explain_run(result, _mock_hw(0, 4))))
 
-    @patch("benchlm.optimize.ResourceSampler")
-    @patch("benchlm.optimize._stream_timed_turn")
-    @patch("benchlm.optimize.sustained")
+    @patch("vulcaris.optimize.ResourceSampler")
+    @patch("vulcaris.optimize._stream_timed_turn")
+    @patch("vulcaris.optimize.sustained")
     def test_final_check_failure_disqualifies_restore(self, loop, stream, sampler):
         worker = Mock()
         worker.state = Mock(lifecycle="ready", backend_mode="llama-server", oom_retries=0,

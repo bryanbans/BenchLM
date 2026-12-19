@@ -2,8 +2,8 @@
 import unittest
 from unittest.mock import patch
 
-from benchlm.hardware import _detect_ram_gb
-from benchlm.benchmark_advice import explain_run
+from vulcaris.hardware import _detect_ram_gb
+from vulcaris.benchmark_advice import explain_run
 from tests.test_benchlm import _mock_hw
 
 
@@ -58,7 +58,7 @@ class PerformanceTests(unittest.TestCase):
         self.assertIn("split", notes[0]["title"])
 
     def test_planning_estimates_never_become_samples(self):
-        with patch("benchlm.hardware.platform.system", return_value="Darwin"), patch(
-                "benchlm.hardware._run_quiet", return_value=str(8 * 1024**3)):
+        with patch("vulcaris.hardware.platform.system", return_value="Darwin"), patch(
+                "vulcaris.hardware._run_quiet", return_value=str(8 * 1024**3)):
             self.assertEqual(_detect_ram_gb(), (8, 5.6))
             self.assertEqual(_detect_ram_gb(measured_only=True), (0, 0))

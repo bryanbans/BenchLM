@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from benchlm import acceleration as A
+from vulcaris import acceleration as A
 
 DEVICES = """load_backend: loaded RPC backend
 Available devices:
@@ -72,7 +72,7 @@ class ClassifyTests(unittest.TestCase):
 class StorageTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.home = patch.dict("os.environ", {"BENCHLM_HOME": self.temp.name})
+        self.home = patch.dict("os.environ", {"VULCARIS_HOME": self.temp.name})
         self.home.start()
 
     def tearDown(self):
@@ -134,10 +134,10 @@ class StorageTests(unittest.TestCase):
         self.assertEqual((job.state["running"], job.state["message"], job.state["error"]), (False, "Finished", None))
 
     def test_extra_engine_is_pinned(self):
-        from benchlm.setup_engine import EXTRA_ENGINES, install_extra_engine
+        from vulcaris.setup_engine import EXTRA_ENGINES, install_extra_engine
 
-        with patch("benchlm.setup_engine.platform.system", return_value="Windows"), \
-             patch("benchlm.setup_engine.platform.machine", return_value="AMD64"):
+        with patch("vulcaris.setup_engine.platform.system", return_value="Windows"), \
+             patch("vulcaris.setup_engine.platform.machine", return_value="AMD64"):
             preview = install_extra_engine("vulkan", dry_run=True)
             with self.assertRaises(RuntimeError):
                 install_extra_engine("cuda", dry_run=True)
@@ -150,8 +150,8 @@ class StorageTests(unittest.TestCase):
 class LaunchTests(unittest.TestCase):
     def test_engine_runs_from_its_own_folder(self):
         from tests.test_placement import FakeProc, _hw
-        from benchlm.engine import BenchEngine
-        from benchlm.storage import BenchConfig
+        from vulcaris.engine import BenchEngine
+        from vulcaris.storage import BenchConfig
 
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -162,7 +162,7 @@ class LaunchTests(unittest.TestCase):
             gguf.write_bytes(b"GGUF")
             engine = BenchEngine(hardware=_hw(binary=str(binary)), config=BenchConfig(models_dir=temp))
             calls = []
-            with patch("benchlm.engine.subprocess.Popen", side_effect=lambda cmd, **kw: calls.append(kw) or FakeProc(cmd)), \
+            with patch("vulcaris.engine.subprocess.Popen", side_effect=lambda cmd, **kw: calls.append(kw) or FakeProc(cmd)), \
                  patch.object(engine, "refresh_hardware", return_value=engine.hardware), \
                  patch.object(BenchEngine, "_poll_readiness", lambda *a, **k: None):
                 engine.launch("qwen2.5-coder-7b", gguf_path=str(gguf), context_length=4096)
@@ -174,9 +174,9 @@ class AccelerationApiTests(unittest.TestCase):
         import urllib.error
         import urllib.request
 
-        from benchlm.engine import BenchEngine
-        from benchlm.server import create_server
-        from benchlm.storage import BenchConfig
+        from vulcaris.engine import BenchEngine
+        from vulcaris.server import create_server
+        from vulcaris.storage import BenchConfig
         from tests.test_benchlm import _mock_hw
 
         with tempfile.TemporaryDirectory() as temp:

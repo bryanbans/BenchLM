@@ -7,9 +7,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from benchlm.calibrate import _stream_timed_turn
-from benchlm.screening import check_result, compare, decision, launch_view, median_interval, scenarios, session_summary, WORKLOAD
-from benchlm.verify_tools import _read_anthropic_sse, verify_external_coding_workflows
+from vulcaris.calibrate import _stream_timed_turn
+from vulcaris.screening import check_result, compare, decision, launch_view, median_interval, scenarios, session_summary, WORKLOAD
+from vulcaris.verify_tools import _read_anthropic_sse, verify_external_coding_workflows
 
 
 def trial(ms):
@@ -89,8 +89,8 @@ class ScreeningTests(unittest.TestCase):
         event["generated"] = 42
         self.assertIn("Unmatched", decision(self.pairs))
 
-    @patch("benchlm.placement.load_results", return_value={})
-    @patch("benchlm.optimize.measure")
+    @patch("vulcaris.placement.load_results", return_value={})
+    @patch("vulcaris.optimize.measure")
     def test_failed_and_cancelled(self, measure, load):
         for error, expected in [(InterruptedError, "cancelled"), (ValueError, "failed")]:
             report = {}
@@ -101,8 +101,8 @@ class ScreeningTests(unittest.TestCase):
             self.assertEqual(report["outcome"], expected)
             self.assertTrue(next(iter(report["pairs"][0].values()))["failed"])
 
-    @patch("benchlm.placement.load_results", return_value={})
-    @patch("benchlm.optimize.measure")
+    @patch("vulcaris.placement.load_results", return_value={})
+    @patch("vulcaris.optimize.measure")
     def test_randomized_pair_protocol(self, measure, load):
         settings = dict(model_id="model", context_length=2048, _threads=4, kv_quant="f16")
         worker = Mock()
@@ -131,8 +131,8 @@ class ScreeningTests(unittest.TestCase):
         self.assertEqual(screen["candidate"]["mad_ms"], 0)
 
     def test_order_and_coding_holdout(self):
-        from benchlm.optimize import CHECKS
-        from benchlm.screening import run_order
+        from vulcaris.optimize import CHECKS
+        from vulcaris.screening import run_order
         for seed in range(20):
             order = run_order(seed)
             self.assertEqual(order, run_order(seed))
@@ -144,7 +144,7 @@ class ScreeningTests(unittest.TestCase):
 
     def test_pin_detects_library_change_before_launch(self):
         import tempfile
-        from benchlm.screening import runtime_digest
+        from vulcaris.screening import runtime_digest
         with tempfile.TemporaryDirectory() as folder:
             binary = Path(folder) / "server"
             binary.write_bytes(b"unchanged")
@@ -164,7 +164,7 @@ class ScreeningTests(unittest.TestCase):
         self.assertNotIn("private", json.dumps(view))
         self.assertEqual((view["layers"], view["retries"], view["observed_layers"]), ("auto", 1, None))
 
-    @patch("benchlm.calibrate.time.perf_counter", side_effect=[0, .01, .04, .05])
+    @patch("vulcaris.calibrate.time.perf_counter", side_effect=[0, .01, .04, .05])
     def test_reasoning_precedes_visible_answer(self, clock):
         events = []
         chunks = [dict(reasoning_content="thinking"), dict(content="reply")]
@@ -176,7 +176,7 @@ class ScreeningTests(unittest.TestCase):
         self.assertNotIn("reply", json.dumps(events))
 
     def test_historical_miss_has_no_finish_evidence(self):
-        path = Path(__file__).resolve().parents[1] / "benchlm/benchmarks/8-gib-7b.json"
+        path = Path(__file__).resolve().parents[1] / "vulcaris/benchmarks/8-gib-7b.json"
         row = json.loads(path.read_text("utf8"))["rows"][0]
         control, miss = row["tool_checks"]
         self.assertTrue(control["passed"])
@@ -185,13 +185,13 @@ class ScreeningTests(unittest.TestCase):
         self.assertGreater(miss["turn2_ttft_ms"], 0)
         self.assertNotIn("turn2_stop_reason", miss)
 
-    @patch("benchlm.verify_tools.verify_isolation_boundary")
-    @patch("benchlm.verify_tools._post_json")
-    @patch("benchlm.verify_tools._read_anthropic_sse")
+    @patch("vulcaris.verify_tools.verify_isolation_boundary")
+    @patch("vulcaris.verify_tools._post_json")
+    @patch("vulcaris.verify_tools._read_anthropic_sse")
     @patch("urllib.request.urlopen", side_effect=OSError)
     def test_two_turn_summary_miss_replay(self, health, sse, post, isolation):
         # Synthetic failure matching the historical shape. Original SSE was not archived.
-        from benchlm.engine import BenchEngine
+        from vulcaris.engine import BenchEngine
 
         isolation.return_value.available = False
         post.side_effect = [{"choices": [{"message": {"content": "done"}}]}, {"input_tokens": 14}]

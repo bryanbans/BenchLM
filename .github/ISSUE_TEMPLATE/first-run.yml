@@ -1,13 +1,13 @@
 name: First-run report
-description: Tell us how installing BenchLM and getting a first answer went
+description: Tell us how installing Vulcaris and getting a first answer went
 title: "[First run] "
 labels: ["first-run"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for trying BenchLM. Honest reports, including "I gave up here", help the most.
-        In BenchLM, open **Send feedback** in the sidebar, choose **How it went** and copy the report. Review it before posting: this issue is public.
+        Thank you for trying Vulcaris. Honest reports, including "I gave up here", help the most.
+        In Vulcaris, open **Send feedback** in the sidebar, choose **How it went** and copy the report. Review it before posting: this issue is public.
   - type: dropdown
     id: reached
     attributes:
@@ -16,7 +16,7 @@ body:
         - Got a useful answer from a local model
         - Model downloaded, but no useful answer
         - Installed, but could not set up the engine or a model
-        - Could not install or open BenchLM
+        - Could not install or open Vulcaris
     validations:
       required: true
   - type: input

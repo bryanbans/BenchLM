@@ -1,6 +1,6 @@
 import unittest
 
-from benchlm import update_check as uc
+from vulcaris import update_check as uc
 
 
 def run(**kw):

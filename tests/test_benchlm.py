@@ -1,4 +1,4 @@
-"""Comprehensive unit and integration tests for BenchLM."""
+"""Comprehensive unit and integration tests for Vulcaris."""
 
 from __future__ import annotations
 
@@ -18,22 +18,22 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from benchlm.bench import build_redacted_diagnostics, run_benchmark
-from benchlm.calibrate import calibrate_model
-from benchlm.downloader import DownloadManager, check_disk_space, download_file, model_artifacts, verify_sha256
-from benchlm.engine import BenchEngine, is_oom_log
-from benchlm.eval_coding import extract_python_file, run_coding_eval
-from benchlm.finder import query_hardware_finder
-from benchlm.gguf import GGUF_MAGIC, inspect_gguf
-from benchlm.hardware import GPUDevice, HardwareProfile, _detect_gpus, _linux_gpus
-from benchlm.hardware_bench import _PlacementBenchmarkEngine, _probe_prompt
-from benchlm.manifest import load_manifest, recommend_for_hardware
-from benchlm.models import get_model, load_catalog, model_from_gguf
-from benchlm.planner import plan_automatic, plan_execution
-from benchlm.profiles import LaunchProfile, save_profile
-from benchlm.server import create_server
-from benchlm.setup_engine import _extract_archive, bootstrap_llama_server, select_release_asset
-from benchlm.storage import BenchConfig
+from vulcaris.bench import build_redacted_diagnostics, run_benchmark
+from vulcaris.calibrate import calibrate_model
+from vulcaris.downloader import DownloadManager, check_disk_space, download_file, model_artifacts, verify_sha256
+from vulcaris.engine import BenchEngine, is_oom_log
+from vulcaris.eval_coding import extract_python_file, run_coding_eval
+from vulcaris.finder import query_hardware_finder
+from vulcaris.gguf import GGUF_MAGIC, inspect_gguf
+from vulcaris.hardware import GPUDevice, HardwareProfile, _detect_gpus, _linux_gpus
+from vulcaris.hardware_bench import _PlacementBenchmarkEngine, _probe_prompt
+from vulcaris.manifest import load_manifest, recommend_for_hardware
+from vulcaris.models import get_model, load_catalog, model_from_gguf
+from vulcaris.planner import plan_automatic, plan_execution
+from vulcaris.profiles import LaunchProfile, save_profile
+from vulcaris.server import create_server
+from vulcaris.setup_engine import _extract_archive, bootstrap_llama_server, select_release_asset
+from vulcaris.storage import BenchConfig
 
 
 def _mock_hw(vram: float, ram_avail: float, disk_free: float = 200.0) -> HardwareProfile:
@@ -199,8 +199,8 @@ class TestManifestGGUFAndPlanner(unittest.TestCase):
                 size = 17179869184
                 flags = None
         """
-        with patch("benchlm.hardware.platform.system", return_value="Linux"), \
-                patch("benchlm.hardware._run_quiet", side_effect=[None, report]):
+        with patch("vulcaris.hardware.platform.system", return_value="Linux"), \
+                patch("vulcaris.hardware._run_quiet", side_effect=[None, report]):
             devices = _detect_gpus()
         self.assertEqual(devices[0].vram_total_gb, 8)
         hw = replace(_mock_hw(8, 5), gpu_backend="vulkan", gpus=devices)
@@ -541,11 +541,11 @@ class TestDownloaderAndSetupEngine(unittest.TestCase):
                     archive.writestr("llama-server.exe", b"replacement")
 
             with (
-                patch("benchlm.setup_engine.platform.system", return_value="Windows"),
-                patch("benchlm.setup_engine.platform.machine", return_value="AMD64"),
-                patch("benchlm.setup_engine.fetch_latest_release", return_value=release),
-                patch("benchlm.setup_engine._download_asset", side_effect=download),
-                patch("benchlm.setup_engine._verify_engine", side_effect=RuntimeError("load failed")),
+                patch("vulcaris.setup_engine.platform.system", return_value="Windows"),
+                patch("vulcaris.setup_engine.platform.machine", return_value="AMD64"),
+                patch("vulcaris.setup_engine.fetch_latest_release", return_value=release),
+                patch("vulcaris.setup_engine._download_asset", side_effect=download),
+                patch("vulcaris.setup_engine._verify_engine", side_effect=RuntimeError("load failed")),
             ):
                 with self.assertRaisesRegex(RuntimeError, "load failed"):
                     bootstrap_llama_server(_mock_hw(0, 16), target_bin_dir=install)
@@ -610,7 +610,7 @@ class TestServerDualApiAuthAndChats(unittest.TestCase):
                         {
                             "id": "session_1",
                             "model_id": "qwen2.5-coder-7b",
-                            "messages": [{"role": "user", "content": "Hello BenchLM"}],
+                            "messages": [{"role": "user", "content": "Hello Vulcaris"}],
                         }
                     ).encode("utf-8"),
                     headers=auth_hdr,
@@ -618,7 +618,7 @@ class TestServerDualApiAuthAndChats(unittest.TestCase):
                 )
                 with urllib.request.urlopen(save_req) as r:
                     saved = json.loads(r.read().decode("utf-8"))
-                    self.assertEqual(saved["title"], "Hello BenchLM")
+                    self.assertEqual(saved["title"], "Hello Vulcaris")
 
                 with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/api/chats/session_1", headers=auth_hdr)) as r:
                     loaded = json.loads(r.read().decode("utf-8"))
@@ -738,7 +738,7 @@ if __name__ == "__main__":
 
 class WindowsGpuMemoryTests(unittest.TestCase):
     def test_registry_size_replaces_the_4_gib_adapter_ram_cap(self) -> None:
-        from benchlm.hardware import _parse_windows_gpus
+        from vulcaris.hardware import _parse_windows_gpus
 
         output = "\n".join([
             "CIM|AMD Radeon RX 7800 XT|4293918720",
@@ -756,7 +756,7 @@ class WindowsGpuMemoryTests(unittest.TestCase):
         self.assertEqual(gpus[1].vram_total_gb, 1.0)
 
     def test_adapter_ram_is_used_when_the_registry_is_unavailable(self) -> None:
-        from benchlm.hardware import _parse_windows_gpus
+        from vulcaris.hardware import _parse_windows_gpus
 
         gpus = _parse_windows_gpus("CIM|Intel(R) Arc(TM) A380 Graphics|4293918720\n")
         self.assertEqual(gpus[0].vram_total_gb, 4.0)
@@ -769,13 +769,13 @@ class SandboxCheckCommandTests(unittest.TestCase):
         import contextlib
         import io
 
-        from benchlm.cli import _cmd_sandbox_check
-        from benchlm.sandbox import IsolationStatus
+        from vulcaris.cli import _cmd_sandbox_check
+        from vulcaris.sandbox import IsolationStatus
 
         good = IsolationStatus(True, "windows-appcontainer", True, True, True, "ok")
         bad = IsolationStatus(False, "windows-appcontainer", False, False, False, "Unable to create process")
         for status, code in ((good, 0), (bad, 1)):
-            with patch("benchlm.sandbox.verify_isolation_boundary", return_value=status), \
+            with patch("vulcaris.sandbox.verify_isolation_boundary", return_value=status), \
                     contextlib.redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(_cmd_sandbox_check(argparse.Namespace(json=True)), code)
             self.assertEqual(json.loads(out.getvalue())["ok"], code == 0)
@@ -783,7 +783,7 @@ class SandboxCheckCommandTests(unittest.TestCase):
 
 class PhysicalCoreAndHybridBatchTests(unittest.TestCase):
     def test_physical_core_parsers(self) -> None:
-        from benchlm.hardware import _parse_linux_physical_cores, _parse_windows_cpu_info
+        from vulcaris.hardware import _parse_linux_physical_cores, _parse_windows_cpu_info
 
         name, cores = _parse_windows_cpu_info("AMD Ryzen 7 7800X3D 8-Core Processor|8\n")
         self.assertEqual(name, "AMD Ryzen 7 7800X3D 8-Core Processor")

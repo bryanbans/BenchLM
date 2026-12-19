@@ -8,9 +8,9 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from benchlm.mcp_connector import Connector, connector_action, connector_endpoint
-from benchlm.mcp_folder import create_folder_server
-from benchlm.server import create_server
+from vulcaris.mcp_connector import Connector, connector_action, connector_endpoint
+from vulcaris.mcp_folder import create_folder_server
+from vulcaris.server import create_server
 
 
 @contextmanager

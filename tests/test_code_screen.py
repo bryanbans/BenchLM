@@ -2,8 +2,8 @@ import os
 import unittest
 from unittest.mock import patch
 
-from benchlm import cli, code_screen
-from benchlm.screening import scenarios
+from vulcaris import cli, code_screen
+from vulcaris.screening import scenarios
 
 
 @unittest.skipUnless(os.name == "nt", "Windows executable screening")
@@ -21,8 +21,8 @@ class CodeScreenTests(unittest.TestCase):
         self.assertFalse(bad["semantic_ok"])
         self.assertTrue(bad["format_ok"])
 
-    @patch("benchlm.code_screen.require_isolation")
-    @patch("benchlm.sandbox.run_isolated_grading")
+    @patch("vulcaris.code_screen.require_isolation")
+    @patch("vulcaris.sandbox.run_isolated_grading")
     def test_incomplete_and_unverified(self, run, isolation):
         for text, finish in (("", "stop"), ("partial", "length")):
             self.assertFalse(code_screen.grade(text, [], finish)["completed"])
@@ -33,8 +33,8 @@ class CodeScreenTests(unittest.TestCase):
         run.return_value.timed_out = True
         self.assertEqual(code_screen.grade("x", [], "stop")["result"], "timeout")
 
-    @patch("benchlm.sandbox.run_isolated_grading")
-    @patch("benchlm.sandbox.verify_isolation_boundary")
+    @patch("vulcaris.sandbox.run_isolated_grading")
+    @patch("vulcaris.sandbox.verify_isolation_boundary")
     def test_refuses_partial_verification(self, probe, run):
         probe.return_value.mechanism = "windows-appcontainer-job"
         probe.return_value.network_blocked = False
@@ -42,7 +42,7 @@ class CodeScreenTests(unittest.TestCase):
             code_screen.grade("x", [], "stop")
         run.assert_not_called()
 
-    @patch("benchlm.community_bench.benchmark")
+    @patch("vulcaris.community_bench.benchmark")
     def test_requires_explicit_paired_coding(self, benchmark):
         for flags in ([], ["--paired"], ["--paired", "--paired-task", "coding", "--native-study", "6"]):
             self.assertNotEqual(cli.main(["bench-hardware", "m", "--execute-checks", *flags]), 0)

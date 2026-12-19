@@ -1,11 +1,14 @@
 ﻿# Builds BOTH standalone Windows executables (no Python required for end users):
-#   1. dist\BenchLM.exe      — Windowed native desktop app (pywebview / Edge WebView2, zero terminal)
-#   2. dist\benchlm-cli.exe  — Standalone terminal CLI (PowerShell / CMD)
+#   1. dist\Vulcaris.exe      — Windowed native desktop app (pywebview / Edge WebView2, zero terminal)
+#   2. dist\vulcaris-cli.exe  — Standalone terminal CLI (PowerShell / CMD)
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 
 $Venv = Join-Path $Root ".build-venv"
+if ($env:VULCARIS_BUILD_VENV) {
+    $Venv = (Resolve-Path -LiteralPath $env:VULCARIS_BUILD_VENV).Path
+}
 $Py = Join-Path $Venv "Scripts\python.exe"
 if (-not (Test-Path $Venv)) {
     # Only a new environment is populated. An existing one is the audited package set
@@ -42,66 +45,66 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $MakeSpec = Join-Path $Venv "Scripts\pyi-makespec.exe"
 
-Write-Output "Building standalone windowed Desktop App (dist\BenchLM.exe)..."
+Write-Output "Building standalone windowed Desktop App (dist\Vulcaris.exe)..."
 & $MakeSpec `
     --onefile `
     --windowed `
-    --name "BenchLM" `
-    --icon "benchlm\ui\benchlm.ico" `
-    --add-data "build\sandbox_py;benchlm\sandbox_py" `
-    --add-data "benchlm\fixtures;benchlm\fixtures" `
-    --add-data "benchlm\benchmarks;benchlm\benchmarks" `
-    --add-data "benchlm\manifest.json;benchlm" `
-    --add-data "benchlm\ui\documents.js;benchlm\ui" `
-    --add-data "benchlm\ui\memory.js;benchlm\ui" `
-    --add-data "benchlm\ui\knowledge.js;benchlm\ui" `
-    --add-data "benchlm\ui\workflows.js;benchlm\ui" `
-    --add-data "benchlm\ui\setup.js;benchlm\ui" `
-    --add-data "benchlm\ui\optimize.js;benchlm\ui" `
-    --add-data "benchlm\ui\evidence.js;benchlm\ui" `
-    --add-data "benchlm\ui\monitor.js;benchlm\ui" `
-    --add-data "benchlm\ui\projects.html;benchlm\ui" `
-    --add-data "benchlm\ui\index.html;benchlm\ui" `
-    --add-data "benchlm\ui\logo.svg;benchlm\ui" `
+    --name "Vulcaris" `
+    --icon "vulcaris\ui\vulcaris.ico" `
+    --add-data "build\sandbox_py;vulcaris\sandbox_py" `
+    --add-data "vulcaris\fixtures;vulcaris\fixtures" `
+    --add-data "vulcaris\benchmarks;vulcaris\benchmarks" `
+    --add-data "vulcaris\manifest.json;vulcaris" `
+    --add-data "vulcaris\ui\documents.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\memory.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\knowledge.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\workflows.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\setup.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\optimize.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\evidence.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\monitor.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\projects.html;vulcaris\ui" `
+    --add-data "vulcaris\ui\index.html;vulcaris\ui" `
+    --add-data "vulcaris\ui\logo.svg;vulcaris\ui" `
     --collect-all "webview" `
-    benchlm_desktop.py
+    vulcaris_desktop.py
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $Py packaging\exclude_system_runtime.py "BenchLM.spec"
+& $Py packaging\exclude_system_runtime.py "Vulcaris.spec"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $Py -m PyInstaller --noconfirm --clean "BenchLM.spec"
+& $Py -m PyInstaller --noconfirm --clean "Vulcaris.spec"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 
-Write-Output "Building standalone Terminal CLI (dist\benchlm-cli.exe)..."
+Write-Output "Building standalone Terminal CLI (dist\vulcaris-cli.exe)..."
 & $MakeSpec `
     --onefile `
     --console `
-    --name "benchlm-cli" `
-    --icon "benchlm\ui\benchlm.ico" `
-    --add-data "build\sandbox_py;benchlm\sandbox_py" `
-    --add-data "benchlm\fixtures;benchlm\fixtures" `
-    --add-data "benchlm\benchmarks;benchlm\benchmarks" `
-    --add-data "benchlm\manifest.json;benchlm" `
-    --add-data "benchlm\ui\documents.js;benchlm\ui" `
-    --add-data "benchlm\ui\memory.js;benchlm\ui" `
-    --add-data "benchlm\ui\knowledge.js;benchlm\ui" `
-    --add-data "benchlm\ui\workflows.js;benchlm\ui" `
-    --add-data "benchlm\ui\setup.js;benchlm\ui" `
-    --add-data "benchlm\ui\optimize.js;benchlm\ui" `
-    --add-data "benchlm\ui\evidence.js;benchlm\ui" `
-    --add-data "benchlm\ui\monitor.js;benchlm\ui" `
-    --add-data "benchlm\ui\projects.html;benchlm\ui" `
-    --add-data "benchlm\ui\index.html;benchlm\ui" `
-    --add-data "benchlm\ui\logo.svg;benchlm\ui" `
-    benchlm_cli_entry.py
+    --name "vulcaris-cli" `
+    --icon "vulcaris\ui\vulcaris.ico" `
+    --add-data "build\sandbox_py;vulcaris\sandbox_py" `
+    --add-data "vulcaris\fixtures;vulcaris\fixtures" `
+    --add-data "vulcaris\benchmarks;vulcaris\benchmarks" `
+    --add-data "vulcaris\manifest.json;vulcaris" `
+    --add-data "vulcaris\ui\documents.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\memory.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\knowledge.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\workflows.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\setup.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\optimize.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\evidence.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\monitor.js;vulcaris\ui" `
+    --add-data "vulcaris\ui\projects.html;vulcaris\ui" `
+    --add-data "vulcaris\ui\index.html;vulcaris\ui" `
+    --add-data "vulcaris\ui\logo.svg;vulcaris\ui" `
+    vulcaris_cli_entry.py
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $Py packaging\exclude_system_runtime.py "benchlm-cli.spec"
+& $Py packaging\exclude_system_runtime.py "vulcaris-cli.spec"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $Py -m PyInstaller --noconfirm --clean "benchlm-cli.spec"
+& $Py -m PyInstaller --noconfirm --clean "vulcaris-cli.spec"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 
 Write-Output ""
 Write-Output "Build complete:"
-Write-Output "  Desktop App:  $Root\dist\BenchLM.exe"
-Write-Output "  Terminal CLI: $Root\dist\benchlm-cli.exe"
+Write-Output "  Desktop App:  $Root\dist\Vulcaris.exe"
+Write-Output "  Terminal CLI: $Root\dist\vulcaris-cli.exe"

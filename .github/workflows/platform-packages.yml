@@ -21,15 +21,15 @@ jobs:
         run: |
           bash packaging/build_linux_deb.sh
           (cd dist && sha256sum -c linux-SHA256SUMS.txt)
-          sudo apt-get install -y "$(realpath dist/BenchLM-*-linux-amd64.deb)"
-          benchlm --version
+          sudo apt-get install -y "$(realpath dist/Vulcaris-*-linux-amd64.deb)"
+          vulcaris --version
       - name: Install the live engine and generate a response
         run: |
           set -o pipefail
-          python3 packaging/smoke_first_inference.py /usr/bin/benchlm --backend cpu | tee dist/linux-first-inference.json
+          python3 packaging/smoke_first_inference.py /usr/bin/vulcaris --backend cpu | tee dist/linux-first-inference.json
       - uses: actions/upload-artifact@v4
         with:
-          name: BenchLM-linux-amd64-${{ github.sha }}
+          name: Vulcaris-linux-amd64-${{ github.sha }}
           path: |
             dist/*.deb
             dist/linux-SHA256SUMS.txt
@@ -52,17 +52,17 @@ jobs:
       - name: Mount the DMG and test first inference
         run: |
           set -o pipefail
-          mkdir "$RUNNER_TEMP/benchlm-volume" "$RUNNER_TEMP/benchlm-install"
-          hdiutil attach "$(find dist -name '*.dmg' -print -quit)" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/benchlm-volume"
-          trap 'hdiutil detach "$RUNNER_TEMP/benchlm-volume"' EXIT
-          ditto "$RUNNER_TEMP/benchlm-volume/BenchLM.app" "$RUNNER_TEMP/benchlm-install/BenchLM.app"
-          cp "$RUNNER_TEMP/benchlm-volume/benchlm" "$RUNNER_TEMP/benchlm-install/benchlm"
-          codesign --verify --deep --strict "$RUNNER_TEMP/benchlm-install/BenchLM.app"
-          "$RUNNER_TEMP/benchlm-install/benchlm" --version
-          python packaging/smoke_first_inference.py "$RUNNER_TEMP/benchlm-install/benchlm" --backend cpu | tee dist/macos-first-inference.json
+          mkdir "$RUNNER_TEMP/vulcaris-volume" "$RUNNER_TEMP/vulcaris-install"
+          hdiutil attach "$(find dist -name '*.dmg' -print -quit)" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/vulcaris-volume"
+          trap 'hdiutil detach "$RUNNER_TEMP/vulcaris-volume"' EXIT
+          ditto "$RUNNER_TEMP/vulcaris-volume/Vulcaris.app" "$RUNNER_TEMP/vulcaris-install/Vulcaris.app"
+          cp "$RUNNER_TEMP/vulcaris-volume/vulcaris" "$RUNNER_TEMP/vulcaris-install/vulcaris"
+          codesign --verify --deep --strict "$RUNNER_TEMP/vulcaris-install/Vulcaris.app"
+          "$RUNNER_TEMP/vulcaris-install/vulcaris" --version
+          python packaging/smoke_first_inference.py "$RUNNER_TEMP/vulcaris-install/vulcaris" --backend cpu | tee dist/macos-first-inference.json
       - uses: actions/upload-artifact@v4
         with:
-          name: BenchLM-macos-arm64-${{ github.sha }}
+          name: Vulcaris-macos-arm64-${{ github.sha }}
           path: |
             dist/*.dmg
             dist/macos-SHA256SUMS.txt

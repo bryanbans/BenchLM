@@ -17,17 +17,17 @@ from unittest.mock import Mock, patch
 
 from pypdf import PdfReader, PdfWriter
 
-from benchlm.airlock import AIRLOCK, AirlockBlockedError, detect_device_offline, is_loopback_target
-from benchlm.documents import MAX_SCAN_PAGES, ScanNeedsVision, extract_document
-from benchlm.engine import BenchEngine, EngineState
-from benchlm.models import get_model
-from benchlm.redactor import redact_sensitive_text
-from benchlm.sample_packs import build_clean_pdf, build_clean_docx, build_clean_xlsx, get_sample_packs_metadata
-from benchlm.sandbox import run_isolated_script
+from vulcaris.airlock import AIRLOCK, AirlockBlockedError, detect_device_offline, is_loopback_target
+from vulcaris.documents import MAX_SCAN_PAGES, ScanNeedsVision, extract_document
+from vulcaris.engine import BenchEngine, EngineState
+from vulcaris.models import get_model
+from vulcaris.redactor import redact_sensitive_text
+from vulcaris.sample_packs import build_clean_pdf, build_clean_docx, build_clean_xlsx, get_sample_packs_metadata
+from vulcaris.sandbox import run_isolated_script
 from tests.isolation import require_isolation
-from benchlm.server import create_server
-from benchlm.spaces import retrieve_relevant_pages
-from benchlm.storage import BenchConfig
+from vulcaris.server import create_server
+from vulcaris.spaces import retrieve_relevant_pages
+from vulcaris.storage import BenchConfig
 from tests.test_benchlm import _mock_hw
 
 
@@ -39,16 +39,16 @@ class TestSpacesAirlockDocsAndSandbox(unittest.TestCase):
 
     def test_offline_lock_snapshot_never_resolves_hostname(self):
         AIRLOCK.set_locked(True)
-        with patch("benchlm.airlock.detect_device_offline") as probe:
+        with patch("vulcaris.airlock.detect_device_offline") as probe:
             state = AIRLOCK.snapshot()
         probe.assert_not_called()
         self.assertTrue(state["airlock_locked"])
         self.assertIsNone(state["device_offline"])
         self.assertIn("Offline Lock ON", state["headline"])
 
-    @patch("benchlm.airlock.sys.platform", "darwin")
+    @patch("vulcaris.airlock.sys.platform", "darwin")
     @patch("socket.getaddrinfo", side_effect=AssertionError("unexpected DNS lookup"))
-    @patch("benchlm.hardware._run_quiet")
+    @patch("vulcaris.hardware._run_quiet")
     def test_macos_interface_snapshot(self, run, resolver):
         local = "lo0:\n inet 127.0.0.1 netmask 0xff000000\n inet6 fe80::1%lo0 prefixlen 64"
         for output, expected in [(None, None), ("no addresses", None), (local, True),
@@ -249,7 +249,7 @@ class TestSpacesAirlockDocsAndSandbox(unittest.TestCase):
         self.assertFalse(escape["ok"])
 
     def test_server_spaces_sample_packs_airlock_ephemeral_and_brief_apis(self) -> None:
-        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {"BENCHLM_HOME": str(Path(td) / "home")}):
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {"VULCARIS_HOME": str(Path(td) / "home")}):
             models_d = Path(td) / "models"
             chats_d = Path(td) / "chats"
             spaces_d = Path(td) / "spaces"

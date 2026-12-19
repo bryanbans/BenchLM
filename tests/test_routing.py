@@ -10,12 +10,12 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from benchlm.engine import BenchEngine
-from benchlm.hardware import GPUDevice, HardwareProfile
-from benchlm.models import get_model
-from benchlm.routing import SUITE_ID, SUITE_VERSION, choose, classify, evidence, planning_hardware
-from benchlm.server import create_server
-from benchlm.storage import BenchConfig
+from vulcaris.engine import BenchEngine
+from vulcaris.hardware import GPUDevice, HardwareProfile
+from vulcaris.models import get_model
+from vulcaris.routing import SUITE_ID, SUITE_VERSION, choose, classify, evidence, planning_hardware
+from vulcaris.server import create_server
+from vulcaris.storage import BenchConfig
 
 
 class RoutingTests(TestCase):

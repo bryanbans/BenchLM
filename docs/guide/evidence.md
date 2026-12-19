@@ -8,7 +8,7 @@ Choose a response mode beside **Memory** in Chat. The choice applies when you se
 | --- | --- | --- |
 | General | Brainstorm or ask a follow-up | Normal assistance, including any files you supply |
 | Grounded | Explain a policy in plain language | The model prioritizes files and is asked to distinguish outside information |
-| Strict | Find the actual wording | BenchLM builds a response from selected source excerpts with page links or declines |
+| Strict | Find the actual wording | Vulcaris builds a response from selected source excerpts with page links or declines |
 | Research | Reconcile competing accounts | The model compares sources, looks for conflicts and gaps, and suggests what to check |
 
 ## Try a deadline review
@@ -22,7 +22,7 @@ Choose a response mode beside **Memory** in Chat. The choice applies when you se
 
 ## What the checks cover
 
-Strict needs readable text. Use OCR for scans and remove image attachments. The local model selects up to six numbered passages. BenchLM validates the IDs and copies the corresponding text with normalized whitespace. It never displays generated commentary as a Strict answer. Empty or malformed selections produce a fallback. If a source is missing, the draft stays in place.
+Strict needs readable text. Use OCR for scans and remove image attachments. The local model selects up to six numbered passages. Vulcaris validates the IDs and copies the corresponding text with normalized whitespace. It never displays generated commentary as a Strict answer. Empty or malformed selections produce a fallback. If a source is missing, the draft stays in place.
 
 An extract proves what the retrieved text says. Selection can miss relevant passages or return unrelated text. Check surrounding conditions, dates, OCR quality and source authority. Strict skips sentences over 1,200 characters and filenames containing a closing square bracket. Try shorter sections for dense tables. Retrieval is limited by the model’s context window. A missing result does not prove absence across the full collection.
 

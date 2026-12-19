@@ -6,27 +6,27 @@ from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
 
-from benchlm.cli import _cmd_setup
-from benchlm.hardware import _parse_rocm_device, engine_hardware
-from benchlm.models import get_model
-from benchlm.planner import plan_execution
-from benchlm.setup_engine import bootstrap_llama_server, select_release_asset, WINDOWS_ROCM_ASSET
-from benchlm.storage import BenchConfig
+from vulcaris.cli import _cmd_setup
+from vulcaris.hardware import _parse_rocm_device, engine_hardware
+from vulcaris.models import get_model
+from vulcaris.planner import plan_execution
+from vulcaris.setup_engine import bootstrap_llama_server, select_release_asset, WINDOWS_ROCM_ASSET
+from vulcaris.storage import BenchConfig
 from tests.test_benchlm import _mock_hw
 
 
 class RocmSetupTests(unittest.TestCase):
     def test_cli_setup_respects_saved_offline_lock(self):
-        with (patch("benchlm.cli.load_config", return_value=BenchConfig(models_dir="unused", airlock_locked=True)),
-              patch("benchlm.cli.bootstrap_llama_server") as install):
+        with (patch("vulcaris.cli.load_config", return_value=BenchConfig(models_dir="unused", airlock_locked=True)),
+              patch("vulcaris.cli.bootstrap_llama_server") as install):
             self.assertEqual(_cmd_setup(Namespace(backend="rocm", dry_run=False)), 1)
         install.assert_not_called()
 
     def test_pinned_preview_and_explicit_backend_selection(self):
-        with (patch("benchlm.setup_engine.platform.system", return_value="Windows"),
-              patch("benchlm.setup_engine.platform.machine", return_value="AMD64"),
-              patch("benchlm.setup_engine.fetch_latest_release") as latest,
-              patch("benchlm.setup_engine._download_asset") as download):
+        with (patch("vulcaris.setup_engine.platform.system", return_value="Windows"),
+              patch("vulcaris.setup_engine.platform.machine", return_value="AMD64"),
+              patch("vulcaris.setup_engine.fetch_latest_release") as latest,
+              patch("vulcaris.setup_engine._download_asset") as download):
             preview = bootstrap_llama_server(_mock_hw(8, 12), "rocm", dry_run=True)
         self.assertEqual(preview["asset"]["backend"], "rocm")
         self.assertEqual(preview["archives"], [WINDOWS_ROCM_ASSET])
@@ -51,11 +51,11 @@ class RocmSetupTests(unittest.TestCase):
                 with zipfile.ZipFile(path, "w") as archive:
                     archive.writestr("llama-server.exe", b"candidate")
 
-            with (patch("benchlm.setup_engine.platform.system", return_value="Windows"),
-                  patch("benchlm.setup_engine.platform.machine", return_value="AMD64"),
-                  patch("benchlm.setup_engine._download_asset", side_effect=download),
-                  patch("benchlm.setup_engine._verify_engine", return_value="version: 13171"),
-                  patch("benchlm.setup_engine.probe_rocm_device", return_value=None)):
+            with (patch("vulcaris.setup_engine.platform.system", return_value="Windows"),
+                  patch("vulcaris.setup_engine.platform.machine", return_value="AMD64"),
+                  patch("vulcaris.setup_engine._download_asset", side_effect=download),
+                  patch("vulcaris.setup_engine._verify_engine", return_value="version: 13171"),
+                  patch("vulcaris.setup_engine.probe_rocm_device", return_value=None)):
                 with self.assertRaisesRegex(RuntimeError, "exactly one usable ROCm GPU"):
                     bootstrap_llama_server(_mock_hw(8, 12), "rocm", target_bin_dir=install)
             self.assertEqual(previous.read_bytes(), b"working engine")
@@ -75,12 +75,12 @@ class RocmSetupTests(unittest.TestCase):
             hw = _mock_hw(8, 12)
             hw.llama_server_path = str(Path(temp) / "llama-server.exe")
             Path(temp, "benchlm-engine.json").write_text('{"backend":"rocm"}')
-            with patch("benchlm.hardware.probe_rocm_device", return_value=device):
+            with patch("vulcaris.hardware.probe_rocm_device", return_value=device):
                 effective = engine_hardware(hw)
             self.assertEqual(effective.gpu_backend, "rocm")
             plan = plan_execution(get_model("qwen2.5-coder-7b"), effective, context_length=4096, kv_quant="f16")
             self.assertLessEqual(plan.vram_allocated_gb + plan.ram_allocated_gb, 10.5)
             self.assertIn("ROCm0", plan.llama_server_args)
             self.assertEqual(hw.gpu_backend, "cuda")
-            with patch("benchlm.hardware.probe_rocm_device", return_value=None):
+            with patch("vulcaris.hardware.probe_rocm_device", return_value=None):
                 self.assertEqual(engine_hardware(hw).gpu_backend, "cpu")

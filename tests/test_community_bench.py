@@ -7,8 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from benchlm import cli, community_bench as bench
-from benchlm.hardware import HardwareProfile
+from vulcaris import cli, community_bench as bench
+from vulcaris.hardware import HardwareProfile
 
 
 class CommunityBenchmarkTests(unittest.TestCase):
@@ -35,8 +35,8 @@ class CommunityBenchmarkTests(unittest.TestCase):
             vram=None, load_s=2, first_ms=120, speed=5, checks=1, response="private",
             outcomes={"Fact lookup": True, "Arithmetic": False, "private": True})))
 
-    @patch("benchlm.optimize._measured")
-    @patch("benchlm.screening.compare")
+    @patch("vulcaris.optimize._measured")
+    @patch("vulcaris.screening.compare")
     def test_paired_saved_preset(self, compare, measured):
         args = self.args + ["--paired", "--candidate", "balanced", "--paired-task", "coding", "--order-seed", "42"]
         measured.return_value = None
@@ -54,7 +54,7 @@ class CommunityBenchmarkTests(unittest.TestCase):
         self.assertEqual(compare.call_args.kwargs["task"], "coding")
         self.assertIs(compare.call_args.kwargs["preset"], measured.return_value)
 
-    @patch("benchlm.screening.compare")
+    @patch("vulcaris.screening.compare")
     def test_paired_cli_reports_misses_and_missing_headroom(self, compare):
         arm = dict(median_ms=81, low_ms=79, high_ms=88, decode=20, passed=9, ram=4, vram=None,
                    missed=["Arithmetic"], correct_ms=100, failed_ms=60, min_available_gib=None)

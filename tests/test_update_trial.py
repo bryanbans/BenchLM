@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from benchlm import update_trial as t
-from benchlm import updates as u
+from vulcaris import update_trial as t
+from vulcaris import updates as u
 
 
 class UpdateTrialTests(unittest.TestCase):
@@ -14,15 +14,15 @@ class UpdateTrialTests(unittest.TestCase):
         root = Path(tmp.name)
         self.home = root / "home"
         self.home.mkdir()
-        self.versions = root / "BenchLM" / "versions"
+        self.versions = root / "Vulcaris" / "versions"
         for version in ("1.8.0", "1.9.0", "1.10.0", "2.0.0", "junk"):
             (self.versions / version).mkdir(parents=True)
-            (self.versions / version / "BenchLM.exe").write_bytes(b"")
+            (self.versions / version / "Vulcaris.exe").write_bytes(b"")
         (self.versions / "1.9.5").mkdir()  # no executable: never offered
-        for target, kw in ((t, dict(attribute="benchlm_home", return_value=self.home)),
+        for target, kw in ((t, dict(attribute="vulcaris_home", return_value=self.home)),
                            (t, dict(attribute="installed", return_value=True)),
                            (t, dict(attribute="__version__", new="1.10.0")),
-                           (t.sys, dict(attribute="executable", new=str(self.versions / "1.10.0" / "BenchLM.exe")))):
+                           (t.sys, dict(attribute="executable", new=str(self.versions / "1.10.0" / "Vulcaris.exe")))):
             name = kw.pop("attribute")
             mock = patch.object(target, name, **kw)
             mock.start()
@@ -35,6 +35,13 @@ class UpdateTrialTests(unittest.TestCase):
 
     def test_previous_build_is_newest_earlier_with_executable(self):
         self.assertEqual(t.previous_build(), self.versions / "1.9.0")
+
+    def test_previous_build_can_be_benchlm(self):
+        folder = self.versions / "1.9.0"
+        old = folder / "BenchLM.exe"
+        (folder / "Vulcaris.exe").rename(old)
+        self.assertEqual(t.previous_build(), folder)
+        self.assertEqual(t.previous_executable(folder), old)
 
     def test_manual_install_and_other_versions_run_without_trial(self):
         with patch.object(t, "ask") as ask:
@@ -63,7 +70,7 @@ class UpdateTrialTests(unittest.TestCase):
         with patch.object(t, "ask", return_value=True) as ask, patch.object(t.subprocess, "Popen") as launch:
             self.assertFalse(t.begin())
         ask.assert_called_once_with("1.9.0")
-        self.assertEqual(launch.call_args.args[0], [str(self.versions / "1.9.0" / "BenchLM.exe")])
+        self.assertEqual(launch.call_args.args[0], [str(self.versions / "1.9.0" / "Vulcaris.exe")])
         self.assertEqual(launch.call_args.kwargs["cwd"], self.versions / "1.9.0")
         self.assertTrue(self.record.exists())  # the next start asks again
 
@@ -103,7 +110,7 @@ class UpdateTrialTests(unittest.TestCase):
 
     def test_updater_keeps_record_until_window_loads(self):
         self.updated()
-        with patch.object(u, "benchlm_home", return_value=self.home), patch.object(u, "installed", return_value=True), \
+        with patch.object(u, "vulcaris_home", return_value=self.home), patch.object(u, "installed", return_value=True), \
                 patch.object(u, "__version__", "1.10.0"), patch.object(u, "AIRLOCK") as airlock:
             airlock.locked = False
             manager = u.Updates()

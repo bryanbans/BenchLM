@@ -1,4 +1,4 @@
-[BenchLM](../../README.md) / [User guide](../README.md) / **Start**
+[Vulcaris](../../README.md) / [User guide](../README.md) / **Start**
 
 # Install and get your first answer
 
@@ -8,42 +8,42 @@ Start in **Basic** on Windows x64. You need a connection for the initial engine 
 
 ## Verify the Windows download
 
-The Windows x64 installer and ZIP for [v0.41.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.41.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
+The Windows x64 installer and ZIP for [v0.42.0](https://github.com/bryanbans/Vulcaris/releases/tag/v0.42.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
 
-Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
+Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
 
 ```powershell
-Get-FileHash .\BenchLM-0.41.0-windows-x64-setup.exe -Algorithm SHA256
-Get-FileHash .\BenchLM-0.41.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\Vulcaris-0.42.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Vulcaris-0.42.0-windows-x64.zip -Algorithm SHA256
 ```
 
 Compare the entire hash with the line for that filename before opening it. If they differ, stop and download the matching files again.
 
 ## Upgrade or uninstall
 
-**From v0.25.0 or earlier**, run the new installer once. Automatic updates are optional and available only in the installed Windows desktop app. The portable ZIP and Python packages stay manual.
+**Moving from BenchLM?** Close BenchLM and run the Vulcaris installer manually once. The old updater looks for the former installer name. Keep the same Windows account and data folder to retain your models, chats and settings. Automatic updates are optional and available only in the installed Windows desktop app. The portable ZIP and Python packages stay manual.
 
 **For future releases**, open the privacy button in Studio’s top bar (for example, **Local**). In **Privacy & network**, select **Check and install on exit** once or enable **Automatic updates** to check at startup. This contacts GitHub for the latest stable release, its signed Windows checksums and the installer. No prompts, models or files are uploaded. Offline Lock pauses updates.
 
-Wait for the verified message. You can cancel a staged update here. Close the CLI and exit Studio when ready. Setup runs without administrator privileges. Once it finishes, open BenchLM from Start. If a download was interrupted, check again.
+Wait for the verified message. You can cancel a staged update here. Close the CLI and exit Studio when ready. Setup runs without administrator privileges. Once it finishes, open Vulcaris from Start. If a download was interrupted, check again.
 
-**Recovery.** Setup opens the new desktop invisibly with an empty temporary profile before switching versions. A failed startup check leaves the current installation active. If an attempted automatic installation did not complete, check manually to retry that release. After an automatic update, the new version must open its window once with your own data. If it closes or fails before that, the next start asks whether to open the previous version instead. Choose **No** to try the new version again. For a problem you notice later, open **BenchLM (previous version)** from Start. This runs the earlier app against your existing data. It does not revert conversations or change the primary shortcut. Close one version before opening another. Back up important work before upgrading.
+**Recovery.** Setup opens the new desktop invisibly with an empty temporary profile before switching versions. A failed startup check leaves the current installation active. If an attempted automatic installation did not complete, check manually to retry that release. After an automatic update, the new version must open its window once with your own data. If it closes or fails before that, the next start asks whether to open the previous version instead. Choose **No** to try the new version again. For a problem you notice later, open **Vulcaris (previous version)** from Start. This runs the earlier app against your existing data. It does not revert conversations or change the primary shortcut. Close one version before opening another. Back up important work before upgrading.
 
-**Check speed after an update.** When BenchLM or its engine has changed since you last ran **Benchmark My PC**, Studio offers once to run the same test again. The result then shows the earlier and current numbers side by side and says whether this version is slower, the same or faster. It counts as slower when generation is at least 10% slower, the first token or loading takes clearly longer, or fewer checks pass. BenchLM compares only runs on the same PC with the same model file, context, cache, preset and test length. Settings BenchLM chooses for you, such as GPU layers and placement, may change with an update, so they are listed rather than required to match. One run can vary, so repeat a slower result before acting on it. `benchlm-cli update-check` prints the same comparison for every model you have benchmarked and exits with code 2 when one is slower.
+**Check speed after an update.** When Vulcaris or its engine has changed since you last ran **Benchmark My PC**, Studio offers once to run the same test again. The result then shows the earlier and current numbers side by side and says whether this version is slower, the same or faster. It counts as slower when generation is at least 10% slower, the first token or loading takes clearly longer, or fewer checks pass. Vulcaris compares only runs on the same PC with the same model file, context, cache, preset and test length. Settings Vulcaris chooses for you, such as GPU layers and placement, may change with an update, so they are listed rather than required to match. One run can vary, so repeat a slower result before acting on it. `vulcaris-cli update-check` prints the same comparison for every model you have benchmarked and exits with code 2 when one is slower.
 
-**Update the engine.** llama.cpp publishes new engine builds several times a day. In **Privacy & network**, select **Check for a new build**, then **Update to *build* with speed check**. BenchLM downloads the build beside your current engine (about 750 MiB for NVIDIA), checks every file against its published SHA-256 and starts it once. It then runs Benchmark My PC's standard test on your current engine and the new build, with the same installed catalog chat model and settings. The new build replaces the current one only if it is not slower by the same rules as above and passes as many chat checks. If the first round looks slower, both builds run again and each keeps its best result, because a new build's first load can be slow while its GPU code is prepared. The running model stops during the test and starts again afterwards. The previous build is kept: **Roll back** switches to it, and selecting it again switches back. From a terminal, use `benchlm-cli engine status`, `check`, `update` or `rollback`; `update --unchecked` skips the speed check and is not recommended. Offline Lock pauses engine downloads, but rollback still works. The experimental HIP engine stays pinned to its qualified build.
+**Update the engine.** llama.cpp publishes new engine builds several times a day. In **Privacy & network**, select **Check for a new build**, then **Update to *build* with speed check**. Vulcaris downloads the build beside your current engine (about 750 MiB for NVIDIA), checks every file against its published SHA-256 and starts it once. It then runs Benchmark My PC's standard test on your current engine and the new build, with the same installed catalog chat model and settings. The new build replaces the current one only if it is not slower by the same rules as above and passes as many chat checks. If the first round looks slower, both builds run again and each keeps its best result, because a new build's first load can be slow while its GPU code is prepared. The running model stops during the test and starts again afterwards. The previous build is kept: **Roll back** switches to it, and selecting it again switches back. From a terminal, use `vulcaris-cli engine status`, `check`, `update` or `rollback`; `update --unchecked` skips the speed check and is not recommended. Offline Lock pauses engine downloads, but rollback still works. The experimental HIP engine stays pinned to its qualified build.
 
 **Verification.** The installed updater checks the detached RSA signature on `windows-SHA256SUMS.txt` with a built-in public key and verifies the exact versioned installer’s SHA-256 again before running it. The signature file ends in `.sig`. This protects updates after the first installation. The installer itself has no Authenticode signature.
 
 ### Manual installation
 
-Close BenchLM and its CLI before running the new installer. Choose **Install and open**. Setup installs under `%LOCALAPPDATA%\Programs\BenchLM` for the current account. Each release gets its own folder under `versions`. The Start menu shortcut points to the new version. Earlier installed versions use disk space until uninstall. Setup blocks downgrades and refuses an unrelated nonempty destination.
+Close Vulcaris and its CLI before running the new installer. Choose **Install and open**. Setup installs under `%LOCALAPPDATA%\Programs\Vulcaris` for the current account. Each release gets its own folder under `versions`. The Start menu shortcut points to the new version. Earlier installed versions use disk space until uninstall. Setup blocks downgrades and refuses an unrelated nonempty destination.
 
-Coming from a ZIP? Use the same Windows account and data location. BenchLM normally reads `%USERPROFILE%\.benchlm`. A temporary `BENCHLM_HOME` set in a terminal does not carry over to the Start menu. Keep using the same environment or set the variable for your account first. Back up important data and keep your ZIP folder until you check the new launch. Setup does not move existing files or rewrite custom paths.
+Coming from a ZIP? Use the same Windows account and data location. New installations use `%USERPROFILE%\.vulcaris`. If that folder is absent, Vulcaris reuses an existing `%USERPROFILE%\.benchlm` in place. `VULCARIS_HOME` takes precedence over the legacy `BENCHLM_HOME` setting. A temporary `VULCARIS_HOME` set in a terminal does not carry over to the Start menu. Keep using the same environment or set the variable for your account first. Back up important data and keep your ZIP folder until you check the new launch. Setup does not move existing files or rewrite custom paths.
 
-In **Windows Settings → Apps → Installed apps**, select **BenchLM → Uninstall** to remove the installed application and shortcut. Your models, chats, preferences and previous ZIP folders remain. Uninstall also removes temporary folders BenchLM left in `%TEMP%` after a forced close.
+In **Windows Settings → Apps → Installed apps**, select **Vulcaris → Uninstall** to remove the installed application and shortcut. Your models, chats, preferences and previous ZIP folders remain. Uninstall also removes temporary folders Vulcaris left in `%TEMP%` after a forced close.
 
-BenchLM unpacks itself into `%TEMP%\_MEI…` while it runs and removes the folder when it closes. If Windows shuts down with BenchLM open, or it is ended from Task Manager, the folder stays behind (about 35 MB). The next start removes such folders once they are 10 minutes old and no running copy of BenchLM is using them.
+Vulcaris unpacks itself into `%TEMP%\_MEI…` while it runs and removes the folder when it closes. If Windows shuts down with Vulcaris open, or it is ended from Task Manager, the folder stays behind (about 35 MB). The next start removes such folders once they are 10 minutes old and no running copy of Vulcaris is using them.
 
 ## Setup wizard
 
@@ -55,12 +55,12 @@ Studio opens the wizard on first use. Choose **Setup wizard** in the sidebar at 
 4. **Test** starts your selection. Starting another model replaces the running one. Send the optional test prompt to confirm a local text reply, or skip it after the model loads. This basic check does not test image recognition or measure generation speed.
 5. **Finish** saves the running model as your default. Choose **Save and open chat** to start work. For chat and coding, an optional checkbox adds an example if your draft is empty. Edit or discard it before sending. For an eligible catalog text model, choose **Save and benchmark** to [measure your baseline](models.md#benchmark-and-tune-your-pc). **Save and optimize** opens a settings comparison for chat or coding. Neither option starts timing until you press the run button.
 
-**Send feedback.** Choose **Send feedback** in the sidebar, or in the setup wizard's header, to tell us how your first run went or to report a problem. BenchLM shows a short report you can review and copy: Windows version, processor, memory, graphics, engine build, catalog model names, what is running and any last error with file paths and your user and computer names removed. **Open GitHub form** opens a public issue form in your browser. BenchLM sends nothing itself.
+**Send feedback.** Choose **Send feedback** in the sidebar, or in the setup wizard's header, to tell us how your first run went or to report a problem. Vulcaris shows a short report you can review and copy: Windows version, processor, memory, graphics, engine build, catalog model names, what is running and any last error with file paths and your user and computer names removed. **Open GitHub form** opens a public issue form in your browser. Vulcaris sends nothing itself.
 
 ## Set up Studio
 
-1. Choose the [Windows installer or ZIP](https://github.com/bryanbans/BenchLM/releases/latest) and verify it.
-2. Run the installer and select **Install and open**, or extract the entire ZIP into a writable folder and open **BenchLM.exe**. Python is included.
+1. Choose the [Windows installer or ZIP](https://github.com/bryanbans/Vulcaris/releases/latest) and verify it.
+2. Run the installer and select **Install and open**, or extract the entire ZIP into a writable folder and open **Vulcaris.exe**. Python is included.
 3. Follow the setup guide. Install the engine, then pick one recommended model that fits. Start with a small text model for writing or code. For photos and scans choose a vision model and its matching projector.
 4. Open **Chat**. Check the model name at the top. If you see **Demo**, open **Models** and start an installed model before testing.
 

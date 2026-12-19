@@ -31,18 +31,18 @@ jobs:
           import sys
           from importlib.metadata import version
           from importlib.resources import files
-          import benchlm
-          from benchlm import benchmark_history, community_bench, stability
-          assert version("benchlm") == benchlm.__version__ == sys.argv[1]
+          import vulcaris
+          from vulcaris import benchmark_history, community_bench, stability
+          assert version("vulcaris") == vulcaris.__version__ == sys.argv[1]
           for name in ("ui/index.html", "ui/optimize.js", "ui/setup.js", "ui/evidence.js", "manifest.json"):
-              assert files("benchlm").joinpath(name).is_file(), name
+              assert files("vulcaris").joinpath(name).is_file(), name
           PY
-          benchlm --version
-          benchlm bench-hardware --help | grep -- --duration
-          benchlm bench-hardware --help | grep -- --batch-study
+          vulcaris --version
+          vulcaris bench-hardware --help | grep -- --duration
+          vulcaris bench-hardware --help | grep -- --batch-study
       - uses: actions/upload-artifact@v6
         with:
-          name: BenchLM-python-${{ github.sha }}
+          name: Vulcaris-python-${{ github.sha }}
           path: |
             dist/*.whl
             dist/*.tar.gz

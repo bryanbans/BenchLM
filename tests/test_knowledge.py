@@ -10,10 +10,10 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from benchlm.airlock import AIRLOCK
-from benchlm.knowledge import Knowledge
-from benchlm.server import create_server
-from benchlm.spaces import create_or_update_space
+from vulcaris.airlock import AIRLOCK
+from vulcaris.knowledge import Knowledge
+from vulcaris.server import create_server
+from vulcaris.spaces import create_or_update_space
 from tests.test_projects import Engine
 
 
@@ -142,7 +142,7 @@ class KnowledgeTests(unittest.TestCase):
     def test_unchanged_files_not_reparsed_and_failure_fallback(self):
         (self.docs / "data.csv").write_text("code,price\nQW-120,30")
         self.link()
-        with patch("benchlm.knowledge.extract") as extract:
+        with patch("vulcaris.knowledge.extract") as extract:
             self.call("sync")
             self.wait(lambda s: s["status"] == "Up to date")
             extract.assert_not_called()
@@ -153,7 +153,7 @@ class KnowledgeTests(unittest.TestCase):
             self.assertEqual(data["hits"][0]["match"], "Keyword")
 
     def test_http_origin_and_space_cleanup(self):
-        with patch.dict(os.environ, BENCHLM_HOME=str(self.root / "home")):
+        with patch.dict(os.environ, VULCARIS_HOME=str(self.root / "home")):
             server, _ = create_server(port=0, engine=Engine(), spaces_root=self.spaces)
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)

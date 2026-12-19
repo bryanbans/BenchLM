@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from benchlm import __version__
+from vulcaris import __version__
 
 
 class InstallerTests(unittest.TestCase):
@@ -15,14 +15,14 @@ class InstallerTests(unittest.TestCase):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.out = Path(work.name)
-        base = f"BenchLM-{__version__}-windows-x64"
+        base = f"Vulcaris-{__version__}-windows-x64"
         self.archive = self.out / (base + ".zip")
         self.exe = self.out / (base + "-setup.exe")
         self.sums = self.out / "windows-SHA256SUMS.txt"
         path = Path(__file__).resolve().parents[1] / "packaging/build_installer.py"
         self.build = runpy.run_path(str(path))["build"]
         with zipfile.ZipFile(self.archive, "w") as z:
-            for name in ("LICENSE", "licenses/sample/LICENSE", "BenchLM.exe", "benchlm-cli.exe",
+            for name in ("LICENSE", "licenses/sample/LICENSE", "Vulcaris.exe", "vulcaris-cli.exe",
                          "BUNDLED-MODULES.txt", "WINDOWS-NOTICES.md"):
                 z.writestr(name, name)
         self.line = hashlib.sha256(self.archive.read_bytes()).hexdigest() + "  " + self.archive.name

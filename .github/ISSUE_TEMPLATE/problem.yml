@@ -1,12 +1,12 @@
 name: Problem
-description: Something in BenchLM did not work as expected
+description: Something in Vulcaris did not work as expected
 title: "[Problem] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        In BenchLM, open **Send feedback** in the sidebar, choose **A problem** and copy the report. Review it before posting: this issue is public. Leave out file paths, user names, chats and API keys.
+        In Vulcaris, open **Send feedback** in the sidebar, choose **A problem** and copy the report. Review it before posting: this issue is public. Leave out file paths, user names, chats and API keys.
   - type: textarea
     id: steps
     attributes:

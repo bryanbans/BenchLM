@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Vulcaris">
+  <defs>
+    <linearGradient id="copper" x1="0" y1="0" x2=".75" y2="1">
+      <stop stop-color="#ffcf9c"/>
+      <stop offset="1" stop-color="#ea743e"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="#191d20" stroke="#414344"/>
+  <path fill="url(#copper)" d="M8 16h11l13 26 13-26h11L37 53H27Z"/>
+  <path fill="#ffbc78" d="M34 8c0 7 5 9 5 14 0 4-3 8-7 11-4-3-7-7-7-11 0-5 6-8 9-14Z"/>
+</svg>

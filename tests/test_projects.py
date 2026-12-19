@@ -9,9 +9,9 @@ from unittest.mock import patch, MagicMock
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
-from benchlm.projects import Projects, git
-from benchlm.memory import memories
-from benchlm.server import create_server
+from vulcaris.projects import Projects, git
+from vulcaris.memory import memories
+from vulcaris.server import create_server
 
 
 class Engine:
@@ -131,7 +131,7 @@ class TestProjects(unittest.TestCase):
         self.assertTrue((self.project / "hello").exists())
 
     def test_permissions(self):
-        with patch("benchlm.projects.AIRLOCK") as air:
+        with patch("vulcaris.projects.AIRLOCK") as air:
             air.ephemeral_mode = True
             with self.assertRaises(ValueError):
                 self.send()
@@ -142,7 +142,7 @@ class TestProjects(unittest.TestCase):
             air.locked = False
             with self.assertRaises(ValueError):
                 self.send(agent="claude")
-            with patch("benchlm.projects.executable", return_value="codex"):
+            with patch("vulcaris.projects.executable", return_value="codex"):
                 with self.assertRaises(ValueError):
                     self.send(agent="codex", approved=True, edit=True)
 
@@ -151,8 +151,8 @@ class TestProjects(unittest.TestCase):
         proc.communicate.return_value = (b"checked", b"")
         proc.returncode = 0
         proc.poll.return_value = 0
-        with patch("benchlm.projects.executable", side_effect=lambda n: n), patch(
-                "benchlm.projects.subprocess.Popen") as popen:
+        with patch("vulcaris.projects.executable", side_effect=lambda n: n), patch(
+                "vulcaris.projects.subprocess.Popen") as popen:
             popen.return_value.__enter__.return_value = proc
             self.send(agent="codex", mode="review", reviewer="claude", approved=True, models={"codex":"test-model"})
             self.assertIn("Review · claude", self.finish()[-1]["text"])
@@ -167,7 +167,7 @@ class TestProjects(unittest.TestCase):
             if "Resolve the two" not in prompt:
                 gate.wait(3)
             yield "answer from " + agent
-        with patch("benchlm.projects.executable", return_value="ok"), patch.object(self.ws, "cli", fake):
+        with patch("vulcaris.projects.executable", return_value="ok"), patch.object(self.ws, "cli", fake):
             self.send(agent="codex", mode="swarm", reviewer="claude", approved=True)
             answer = self.finish()[-1]
             self.assertEqual(answer["status"], "done")

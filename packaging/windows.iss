@@ -1,16 +1,17 @@
 ; Build only from the audited Windows archive via build_installer.py.
 [Setup]
+; The legacy ID and mutex keep existing installations upgradeable in place.
 AppId=BenchLM.Windows.x64
-AppName=BenchLM
+AppName=Vulcaris
 AppVersion={#Release}
 AppPublisher=Bryan Bans
-AppPublisherURL=https://github.com/bryanbans/BenchLM
+AppPublisherURL=https://github.com/bryanbans/Vulcaris
 VersionInfoVersion={#Release}.0
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 PrivilegesRequired=lowest
-DefaultDirName={localappdata}\Programs\BenchLM
-DefaultGroupName=BenchLM
+DefaultDirName={localappdata}\Programs\Vulcaris
+DefaultGroupName=Vulcaris
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 AllowNoIcons=yes
@@ -18,10 +19,10 @@ DisableReadyPage=no
 DisableFinishedPage=yes
 ShowLanguageDialog=no
 WizardStyle=modern
-SetupIconFile=..\benchlm\ui\benchlm.ico
-UninstallDisplayIcon={app}\versions\{#Release}\BenchLM.exe
+SetupIconFile=..\vulcaris\ui\vulcaris.ico
+UninstallDisplayIcon={app}\versions\{#Release}\Vulcaris.exe
 OutputDir={#Output}
-OutputBaseFilename=BenchLM-{#Release}-windows-x64-setup
+OutputBaseFilename=Vulcaris-{#Release}-windows-x64-setup
 Compression=zip/1
 SolidCompression=no
 CloseApplications=no
@@ -32,7 +33,7 @@ UsePreviousAppDir=yes
 
 [Messages]
 WizardReady=Your private AI workspace
-ReadyLabel1=Install BenchLM {#Release} for your Windows account.
+ReadyLabel1=Install Vulcaris {#Release} for your Windows account.
 ReadyLabel2a=Select Install and open to get started. No administrator access required.
 ReadyLabel2b=Select Install and open to get started. No administrator access required.
 ButtonInstall=&Install and open
@@ -41,12 +42,12 @@ ButtonInstall=&Install and open
 Source: "{#Payload}\*"; DestDir: "{app}\versions\{#Release}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{userprograms}\BenchLM"; Filename: "{app}\versions\{#Release}\BenchLM.exe"; WorkingDir: "{app}\versions\{#Release}"
+Name: "{userprograms}\Vulcaris"; Filename: "{app}\versions\{#Release}\Vulcaris.exe"; WorkingDir: "{app}\versions\{#Release}"
 
-Name: "{userprograms}\BenchLM (previous version)"; Filename: "{app}\versions\{code:PreviousBuild}\BenchLM.exe"; WorkingDir: "{app}\versions\{code:PreviousBuild}"; Check: HasPreviousBuild
+Name: "{userprograms}\Vulcaris (previous version)"; Filename: "{code:PreviousExecutable}"; WorkingDir: "{app}\versions\{code:PreviousBuild}"; Check: HasPreviousBuild
 
 [Run]
-Filename: "{app}\versions\{#Release}\BenchLM.exe"; WorkingDir: "{app}\versions\{#Release}"; Flags: nowait skipifsilent
+Filename: "{app}\versions\{#Release}\Vulcaris.exe"; WorkingDir: "{app}\versions\{#Release}"; Flags: nowait skipifsilent
 
 [Code]
 const
@@ -58,6 +59,15 @@ var
 function PreviousBuild(Param: String): String;
 begin
   Result := Fallback;
+end;
+
+function PreviousExecutable(Param: String): String;
+var
+  Folder: String;
+begin
+  Folder := ExpandConstant('{app}') + '\versions\' + Fallback;
+  Result := Folder + '\Vulcaris.exe';
+  if not FileExists(Result) then Result := Folder + '\BenchLM.exe';
 end;
 
 function HasPreviousBuild: Boolean;
@@ -72,7 +82,7 @@ begin
   WizardForm.ReadyMemo.WordWrap := True;
   WizardForm.ReadyMemo.ScrollBars := ssVertical;
   if RegQueryStringValue(HKCU, RegistryKey, 'DisplayVersion', Previous) then begin
-    WizardForm.ReadyLabel.Caption := 'Close BenchLM before continuing. Your chats, models and settings stay in place.';
+    WizardForm.ReadyLabel.Caption := 'Close Vulcaris (formerly BenchLM) before continuing. Your chats, models and settings stay in place.';
   end;
 end;
 
@@ -82,15 +92,15 @@ var
 begin
   if RegQueryStringValue(HKCU, RegistryKey, 'DisplayVersion', Previous) then
     Result := 'Existing installation  /  ' + Previous + NewLine +
-      'Close BenchLM and its command-line tools before continuing.'
+      'Close Vulcaris or BenchLM and its command-line tools before continuing.'
   else
-    Result := 'Included with BenchLM' + NewLine +
+    Result := 'Included with Vulcaris' + NewLine +
       'Desktop app, Start menu shortcut and command-line tools.';
   Result := Result + NewLine + NewLine +
     'Your files stay in place' + NewLine +
     'Setup leaves your models, chats and settings alone.' + NewLine + NewLine +
     'After installation' + NewLine +
-    'Open BenchLM from Start. You decide which models to download.' + NewLine + NewLine +
+    'Open Vulcaris from Start. You decide which models to download.' + NewLine + NewLine +
     'Install location' + NewLine + ExpandConstant('{app}');
 end;
 
@@ -101,9 +111,13 @@ var
   I: Integer;
 begin
   Result := False;
-  for I := 1 to 2 do begin
-    if I = 1 then FileName := Folder + '\BenchLM.exe'
-    else FileName := Folder + '\benchlm-cli.exe';
+  for I := 1 to 4 do begin
+    case I of
+      1: FileName := Folder + '\Vulcaris.exe';
+      2: FileName := Folder + '\vulcaris-cli.exe';
+      3: FileName := Folder + '\BenchLM.exe';
+      4: FileName := Folder + '\benchlm-cli.exe';
+    end;
     if FileExists(FileName) then begin
       try
         Handle := TFileStream.Create(FileName, fmOpenReadWrite or fmShareExclusive);
@@ -139,7 +153,7 @@ var
   OldVersion, NewVersion: Int64;
   Attempt, ProbeExit: Integer;
 begin
-  Result := 'Close BenchLM and its command-line tools, then retry. Your work has not been changed.';
+  Result := 'Close Vulcaris and its command-line tools, then retry. Your work has not been changed.';
   Root := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
   if RegQueryStringValue(HKCU, RegistryKey, 'DisplayVersion', Previous) then begin
     if not RegQueryStringValue(HKCU, RegistryKey, 'InstallLocation', Location) or
@@ -149,7 +163,7 @@ begin
       exit;
     end;
     if ComparePackedVersion(OldVersion, NewVersion) > 0 then begin
-      Result := 'A newer version of BenchLM is already installed.';
+      Result := 'A newer version of Vulcaris is already installed.';
       exit;
     end;
     if ExpandConstant('{param:BENCHLMAUTO|no}') = 'yes' then
@@ -159,22 +173,23 @@ begin
       end;
     if Busy(Root + '\versions\' + Previous) then exit;
     if ComparePackedVersion(OldVersion, NewVersion) < 0 then begin
-      Result := 'The new desktop could not start. Your existing version remains active. Open BenchLM from Start.';
-      ExtractTemporaryFile('BenchLM.exe');
-      if not Exec(ExpandConstant('{tmp}\BenchLM.exe'), '--update-probe',
+      Result := 'The new desktop could not start. Your existing version remains active. Open your previous app from Start.';
+      ExtractTemporaryFile('Vulcaris.exe');
+      if not Exec(ExpandConstant('{tmp}\Vulcaris.exe'), '--update-probe',
                   ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ProbeExit) or
          (ProbeExit <> 0) then exit;
-      if FileExists(Root + '\versions\' + Previous + '\BenchLM.exe') then Fallback := Previous;
+      if FileExists(Root + '\versions\' + Previous + '\Vulcaris.exe') or
+         FileExists(Root + '\versions\' + Previous + '\BenchLM.exe') then Fallback := Previous;
     end;
   end else if DirExists(Root) and HasFiles(Root) then begin
-    Result := 'The destination already contains files. Move them to a safe location before installing BenchLM.';
+    Result := 'The destination already contains files. Move them to a safe location before installing Vulcaris.';
     exit;
   end;
   if Busy(Root + '\versions\{#Release}') then exit;
   Result := '';
 end;
 
-// Remove BenchLM's own leftover one-file extraction folders. A folder still in use cannot be renamed.
+// Remove Vulcaris's own leftover one-file extraction folders. A folder still in use cannot be renamed.
 procedure RemoveStaleExtractions;
 var
   Entry: TFindRec;
@@ -186,16 +201,27 @@ begin
       repeat
         if (Entry.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then begin
           Folder := Temp + Entry.Name;
-          if FileExists(Folder + '\benchlm\manifest.json') then begin
-            Stale := Folder + '.benchlm-stale';
+          if FileExists(Folder + '\vulcaris\manifest.json') or
+             FileExists(Folder + '\benchlm\manifest.json') then begin
+            Stale := Folder + '.vulcaris-stale';
             if RenameFile(Folder, Stale) then DelTree(Stale, True, True, True);
-          end else if Pos('.benchlm-stale', Entry.Name) > 0 then
+          end else if (Pos('.vulcaris-stale', Entry.Name) > 0) or
+                      (Pos('.benchlm-stale', Entry.Name) > 0) then
             DelTree(Folder, True, True, True);
         end;
       until not FindNext(Entry);
     finally
       FindClose(Entry);
     end;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then begin
+    { Retire the old shortcuts only after the new payload and shortcuts exist. }
+    DeleteFile(ExpandConstant('{userprograms}\BenchLM.lnk'));
+    DeleteFile(ExpandConstant('{userprograms}\BenchLM (previous version).lnk'));
   end;
 end;
 

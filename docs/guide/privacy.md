@@ -1,4 +1,4 @@
-[BenchLM](../../README.md) / [User guide](../README.md) / **Privacy**
+[Vulcaris](../../README.md) / [User guide](../README.md) / **Privacy**
 
 # Control privacy and saved data
 
@@ -9,7 +9,7 @@ Open the privacy indicator in the Studio header. Its label changes with the curr
 | Goal | What to use | What to remember |
 | --- | --- | --- |
 | Keep inference on this computer | An installed local model | A separate client or agent can still use its own network connection. |
-| Block remote connections from BenchLM | **Offline Lock** | It blocks new external Projects runs. Other processes can still connect. |
+| Block remote connections from Vulcaris | **Offline Lock** | It blocks new external Projects runs. Other processes can still connect. |
 | Keep new chat messages out of disk history | **Private Session** | Existing files and earlier saved history remain. Projects is unavailable. |
 | Keep a collection for future questions | **Private Spaces** | Sources persist locally. A Space is different from a temporary session. |
 
@@ -37,10 +37,10 @@ Open another Space or project to check that the list changes. Scratch threads ha
 ### Retention and troubleshooting
 
 - **Edit** replaces the note, starts the chosen lifetime again and requires fresh approval. Choose 1, 7, 30 or 90 days, or **Until deleted**. The default is 30 days. Each scope holds 100 notes of up to 400 characters. Select up to four per request.
-- **Delete** removes an approved note. Removing a Space or forgetting a project also removes its notes. Expired notes are excluded on access and cleaned up during successful memory operations. No background service runs. The database is plain SQLite in `~/.benchlm/memory.sqlite3` or your configured BenchLM home. Protect your account and backups. Avoid storing secrets.
+- **Delete** removes an approved note. Removing a Space or forgetting a project also removes its notes. Expired notes are excluded on access and cleaned up during successful memory operations. No background service runs. The database is plain SQLite in `~/.vulcaris/memory.sqlite3` or your configured Vulcaris home. Protect your account and backups. Avoid storing secrets.
 - History records selection IDs. The receipt looks up the original notes when expanded. An edited, deleted or expired selection becomes unavailable. Existing answers, exports and backups can still contain details. Delete affected chats or threads separately.
 - **Private Session** starts a fresh chat when switched on or off. Finish active work first. Memory is unavailable and new chat history is temporary. Explicit file saves, exports and Space changes are separate actions. Earlier saved chats remain on disk.
-- **Nothing selected?** Approval alone never attaches a note. Check your scope, choose **Use once** and use an installed local model. If memory is unavailable, open Studio on the computer running BenchLM and check the privacy indicator.
+- **Nothing selected?** Approval alone never attaches a note. Check your scope, choose **Use once** and use an installed local model. If memory is unavailable, open Studio on the computer running Vulcaris and check the privacy indicator.
 
 ## Scheduled reports
 
@@ -48,7 +48,7 @@ Open another Space or project to check that the list changes. Scratch threads ha
 
 ## Linked folders
 
-**Link folder and sync** authorizes recursive reading of supported files. Choose a folder you trust. BenchLM stores the path, extracted text, search terms and optional embeddings in unencrypted SQLite under `spaces/knowledge` inside BenchLM home. The embedding model is a separate, shared download from Hugging Face. Documents and queries are processed locally. The search worker uses a separate loopback engine and releases it after idle time.
+**Link folder and sync** authorizes recursive reading of supported files. Choose a folder you trust. Vulcaris stores the path, extracted text, search terms and optional embeddings in unencrypted SQLite under `spaces/knowledge` inside Vulcaris home. The embedding model is a separate, shared download from Hugging Face. Documents and queries are processed locally. The search worker uses a separate loopback engine and releases it after idle time.
 
 [Pause or disconnect a folder](files.md#living-knowledge-base) to control access. Deleting a Space removes its index. Existing answers, relative paths in saved citations, exports and backups may still contain details. Review them separately.
 

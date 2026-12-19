@@ -1,4 +1,4 @@
-"""Verify first inference through a packaged BenchLM CLI or desktop executable."""
+"""Verify first inference through a packaged Vulcaris CLI or desktop executable."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def request(root: str, route: str, body: dict | None = None, timeout: int = 10) 
 def model_path(source: Path | None, home: Path) -> tuple[Path, str]:
     if source is None:
         source = home / MODEL_NAME
-        req = Request(MODEL_URL, headers={"User-Agent": "BenchLM package smoke"})
+        req = Request(MODEL_URL, headers={"User-Agent": "Vulcaris package smoke"})
         with urlopen(req, timeout=60) as response, source.open("wb") as stream:
             shutil.copyfileobj(response, stream)
     source = source.resolve(strict=True)
@@ -73,7 +73,7 @@ def stop_package(process: subprocess.Popen) -> None:
 
 
 def smoke(executable: Path, gguf: Path | None, backend: str, desktop: bool) -> dict:
-    with TemporaryDirectory(prefix="benchlm-package-smoke-") as tmp:
+    with TemporaryDirectory(prefix="vulcaris-package-smoke-") as tmp:
         home = Path(tmp)
         model, digest = model_path(gguf, home)
         with socket.socket() as listener:
@@ -84,19 +84,19 @@ def smoke(executable: Path, gguf: Path | None, backend: str, desktop: bool) -> d
         if not desktop:
             command += ["run", "--port", str(port), "--no-browser"]
         with (home / "process.log").open("w+b") as log:
-            process = subprocess.Popen(command, env={**os.environ, "BENCHLM_HOME": tmp},
+            process = subprocess.Popen(command, env={**os.environ, "VULCARIS_HOME": tmp},
                                        stdout=log, stderr=subprocess.STDOUT)
             try:
                 for _ in range(120):
                     if process.poll() is not None:
-                        raise RuntimeError(f"BenchLM exited with status {process.returncode}")
+                        raise RuntimeError(f"Vulcaris exited with status {process.returncode}")
                     try:
                         request(root, "/api/health", timeout=2)
                         break
                     except (URLError, TimeoutError):
                         time.sleep(0.5)
                 else:
-                    raise RuntimeError("The packaged BenchLM server did not become reachable.")
+                    raise RuntimeError("The packaged Vulcaris server did not become reachable.")
 
                 installed = request(root, "/api/setup", {"backend": backend}, timeout=600)
                 if not installed.get("installed") or not installed.get("version_output"):

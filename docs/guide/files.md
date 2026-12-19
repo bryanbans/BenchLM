@@ -1,4 +1,4 @@
-[BenchLM](../../README.md) / [User guide](../README.md) / **Files**
+[Vulcaris](../../README.md) / [User guide](../README.md) / **Files**
 
 # Chat with files and check sources
 
@@ -22,7 +22,7 @@ If you see **unverified reference**, check the filename and page yourself. Give 
 2. In Studio, choose **+ New** beside **Private Spaces**, name your Space and select **Create Space**. Choose **Link folder**. Use **Browse…** in the desktop app or paste the full local path in a browser. Review what will be stored and choose **Link folder and sync**.
 3. Open **Knowledge** in the Space header. Search for **annual leave**. Select a result to read its passage. Search works without loading a chat model.
 4. For meaning-based matches, install the local engine in Studio. Choose **Download · 84 MB** and confirm the model download. Once available, choose **Enable**. Wait for the embedded count to catch up, then search for **How much vacation can I take?** Look for a **Semantic** match even though “vacation” never appears in the file.
-5. Close the panel, start an installed chat model and ask the same question. Open a citation such as `[Source: Folder/PTO.txt, p. 1]`. **Folder passages supplied** shows what BenchLM sent even when the model omitted a citation. A matching reference identifies a passage. Check whether it supports the answer.
+5. Close the panel, start an installed chat model and ask the same question. Open a citation such as `[Source: Folder/PTO.txt, p. 1]`. **Folder passages supplied** shows what Vulcaris sent even when the model omitted a citation. A matching reference identifies a passage. Check whether it supports the answer.
 
 ![Knowledge panel showing local sync, semantic search and a policy match](../images/knowledge.png)
 
@@ -60,7 +60,7 @@ For study notes, choose **Personal tutor** and ask for one question at a time. A
 
 ## Read a scanned PDF
 
-Attach the PDF in **Chat** with **Automatic** selected. A page made of pixels needs optical character recognition (OCR). BenchLM can use an installed vision model with its matching projector to read it. A PDF with selectable text usually skips that step.
+Attach the PDF in **Chat** with **Automatic** selected. A page made of pixels needs optical character recognition (OCR). Vulcaris can use an installed vision model with its matching projector to read it. A PDF with selectable text usually skips that step.
 
 Check the attachment’s OCR page count before asking about the contents. Studio handles up to **eight scanned pages per import**. Split longer scans into clearly named files. Check digits and names against the original page, especially on faint scans.
 

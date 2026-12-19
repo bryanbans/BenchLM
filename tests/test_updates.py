@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from benchlm import updates as u
+from vulcaris import updates as u
 
 
 class WindowsUpdateTests(unittest.TestCase):
@@ -14,7 +14,7 @@ class WindowsUpdateTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
-        for target, kw in (("benchlm_home", dict(return_value=self.home)),
+        for target, kw in (("vulcaris_home", dict(return_value=self.home)),
                            ("installed", dict(return_value=True)),
                            ("AIRLOCK", dict(locked=False))):
             mock = patch.object(u, target, **kw)
@@ -70,7 +70,7 @@ class WindowsUpdateTests(unittest.TestCase):
 
     def test_failed_install_pauses_and_cleans_cache(self):
         (self.home/"updates").mkdir()
-        path = self.home/"updates/BenchLM-99.0.0-windows-x64-setup.exe"
+        path = self.home/"updates/Vulcaris-99.0.0-windows-x64-setup.exe"
         path.write_bytes(b"fixture")
         record = self.home/"last-update.txt"
         record.write_text("v99.0.0 " + hashlib.sha256(b"fixture").hexdigest())

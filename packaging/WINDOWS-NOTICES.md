@@ -1,6 +1,6 @@
-# BenchLM for Windows x64
+# Vulcaris for Windows x64
 
-Extract the ZIP, then open BenchLM.exe. For the terminal, use benchlm-cli.exe.
+Extract the ZIP, then open Vulcaris.exe. For the terminal, use vulcaris-cli.exe.
 Windows 10 or 11 x64 is required. Install Microsoft's current x64 Visual C++
 Redistributable if needed. The desktop window uses the system WebView2 Runtime.
 
@@ -9,7 +9,7 @@ Redistributable if needed. The desktop window uses the system WebView2 Runtime.
 
 ## Notices
 
-BenchLM is MIT-licensed. See LICENSE. The licenses directory preserves the
+Vulcaris is MIT-licensed. See LICENSE. The licenses directory preserves the
 upstream terms for bundled components. It includes the PDFium notices shipped
 with pypdfium2 and the native library notices shipped with Pillow. Portions of
 this software are copyright © 2026 The FreeType Project

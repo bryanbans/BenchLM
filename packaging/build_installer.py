@@ -11,7 +11,7 @@ import zipfile
 def build(compiler: Path, output: Path) -> None:
     root = Path(__file__).resolve().parents[1]
     version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf8"))["project"]["version"]
-    base = f"BenchLM-{version}-windows-x64"
+    base = f"Vulcaris-{version}-windows-x64"
     archive = output / (base + ".zip")
     installer = output / (base + "-setup.exe")
     sums = output / "windows-SHA256SUMS.txt"
@@ -25,7 +25,7 @@ def build(compiler: Path, output: Path) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         with zipfile.ZipFile(archive) as package:
             names = package.namelist()
-            required = {"BenchLM.exe", "benchlm-cli.exe", "LICENSE", "BUNDLED-MODULES.txt", "WINDOWS-NOTICES.md"}
+            required = {"Vulcaris.exe", "vulcaris-cli.exe", "LICENSE", "BUNDLED-MODULES.txt", "WINDOWS-NOTICES.md"}
             if not required.issubset(names) or not any(n.startswith("licenses/") for n in names):
                 raise ValueError("Incomplete Windows payload")
             package.extractall(tmp)

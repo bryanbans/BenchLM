@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "enabled_providers": ["vulcaris"],
+  "model": "vulcaris/qwen2.5-coder-7b",
+  "small_model": "vulcaris/qwen2.5-coder-7b",
+  "permission": "deny",
+  "share": "disabled",
+  "provider": {
+    "vulcaris": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Vulcaris",
+      "options": { "baseURL": "http://127.0.0.1:4141/v1" },
+      "models": { "qwen2.5-coder-7b": { "name": "Qwen 2.5 Coder 7B", "limit": { "context": 8192, "output": 1024 } } }
+    }
+  }
+}

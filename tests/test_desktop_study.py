@@ -8,10 +8,10 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from benchlm import desktop_study as study
-from benchlm.calibrate import _stream_timed_turn
-from benchlm.message_probe import MessageProbe, distribution
-from benchlm.models import get_model
+from vulcaris import desktop_study as study
+from vulcaris.calibrate import _stream_timed_turn
+from vulcaris.message_probe import MessageProbe, distribution
+from vulcaris.models import get_model
 from tests.test_benchlm import _mock_hw
 
 
@@ -37,7 +37,7 @@ class DesktopStudyTests(unittest.TestCase):
         self.assertGreater(result["interval_ms"]["p50"], 0)
         self.assertFalse(probe.sender.is_alive() or probe.receiver.is_alive())
 
-    @patch("benchlm.calibrate.time.perf_counter", side_effect=[0, .01, .02, .03, .04])
+    @patch("vulcaris.calibrate.time.perf_counter", side_effect=[0, .01, .02, .03, .04])
     def test_arrival_prefill_and_visible_content(self, clock):
         engine = Mock()
         engine.stream_chat_completions.return_value = [

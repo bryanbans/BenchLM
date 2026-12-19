@@ -9,8 +9,8 @@ from contextlib import redirect_stdout
 from unittest.mock import MagicMock, patch
 from pathlib import Path
 
-from benchlm.hardware import GPUDevice, HardwareProfile
-from benchlm.long_context import (
+from vulcaris.hardware import GPUDevice, HardwareProfile
+from vulcaris.long_context import (
     _cancel_trial,
     _messages_for_case,
     _outcome,
@@ -23,7 +23,7 @@ from benchlm.long_context import (
     resolve_configs,
     StudyConfig,
 )
-from benchlm.long_context_data import (
+from vulcaris.long_context_data import (
     DEFAULT_CASES,
     all_cases,
     build_corpus,
@@ -32,9 +32,9 @@ from benchlm.long_context_data import (
     reorder_for_position,
     validate_fixtures,
 )
-from benchlm.manifest import recommend_for_hardware
-from benchlm.models import MODEL_CATALOG
-from benchlm.planner import plan_automatic, plan_execution
+from vulcaris.manifest import recommend_for_hardware
+from vulcaris.models import MODEL_CATALOG
+from vulcaris.planner import plan_automatic, plan_execution
 
 
 class FixtureTests(unittest.TestCase):
@@ -183,7 +183,7 @@ class GradingTests(unittest.TestCase):
     def test_coding_correct_and_incorrect(self):
         if os.name != "nt":
             self.skipTest("Windows AppContainer sandbox required")
-        from benchlm.sandbox import verify_isolation_boundary
+        from vulcaris.sandbox import verify_isolation_boundary
 
         if not verify_isolation_boundary().available:
             self.skipTest("Isolation sandbox unavailable")
@@ -265,15 +265,15 @@ The longest window is 1.75 hours."""
 class TrialTests(unittest.TestCase):
     def test_template_includes_system_and_special_tokens(self):
         messages = [{"role": "system", "content": "test"}]
-        with patch("benchlm.long_context._runtime_json", side_effect=[{"prompt": "rendered"}, {"tokens": [1, 2]}]) as post:
+        with patch("vulcaris.long_context._runtime_json", side_effect=[{"prompt": "rendered"}, {"tokens": [1, 2]}]) as post:
             self.assertEqual(_preflight_tokens(None, messages), 2)
         self.assertEqual(post.call_args_list[0].args[2]["messages"], messages)
         self.assertEqual(post.call_args.args[2], {"content": "rendered", "parse_special": True, "add_special": True})
 
     def trial(self, counts, actual=100, reason="stop"):
-        with patch("benchlm.long_context._MemorySampler"), patch(
-            "benchlm.long_context._preflight_tokens", side_effect=counts
-        ), patch("benchlm.long_context._stream_once", return_value=(
+        with patch("vulcaris.long_context._MemorySampler"), patch(
+            "vulcaris.long_context._preflight_tokens", side_effect=counts
+        ), patch("vulcaris.long_context._stream_once", return_value=(
             "14", {"prompt_tokens": actual, "finish_reason": reason}
         )) as stream:
             row = _run_case(None, "sample", case_by_id("mr-followup"), resolve_configs()[0], [],
@@ -306,8 +306,8 @@ class TrialTests(unittest.TestCase):
             row = {"mode": "ingestion"}
             slots = [[{"is_processing": True, "n_prompt_tokens_processed": 32, "n_prompt_tokens": 64}],
                      [{"is_processing": False}]]
-            with patch("benchlm.long_context._runtime_json", side_effect=slots), patch(
-                "benchlm.long_context._stream_once", return_value=(answer, {"finish_reason": "stop"})
+            with patch("vulcaris.long_context._runtime_json", side_effect=slots), patch(
+                "vulcaris.long_context._stream_once", return_value=(answer, {"finish_reason": "stop"})
             ):
                 _cancel_trial(engine, {}, row, 0)
             self.assertTrue(row["phase_observed"])
@@ -315,12 +315,12 @@ class TrialTests(unittest.TestCase):
             self.assertGreaterEqual(row["recovery_ms"], row["stop_to_idle_ms"])
 
     def test_planner_preserves_explicit_window(self):
-        from benchlm.cli import build_parser
+        from vulcaris.cli import build_parser
 
         args = build_parser().parse_args(["plan", "qwen2.5-coder-7b", "--context", "8192",
                                           "--input-tokens", "8100", "--output-tokens", "100"])
         model = next(m for m in MODEL_CATALOG if m.id == args.model_id)
-        with patch("benchlm.cli.BenchEngine") as engine, redirect_stdout(io.StringIO()) as output:
+        with patch("vulcaris.cli.BenchEngine") as engine, redirect_stdout(io.StringIO()) as output:
             engine.return_value.resolve_model.return_value = model
             engine.return_value.hardware = HardwareProfile("Windows", "CPU", 8, 64, 48, "", 0, "cpu", 100, ".", None)
             self.assertEqual(args.func(args), 2)

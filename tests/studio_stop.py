@@ -1,6 +1,6 @@
 """Manual Windows QA for Studio Stop. Optional Playwright + installed Edge, never a runtime dependency.
 
-Run with an isolated BENCHLM_HOME that already holds the engine (bin) and one verified model:
+Run with an isolated VULCARIS_HOME that already holds the engine (bin) and one verified model:
     python tests/studio_stop.py --export stop-studio.json
 Reports three separate facts per stop: the browser disconnect, the observed slot idle and verified recovery.
 """
@@ -108,10 +108,10 @@ def main():
     args = parser.parse_args()
     if args.export.exists():
         parser.error("Use a new output path.")
-    if "BENCHLM_HOME" not in os.environ:
-        parser.error("Set an isolated BENCHLM_HOME.")
+    if "VULCARIS_HOME" not in os.environ:
+        parser.error("Set an isolated VULCARIS_HOME.")
     from playwright.sync_api import sync_playwright
-    from benchlm.server import create_server
+    from vulcaris.server import create_server
 
     server, engine = create_server(port=0)
     threading.Thread(target=server.serve_forever, daemon=True).start()

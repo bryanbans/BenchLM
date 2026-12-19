@@ -2,8 +2,8 @@ import json
 import unittest
 from unittest import mock
 
-from benchlm import tool_text
-from benchlm.engine import BenchEngine
+from vulcaris import tool_text
+from vulcaris.engine import BenchEngine
 
 TOOLS = [{"type": "function", "function": {"name": "get_weather", "parameters": {"type": "object"}}},
          {"type": "function", "function": {"name": "list_dir", "parameters": {"type": "object"}}}]
@@ -132,7 +132,7 @@ class NonStreamRepairTests(unittest.TestCase):
             engine = BenchEngine()
         text = '```json\n{"name": "list_dir", "arguments": {"path": "."}}\n```\nThis command will'
         metrics = mock.Mock(recovered_calls=0)
-        with mock.patch("benchlm.engine.current_request") as current:
+        with mock.patch("vulcaris.engine.current_request") as current:
             current.get.return_value = metrics
             auto = engine._normalize_fallback_tool_calls(
                 {"choices": [{"message": {"content": text}, "finish_reason": "length"}]}, TOOLS)

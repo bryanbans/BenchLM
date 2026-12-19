@@ -7,9 +7,9 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from benchlm import benchmark_history as archive
-from benchlm.models import get_model
-from benchlm.optimize import Optimizer, fingerprint
+from vulcaris import benchmark_history as archive
+from vulcaris.models import get_model
+from vulcaris.optimize import Optimizer, fingerprint
 from tests.test_benchlm import _mock_hw
 
 
@@ -18,7 +18,7 @@ class HistoryTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.home = Path(folder.name)
-        home = patch("benchlm.optimize.benchlm_home", return_value=self.home)
+        home = patch("vulcaris.optimize.vulcaris_home", return_value=self.home)
         home.start()
         self.addCleanup(home.stop)
         binary = self.home / "llama-server"
@@ -61,7 +61,7 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual([p["row"]["settings"]["_threads"] for p in plans], [3, 2])
         self.assertEqual(plans, archive.verified_plans(self.home))
 
-    @patch("benchlm.downloader.verify_sha256")
+    @patch("vulcaris.downloader.verify_sha256")
     def test_history_hash_and_post_start_mismatch(self, verify):
         self.record(evidence=dict(schema=1, outcome="passed", launch=dict(context="4096")))
         job = Optimizer(self.engine, threading.Lock())
@@ -127,9 +127,9 @@ class HistoryTests(unittest.TestCase):
                 job.action(dict(action="apply", run_id=i))
         self.engine.launch.assert_not_called()
 
-    @patch("benchlm.optimize.AIRLOCK")
-    @patch("benchlm.optimize.BenchEngine")
-    @patch("benchlm.community_bench.benchmark")
+    @patch("vulcaris.optimize.AIRLOCK")
+    @patch("vulcaris.optimize.BenchEngine")
+    @patch("vulcaris.community_bench.benchmark")
     def test_private_run_never_written(self, benchmark, worker, airlock):
         airlock.ephemeral_mode = True
         benchmark.return_value = self.report
