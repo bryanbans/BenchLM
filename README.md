@@ -14,9 +14,9 @@ Vulcaris is a free, open-source Windows app that runs AI on your PC. Ask questio
 </p>
 
 <a id="smart-secure-safe"></a><a id="choose-what-stays-private"></a><a id="keep-control-of-your-data-and-your-setup"></a><a id="document-analysis"></a><a id="chat-with-your-documents-completely-offline"></a><a id="evidence-based-answers"></a><a id="living-knowledge-base"></a><a id="private-memory"></a><a id="automated-ai-workflows"></a><a id="follow-an-answer-back-to-the-source"></a><a id="put-local-ai-to-work"></a><a id="put-private-local-ai-to-work"></a>
-### How we ran a 17.28 GiB model with a 16 GiB graphics card
+### Run bigger AI models on the PC you already own.
 
-Vulcaris kept part of the model in the PC’s main memory. Then we tested how fast it answered and what it got right.
+We ran a **17.28 GiB model** on a PC with a **16 GiB graphics card**. Vulcaris made room by keeping part of the model in the PC’s main memory. Then we tested how fast it answered and what it got right.
 
 <p align="center">
   <a href="https://bryanbans.github.io/Vulcaris/gpu.html"><img src="docs/images/watch-gpu.webp" alt="Watch in 60 seconds — Run a larger AI model by sharing memory on your PC"></a>
