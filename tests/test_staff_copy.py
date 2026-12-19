@@ -108,6 +108,12 @@ class StaffCopyTests(unittest.TestCase):
         self.act("update", copy_id=c["id"], lines=rows)
         self.assertTrue(self.act("approve", copy_id=c["id"], reviewed=True)["ready"])
 
+    def test_revised_decision_in_the_same_clock_tick_still_needs_review(self):
+        from unittest import mock
+        with mock.patch("vulcaris.decisions.time.time", return_value=5000.0), \
+                mock.patch("vulcaris.staff_copy.time.time", return_value=5000.0):
+            self.test_revised_decision_after_approval_needs_review()
+
     def test_revised_decision_after_approval_needs_review(self):
         c = self.act("approve", copy_id=self.make()["id"], reviewed=True)
         d = decisions.view(load_space(self.sid, self.root))[0]

@@ -190,6 +190,7 @@ def update(space_id: str, decision_id: str, action: str, *, rule: str | None = N
         else:
             raise ValueError("Unknown decision action.")
         d["updated_at"] = now
+        d["revision"] = int(d.get("revision") or 0) + 1
         return _save(space, base_dir)
 
 

@@ -129,7 +129,7 @@ def view(space: dict[str, Any]) -> list[dict[str, Any]]:
                     state = f"{row['decision']} was deleted."
                 elif not d["current"]:
                     state = f"{row['decision']} is not current ({'needs review' if d['review'] else d['status']})."
-                elif copy.get("approved_at") and d["updated_at"] > copy["approved_at"]:
+                elif copy.get("approved_at") and d.get("revision", 0) != copy.get("approved_revisions", {}).get(d["label"]):
                     state = f"{row['decision']} changed after this copy was approved."
             conflicts = overridden_by(current, row["text"])
             if conflicts:
@@ -242,6 +242,7 @@ def act(space_id: str, action: str, payload: dict[str, Any], base_dir=None) -> d
                 raise ValueError("Include at least one line.")
             copy["approved_at"], copy["updated_at"] = now, now
             copy["private_seen"] = private_sources(space)
+            copy["approved_revisions"] = {d["label"]: d.get("revision", 0) for d in space.get("decisions", [])}
         else:
             raise ValueError("Unknown staff copy action.")
         return _save(space, base_dir)
