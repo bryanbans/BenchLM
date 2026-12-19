@@ -268,6 +268,9 @@ def run_vision_eval(
                 packet = json.loads(line[5:])
                 if packet.get("error"):
                     raise ValueError(str(packet["error"]))
+                rate = (packet.get("timings") or {}).get("predicted_per_second")
+                if isinstance(rate, (int, float)) and rate > 0:
+                    report["decode_tok_s"] = round(rate, 1)
                 for choice in packet.get("choices", []):
                     finish = choice.get("finish_reason") or finish
                     thought += len(choice.get("delta", {}).get("reasoning_content") or "")

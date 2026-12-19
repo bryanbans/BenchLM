@@ -29,6 +29,14 @@ Vulcaris uses **Context & Precision** to describe a preference for context lengt
 
 ![Studio presents measured settings and the trials used to select a preset.](../images/optimize-my-pc.png)
 
+### Check a profile before switching
+
+Open the model settings menu, choose a different **Performance profile** and select **Check first**. Vulcaris runs the print-shop sample and up to four of your newest [saved checks](#turn-a-correction-into-a-check) on the current profile and the new one, with the model and context you have loaded, then loads the current profile again. Each run reloads the model, so allow a few minutes. Checks from a Space that need review are left out. **Stop after this run** ends early and restores your setup.
+
+The result compares cache precision, load time, time to the first word, generation rate and peak GPU memory, with each task's result on both sides. Vulcaris recommends keeping your setup if a task stops passing, if a reply runs to the token limit, or if generation is 10% slower, the first word 25% and 100 ms later, or loading 50% and 2 seconds longer. It reports not enough evidence when a run could not happen, a measurement is missing, or the new profile could not use its cache on this model. Each side runs each task once, so treat small speed differences as noise.
+
+**Switch** keeps a copy of your current setup first, and changes nothing if it cannot save it. The menu then offers **Restore**, which works after a restart. It loads the earlier profile, runs the same tasks again and says whether they pass as they did before the change and whether your saved chats, Spaces and Space files are still there. Restoring changes the profile only. Engine updates and earlier app versions are restored from their own screens.
+
 ### Compare placement and restore a preset
 
 To check a saved recommendation, open **Optimize My PC**, choose the preset and select **Compare with baseline**. In **Quick screening**, choose the five-pair llama.cpp comparison directly. It supplies its own native reference. Coding uses ten new Python questions. Return to the preset to see how many checks each side passed when the latest screen matches those settings. A miss blocks a speed conclusion. Starting the preset remains your choice.

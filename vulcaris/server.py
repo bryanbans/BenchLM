@@ -20,14 +20,14 @@ import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import parse_qs, urlparse
 
 from vulcaris.airlock import AIRLOCK, AirlockBlockedError
 from vulcaris.mcp_connector import connector_action, connector_endpoint
 from vulcaris.bench import build_redacted_diagnostics
 from vulcaris.calibrate import calibrate_model
-from vulcaris import corrections, decisions, report_card, staff_copy
+from vulcaris import config_trial, corrections, decisions, report_card, staff_copy
 from vulcaris.optimize import Optimizer, recommendation
 from vulcaris.memory import memories
 from vulcaris.knowledge import Knowledge
@@ -68,7 +68,7 @@ from vulcaris.cases import (
     summarize_case_comparison,
     validate_case,
 )
-from vulcaris.storage import vulcaris_home, spaces_dir
+from vulcaris.storage import chats_dir, vulcaris_home, spaces_dir
 from vulcaris.eval_vision import festival_case, run_vision_eval
 from vulcaris.eval_profiles import compare_runtime_profiles
 from vulcaris.runtime_profiles import RUNTIME_PROFILES
@@ -178,6 +178,87 @@ def _create_handler(
         "current_profile": None,
         "error": None,
     }
+
+    setup_lock = threading.Lock()
+    setup_job: dict[str, Any] = {"running": False, "kind": None, "done": 0, "total": 0, "check": None,
+                                 "profile": None, "phase": None, "error": None, "cancel": False, "result": None}
+
+    def _setup_checks() -> list[dict[str, Any]]:
+        """The sample task, then the newest saved checks that still match their files."""
+        checks = [{"id": config_trial.SAMPLE, "kind": "sample", "name": "Print shop sample"}]
+        for record in corrections.records():
+            if len(checks) > config_trial.MAX_USER_CHECKS:
+                break
+            space = load_space(record["space_id"], base_dir=spaces_root) if record.get("space_id") else None
+            if record.get("space_id") and (space is None or corrections.review(record, space)):
+                continue
+            version = corrections.current(record)
+            question = " ".join(version["question"].split())
+            short = question if len(question) <= 70 else question[:70].rstrip() + "\u2026"
+            checks.append({"id": record["id"], "kind": "correction", "name": "\u201c" + short + "\u201d"})
+        return checks
+
+    def _run_setup_check(check: dict[str, Any], kv: str, model_id: str, context: int, reserve: float):
+        root = vulcaris_home() / "setup-checks" / "runs"
+        if check["kind"] == "sample":
+            report, _ = run_vision_eval(engine, model_id, "personal", evals_root=root,
+                                        personal_case=report_card.print_shop_case(), reserve_gb=reserve,
+                                        context_length=context, kv_quant=kv, case_id=report_card.PRINT_SHOP,
+                                        loose=True)
+            return report
+        record = corrections.get(check["id"])
+        version = corrections.current(record)
+        report, _ = run_vision_eval(engine, model_id, "personal", evals_root=root,
+                                    personal_case=corrections.case_for_version(version), reserve_gb=reserve,
+                                    context_length=context, kv_quant=kv, case_id=corrections.PREFIX + record["id"],
+                                    checker=corrections.checker(version),
+                                    extra={"task": "correction", "correction_version": version["version"]})
+        return report
+
+    def _launch_profile(model_id: str, context: int, reserve: float, profile: str) -> None:
+        engine.launch(model_id, reuse=True, context_length=context, reserve_gb=reserve, gpu_offload=True,
+                      automatic=True, parallel=engine.config.parallel_requests, runtime_profile=profile,
+                      placement=engine.placement_mode())
+        deadline = time.monotonic() + 240
+        while engine.state.lifecycle == "loading" and time.monotonic() < deadline:
+            time.sleep(0.2)
+        if engine.state.lifecycle != "ready":
+            raise ValueError(engine.state.last_error or "The model did not finish loading.")
+
+    def _set_profile(profile: str) -> None:
+        from dataclasses import replace
+        updated = replace(engine.config, runtime_profile=profile)
+        save_config(updated)
+        engine.config = updated
+
+    def _setup_progress(event: dict[str, Any]) -> None:
+        with setup_lock:
+            setup_job.update({k: event.get(k) for k in ("done", "total", "check", "profile", "phase")})
+
+    def _setup_thread(kind: str, work: Callable[[], Any]) -> None:
+        def body():
+            try:
+                result = work()
+                with setup_lock:
+                    setup_job["result"] = result
+            except (OSError, ValueError, KeyError, RuntimeError) as exc:
+                with setup_lock:
+                    setup_job["error"] = str(exc)
+            finally:
+                with setup_lock:
+                    setup_job["running"] = False
+                eval_lock.release()
+        with setup_lock:
+            setup_job.update(running=True, kind=kind, done=0, total=0, check=None, profile=None, phase=None,
+                             error=None, cancel=False, result=None)
+        threading.Thread(target=body, daemon=True).start()
+
+    def _setup_state() -> dict[str, Any]:
+        with setup_lock:
+            job = {k: v for k, v in setup_job.items() if k != "result"}
+        return {"job": job, "trial": config_trial.latest(), "previous": config_trial.previous(),
+                "last_revert": config_trial.last_revert(), "profile": engine.config.runtime_profile,
+                "checks": [c["name"] for c in _setup_checks()]}
 
     monitor = ResourceMonitor(engine)
     accel_job = acceleration.CheckJob()
@@ -592,6 +673,12 @@ def _create_handler(
 
             if path == "/api/spaces":
                 self._send_json({"spaces": list_spaces(base_dir=spaces_root)})
+                return
+
+            if path == "/api/setup-check":
+                if not self._check_auth() or not self._local_admin():
+                    return
+                self._send_json(_setup_state())
                 return
 
             if path == "/api/corrections" or path.startswith("/api/corrections/"):
@@ -1282,6 +1369,111 @@ def _create_handler(
                     self._send_json({"error": str(exc)}, 400)
                 return
 
+            if path == "/api/setup-check":
+                if not self._check_auth() or not self._local_admin():
+                    return
+                origin = self.headers.get("Origin")
+                if origin and origin != f"http://{self.headers.get('Host', '')}":
+                    self._send_json({"error": "Use Vulcaris's own page to perform this action."}, 403)
+                    return
+                action = payload.get("action")
+                try:
+                    if action == "cancel":
+                        with setup_lock:
+                            setup_job["cancel"] = True
+                        self._send_json(_setup_state())
+                        return
+                    if AIRLOCK.ephemeral_mode:
+                        raise ValueError("Private conversations save nothing. Turn off Private to check a setup.")
+                    if action == "apply":
+                        trial = config_trial.get(str(payload.get("trial_id") or ""))
+                        with setup_lock:
+                            if setup_job["running"]:
+                                raise ValueError("Wait for the setup check to finish.")
+                        snapshot = config_trial.inventory(chats_root or chats_dir(), spaces_root or spaces_dir())
+                        config_trial.apply(trial, engine.config.runtime_profile, snapshot,
+                                           override=payload.get("override") is True)
+                        _set_profile(trial["proposed"])
+                        self._send_json(_setup_state())
+                        return
+                    if action not in ("start", "revert"):
+                        raise ValueError("Unknown setup check action.")
+                    if not config_trial.enough_disk():
+                        raise ValueError("Free some disk space before checking a setup.")
+                    if engine.state.lifecycle == "loading" or getattr(engine.api_activity, "active", False):
+                        raise ValueError("Wait for the model to finish its current work.")
+                    if action == "start":
+                        proposed = payload.get("proposed")
+                        current = engine.config.runtime_profile
+                        if proposed not in RUNTIME_PROFILES or proposed == current:
+                            raise ValueError("Choose a different performance profile to check.")
+                        model = engine.resolve_model(str(payload.get("model_id") or ""))
+                        if not model.local_path or not engine.hardware.llama_server_path:
+                            raise ValueError("Install the engine and a model before checking a setup.")
+                        context = int(payload.get("context_length") or engine.config.default_context)
+                        reserve = float(payload.get("reserve_gb") or 0)
+                        if not 256 <= context <= model.context_length or not 0 <= reserve <= 1024:
+                            raise ValueError("Choose a supported context window and GPU memory reserve.")
+                        checks = _setup_checks()
+                    else:
+                        record = config_trial.previous()
+                        if not record:
+                            raise ValueError("There is no earlier setup to restore.")
+                    if not eval_lock.acquire(blocking=False):
+                        raise ValueError("Another benchmark is running.")
+                    with coding_job_lock:
+                        busy = coding_job["running"]
+                    if busy:
+                        eval_lock.release()
+                        raise ValueError("Another benchmark is running.")
+                    if action == "start":
+                        _setup_thread("check", lambda: config_trial.run(
+                            model_id=model.id, model_name=model.name, context_length=context, reserve_gb=reserve,
+                            current=current, proposed=proposed, checks=checks,
+                            run_check=lambda check, kv: _run_setup_check(check, kv, model.id, context, reserve),
+                            restore=lambda: _launch_profile(model.id, context, reserve, current),
+                            cancelled=lambda: setup_job["cancel"], progress=_setup_progress))
+                    else:
+                        def revert():
+                            _set_profile(record["runtime_profile"])
+                            try:
+                                model = engine.resolve_model(record["model_id"])
+                                missing = not model.local_path
+                            except ValueError:
+                                missing = True
+                            results = []
+                            if not missing:
+                                trial_checks = []
+                                try:
+                                    trial_checks = config_trial.get(record["trial_id"])["checks"]
+                                except ValueError:
+                                    pass
+                                _setup_progress({"done": 0, "total": len(trial_checks), "phase": "restoring",
+                                                 "profile": config_trial.NAMES[record["runtime_profile"]]})
+                                _launch_profile(model.id, record["context_length"], record["reserve_gb"],
+                                                record["runtime_profile"])
+                                kv = RUNTIME_PROFILES[record["runtime_profile"]]
+                                for index, check in enumerate(trial_checks):
+                                    if setup_job["cancel"]:
+                                        break
+                                    _setup_progress({"done": index, "total": len(trial_checks), "check": check["name"],
+                                                     "profile": config_trial.NAMES[record["runtime_profile"]]})
+                                    try:
+                                        report = _run_setup_check(check, kv, model.id, record["context_length"],
+                                                                  record["reserve_gb"])
+                                    except (OSError, ValueError, KeyError, RuntimeError) as exc:
+                                        report = {"error": str(exc)}
+                                    results.append({"id": check["id"], "name": check["name"], "report": report})
+                                _launch_profile(model.id, record["context_length"], record["reserve_gb"],
+                                                record["runtime_profile"])
+                            snapshot = config_trial.inventory(chats_root or chats_dir(), spaces_root or spaces_dir())
+                            return config_trial.finish_revert(record, results, snapshot, missing)
+                        _setup_thread("revert", revert)
+                    self._send_json(_setup_state())
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, 400)
+                return
+
             if path == "/api/corrections":
                 try:
                     action = str(payload.get("action") or "")
@@ -1419,6 +1611,11 @@ def _create_handler(
                     comparing_profiles = coding_job["running"] and coding_job["profile_comparison"]
                 if comparing_profiles:
                     self._send_json({"error": "Wait for the profile comparison to finish."}, HTTPStatus.CONFLICT)
+                    return
+                with setup_lock:
+                    checking_setup = setup_job["running"]
+                if checking_setup:
+                    self._send_json({"error": "Wait for the setup check to finish."}, HTTPStatus.CONFLICT)
                     return
 
             if path == "/api/route":

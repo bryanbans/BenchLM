@@ -48,6 +48,8 @@ Open another Space or project to check that the list changes. Scratch threads ha
 
 ## Saved checks
 
+[Profile checks](models.md#check-a-profile-before-switching) save each run's answer and timings under `setup-checks`, and the setup to restore in `previous-setup.json`, inside Vulcaris home. They stay out of benchmark history and shared results. Private Session cannot run them.
+
 [Checks from corrections](models.md#turn-a-correction-into-a-check) keep the question, the correct and wrong answers, a copy of the selected files and each run's full answer in unencrypted JSON under `corrections` inside Vulcaris home. They are saved only when you approve one. Private Session cannot save or run them. Deleting a check or its Space removes it and its results.
 
 ## Linked folders

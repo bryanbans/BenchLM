@@ -1615,6 +1615,27 @@
     #corrRuns {display:grid;gap:12px}
     #corrSaved p,#corrRunStatus {font-size:13px;margin:0}
     #corrPreview small {color:var(--muted);font-weight:400;font-size:12px}
+    .setup-previous {display:grid;gap:6px;border-top:1px solid var(--border);padding-top:8px;margin-top:4px}
+    .setup-previous[hidden] {display:none}
+    .setup-previous p {margin:0;font-size:12.5px;color:var(--text-secondary)}
+    #scPlan,#scProgress,#scResult {display:grid;gap:10px}
+    #scPlan[hidden],#scProgress[hidden],#scResult[hidden] {display:none}
+    .scLabel {margin:0;font-size:13px;font-weight:600}
+    .scList {margin:0;padding-left:18px;display:grid;gap:3px;font-size:13px}
+    .scList:empty {display:none}
+    .scNotes {color:var(--muted)}
+    .scVerdict {border:1px solid var(--border-strong);border-radius:10px;padding:10px 12px;display:grid;gap:6px;font-size:14px}
+    .scVerdict.keep {border-color:var(--danger-border);background:var(--danger-soft)}
+    .scVerdict.keep strong {color:var(--danger)}
+    .scVerdict.apply {border-color:var(--accent-border);background:var(--accent-soft)}
+    .scTableWrap {overflow-x:auto}
+    .scTable {border-collapse:collapse;width:100%;font-size:13px}
+    .scTable th,.scTable td {text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)}
+    .scTable thead th {font-weight:600}
+    .scTable tbody th {font-weight:400;color:var(--muted)}
+    .scTable td.miss {color:var(--danger);font-weight:600}
+    #scError:empty {display:none}
+    #scError {color:var(--danger);font-size:13px;margin:0}
     .rcExplain {font-weight:600}
     .rcExplain.miss {color:var(--danger)}
     .rcCompare {font-weight:600}
@@ -2278,7 +2299,12 @@
               <div id="activeSettings" class="active-settings" hidden></div>
               <div class="runtime-profile-actions">
                 <button type="button" class="btn primary" id="applyRuntimeProfile" onclick="applyRuntimeProfile()">Apply profile</button>
+                <button type="button" class="btn" id="checkSetupBtn" hidden onclick="setupCheck.open()" title="Run the same tasks on both profiles before switching">Check first</button>
                 <button type="button" class="btn" onclick="openProfileComparison()">Compare profiles</button>
+              </div>
+              <div id="setupPrevious" class="setup-previous" hidden>
+                <p id="setupPreviousText"></p>
+                <button type="button" class="btn" id="setupRestoreBtn" onclick="setupCheck.revert()"></button>
               </div>
               <button type="button" class="btn" id="openBudget" onclick="openBudgetPlanner()">Plan context for a task →</button>
               <p id="runtimeProfileError" role="alert"></p>
@@ -3444,6 +3470,28 @@
     <label class="staffConfirm"><input type="checkbox" id="staffReviewed"> I read every line of the staff preview</label>
     <div class="staffActions"><button type="button" class="btn primary" id="staffApprove">Approve for staff</button><button type="button" class="btn" id="staffCopyBtn">Copy</button><button type="button" class="btn" id="staffSave">Save .md</button><button type="button" class="btn" id="staffPrint">Print</button><button type="button" class="btn" id="staffDelete">Delete</button></div>
   </dialog>
+  <dialog id="setupCheckDialog" class="setup-dialog corr-dialog" aria-labelledby="scHeading">
+    <div class="staffTop"><div><small id="scModel"></small><h2 id="scHeading">Check before switching</h2></div><button type="button" class="btn" id="scClose" onclick="this.closest('dialog').close()">Close</button></div>
+    <p class="corrIntro" id="scIntro"></p>
+    <div id="scPlan">
+      <p class="scLabel">Tasks that must keep passing</p>
+      <ul id="scChecks" class="scList"></ul>
+      <div class="decActions"><button type="button" class="btn primary" id="scStart" onclick="setupCheck.start()">Run the check</button></div>
+    </div>
+    <div id="scProgress" hidden>
+      <p role="status" id="scProgressText"></p>
+      <div class="decActions"><button type="button" class="btn" id="scStop" onclick="setupCheck.cancel()">Stop after this run</button></div>
+    </div>
+    <div id="scResult" hidden>
+      <div id="scVerdict" class="scVerdict"><strong id="scHeadline"></strong><ul id="scReasons" class="scList"></ul></div>
+      <div class="scTableWrap"><table class="scTable"><thead><tr><th scope="col"><span class="sr-only">Measure</span></th><th scope="col" id="scColBefore"></th><th scope="col" id="scColAfter"></th></tr></thead><tbody id="scRows"></tbody></table></div>
+      <ul id="scNotes" class="scList scNotes"></ul>
+      <p class="corrIntro">Applying changes one setting and keeps your current setup, so you can restore it from this menu. It does not change the engine or the app.</p>
+      <div class="decActions"><button type="button" class="btn primary" id="scApply" onclick="setupCheck.apply()"></button><button type="button" class="btn" id="scKeep" onclick="this.closest('dialog').close()"></button></div>
+    </div>
+    <p id="scError" role="alert"></p>
+  </dialog>
+
   <dialog id="correctionDialog" class="setup-dialog corr-dialog" aria-labelledby="corrHeading">
     <div class="staffTop"><div><small id="corrStatus"></small><h2 id="corrHeading">Turn a correction into a check</h2></div><button type="button" class="btn" onclick="this.closest('dialog').close()">Close</button></div>
     <p class="corrIntro">A local check you can run on any installed model. Saving it does not retrain or change a model. It is kept on this PC<span id="corrScope"></span>.</p>
@@ -3795,6 +3843,7 @@
       updateStatusUI(status);
       loadIntegrations();
       await Promise.all([loadChatList(), refreshAirlockUI(), refreshSpacesList(), loadSamplePacks()]);
+      setupCheck.load().catch(() => {});
       setupDropzones();
       if (!cfg.setup_complete) openSetupWizard();
 
@@ -4573,6 +4622,8 @@
       byId('applyRuntimeProfile').disabled = changingProfile || (
         selected === runtimeProfile && (!plan || latestStatus.runtime_profile === selected)
       );
+      byId('checkSetupBtn').hidden = selected === runtimeProfile || !plan || latestStatus.backend_mode !== 'llama-server'
+        || latestStatus.lifecycle !== 'ready' || !!airlockState?.ephemeral_mode;
     }
 
     async function applyRuntimeProfile() {
@@ -4598,6 +4649,191 @@
         renderRuntimeProfile();
       }
     }
+
+    const setupCheck = (() => {
+      const names = {quality: 'Quality', balanced: 'Balanced', max_speed: 'Max Speed'};
+      const cache = {f16: 'FP16', q8_0: '8-bit', q4_0: '4-bit'};
+      let state = null, proposed = null, timer = null;
+      const fmt = {
+        load_s: v => v == null ? 'Not measured' : `${v} s`,
+        first_token_ms: v => v == null ? 'Not measured' : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`,
+        decode_tok_s: v => v == null ? 'Not measured' : `${v} tokens/s`,
+        peak_vram_gb: v => v == null ? 'Not measured' : `${v} GB`,
+      };
+      async function load() {
+        state = await localRequest('/api/setup-check');
+        render();
+        return state;
+      }
+      function busyText(job) {
+        if (job.phase === 'restoring' && !job.check) return `Loading ${job.profile} again\u2026`;
+        return `Running ${job.check || 'a check'} on ${job.profile || ''} (${Math.min(job.done + 1, job.total || 1)} of ${job.total || 1})\u2026`;
+      }
+      function renderMenu() {
+        const prev = state?.previous;
+        const box = byId('setupPrevious');
+        const last = state?.last_revert?.reverted;
+        box.hidden = !prev && !last;
+        if (prev) {
+          byId('setupPreviousText').textContent = `${names[prev.applied]} since ${new Date(prev.saved_at * 1000).toLocaleString()}. Vulcaris kept your earlier ${names[prev.runtime_profile]} setup.`;
+          byId('setupRestoreBtn').hidden = false;
+          byId('setupRestoreBtn').textContent = state.job.running && state.job.kind === 'revert' ? 'Restoring\u2026' : `Restore ${names[prev.runtime_profile]} and check it`;
+          byId('setupRestoreBtn').disabled = !!state.job.running;
+        } else if (last) {
+          byId('setupPreviousText').textContent = `Restored ${names[last.restored]}. ` + last.lines.join(' ');
+          byId('setupRestoreBtn').hidden = true;
+        }
+        if (state?.job?.error && state.job.kind === 'revert') byId('setupPreviousText').textContent = state.job.error;
+      }
+      function render() {
+        renderMenu();
+        const dialog = byId('setupCheckDialog');
+        const job = state?.job || {};
+        if (job.running) { clearTimeout(timer); timer = setTimeout(poll, 700); }
+        if (!dialog.open) return;
+        const running = job.running && job.kind === 'check';
+        byId('scProgress').hidden = !running;
+        byId('scPlan').hidden = running || !!shown();
+        byId('scResult').hidden = running || !shown();
+        byId('scClose').disabled = false;
+        if (running) {
+          byId('scProgressText').textContent = job.cancel ? 'Stopping after this run, then loading your current setup again\u2026' : busyText(job);
+          byId('scStop').disabled = !!job.cancel;
+        }
+        byId('scError').textContent = job.kind === 'check' && job.error ? job.error : '';
+        const trial = shown();
+        if (trial && !running) renderResult(trial);
+      }
+      function shown() {
+        const trial = state?.trial;
+        return trial && trial.proposed === proposed && trial.current === state.profile && Date.now() / 1000 - trial.finished_at < 3600 ? trial : null;
+      }
+      function renderResult(trial) {
+        const cur = names[trial.current], next = names[trial.proposed];
+        const decision = trial.decision;
+        byId('scColBefore').textContent = `${cur} (now)`;
+        byId('scColAfter').textContent = next;
+        const verdict = byId('scVerdict');
+        const rows = byId('scRows');
+        rows.innerHTML = '';
+        const row = (label, before, after, missAfter = false) => {
+          const tr = document.createElement('tr');
+          const th = document.createElement('th'); th.scope = 'row'; th.textContent = label; tr.appendChild(th);
+          [before, after].forEach((text, i) => {
+            const td = document.createElement('td'); td.textContent = text;
+            if (i === 1 && missAfter) td.classList.add('miss');
+            tr.appendChild(td);
+          });
+          rows.appendChild(tr);
+        };
+        if (trial.status === 'cancelled' || !decision) {
+          verdict.className = 'scVerdict';
+          byId('scHeadline').textContent = 'The check was stopped. Nothing changed.';
+          byId('scReasons').innerHTML = '';
+          byId('scNotes').innerHTML = '';
+          byId('scApply').hidden = true;
+          byId('scKeep').textContent = 'Close';
+          return;
+        }
+        verdict.className = 'scVerdict ' + decision.verdict;
+        byId('scHeadline').textContent = decision.headline;
+        fillList('scReasons', decision.reasons);
+        const b = decision.before, a = decision.after;
+        row('Cache', (b.kv_quant || []).map(k => cache[k] || k).join(', ') || 'Not measured', (a.kv_quant || []).map(k => cache[k] || k).join(', ') || 'Not measured');
+        row('Load time', fmt.load_s(b.load_s), fmt.load_s(a.load_s));
+        row('First word', fmt.first_token_ms(b.first_token_ms), fmt.first_token_ms(a.first_token_ms));
+        row('Generation', fmt.decode_tok_s(b.decode_tok_s), fmt.decode_tok_s(a.decode_tok_s));
+        row('Peak GPU memory', fmt.peak_vram_gb(b.peak_vram_gb), fmt.peak_vram_gb(a.peak_vram_gb));
+        const mark = s => !s ? 'Did not run' : s.error && !s.checks ? 'Could not run' : s.truncated ? 'Cut off' : s.passed ? 'Passed' : 'Failed';
+        for (const c of trial.checks) row(c.name, mark(c.before), mark(c.after), c.before?.passed && !c.after?.passed);
+        const notes = [...decision.notes];
+        if (trial.restored === false) notes.unshift(`Vulcaris could not load ${cur} again: ${trial.restore_error} Load the model from the model menu.`);
+        fillList('scNotes', notes);
+        const apply = byId('scApply');
+        apply.hidden = false;
+        apply.textContent = decision.verdict === 'apply' ? `Switch to ${next}` : `Switch to ${next} anyway`;
+        apply.classList.toggle('primary', decision.verdict === 'apply');
+        byId('scKeep').textContent = `Keep ${cur}`;
+        byId('scKeep').classList.toggle('primary', decision.verdict !== 'apply');
+      }
+      function fillList(id, items) {
+        const list = byId(id);
+        list.innerHTML = '';
+        for (const text of items || []) { const li = document.createElement('li'); li.textContent = text; list.appendChild(li); }
+      }
+      async function poll() {
+        try {
+          const before = state?.job?.running;
+          await load();
+          if (before && !state.job.running) {
+            await pollStatus();
+            if (state.job.kind === 'revert') {
+              runtimeProfile = state.profile;
+              byId('runtimeProfileSelect').value = runtimeProfile;
+              byId('kvSelect').value = performanceProfiles[runtimeProfile].kv;
+              renderRuntimeProfile();
+            }
+          }
+        } catch {}
+      }
+      return {
+        async open() {
+          proposed = byId('runtimeProfileSelect').value;
+          closeAllMenus();
+          const dialog = byId('setupCheckDialog');
+          byId('scError').textContent = '';
+          const model = entryForStatus(latestStatus)?.model;
+          byId('scModel').textContent = model ? modelLabel(model.id) : '';
+          byId('scHeading').textContent = `Check ${names[proposed]} before switching`;
+          byId('scIntro').textContent = `Vulcaris runs the same tasks on ${names[runtimeProfile]} and ${names[proposed]} with this model, one after the other, then loads ${names[runtimeProfile]} again. Nothing changes unless you switch afterwards. Each run reloads the model, so this takes a few minutes.`;
+          try { await load(); } catch (error) { byId('scError').textContent = error.message; }
+          fillList('scChecks', state?.checks || []);
+          dialog.showModal();
+          render();
+        },
+        async start() {
+          byId('scError').textContent = '';
+          const plan = latestStatus?.active_plan;
+          try {
+            state = await localRequest('/api/setup-check', {action: 'start', proposed,
+              model_id: latestStatus?.active_model?.id || selectedModelId,
+              context_length: plan?.recommended_context, reserve_gb: reserveValue()});
+            state.trial = null;
+            render();
+          } catch (error) { byId('scError').textContent = error.message; }
+        },
+        async cancel() {
+          try { state = await localRequest('/api/setup-check', {action: 'cancel'}); render(); } catch {}
+        },
+        async apply() {
+          const trial = shown();
+          if (!trial) return;
+          const override = trial.decision.verdict !== 'apply';
+          if (override && !confirm(`The check did not recommend ${names[trial.proposed]}. Switch anyway? Your ${names[trial.current]} setup is kept so you can restore it.`)) return;
+          try {
+            state = await localRequest('/api/setup-check', {action: 'apply', trial_id: trial.id, override});
+            byId('setupCheckDialog').close();
+            setRoutingMode('manual');
+            runtimeProfile = trial.proposed;
+            byId('runtimeProfileSelect').value = runtimeProfile;
+            byId('kvSelect').value = performanceProfiles[runtimeProfile].kv;
+            renderMenu();
+            renderRuntimeProfile();
+            if (latestStatus?.backend_mode === 'llama-server' && latestStatus.active_model) {
+              selectedModelId = entryForStatus(latestStatus).model.id;
+              await launchSelected(true, trial.context_length);
+            }
+          } catch (error) { byId('scError').textContent = error.message; }
+        },
+        async revert() {
+          const prev = state?.previous;
+          if (!prev || !confirm(`Restore ${names[prev.runtime_profile]}? Vulcaris loads it and runs the same tasks again to confirm it still works.`)) return;
+          try { state = await localRequest('/api/setup-check', {action: 'revert'}); render(); }
+          catch (error) { byId('setupPreviousText').textContent = error.message; }
+        },
+        load,
+      };
+    })();
 
     function openProfileComparison() {
       closeAllMenus();
