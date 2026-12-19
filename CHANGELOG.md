@@ -8,6 +8,7 @@
 - Run a saved check on the model that made the mistake and on another installed model. Each result explains a mismatch, for example a different value, a missing field or text that differs only in capitals under an exact comparison. Comparisons can ignore capitals and end punctuation, match exactly, compare numbers regardless of currency signs and thousands separators, or look for words in the answer.
 - A check refuses to save if its comparison would accept the wrong answer you recorded. Editing a check adds a version, and results from an earlier version are marked outdated.
 - A check made in a Space belongs to that Space, needs review when one of its files changes or is removed, and is deleted with the Space. Check results stay with the check, apart from benchmark history and result sharing. Private conversations cannot save checks.
+- Answers reopened from a saved chat show **Copy**, **Pin to Brief**, **Correct this answer** and, in a Space, **Suggest as decision** and **Prepare staff copy**, as new answers do.
 - Studio reads the body of a request it refuses before replying. On Windows, an app or script calling Studio could otherwise lose the refusal to a reset connection.
 
 ## [0.43.0](https://github.com/bryanbans/Vulcaris/releases/tag/v0.43.0)

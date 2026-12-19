@@ -67,6 +67,12 @@ class WorkspaceInterface(TestCase):
             }
         """], check=True, timeout=10)
 
+    def test_reopened_answers_keep_their_actions(self):
+        page = (Path(__file__).parents[1] / "vulcaris" / "ui" / "index.html").read_text(encoding="utf8")
+        # New and reopened replies share one footer, so Pin, staff copy and corrections work on both.
+        self.assertEqual(page.count("appendAnswerActions(footer, "), 2)
+        self.assertIn("appendAnswerActions(footer, m.content, lastAsked)", page)
+
     def test_control_targets_and_accessible_names(self):
         for page, controls in [
             ("index.html", ("modelQuery", "modelTask", "modelOrder", "workspaceMode", "routingMode", "chatSearchInput")),
