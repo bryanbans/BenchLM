@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong>Private AI for your work, on your Windows PC</strong><br>
-  Find a model that fits your PC. Try it on your files or code, then measure whether tuning makes it faster without losing accuracy.
+  Find a model that fits your PC. Build a working app, check answers against your files and see whether tuning makes your model faster without losing accuracy.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 > **Update recommended.** Version 0.42.1 strengthens access checks for local Studio data. The Windows installer and executables are unsigned, so you may see an unknown-publisher warning. [Verify the download](docs/guide/start.md#verify-the-windows-download) before opening it. Linux and macOS are [engineering previews](docs/PLATFORM-VALIDATION.md).
 
 <p align="center">
-  <a href="#quick-start">Get started</a> · <a href="#basic-or-power">Basic &amp; Power</a> · <a href="#hardware">Models</a> · <a href="#full-quality">Quality</a> · <a href="#benchmarks">Performance</a> · <a href="#coding-tools">Coding tools</a> · <a href="docs/README.md">User guide</a>
+  <a href="#quick-start">Get started</a> · <a href="#put-local-ai-to-work">Try the demos</a> · <a href="#basic-or-power">Basic &amp; Power</a> · <a href="#hardware">Models</a> · <a href="#full-quality">Quality</a> · <a href="#benchmarks">Performance</a> · <a href="#coding-tools">Coding tools</a> · <a href="docs/README.md">User guide</a>
 </p>
 
 <a id="why-benchlm"></a><a id="what-benchlm-does"></a><a id="what-you-can-do"></a><a id="who-is-benchlm-for"></a><a id="quick-start"></a><a id="guided-workflows"></a><a id="up-and-running-in-3-steps"></a><a id="see-it-in-action"></a><a id="get-started-on-windows"></a><a id="start-your-first-local-session"></a>
@@ -52,6 +52,62 @@ GitHub reports are public. Review anything you copy from **Send feedback** and r
 - **Power** reveals manual GPU, memory and context controls, live hardware monitoring, API activity and runtime logs, custom task benchmarks, Git review and external-agent tools.
 
 Automatic model routing, **Benchmark My PC**, **Optimize My PC**, performance profiles and **Connect to Vulcaris** work in both modes. Use the **Basic / Power** selector in the Studio header whenever you want more or fewer controls. Your models and conversations stay in place.
+
+<a id="smart-secure-safe"></a><a id="choose-what-stays-private"></a><a id="keep-control-of-your-data-and-your-setup"></a><a id="document-analysis"></a><a id="chat-with-your-documents-completely-offline"></a><a id="evidence-based-answers"></a><a id="living-knowledge-base"></a><a id="private-memory"></a><a id="automated-ai-workflows"></a><a id="follow-an-answer-back-to-the-source"></a><a id="put-local-ai-to-work"></a><a id="put-private-local-ai-to-work"></a>
+## Put your local model to the test
+
+<a id="build-and-test"></a><a id="projects"></a><a id="take-an-idea-from-conversation-to-working-code"></a>
+### Build a camera planner for a meteor shower
+
+Maya booked the telescope. Leo checked the weather. Now you have ten minutes of clear sky. At a minute per exposure, you might expect ten photos. The camera needs two seconds to save each one. **Only nine fit.**
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/nightshift-mobile.webp">
+    <img src="docs/images/nightshift.webp" alt="Nightshift camera planner. Shortening the exposure from 60 to 30 to 10 seconds takes the count from 9 to 18 to 50 complete frames in ten minutes.">
+  </picture>
+</p>
+
+[Open the Nightshift challenge](examples/nightshift/README.md). Give your model the starter and the formula, then choose **Preview** in Chat. Move the slider to **30 seconds**. Do you get **18 frames**? Try **10 seconds** for **50**.
+
+The animation shows the finished sample. The starter supplies the artwork and controls. Qwen 2.5 Coder 7B wrote the four lines of JavaScript that update the display.
+
+[Find the timing bug in Python](examples/nightshift/README.md#review-the-python-version) · [Review code in Projects](docs/PROJECTS.md)
+
+<a id="turn-your-files-into-a-private-knowledge-base"></a>
+### It’s 6:30 a.m. The crew is here. Where are the materials?
+
+The order says **RELEASED - COMPLETE**. The crew is still waiting for lumber. In **Chat → Sample files**, choose **Find where a construction business is losing time**. You’ll get a fictional builder’s purchasing policy, dispatch procedure and job-cost workbook.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/ridgeway-mobile.webp">
+    <img src="docs/images/ridgeway.webp" alt="Fictional Ridgeway Builders Q3 costs exceeded budget by $42,060, including $31,720 in crew standby and $10,340 in rush fees.">
+  </picture>
+</p>
+
+**Ask your model**
+
+> What does “RELEASED - COMPLETE” mean to Purchasing and to Field Operations? Cite both rules. Use the second sheet to calculate the Q3 overrun, then propose one check before dispatch.
+
+<details>
+<summary><strong>Reveal the handoff gap and check the math</strong></summary>
+
+**Purchasing** marks the order complete when the vendor emails “Order Scheduled / Shipped” (Purchasing SOP, §4.3). **Field Operations** takes that to mean materials are already on site (Job-Start Procedure, page 1, §3.4). Neither step confirms delivery. One fix would be to have the superintendent verify materials on site the day before dispatch.
+
+| Q3 job-cost report | Budget | Actual | Overrun |
+| --- | ---: | ---: | ---: |
+| Crew standby | $3,000 | $34,720 | $31,720 |
+| Rush fees | $1,500 | $11,840 | $10,340 |
+| **Total** | **$4,500** | **$46,560** | **$42,060** |
+
+[Inspect the three source files](examples/construction-ops/)
+
+</details>
+
+Open a citation to read the original passage or PDF page. For ongoing work, keep folders searchable in **Private Spaces**, collect findings in **Working Briefs** and [draft recurring reports](docs/guide/workflows.md).
+
+**Trying your own files?** After setup, **Offline Lock** blocks remote connections from Vulcaris. **Private Session** keeps new chat messages out of saved history. Saved local databases are unencrypted. [Files and citations](docs/guide/files.md) · [Privacy and storage](docs/guide/privacy.md)
 
 <a id="hardware"></a><a id="models"></a><a id="will-it-run-on-my-pc"></a><a id="a-model-that-fits-your-pc"></a><a id="model-fit"></a><a id="bring-your-hardware-and-your-models"></a>
 ## Get a model that fits your PC
@@ -165,40 +221,14 @@ After an update, repeat your last benchmark in Studio or run `vulcaris-cli updat
 
 [Verified updates and recovery](docs/guide/start.md#upgrade-or-uninstall) · [Update benchmark evidence](docs/ROADMAP-EVIDENCE.md#benchmark-check-after-updates) · [Roadmap](docs/ROADMAP.md)
 
-<a id="smart-secure-safe"></a><a id="choose-what-stays-private"></a><a id="keep-control-of-your-data-and-your-setup"></a><a id="document-analysis"></a><a id="chat-with-your-documents-completely-offline"></a><a id="evidence-based-answers"></a><a id="living-knowledge-base"></a><a id="private-memory"></a><a id="automated-ai-workflows"></a><a id="follow-an-answer-back-to-the-source"></a><a id="put-local-ai-to-work"></a><a id="put-private-local-ai-to-work"></a>
-## Work privately with your files, code and tools
-
-Once your engine and models are installed, you can work without an internet connection. **Offline Lock** blocks remote connections from Vulcaris. For conversations you prefer to leave unsaved, **Private Session** keeps new chat messages out of saved history.
-
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="docs/images/readme-workflows-mobile.webp">
-    <img src="docs/images/readme-workflows.webp" alt="Two real Studio examples. A meteor watch answer opens the cited field guide PDF page, and the Nightshift app displays an interactive exposure planner alongside generated code.">
-  </picture>
-</p>
-
-<a id="turn-your-files-into-a-private-knowledge-base"></a>
-### Check answers against your files
-
-Ask questions across PDFs, Word documents, spreadsheets and images, and follow cited answers back to the source passages and original PDF pages. Keep folders searchable in Private Spaces, gather findings in Working Briefs and prepare recurring local report drafts as your work evolves.
-
-[Files and citations](docs/guide/files.md) · [Local report workflows](docs/guide/workflows.md)
-
-<a id="build-and-test"></a><a id="projects"></a><a id="take-an-idea-from-conversation-to-working-code"></a>
-### Turn an idea into working code
-
-Watch an idea become an interactive app beside your conversation. Test generated Python inside an isolated Windows AppContainer, turn a calculation into a benchmark or review changes to your Git repository with Projects.
-
-[Build the Nightshift planner](examples/nightshift/README.md) · [Explore Projects](docs/PROJECTS.md)
-
 <a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
-### Power the development tools you already use
+## Power the development tools you already use
 
 Use your local model in the editor or coding agent you already work with. **Connect to Vulcaris** in Basic or Power mode gives you copyable settings and connection tests for VS Code, Continue, Claude Code, Codex CLI, OpenCode, Open WebUI and compatible clients. Your model is served through OpenAI-compatible **Chat Completions and Responses** or Anthropic-compatible **Messages** APIs.
 
 [Connect a client](docs/GUIDE.md#connect-coding-tools) · [Try OpenCode locally](examples/opencode/README.md) · [CLI and API reference](docs/GUIDE.md)
 
-Saved local databases are unencrypted. External clients manage their own permissions and network access. [Privacy controls and storage details](docs/guide/privacy.md).
+External clients manage their own permissions and network access. [Privacy controls and storage details](docs/guide/privacy.md).
 
 ---
 

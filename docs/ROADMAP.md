@@ -38,6 +38,8 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 
 The next milestone is evidence from people trying Vulcaris for the first time. Invite a small Windows pilot and describe the unsigned installer up front. Keep feature work focused on problems that testers encounter.
 
+The README now gives pilot testers two repeatable tasks. Can they preview the Nightshift planner and verify the frame count? Can they trace the Ridgeway dispatch error to both procedures and check the spreadsheet total? Record the model and hardware alongside any missed citation or incorrect result.
+
 1. **A clean first run.** On a Windows account that has never run Vulcaris, time each step from download to a correct first answer: the publisher warning, install, engine download, model choice and download, cancellation and resume, then an offline restart and a packaged upgrade. Report hands-on steps separately from download time. Fix whatever makes a step unclear.
 2. **A way to report back.** **Send feedback** in the sidebar and the setup wizard shows a short report to review and copy into a public [first-run](https://github.com/bryanbans/Vulcaris/issues/new?template=first-run.yml) or [problem](https://github.com/bryanbans/Vulcaris/issues/new?template=problem.yml) form. It names hardware models only and leaves out paths, user and computer names, chats and logs. Available in v0.42.0. Benchmark My PC already exports a reviewed result for the [hardware form](https://github.com/bryanbans/Vulcaris/issues/new?template=hardware-benchmark.yml).
 3. **Trusted installation.** [Code signing](CODE-SIGNING.md) through the SignPath Foundation is under review. The release workflow has marked places to sign both executables and the installer once accepted.
