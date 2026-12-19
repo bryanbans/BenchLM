@@ -11,6 +11,9 @@ const setupGuide = (() => {
     ['Your setup is ready', 'Save this model as your default. You can run Setup wizard again from the sidebar.']
   ];
   let page, version = 0, task, model, rec, timer, hw, tested, testedFor, replyMs, backend, selected, draftId, changeEngine;
+  // A description of the assistant the owner wants; it picks the task, and Finish creates or returns to the assistant.
+  let request = '', reason = '', resume = null;
+  const taskNames = {chat:'Everyday chat',coding:'Coding',vision:'Images'};
   const current = id => dialog.open && id === version;
   const fmt = n => Number(n).toLocaleString(undefined,{maximumFractionDigits:1});
   function add(parent, tag, text, cls) {
@@ -135,6 +138,30 @@ const setupGuide = (() => {
     if (!current(id)) return;
     hw = hwInfo = device;
     tuning.machine(add(body,'div',null,'wizardMachine'),hw);
+    const describe = add(body,'label','Describe what you want help with (optional)','guideLabel');
+    const words = add(describe,'input');
+    words.className = 'wizardRequest';
+    words.maxLength = 600;
+    words.placeholder = 'e.g. Read my scanned receipts and list the totals';
+    words.value = request;
+    const why = add(body,'p',reason,'guideHint wizardWhy');
+    let timerWords;
+    words.oninput = () => {
+      clearTimeout(timerWords);
+      timerWords = setTimeout(async () => {
+        request = words.value.trim();
+        if (!request) { reason = ''; why.textContent = ''; return; }
+        try {
+          const plan = await localRequest('/api/spaces/assistant-plan',{request});
+          if (!current(id) || words.value.trim() !== request) return;
+          task = plan.workload;
+          selected = ''; forget();
+          reason = `Suggested task: ${taskNames[task]}. ${plan.reasons.job} Vulcaris will set up your assistant after the model is ready.`;
+          why.textContent = reason;
+          for (const radio of body.querySelectorAll('input[name=localTask]')) radio.checked = radio.value === task;
+        } catch {}
+      }, 350);
+    };
     const group = add(body,'fieldset');
     add(group,'legend','Main task');
     for (const [key,title,detail] of [
@@ -425,7 +452,7 @@ const setupGuide = (() => {
     if (!ready(st)) return show(4);
     if (tested && testedFor !== runKey(st)) forget();
     const box = panel(model.name,'Here is what has and has not been confirmed on this PC.');
-    facts(box,[['Task',{chat:'Everyday chat',coding:'Coding',vision:'Images'}[task]],['Placement',st.active_plan.fit_label],['Cache',st.active_plan.kv_quant.toUpperCase()]]);
+    facts(box,[['Task',taskNames[task]],['Placement',st.active_plan.fit_label],['Cache',st.active_plan.kv_quant.toUpperCase()]]);
     const proof = add(body,'ul',null,'guideProof');
     proof.setAttribute('aria-label','What was checked');
     const row = (state, title, detail) => {
@@ -444,7 +471,8 @@ const setupGuide = (() => {
       ? 'Explain a Python list using a shopping list as an analogy. Give one short example.'
       : 'I have rice, eggs and frozen peas. What can I cook in one pan in 15 minutes?';
     let suggest;
-    if (task !== 'vision' && !byId('promptInput').value.trim()) {
+    const forAssistant = !!(resume || request);
+    if (task !== 'vision' && !forAssistant && !byId('promptInput').value.trim()) {
       const option = add(body,'label',null,'guideHint');
       suggest = add(option,'input');
       suggest.type = 'checkbox';
@@ -452,6 +480,8 @@ const setupGuide = (() => {
     }
     const save = async destination => {
       const chosen = model;
+      const back = resume, wanted = request;
+      resume = null;
       await localRequest('/api/settings/finish-setup',{model_id:chosen.id,require_ready:true});
       if (!current(id)) return;
       dialog.close();
@@ -460,6 +490,11 @@ const setupGuide = (() => {
       setRoutingMode('manual');
       renderModelSelectors();
       updateStatusUI(st);
+      if (destination === 'assistant') {
+        await loadModels();
+        if (back) back(chosen); else assistantBuilder.open(wanted);
+        return;
+      }
       if (destination === 'benchmark') nativeBench.forModel(chosen.id);
       else if (destination === 'optimize') tuning.forModel(chosen,task);
       else if (destination === 'check') openTaskGuide('benchmark',{caseId:'print-shop-v1/release',modelId:chosen.id});
@@ -469,7 +504,10 @@ const setupGuide = (() => {
         byId('promptInput').focus();
       }
     };
-    if (task === 'vision') {
+    if (forAssistant) {
+      add(body,'p',resume ? 'Next, Vulcaris returns to your assistant so you can create it.' :
+        'Next, Vulcaris suggests a setup for your assistant from what you described. You review it before anything is created.','guideHint');
+    } else if (task === 'vision') {
       add(body,'p','In chat, use the attachment button to add a screenshot, then ask a question about it.','guideHint');
     } else {
       const eligible = model.sha256 && !model.mmproj_filename && model.capabilities.includes('chat');
@@ -480,11 +518,17 @@ const setupGuide = (() => {
       if (eligible) extra(actions,'Save and benchmark',() => save('benchmark'));
       extra(actions,'Save and optimize',() => save('optimize'));
     }
-    primary('Save and open chat',() => save('chat'));
+    if (resume || request) {
+      extra(add(body,'div',null,'wizard-actions'),'Save and open chat',() => save('chat'));
+      primary(resume ? 'Save and return to your assistant' : 'Save and create my assistant',() => save('assistant'));
+    } else primary('Save and open chat',() => save('chat'));
   }
-  function open() {
+  function open(options = {}) {
     if (dialog.open) return;
-    task = 'chat';
+    request = options.request || '';
+    resume = options.resume || null;
+    reason = options.reason || '';
+    task = options.task || 'chat';
     backend = 'auto';
     changeEngine = false;
     selected = draftId = '';
@@ -492,7 +536,13 @@ const setupGuide = (() => {
     dialog.showModal();
     show(1);
   }
-  dialog.addEventListener('close',() => {version++;clearTimeout(timer);renderModelSelectors();});
+  dialog.addEventListener('close',() => {
+    version++;clearTimeout(timer);renderModelSelectors();
+    // Leaving setup early returns to the unfinished assistant.
+    const back = resume;
+    resume = null;
+    if (back) setTimeout(back);
+  });
   async function imported(file, start) {
     const id = version;
     if (!file.capabilities.includes(task)) task = 'chat';

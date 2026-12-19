@@ -110,6 +110,9 @@ FILE_NOUNS = ("procedures", "procedure", "sops", "sop", "handbook", "manual", "m
               "notes", "contracts", "contract", "lease", "slides", "transcripts", "minutes", "documents",
               "document", "docs", "files", "file", "reports", "report", "pdfs", "pdf", "spreadsheets",
               "spreadsheet", "records", "statements", "ledger", "paperwork", "emails", "invoices", "tickets")
+# Pictures name an image assistant but are attached in chat, so they never make files required.
+MEDIA_NOUNS = ("receipts", "receipt", "invoices", "bills", "forms", "scans", "screenshots", "photos", "images",
+               "pictures", "diagrams", "charts")
 STRICT = re.compile(r"\b(only (?:use|from|based on|using)|just (?:use|from)|quote|quotes|cite|citations?|"
                     r"exact(?:ly)? (?:wording|words|text)|never (?:guess|make up|invent)|don'?t (?:guess|make up)|"
                     r"word for word|legal|compliance|audit|regulat\w*)\b", re.I)
@@ -152,13 +155,13 @@ def _job(words: list[str]) -> tuple[str | None, list[str]]:
     return (best, hits[best]) if scores[best] >= 2 else (None, [])
 
 
-def _topic(text: str) -> tuple[str | None, str | None, str]:
+def _topic(text: str, pool: tuple[str, ...] = FILE_NOUNS) -> tuple[str | None, str | None, str]:
     """The owner's own name for their files, such as "shop procedures" or "biology notes"."""
-    nouns = "|".join(FILE_NOUNS)
+    nouns = "|".join(pool)
     found = list(re.finditer(rf"\b(my|our|the|their)\s+((?:[a-z0-9&'-]+\s+){{0,2}}?)({nouns})\b", text, re.I))
     if not found:
         return None, None, "my"
-    match = min(found, key=lambda m: FILE_NOUNS.index(m.group(3).lower()))
+    match = min(found, key=lambda m: pool.index(m.group(3).lower()))
     owner = {"my": "my", "our": "our"}.get(match.group(1).lower(), "the")
     lead = [w for w in match.group(2).split() if w.lower() not in STOP]
     if any(w.lower() in VERBS for w in lead):
@@ -210,6 +213,8 @@ def plan(request: Any) -> dict[str, Any]:
     job = JOBS[key] if key else GENERAL
     topic, noun, owner = _topic(text)
     mentions_files = noun is not None or any(w in FILE_NOUNS for w in words)
+    if key == "vision" and topic is None:
+        topic, _, owner = _topic(text, MEDIA_NOUNS)
     needs_files = mentions_files or key in ("checklist", "questions", "tutor", "summary")
     strict = STRICT.search(text)
     private = PRIVATE.search(text)
@@ -238,8 +243,10 @@ def plan(request: Any) -> dict[str, Any]:
     reasons = {
         "job": ("You mentioned " + ", ".join("\u201c" + h + "\u201d" for h in hits[:3]) + "." if hits
                 else "Nothing pointed to a specific kind of task, so it starts as an everyday assistant."),
-        "files": (f"You mentioned {'the' if owner == 'the' else 'your'} {topic}." if topic else "You mentioned files." if mentions_files
+        "files": (f"You mentioned {'the' if owner == 'the' else 'your'} {topic}." if topic and mentions_files
+                  else "You mentioned files." if mentions_files
                   else "This kind of task works best with your own files." if needs_files
+                  else "Add images or scans now, or attach them in chat later." if key == "vision"
                   else "Not needed. You can still add files later."),
         "mode": mode_why,
     }

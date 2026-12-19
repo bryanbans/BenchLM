@@ -36,6 +36,12 @@ class PlanTests(unittest.TestCase):
                 self.assertEqual((result["job"], result["preset"], result["answer_mode"]), (job, preset, mode))
                 self.assertTrue(result["reasons"]["job"])
         self.assertEqual(ab.plan("Help me write Python scripts")["workload"], "coding")
+        self.assertEqual(ab.plan("Read my scanned receipts")["workload"], "vision")
+        receipts = ab.plan("Read my scanned receipts and list the totals")
+        self.assertIn("attach them in chat", receipts["reasons"]["files"])
+        self.assertTrue(receipts["name"].startswith("Scanned receipts"))
+        self.assertFalse(receipts["needs_files"])
+        self.assertEqual(ab.plan("Help me write Python scripts to rename my photos")["name"], "Coding helper")
         self.assertIn("“quiz”", ab.plan("Quiz me on my notes")["reasons"]["job"])
         self.assertEqual(ab.plan("Plan meals for the week")["starters"][0], "Plan meals for the week.")
 

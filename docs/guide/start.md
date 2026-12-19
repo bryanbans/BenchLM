@@ -79,6 +79,8 @@ On the home screen, describe what you want help with under **Create my AI assist
 - A schedule in your description, such as *every Monday at 9am*, offers a report on the assistant's files. It needs files, reads only that assistant's files and waits for your review in **Workflows**.
 - **Instructions it follows** holds the text the model receives, starting with your request in your own words. Edit it as you like.
 
+If the assistant needs a model you don't have yet, such as an image model for scans, select **Set up** under the plan. The setup wizard opens on the right task and suggests a model that fits this PC. Finish it, or leave it early, and you return to your assistant with your edits kept. On a new installation you can also describe your assistant on the wizard's first page. It picks the task, and **Save and create my assistant** at the end opens the plan for review.
+
 **Create assistant** makes a Private Space with these settings and opens it. Three suggested questions appear above the message box until you send the first one. Change anything later in **Space settings**. Deleting the Space also removes its scheduled report. Private conversations cannot create assistants.
 
 ## Try a question you can check

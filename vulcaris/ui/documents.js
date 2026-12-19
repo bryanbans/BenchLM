@@ -3278,6 +3278,7 @@ const assistantBuilder = (() => {
     return (typeof allModels === 'undefined' ? [] : allModels).map(row => row.model).filter(m => m.local_path);
   }
   function modelFor(workload) {
+    if (typeof hwInfo !== 'undefined' && hwInfo && !hwInfo.llama_server_path) return null;
     const models = installed();
     const fits = m => workload === 'vision' ? m.capabilities?.includes('vision') :
       workload === 'coding' ? m.capabilities?.includes('coding') : true;
@@ -3300,6 +3301,23 @@ const assistantBuilder = (() => {
       (picked.length ? '' : ' Choose files first to turn this on.');
     row.hidden = false;
   }
+  function renderModel() {
+    const model = modelFor(plan.workload);
+    const need = plan.workload === 'vision' ? 'an image model' : plan.workload === 'coding' ? 'a coding model' : 'a local model';
+    const line = el('abModel');
+    line.replaceChildren();
+    if (model) { line.textContent = `Uses ${model.name}, installed on this PC.`; return; }
+    const engine = typeof hwInfo !== 'undefined' && hwInfo && !hwInfo.llama_server_path;
+    line.append(`This assistant needs ${need}${engine ? ' and the local engine' : ''}. `);
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'btn';
+    go.id = 'abSetup';
+    go.textContent = `Set up ${need}`;
+    go.onclick = () => assistantBuilder.setup();
+    line.append(go);
+  }
+  let stash = null;
   function render() {
     show('plan');
     el('abEcho').textContent = '\u201c' + plan.request + '\u201d';
@@ -3313,10 +3331,7 @@ const assistantBuilder = (() => {
     el('abScheduleRow').hidden = !plan.schedule;
     el('abSchedule').checked = false;
     fileText();
-    const model = modelFor(plan.workload);
-    const need = plan.workload === 'vision' ? 'an image model' : plan.workload === 'coding' ? 'a coding model' : 'a model';
-    el('abModel').textContent = model ? `Uses ${model.name}, installed on this PC.` :
-      `This needs ${need}. You can create the assistant now and set one up afterwards in Models.`;
+    renderModel();
     el('abPrivate').hidden = !plan.private;
     el('abPrivate').textContent = plan.reasons.private || '';
     el('abName').focus();
@@ -3344,6 +3359,28 @@ const assistantBuilder = (() => {
       } catch (error) { el('abError').textContent = error.message; }
     },
     back() { show('describe'); el('abRequest').focus(); },
+    setup() {
+      // Keep the owner's edits and chosen files while the setup wizard runs.
+      stash = {name: el('abName').value, preset: el('abPreset').value, mode: el('abMode').value,
+               instructions: el('abInstructions').value, schedule: el('abSchedule').checked};
+      el('assistantDialog').close();
+      setupGuide.open({request: plan.request, task: plan.workload, resume: () => this.resume(),
+        reason: `Setting up a model for your assistant \u201c${stash.name}\u201d.`});
+    },
+    resume() {
+      if (!plan || !stash) return;
+      el('abError').textContent = '';
+      show('plan');
+      el('abName').value = stash.name;
+      el('abPreset').value = stash.preset;
+      el('abMode').value = stash.mode;
+      el('abInstructions').value = stash.instructions;
+      fileText();
+      el('abSchedule').checked = stash.schedule && picked.length > 0;
+      renderModel();
+      el('assistantDialog').showModal();
+      el('abCreate').focus();
+    },
     files(list) {
       picked = [...picked, ...Array.from(list || [])].filter((f, i, all) => all.findIndex(g => g.name === f.name) === i).slice(0, 20);
       el('abFilePicker').value = '';
