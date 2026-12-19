@@ -12,7 +12,7 @@ const setupGuide = (() => {
   ];
   let page, version = 0, task, model, rec, timer, hw, tested, testedFor, replyMs, backend, selected, draftId, changeEngine;
   // A description of the assistant the owner wants; it picks the task, and Finish creates or returns to the assistant.
-  let request = '', reason = '', resume = null;
+  let request = '', reason = '', resume = null, existing = false;
   const taskNames = {chat:'Everyday chat',coding:'Coding',vision:'Images'};
   const current = id => dialog.open && id === version;
   const fmt = n => Number(n).toLocaleString(undefined,{maximumFractionDigits:1});
@@ -480,12 +480,14 @@ const setupGuide = (() => {
     }
     const save = async destination => {
       const chosen = model;
-      const back = resume, wanted = request;
-      resume = null;
-      await localRequest('/api/settings/finish-setup',{model_id:chosen.id,require_ready:true});
+      const back = resume, wanted = request, before = selectedModelId;
+      // Setup for one assistant keeps the everyday default; the assistant selects its own model.
+      const keep = !!back && allModels.some(row => row.model.id === before && row.model.local_path);
+      await localRequest('/api/settings/finish-setup',{model_id:chosen.id,require_ready:true,keep_default:keep});
       if (!current(id)) return;
+      resume = null;
       dialog.close();
-      selectedModelId = chosen.id;
+      selectedModelId = keep ? before : chosen.id;
       demoModelId = null;
       setRoutingMode('manual');
       renderModelSelectors();
@@ -505,7 +507,8 @@ const setupGuide = (() => {
       }
     };
     if (forAssistant) {
-      add(body,'p',resume ? 'Next, Vulcaris returns to your assistant so you can create it.' :
+      add(body,'p',existing ? 'Next, Vulcaris opens your assistant with this model.' :
+        resume ? 'Next, Vulcaris returns to your assistant so you can create it.' :
         'Next, Vulcaris suggests a setup for your assistant from what you described. You review it before anything is created.','guideHint');
     } else if (task === 'vision') {
       add(body,'p','In chat, use the attachment button to add a screenshot, then ask a question about it.','guideHint');
@@ -520,13 +523,15 @@ const setupGuide = (() => {
     }
     if (resume || request) {
       extra(add(body,'div',null,'wizard-actions'),'Save and open chat',() => save('chat'));
-      primary(resume ? 'Save and return to your assistant' : 'Save and create my assistant',() => save('assistant'));
+      primary(existing ? 'Save and open your assistant' : resume ? 'Save and return to your assistant' :
+        'Save and create my assistant',() => save('assistant'));
     } else primary('Save and open chat',() => save('chat'));
   }
   function open(options = {}) {
     if (dialog.open) return;
     request = options.request || '';
     resume = options.resume || null;
+    existing = !!options.existing;
     reason = options.reason || '';
     task = options.task || 'chat';
     backend = 'auto';

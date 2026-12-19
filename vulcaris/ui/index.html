@@ -1628,6 +1628,7 @@
     .assistant-starters[hidden] {display:none}
     #abDescribe[hidden],#abPlan[hidden] {display:none}
     .corr-dialog .abWhy {color:var(--muted);font-size:12px;font-weight:400;margin:0}
+    .corr-dialog .corrRow > label {align-content:start}
     .abNote {font-size:12.5px;margin:0;padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border)}
     .abNote[hidden] {display:none}
     .abRequestEcho {margin:0;font-size:13px;color:var(--text-secondary);border-left:3px solid var(--accent-border);padding-left:10px}
@@ -2061,6 +2062,8 @@
     #wizardContent .wizardRequest {display:block;width:100%;height:auto;min-height:42px;box-sizing:border-box;margin-top:6px;padding:10px;color:var(--text);background:var(--bg-subtle);border:1px solid var(--border-strong);border-radius:9px;font:inherit;font-weight:400}
     #wizardContent .wizardWhy:empty {display:none}
     #abModel .btn {margin-left:4px;font-size:12px;padding:4px 10px}
+    .assistant-offer {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--bg-subtle);font-size:12.5px;color:var(--text-secondary)}
+    .assistant-offer .btn {padding:4px 10px;font-size:11.5px}
     #setupWizard :is(button,select):focus-visible,#wizardContent fieldset label:has(:focus-visible) {outline:2px solid var(--accent);outline-offset:2px}
     .guideLabel select {display:block;width:100%;margin-top:6px;padding:10px;color:var(--text);font:inherit;font-weight:500;
       background:var(--bg-card);border:1px solid var(--border-strong);border-radius:8px}
@@ -3317,6 +3320,16 @@
           <option value="tutor">Personal tutor (quiz me one step at a time &amp; cite notes)</option>
           <option value="gaps">Spot gaps &amp; build checklist (SOPs, operations, cost reports)</option>
           <option value="coding">Coding assistant</option>
+          <option value="vision">Read images and scans</option>
+          <option value="concise">Summarize briefly</option>
+        </select>
+      </label>
+      <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600;">How it answers
+        <select id="spaceAnswerSelect" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--text);">
+          <option value="General">Everyday answers</option>
+          <option value="Grounded">From your files, naming each file</option>
+          <option value="Strict">Only from your files, with quotes</option>
+          <option value="Research">Research across files and the web</option>
         </select>
       </label>
       <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600;">Short note (optional)
@@ -3510,7 +3523,7 @@
   <dialog id="assistantDialog" class="setup-dialog corr-dialog" aria-labelledby="abHeading">
     <div class="staffTop"><div><small>Create my AI assistant</small><h2 id="abHeading">What should your assistant help with?</h2></div><button type="button" class="btn" onclick="this.closest('dialog').close()">Close</button></div>
     <form id="abDescribe" class="corrForm" onsubmit="event.preventDefault(); assistantBuilder.plan()">
-      <label>In your own words<textarea id="abRequest" rows="3" maxlength="600" required placeholder="e.g. Check our job tickets against our shop procedures before they go to the press"></textarea></label>
+      <label>In your own words<textarea id="abRequest" rows="3" maxlength="600" required onkeydown="if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); this.form.requestSubmit(); }" placeholder="e.g. Check our job tickets against our shop procedures before they go to the press"></textarea></label>
       <p class="corrIntro">Vulcaris reads this on this PC and suggests a setup. You can change everything before it is created.</p>
       <div class="decActions"><button class="btn primary" type="submit">Suggest a setup</button></div>
     </form>
@@ -3518,7 +3531,7 @@
       <p class="abRequestEcho" id="abEcho"></p>
       <label>Name<input id="abName" maxlength="100" required></label>
       <div class="corrRow">
-        <label>What it does<select id="abPreset">
+        <label>What it does<select id="abPreset" aria-describedby="abWhyJob">
           <option value="gaps">Check work against your procedures</option>
           <option value="questions">Prepare questions and figures</option>
           <option value="tutor">Teach and quiz you</option>
@@ -3527,17 +3540,17 @@
           <option value="concise">Summarize briefly</option>
           <option value="general">Everyday help</option>
         </select><small id="abWhyJob" class="abWhy"></small></label>
-        <label>How it answers<select id="abMode">
+        <label>How it answers<select id="abMode" aria-describedby="abWhyMode">
           <option value="Strict">Only from your files, with quotes</option>
           <option value="Grounded">From your files, naming each file</option>
           <option value="General">Everyday answers</option>
         </select><small id="abWhyMode" class="abWhy"></small></label>
       </div>
       <fieldset>
-        <legend>Your files</legend>
+        <legend>Your files <span class="abWhy">· or drop them here</span></legend>
         <p class="abWhy" id="abWhyFiles"></p>
-        <div class="abFiles"><button type="button" class="btn" onclick="byId('abFilePicker').click()">Choose files</button><span id="abFileList">None yet. You can add them later.</span></div>
-        <input type="file" id="abFilePicker" multiple hidden accept=".pdf,.docx,.xlsx,.eml,.txt,.md,.csv,.json,.png,.jpg,.jpeg,.webp" onchange="assistantBuilder.files(this.files)">
+        <div class="abFiles"><button type="button" class="btn" onclick="byId('abFilePicker').click()">Choose files</button><span id="abFileList">None yet. You can add them later.</span><button type="button" class="btn" id="abClearFiles" hidden onclick="assistantBuilder.clearFiles()">Remove all</button></div>
+        <input type="file" id="abFilePicker" multiple hidden accept=".pdf,.docx,.xlsx,.eml,.txt,.md,.py,.js,.ts,.tsx,.json,.html,.css,.csv,.tsv,.log,image/*" onchange="assistantBuilder.files(this.files)">
       </fieldset>
       <label class="staffConfirm" id="abScheduleRow" hidden><input type="checkbox" id="abSchedule"><span id="abScheduleText"></span></label>
       <p class="abWhy" id="abModel"></p>
@@ -5295,8 +5308,10 @@
       if (!st) return;
       renderEngineRecovery(st);
       const failed = st.lifecycle === 'error';
-      byId('localSetup').classList.toggle('hidden', failed);
-      if (failed) return;
+      // An assistant starts its own model when you send, and its Space bar names anything missing.
+      const assistant = !!activeSpace?.assistant && !setupInProgress;
+      byId('localSetup').classList.toggle('hidden', failed || assistant);
+      if (failed || assistant) return;
       const job = setupDownloadJob;
       const rec = chatRecommendation;
       let title, detail, label, action;
@@ -6787,7 +6802,7 @@
       temporaryChat = !!airlockState.ephemeral_mode;
       chatId = data.id;
       chatHistory = data.messages || [];
-      evidence.select(chatHistory.at(-1)?.answerMode);
+      evidence.select(chatHistory.at(-1)?.answerMode || activeSpace?.answer_mode);
       const thread = document.getElementById('chatThread');
       thread.innerHTML = '';
       document.getElementById('welcomeHero').classList.toggle('hidden', chatHistory.length > 0);
@@ -6843,7 +6858,8 @@
       chatId = 'chat_' + Date.now();
       temporaryChat = !!airlockState.ephemeral_mode;
       chatHistory = [];
-      evidence.select();
+      // A new chat in a Space keeps how that Space answers.
+      evidence.select(activeSpace?.answer_mode);
       document.getElementById('chatThread').innerHTML = '';
       document.getElementById('chatThread').classList.add('hidden');
       document.getElementById('welcomeHero').classList.remove('hidden');

@@ -81,7 +81,7 @@ On the home screen, describe what you want help with under **Create my AI assist
 
 If the assistant needs a model you don't have yet, such as an image model for scans, select **Set up** under the plan. The setup wizard opens on the right task and suggests a model that fits this PC. Finish it, or leave it early, and you return to your assistant with your edits kept. On a new installation you can also describe your assistant on the wizard's first page. It picks the task, and **Save and create my assistant** at the end opens the plan for review.
 
-**Create assistant** makes a Private Space with these settings and opens it. Three suggested questions appear above the message box until you send the first one. Change anything later in **Space settings**. Deleting the Space also removes its scheduled report. Private conversations cannot create assistants.
+**Create assistant** makes a Private Space with these settings and opens it. Three suggested questions appear above the message box until you send the first one. For an image assistant, choosing one asks you to attach the image first. Opening the assistant later selects its model and answer mode, and leaving it restores yours. If you had no files when you created a scheduled assistant, add them and select **Turn on report** in the Space bar, or **Not now**. Change the name, what it does, how it answers and its instructions in **Space settings**. Deleting the Space also removes its scheduled report. Private conversations cannot create assistants.
 
 ## Try a question you can check
 

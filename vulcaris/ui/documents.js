@@ -1853,6 +1853,7 @@ function setActiveSpaceObject(spaceObj) {
   renderActiveSpaceBar();
   renderBriefPane();
   assistantBuilder.starters();
+  if (typeof renderLocalSetup === 'function') renderLocalSetup();
 }
 
 async function activateSpace(spaceId) {
@@ -1867,18 +1868,29 @@ async function activateSpace(spaceId) {
       byId('presetSelect').value = sp.default_mode;
       applyPreset();
     }
-    if (sp.answer_mode && chatHistory.length === 0) evidence.select(sp.answer_mode);
+    if (sp.answer_mode && chatHistory.length === 0) {
+      if (spaceOutside.mode == null) spaceOutside.mode = byId('answerMode').value;
+      evidence.select(sp.answer_mode);
+    }
+    assistantBuilder.enter(sp);
     if (typeof renderChatSidebar === 'function') renderChatSidebar();
   } catch (e) {
     sourceNotice(e.message);
   }
 }
 
+// The answer mode and model in use before an assistant changed them, restored on leaving it.
+const spaceOutside = {mode: null, model: null};
 function clearActiveSpace() {
   memoryPanel.reset();
   activeSpace = null;
+  sourceNotice();
+  if (spaceOutside.mode != null && !chatHistory.length) evidence.select(spaceOutside.mode);
+  if (spaceOutside.model && typeof renderModelSelectors === 'function') { selectedModelId = spaceOutside.model; renderModelSelectors(); }
+  spaceOutside.mode = spaceOutside.model = null;
   byId('briefPane')?.classList.add('hidden');
   assistantBuilder.starters();
+  if (typeof renderLocalSetup === 'function') renderLocalSetup();
   renderSpacesSidebar();
   renderActiveSpaceBar();
   if (typeof renderChatSidebar === 'function') renderChatSidebar();
@@ -1892,6 +1904,7 @@ function openCreateSpaceDialog(space = null) {
   byId('spaceNameInput').value = space?.name || '';
   byId('spaceDescInput').value = space?.description || '';
   byId('spaceModeSelect').value = space?.default_mode || 'general';
+  byId('spaceAnswerSelect').value = space?.answer_mode || 'General';
   byId('spaceAssistantInput').value = space?.assistant_instructions || '';
   const templates = savedSpaces.filter(item => item.has_assistant && item.id !== editingSpaceId);
   byId('spaceAssistantCopyLabel').classList.toggle('hidden', !templates.length);
@@ -1928,6 +1941,7 @@ async function saveSpaceFromDialog(ev) {
       name: byId('spaceNameInput').value,
       description: byId('spaceDescInput').value,
       default_mode: byId('spaceModeSelect').value,
+      answer_mode: byId('spaceAnswerSelect').value,
       assistant_instructions: byId('spaceAssistantInput').value,
     });
     byId('spaceDialog').close();
@@ -1940,6 +1954,7 @@ async function saveSpaceFromDialog(ev) {
       byId('presetSelect').value = sp.default_mode;
       applyPreset();
     }
+    if (sp.answer_mode && !chatHistory.length) evidence.select(sp.answer_mode);
     sourceNotice(editingSpaceId ? `Saved "${sp.name}".` : `Created "${sp.name}". Use + Add files to attach documents.`);
   } catch (e) {
     byId('spaceDialogError').textContent = e.message;
@@ -2187,6 +2202,36 @@ function renderActiveSpaceBar() {
     chips.appendChild(chip);
   }
   if ((activeSpace.sources || []).length) bar.appendChild(chips);
+  const missing = assistantBuilder.need(activeSpace);
+  if (missing) {
+    const row = document.createElement('div');
+    row.className = 'assistant-offer';
+    row.append(missing.text);
+    const go = document.createElement('button');
+    go.type = 'button'; go.className = 'btn primary'; go.textContent = 'Set up';
+    go.onclick = missing.open;
+    row.append(go);
+    bar.appendChild(row);
+  }
+  const meta = activeSpace.assistant;
+  if (meta?.schedule && !meta.workflow && !meta.schedule_declined) {
+    const offer = document.createElement('div');
+    offer.className = 'assistant-offer';
+    const ready = (activeSpace.sources || []).length > 0;
+    offer.append(ready ? `${meta.schedule_text}, prepare a report from these files for you to review?` :
+      `Add files to turn on the report ${meta.schedule_text.charAt(0).toLowerCase() + meta.schedule_text.slice(1)}.`);
+    if (ready) {
+      const on = document.createElement('button');
+      on.type = 'button'; on.className = 'btn primary'; on.textContent = 'Turn on report';
+      on.onclick = () => assistantBuilder.schedule(true);
+      offer.append(on);
+    }
+    const no = document.createElement('button');
+    no.type = 'button'; no.className = 'btn'; no.textContent = 'Not now';
+    no.onclick = () => assistantBuilder.schedule(false);
+    offer.append(no);
+    bar.appendChild(offer);
+  }
 }
 
 /* ---------- Working Brief & Checklist Drawer (+ 1-Click ID Masking) ---------- */
@@ -3282,8 +3327,10 @@ const assistantBuilder = (() => {
     const models = installed();
     const fits = m => workload === 'vision' ? m.capabilities?.includes('vision') :
       workload === 'coding' ? m.capabilities?.includes('coding') : true;
-    const active = latestStatus?.active_model?.id;
-    return models.find(m => m.id === active && fits(m)) || models.find(fits) || null;
+    // Text tasks prefer a text model; the running or selected one comes first.
+    const first = [latestStatus?.active_model?.id, selectedModelId];
+    const rank = m => (workload !== 'vision' && m.mmproj_filename ? 2 : 0) + (first.includes(m.id) ? 0 : 1);
+    return models.filter(fits).sort((a, b) => rank(a) - rank(b))[0] || null;
   }
   function show(step) {
     el('abDescribe').hidden = step !== 'describe';
@@ -3292,6 +3339,7 @@ const assistantBuilder = (() => {
   }
   function fileText() {
     el('abFileList').textContent = picked.length ? picked.map(f => f.name).join(', ') : 'None yet. You can add them later.';
+    el('abClearFiles').hidden = !picked.length;
     const row = el('abScheduleRow');
     if (!plan?.schedule) return;
     const box = el('abSchedule');
@@ -3318,6 +3366,14 @@ const assistantBuilder = (() => {
     line.append(go);
   }
   let stash = null;
+  const dialog = el('assistantDialog');
+  dialog.addEventListener('dragover', e => { if (!el('abPlan').hidden) e.preventDefault(); });
+  dialog.addEventListener('drop', e => {
+    if (el('abPlan').hidden || !e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    assistantBuilder.files(e.dataTransfer.files);
+  });
   function render() {
     show('plan');
     el('abEcho').textContent = '\u201c' + plan.request + '\u201d';
@@ -3381,6 +3437,7 @@ const assistantBuilder = (() => {
       el('assistantDialog').showModal();
       el('abCreate').focus();
     },
+    clearFiles() { picked = []; fileText(); },
     files(list) {
       picked = [...picked, ...Array.from(list || [])].filter((f, i, all) => all.findIndex(g => g.name === f.name) === i).slice(0, 20);
       el('abFilePicker').value = '';
@@ -3393,17 +3450,18 @@ const assistantBuilder = (() => {
       button.textContent = 'Creating\u2026';
       try {
         const schedule = !!plan.schedule && el('abSchedule').checked && picked.length > 0;
+        const chosen = modelFor(plan.workload);
         const space = await localRequest('/api/spaces/assistant', {
           request: plan.request, name: el('abName').value, preset: el('abPreset').value,
-          answer_mode: el('abMode').value, instructions: el('abInstructions').value, schedule});
+          answer_mode: el('abMode').value, instructions: el('abInstructions').value,
+          schedule: schedule ? true : picked.length ? false : 'later', model: chosen?.id || ''});
         el('assistantDialog').close();
         await refreshSpacesList();
         await activateSpace(space.id);
         if (picked.length) await handleFiles(picked, space.id);
         if (schedule) {
-          const model = modelFor(plan.workload);
           try {
-            await localRequest('/api/spaces/assistant-schedule', {space_id: space.id, consent: true, model: model?.id || '@ready'});
+            await localRequest('/api/spaces/assistant-schedule', {space_id: space.id, consent: true, model: chosen?.id || '@ready'});
             sourceNotice(`${plan.schedule_text}, a report waits for your review in Workflows.`);
           } catch (error) { sourceNotice('The report was not scheduled: ' + error.message); }
         }
@@ -3417,6 +3475,47 @@ const assistantBuilder = (() => {
         button.textContent = 'Create assistant';
       }
     },
+    // Opening an assistant selects its model and says plainly when the model it needs is missing.
+    enter(sp) {
+      const meta = sp.assistant;
+      if (!meta) return;
+      const workload = meta.workload || (sp.default_mode === 'vision' ? 'vision' : sp.default_mode === 'coding' ? 'coding' : 'chat');
+      const own = installed().find(m => m.id === meta.model);
+      const fits = own || modelFor(workload);
+      if (fits && typeof routingMode === 'function' && routingMode() === 'manual' && selectedModelId !== fits.id) {
+        if (spaceOutside.model == null) spaceOutside.model = selectedModelId;
+        selectedModelId = fits.id;
+        renderModelSelectors();
+      }
+    },
+    // What the open assistant still needs before it can answer, shown in its Space bar.
+    need(sp) {
+      const meta = sp?.assistant;
+      if (!meta) return null;
+      const workload = meta.workload || (sp.default_mode === 'vision' ? 'vision' : sp.default_mode === 'coding' ? 'coding' : 'chat');
+      if (installed().find(m => m.id === meta.model) || modelFor(workload)) return null;
+      const engine = typeof hwInfo !== 'undefined' && hwInfo && !hwInfo.llama_server_path;
+      const what = workload === 'vision' ? 'an image model' : workload === 'coding' ? 'a coding model' : 'a local model';
+      return {text: `This assistant needs ${what}${engine ? ' and the local engine' : ''} on this PC.`,
+              open: () => setupGuide.open({task: workload, reason: `Setting up a model for your assistant \u201c${sp.name}\u201d.`,
+                                            resume: () => activateSpace(sp.id), existing: true})};
+    },
+    async schedule(on) {
+      const sp = activeSpace;
+      if (!sp?.assistant) return;
+      try {
+        if (on) {
+          const fits = installed().find(m => m.id === sp.assistant.model) || modelFor(sp.assistant.workload || 'chat');
+          await localRequest('/api/spaces/assistant-schedule', {space_id: sp.id, consent: true, model: fits?.id || '@ready'});
+          sourceNotice(`${sp.assistant.schedule_text}, a report waits for your review in Workflows.`);
+        } else {
+          await localRequest('/api/spaces/assistant-schedule', {space_id: sp.id, decline: true});
+          sourceNotice('No report scheduled. You can add one later in Workflows.');
+        }
+        const fresh = await localRequest(`/api/spaces/${encodeURIComponent(sp.id)}`);
+        if (activeSpace?.id === fresh.id) setActiveSpaceObject(fresh);
+      } catch (error) { sourceNotice(error.message); }
+    },
     starters() {
       const box = byId('assistantStarters');
       if (!box) return;
@@ -3428,7 +3527,15 @@ const assistantBuilder = (() => {
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = text;
-        b.onclick = () => { const input = byId('promptInput'); input.value = text; input.focus(); input.dispatchEvent(new Event('input')); };
+        b.onclick = () => {
+          const input = byId('promptInput');
+          input.value = text; input.focus(); input.dispatchEvent(new Event('input'));
+          // An image question needs an image: ask for one before it is sent.
+          if (activeSpace?.default_mode === 'vision' && !attachedContextFiles.some(f => f.kind === 'image')) {
+            sourceNotice('Attach the image or scan to ask about, then press Enter.');
+            byId('contextFilePicker').click();
+          }
+        };
         box.appendChild(b);
       }
     },

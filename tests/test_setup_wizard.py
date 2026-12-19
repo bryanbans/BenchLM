@@ -159,6 +159,13 @@ class WizardTests(unittest.TestCase):
                 save.assert_not_called()
                 self.assertEqual(engine.config.default_model, "original")
                 engine.state.lifecycle = "ready"
+                # Setup for one assistant keeps the everyday default model.
+                keep = urllib.request.Request(root + "/api/settings/finish-setup",
+                    data=json.dumps({"model_id": target, "require_ready": True, "keep_default": True}).encode(),
+                    headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(keep) as r:
+                    self.assertEqual(r.status, 200)
+                self.assertEqual(engine.config.default_model, "original")
                 with urllib.request.urlopen(req) as r:
                     self.assertEqual(r.status, 200)
                 self.assertEqual(engine.config.default_model, target)

@@ -119,6 +119,22 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(space["assistant"]["schedule"]["day"], 4)
                 code, err = call("/api/spaces/assistant", {"request": request, "answer_mode": "Loose"})
                 self.assertEqual(code, 400)
+                # A schedule that waits for files is kept for later; declining it is remembered.
+                code, later = call("/api/spaces/assistant", {"request": request, "schedule": "later", "model": "m1"})
+                self.assertEqual((later["assistant"]["schedule"]["day"], later["assistant"]["schedule_declined"],
+                                  later["assistant"]["model"], later["assistant"]["workload"]), (4, False, "m1", "chat"))
+                code, no = call("/api/spaces/assistant-schedule", {"space_id": later["id"], "decline": True})
+                self.assertTrue(no["space"]["assistant"]["schedule_declined"])
+                code, kept = call("/api/spaces/assistant", {"request": request, "schedule": False})
+                self.assertTrue(kept["assistant"]["schedule_declined"])
+                # Space settings change how it answers and keep image assistants as they are.
+                code, scans = call("/api/spaces/assistant", {"request": "Read my scanned receipts"})
+                code, edited = call("/api/spaces", {"id": scans["id"], "name": "Receipts", "default_mode": "vision",
+                                                    "answer_mode": "Grounded", "assistant_instructions": "Read totals."})
+                self.assertEqual((edited["default_mode"], edited["answer_mode"], edited["assistant"]["workload"]),
+                                 ("vision", "Grounded", "vision"))
+                code, err = call("/api/spaces", {"id": scans["id"], "name": "Receipts", "answer_mode": "Loose"})
+                self.assertEqual(code, 400)
                 code, err = call("/api/spaces/assistant-schedule", {"space_id": space["id"], "consent": True})
                 self.assertIn("Add files", err["error"])
                 add_source_to_space(space["id"], name="Press-SOP.txt", raw_bytes=b"Check the proof before setup.",
@@ -136,7 +152,8 @@ class ServerTests(unittest.TestCase):
                 # Deleting the assistant removes its scheduled report too.
                 req = urllib.request.Request(base + "/api/spaces/" + space["id"], method="DELETE", headers={"Origin": base})
                 urllib.request.urlopen(req).close()
-                self.assertEqual(call("/api/workflows", {"action": "state"})[1]["flows"], [])
+                self.assertEqual([f for f in call("/api/workflows", {"action": "state"})[1]["flows"]
+                                  if f["spec"]["space"] == space["id"]], [])
                 with patch("vulcaris.server.AIRLOCK") as airlock:
                     airlock.ephemeral_mode = True
                     airlock.locked = False

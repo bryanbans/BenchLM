@@ -2036,7 +2036,9 @@ def _create_handler(
                         preset = payload.get("preset", base["preset"])
                         if preset not in VALID_MODES:
                             raise ValueError("Choose how this assistant works.")
-                        schedule = base["schedule"] if payload.get("schedule") is True else None
+                        # The plan's schedule is kept even when it waits for files, so it can be turned on later.
+                        schedule = base["schedule"]
+                        model = payload.get("model")
                         sp = create_or_update_space(
                             name=str(payload.get("name") or base["name"]),
                             description=base["request"][:400],
@@ -2046,6 +2048,9 @@ def _create_handler(
                             assistant={"request": base["request"], "job": base["job"], "label": base["label"],
                                        "starters": base["starters"], "schedule": schedule,
                                        "schedule_text": base["schedule_text"] if schedule else None,
+                                       "schedule_declined": bool(schedule) and payload.get("schedule") is False,
+                                       "workload": base["workload"],
+                                       "model": model if isinstance(model, str) and model else None,
                                        "workflow": None, "created_at": round(time.time(), 2)},
                             base_dir=spaces_root,
                         )
@@ -2058,6 +2063,13 @@ def _create_handler(
                             raise ValueError("This assistant has no schedule.")
                         if meta.get("workflow"):
                             raise ValueError("This assistant's report is already scheduled. Change it in Workflows.")
+                        if payload.get("decline") is True:
+                            meta["schedule_declined"] = True
+                            sp = create_or_update_space(name=sp["name"], description=sp.get("description", ""),
+                                                        default_mode=sp.get("default_mode", "general"),
+                                                        space_id=sid, assistant=meta, base_dir=spaces_root)
+                            self._send_json({"space": sp})
+                            return
                         if not sp.get("sources"):
                             raise ValueError("Add files to this assistant before scheduling a report.")
                         if payload.get("consent") is not True:
@@ -2070,6 +2082,7 @@ def _create_handler(
                             sid, str(payload.get("model") or "@ready"))
                         saved = workflows.api({"action": "save", "spec": spec, "consent": True})
                         meta["workflow"] = True
+                        meta["schedule_declined"] = False
                         sp = create_or_update_space(name=sp["name"], description=sp.get("description", ""),
                                                     default_mode=sp.get("default_mode", "general"),
                                                     space_id=sid, assistant=meta, base_dir=spaces_root)
@@ -2085,6 +2098,7 @@ def _create_handler(
                             ),
                             space_id=payload.get("id") or None,
                             base_dir=spaces_root,
+                            answer_mode=payload.get("answer_mode") or None,
                         )
                         self._send_json(sp)
                     elif path == "/api/spaces/from-sample":
@@ -2402,7 +2416,10 @@ def _create_handler(
                             and engine.state.backend_mode == "llama-server"):
                         self._send_json({"error": "Start the selected model again before finishing setup."}, 409)
                         return
-                    if active and active.id == chosen and engine.state.lifecycle == "ready" and engine.state.backend_mode == "llama-server":
+                    keep = payload.get("keep_default") is True and bool(config.default_model)
+                    if keep:
+                        updated = replace(config, setup_complete=True)
+                    elif active and active.id == chosen and engine.state.lifecycle == "ready" and engine.state.backend_mode == "llama-server":
                         updated = replace(config, setup_complete=True, default_model=active.id)
                     else:
                         updated = replace(config, setup_complete=True)

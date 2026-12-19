@@ -7,6 +7,11 @@
 - **Create my AI assistant** on the home screen sets up an assistant from one sentence in your own words, such as *Check our job tickets against our shop procedures*. Vulcaris reads it on this PC, with fixed rules that work before a model is installed, and suggests a name, what the assistant does, how it answers and whether it needs your files. Each choice shows the words that led to it, and you can change any of them and its instructions before anything is created.
 - The assistant is a Private Space with your files, instructions, answer mode and three suggested first questions. Asking for answers *only from our files* or for quotes chooses exact excerpts. Mentioning a schedule, such as *every Friday at 3pm*, offers a report on those files that waits for your review. Private conversations cannot create assistants.
 - When the assistant needs a model you don't have, such as an image model for scans, or the local engine, **Set up** opens the setup wizard on the right task with a suggested download. When setup finishes, or if you leave it early, you return to your assistant with your edits and files kept. You can also describe your assistant on the wizard's first page. It picks the task for you and offers **Save and create my assistant** at the end.
+- Each assistant keeps its own answer mode and model. Opening it selects them, new chats inside it keep them, and leaving it restores what you used before. Text assistants prefer a text model, and image assistants an image model. Setting up a model for one assistant keeps your everyday default.
+- If you had no files when you created a scheduled assistant, its Space bar offers the report once you add some, with **Not now** to decline. An assistant missing its model says so in its Space bar, with **Set up**.
+- An image assistant's suggested questions ask you to attach the image first.
+- **Space settings** now include **How it answers** and the image and summary presets. Saving settings no longer turns an image or summary assistant into an everyday assistant.
+- In **Create my AI assistant**, you can drop files on the plan, **Remove all** clears them, code files are accepted, and Enter submits the description.
 - Deleting an assistant's Space also removes its scheduled report.
 
 ## [0.44.0](https://github.com/bryanbans/Vulcaris/releases/tag/v0.44.0)
