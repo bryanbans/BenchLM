@@ -6,8 +6,8 @@
 </h1>
 
 <p align="center">
-  <strong>Work with private code and documents on your own PC.</strong><br>
-  Vulcaris finds a model that fits your hardware. Connect your coding agent, check a PDF answer against the original page, or compare two models on a task you need done.
+  <strong>Which AI model would you trust with your work?</strong><br>
+  Vulcaris finds models that fit your PC, runs them privately and lets you test them against your own files and code. See how long each model takes, how much memory it uses and which answers it gets wrong.
 </p>
 
 <p align="center">
@@ -21,47 +21,49 @@
 > **Before installing**, [verify your download](docs/guide/start.md#verify-the-windows-download). The Windows installer and executables are unsigned, so Windows may show an unknown-publisher warning.
 
 <p align="center">
-  <a href="#quick-start">Setup</a> · <a href="#hardware">Will it run?</a> · <a href="#benchmarks">Benchmark results</a> · <a href="#coding-tools">Coding agents</a> · <a href="docs/README.md">User guide</a>
+  <a href="#quick-start">Setup</a> · <a href="#hardware">Will it run?</a> · <a href="#turn-your-files-into-a-private-knowledge-base">Private documents</a> · <a href="#coding-tools">Coding agents</a> · <a href="docs/README.md">User guide</a>
 </p>
 
 <a id="smart-secure-safe"></a><a id="choose-what-stays-private"></a><a id="keep-control-of-your-data-and-your-setup"></a><a id="document-analysis"></a><a id="chat-with-your-documents-completely-offline"></a><a id="evidence-based-answers"></a><a id="living-knowledge-base"></a><a id="private-memory"></a><a id="automated-ai-workflows"></a><a id="follow-an-answer-back-to-the-source"></a><a id="put-local-ai-to-work"></a><a id="put-private-local-ai-to-work"></a>
-<a id="build-and-test"></a><a id="projects"></a><a id="take-an-idea-from-conversation-to-working-code"></a>
-<a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
-## Your own AI agent, without a subscription
+## Can I run a 30B model without upgrading my GPU?
 
-Customer email addresses are showing up in production logs. Two files need the same fix, and the code has to stay on your PC. **OpenCode** can edit both files using a model served by **Vulcaris**. This setup needs no paid API key or per-token fee.
+Our Qwen3 30B-A3B file was **17.28 GiB**. The RTX 5070 Ti had **16 GiB** of graphics memory. Vulcaris split the model between the GPU and system RAM on a Windows PC with 63 GiB of usable RAM.
+
+Once the model fit, we tested how quickly it could read a long prompt. Vulcaris used **pinned RAM** so the GPU could read the parts stored in system memory more efficiently. We compared that with memory-mapped loading, keeping model precision and placement fixed.
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px)" srcset="docs/images/opencode-small.webp">
-    <img src="docs/images/opencode.webp" alt="OpenCode run 2 of 4. Qwen 2.5 Coder 7B served by Vulcaris. OpenCode wrote export.py and invite.py in 3.8 seconds with the model already loaded. Both file checks passed.">
+    <source media="(max-width: 600px)" srcset="docs/images/prefill-small.webp">
+    <img src="docs/images/prefill.webp" alt="Qwen3 30B-A3B Q4_K_M on a 16 GiB RTX 5070 Ti. For a 12K prompt, input throughput rose from 4,288 to 5,142 tokens per second. Reply speed went from 76.1 to 74.5 tokens per second.">
   </picture>
 </p>
 
-**[Run the OpenCode demo](examples/local-agent/README.md)** · [Read the prompt](examples/local-agent/prompt.txt) · [Inspect the four runs](examples/local-agent/opencode-results.json)
-
-OpenCode replaced direct email logging with a shared helper that records an internal ID. **Both writes completed in all four runs. Only three passed review.** In the fourth, the agent silently changed `(user, log)` to `(log, user)` in both functions. Our checker caught it by reading the saved files.
+**What would you notice?** At those rates, reading a 12,000-token prompt takes about **2.3 seconds instead of 2.8**, before other startup work. Reply speed stayed within normal variation. If your main frustration is watching a long reply trickle in, [compare a smaller model](#benchmarks).
 
 <details>
-<summary><strong>See the failed edit and verify the local connection</strong></summary>
+<summary><strong>Compare all three memory budgets and check the answers</strong></summary>
 
-```diff
-- def export(user, log):
-+ def export(log, user):
-```
+The v0.36.0 study used a Ryzen 7 7800X3D, 63 GiB of usable RAM, a 16K context and FP16 cache. The 8 and 12 GiB budgets were simulated on the same 16 GiB card. The chart includes short-prompt reply speeds. Individual long-prompt runs sometimes slowed down with either loading method.
 
-We ran OpenCode 1.19.6 against Vulcaris 0.42.1 on a Windows PC with a 16 GiB RTX 5070 Ti. Qwen 2.5 Coder 7B was already loaded. Four fresh projects took **61.1, 3.8, 3.7 and 3.7 seconds**. The first run overlapped other runs. The panel shows the second run. The Python launcher prepares the sample and checks the files. OpenCode makes the requests and writes the edits.
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/readme-performance-mobile.webp">
+    <img src="docs/images/readme-performance.webp" alt="Qwen3 30B-A3B 12K prompt processing improved from 2,741 to 3,670 tokens/s at 8 GiB (+34%), from 2,744 to 3,826 at 12 GiB (+39%), and from 4,288 to 5,142 on the full 16 GiB card (+20%). Short-prompt generation after pinned loading was 44.0, 47.1 and 84.6 tokens/s respectively.">
+  </picture>
+</p>
 
-In **Power → Monitor & Logs**, look for the external client, the local model and tool calls on `/v1/chat/completions`. To connect your own editor, open **Connect to Vulcaris**. Offline Lock controls Vulcaris. Review the agent’s separate permissions, provider settings and network access before using private code.
+At the 12 GiB budget, three temperature-zero prompts produced identical 300-token answers with and without pinned loading. That small check covers only those prompts. Vulcaris reserves 0.9 GiB of graphics memory for MoE models to reduce the risk of Windows moving allocations to slower shared memory. Earlier spills slowed prompt processing by up to 20×.
 
-[Claude Code, OpenCode and other clients](docs/GUIDE.md#connect-coding-tools) · [Review Git changes](docs/PROJECTS.md) · [API-only comparison](examples/local-agent/README.md#compare-with-the-api-only-check)
+[Exact benchmark values and test conditions](docs/benchmarks/8-12-gib.md#pinned-loading-on-one-16-gib-card) · [Memory headroom and caveats](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360)
 
 </details>
+
+**Try it on your PC.** Run [Benchmark My PC](docs/guide/models.md#benchmark-and-tune-your-pc) before changing settings. Compare time to first word, generation speed and checks passed. Keep the faster setup only if it still handles the task you need.
 
 <a id="turn-your-files-into-a-private-knowledge-base"></a>
 ## The letter you won’t upload
 
-A claim was denied. You need the reason and the last day to appeal. The letter contains a member number and details of care. Once the engine and model are installed, you can disconnect from the internet and check it locally.
+Your insurance claim was denied. **Does the appeal have to arrive by the deadline, or is a postmark enough?** The answer is buried in a letter with your member number and details of care. Vulcaris lets you check the original page without sending the letter to a cloud service.
 
 **[Download the fictional two-page letter](https://raw.githubusercontent.com/bryanbans/Vulcaris/main/examples/private-documents/claim-decision.pdf)** · [View on GitHub](examples/private-documents/claim-decision.pdf)
 
@@ -76,15 +78,17 @@ Turn on **Offline Lock**, drop the PDF into **Chat** and ask this question.
   </picture>
 </p>
 
-**Check the two links.** Select each citation, then **View original PDF page**. The model paraphrased the letter even though we asked for exact quotes. In one automated Studio run with Qwen 2.5 Coder 7B already loaded, attaching the PDF, getting the answer and opening both original pages took **9.3 seconds** on an RTX 5070 Ti.
+**Open the second citation → View original PDF page.** The model gave the right date but left out the very next sentence. In this sample, the postmark doesn’t count. That distinction could change when you send the appeal.
+
+The model paraphrased both passages despite the request for quotes. In one automated Studio run with Qwen 2.5 Coder 7B already loaded, attaching the PDF, getting the answer and opening both original pages took **9.3 seconds** on an RTX 5070 Ti.
 
 <details>
 <summary><strong>Reveal the two passages and compare models</strong></summary>
 
 - **Page 1** — “The submitted claim was missing the referring provider’s order.”
-- **Page 2** — “We must receive your appeal by December 18, 2026.”
+- **Page 2** — “We must receive your appeal by December 18, 2026. The date on the postmark does not determine receipt.”
 
-The sample distinguishes receipt from postmark. In one Qwen 2.5 Coder 1.5B run, the answer included the date but no clickable citations and confused the service date with the submission date. For this job we’d choose the 7B run and verify both pages.
+In one Qwen 2.5 Coder 1.5B run, the answer included the date but no clickable citations and confused the service date with the submission date. For this job we’d choose the 7B run and verify both pages.
 
 To test your models, ask for just the receipt deadline. In **Power → Chat → Make a benchmark**, confirm the PDF is attached and enter `deadline = December 18, 2026` as the check. Compare the same question on two installed models. The field check scores the date. Open the citations separately to check the evidence.
 
@@ -92,10 +96,48 @@ To test your models, ask for just the receipt deadline. In **Power → Chat → 
 
 **Before using personal files**, review [privacy and storage](docs/guide/privacy.md). Private Session keeps new messages out of chat history. Saved databases are unencrypted. [Check citations](docs/guide/files.md) · [Keep folders searchable and draft recurring reports](docs/guide/workflows.md)
 
-<a id="benchmarks"></a><a id="what-can-my-pc-run"></a><a id="coding-results"></a><a id="a-30b-model-an-8-gib-gpu-memory-budget"></a><a id="run-bigger-models-within-your-memory-budget"></a><a id="run-a-30b-model-at-816-gib-vram-targets"></a>
-## Would you spend more GPU memory on a 30B model?
+<a id="build-and-test"></a><a id="projects"></a><a id="take-an-idea-from-conversation-to-working-code"></a>
+<a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
+## Your own AI agent, without a subscription
 
-For this coding workload, **start with 7B**. Under the same simulated 8 GiB budget, Qwen 2.5 Coder 7B generated code at **148.4 tokens/s** and Qwen3 30B-A3B at **42.4**. Both passed the multi-file refactor and both tool checks. Both missed the edge-case algorithm task.
+Customer email addresses keep turning up in logs. You want an agent to fix both places that log them, but your source code has to stay on your PC. We connected **OpenCode** to **Qwen 2.5 Coder 7B** through Vulcaris. Local inference needed no paid API key and incurred no per-token fee.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/opencode-small.webp">
+    <img src="docs/images/opencode.webp" alt="OpenCode run 2 of 4. Qwen 2.5 Coder 7B served by Vulcaris. OpenCode wrote export.py and invite.py in 3.8 seconds with the model already loaded. Both file checks passed.">
+  </picture>
+</p>
+
+Before trying private code, check the agent’s provider, permissions and network settings. Offline Lock applies to Vulcaris only.
+
+**[Run the OpenCode demo](examples/local-agent/README.md)** · [Read the prompt](examples/local-agent/prompt.txt) · [Inspect the four runs](examples/local-agent/opencode-results.json)
+
+**Would you merge this patch?** OpenCode reported two completed writes in all four runs. In one run, it also reversed the arguments of both functions. Existing callers would pass a user where the logger belonged.
+
+Vulcaris’s **Monitor & Logs** lets you verify the local model and tool calls. The demo’s separate file checker tells you whether the patch preserved the callers. **Three of four passed.** The fourth took just 3.7 seconds and needed a fix.
+
+<details>
+<summary><strong>See the failed edit and verify the local connection</strong></summary>
+
+```diff
+- def export(user, log):
++ def export(log, user):
+```
+
+We ran OpenCode 1.19.6 against Vulcaris 0.42.1 on a Windows PC with a 16 GiB RTX 5070 Ti. Qwen 2.5 Coder 7B was already loaded. Four fresh projects took **61.1, 3.8, 3.7 and 3.7 seconds**. The first run overlapped other runs. The panel shows the second run. The Python launcher prepares the sample and checks the files. OpenCode makes the requests and writes the edits.
+
+In **Power → Monitor & Logs**, look for the external client, the local model and tool calls on `/v1/chat/completions`. To connect your own editor, open **Connect to Vulcaris**.
+
+[Claude Code, OpenCode and other clients](docs/GUIDE.md#connect-coding-tools) · [Review Git changes](docs/PROJECTS.md) · [API-only comparison](examples/local-agent/README.md#compare-with-the-api-only-check)
+
+</details>
+
+<a id="benchmarks"></a><a id="what-can-my-pc-run"></a><a id="coding-results"></a><a id="a-30b-model-an-8-gib-gpu-memory-budget"></a><a id="run-bigger-models-within-your-memory-budget"></a><a id="run-a-30b-model-at-816-gib-vram-targets"></a>
+<details>
+<summary><strong>Would a larger model have earned its extra memory?</strong></summary>
+
+For a separate coding suite, **we’d start with 7B**. Under the same simulated 8 GiB budget, Qwen 2.5 Coder 7B generated code at **148.4 tokens/s** and Qwen3 30B-A3B at **42.4**. Both passed the multi-file refactor and both tool checks. Both missed the edge-case algorithm task.
 
 <p align="center">
   <picture>
@@ -106,8 +148,7 @@ For this coding workload, **start with 7B**. Under the same simulated 8 GiB budg
 
 Giving the 30B model a **12 GiB budget** brought it to **46.0 tokens/s**. It still passed **2 of 3 coding tasks**. If the larger model catches a bug the smaller one misses in your repository, that could change the decision.
 
-<details>
-<summary><strong>Inspect memory use, quality settings and the failed test</strong></summary>
+**How we tested**
 
 Single runs on one Windows PC with an RTX 5070 Ti **16 GiB**, using v0.34.0 and llama.cpp b13171. Both models used Q4_K_M weights, FP16 cache and a 16,384-token context. This compares models and budgets. Isolating the effect of quantization would require testing the same model at another precision.
 
@@ -117,13 +158,13 @@ Single runs on one Windows PC with an RTX 5070 Ti **16 GiB**, using v0.34.0 and 
 | 30B / 8 GiB | 8.27 GiB | 2/3 | 2/2 |
 | 30B / 12 GiB | 9.56 GiB | 2/3 | 2/2 |
 
-The 30B run at the lower target added 7.15 GiB to existing GPU usage, pushing the system above 8 GiB. Both 30B runs retrieved identifiers from 12,221 prompt tokens. The suite’s multi-file task covered venue booking rules. Its tool checks are separate from the email logging example above.
+The 30B run at the lower target added 7.15 GiB to existing GPU usage, pushing the system above 8 GiB. Both 30B runs retrieved identifiers from 12,221 prompt tokens. The suite’s multi-file task covered venue booking rules. Its tool checks are separate from the OpenCode runs.
 
 [7B report](docs/benchmarks/8-gib-7b-v0.34.0.json) · [30B at 8 GiB](docs/benchmarks/8-gib-30b-v0.34.0.json) · [30B at 12 GiB](docs/benchmarks/12-gib-30b-v0.34.0.json)
 
-</details>
-
 **Physical 8 and 12 GiB cards still need testing.** [Inspect the full study](docs/benchmarks/8-12-gib.md) · [Reproduce it](docs/GUIDE.md#matched-hardware-benchmarks) · [Share a hardware result](https://github.com/bryanbans/Vulcaris/issues/new?template=hardware-benchmark.yml)
+
+</details>
 
 <a id="safe-updates"></a><a id="update-without-losing-a-working-setup"></a>
 ## Should you keep the new engine?
@@ -201,24 +242,6 @@ Open compatible split GGUF files, vision models and formats such as NVFP4 in pla
 </p>
 
 [Choose a model and check your hardware](docs/guide/models.md) · [Open your own GGUF](docs/GUIDE.md#open-your-own-gguf) · [Check acceleration](docs/GUIDE.md#acceleration-check)
-
-</details>
-
-<details>
-<summary><strong>How pinned RAM changed the time to read a long prompt</strong></summary>
-
-On CUDA with enough free RAM, Vulcaris can keep expert weights in pinned memory that the GPU can access efficiently. In a separate test on the same card, this increased **12,000-token input throughput** by up to **39%**. The chart separates reading the prompt from generating the reply.
-
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="docs/images/readme-performance-mobile.webp">
-    <img src="docs/images/readme-performance.webp" alt="Qwen3 30B-A3B 12K prompt processing improved from 2,741 to 3,670 tokens/s at 8 GiB (+34%), from 2,744 to 3,826 at 12 GiB (+39%), and from 4,288 to 5,142 on the full 16 GiB card (+20%). Short-prompt generation after pinned loading was 44.0, 47.1 and 84.6 tokens/s respectively.">
-  </picture>
-</p>
-
-At the 12 GiB budget, three temperature-zero prompts produced identical 300-token answers with and without pinned loading. That small check covers only those prompts. Vulcaris reserves 0.9 GiB of graphics memory for MoE models to reduce the risk of Windows moving allocations to slower shared memory. Earlier spills slowed prompt processing by up to 20×.
-
-[Exact benchmark values and test conditions](docs/benchmarks/8-12-gib.md#pinned-loading-on-one-16-gib-card) · [Memory headroom and caveats](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360)
 
 </details>
 
