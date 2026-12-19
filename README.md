@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.40.0/BenchLM-0.40.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20BenchLM-Windows%20x64-2563eb?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download BenchLM for Windows x64"></a>
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/BenchLM-0.41.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20BenchLM-Windows%20x64-2563eb?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download BenchLM for Windows x64"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.40.0/BenchLM-0.40.0-windows-x64.zip">Portable ZIP</a> ·
-  <a href="https://github.com/bryanbans/BenchLM/releases/tag/v0.40.0">v0.40.0 release notes</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/BenchLM-0.41.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/tag/v0.41.0">v0.41.0 release notes</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify download</a> ·
   <a href="docs/CODE-SIGNING.md">Code signing policy</a>
 </p>
@@ -50,7 +50,7 @@ Choose what you want to do, and BenchLM guides you through the rest. The setup w
   </picture>
 </p>
 
-1. [Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.40.0/BenchLM-0.40.0-windows-x64-setup.exe) or [portable ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.40.0/BenchLM-0.40.0-windows-x64.zip) and [verify your download](docs/guide/start.md#verify-the-windows-download).
+1. [Download the Windows x64 installer](https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/BenchLM-0.41.0-windows-x64-setup.exe) or [portable ZIP](https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/BenchLM-0.41.0-windows-x64.zip) and [verify your download](docs/guide/start.md#verify-the-windows-download).
 2. Choose your task, review the engine and model, and approve the downloads you need.
 3. Test your model and open a chat, or start your first benchmark.
 
@@ -283,11 +283,11 @@ Saved local databases are unencrypted. External clients manage their own permiss
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.40.0/BenchLM-0.40.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20BenchLM-Windows%20x64-2563eb?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download BenchLM for Windows x64"></a>
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/BenchLM-0.41.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Download%20BenchLM-Windows%20x64-2563eb?style=for-the-badge&logo=windows&logoColor=white" height="36" alt="Download BenchLM for Windows x64"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.40.0/BenchLM-0.40.0-windows-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/BenchLM-0.41.0-windows-x64.zip">Portable ZIP</a> ·
   <a href="docs/guide/start.md">Setup walkthrough</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify download</a> ·
   <a href="docs/CODE-SIGNING.md">Code signing policy</a>

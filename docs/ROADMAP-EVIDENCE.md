@@ -750,3 +750,20 @@ On December 18, 2026, the published v0.39.0 installer (SHA-256 `64cf9cb1…`, ma
 | Uninstall | Removed both versions, both shortcuts and the registry entry. No BenchLM extraction folders were left in `%TEMP%`. The home folder was kept |
 
 Limitations: one PC and one Windows account that had run BenchLM before, so this is not a clean-account check. The update was started by the app's local API, which the desktop window calls, and the window was closed by sending it a close message, the same message as clicking the close button. A failed post-activation start was not tested here.
+
+## Fallback after a failed first start in v0.41.0
+
+Setup already starts the new desktop with an empty temporary profile before it switches versions. That check cannot see failures that depend on the user's own data or settings. From v0.41.0, a version installed by the automatic updater keeps the update record until its window has loaded once and the page answers the same readiness check setup uses. A start that ends before then, by a crash or a startup error, leads to a Windows dialog offering the newest earlier version kept in the install folder. **Yes** opens that version with the same data. **No** retries the new version. Manual installs and versions without a kept previous build never ask.
+
+On December 18, 2026, the published v0.40.0 installer was installed per-user into a scratch folder with an empty BenchLM home. The local v0.41.0 installer was then run exactly as the updater runs it: the update record written, the installer copied into the home's `updates` folder and started with `/BENCHLMAUTO=yes /SILENT`. Setup kept `versions/0.40.0` and registered 0.41.0.
+
+| Step | Result |
+| --- | --- |
+| Start 0.41.0 and end it before its window loads | The trial record appeared after about 0.6 s; the process tree was then ended. The update record stayed |
+| Start 0.41.0 again | The dialog read "BenchLM 0.41.0 did not finish starting after the update." and offered 0.40.0 |
+| Answer **Yes** | 0.41.0 exited; 0.40.0 started from its own folder with the same home |
+| Start 0.41.0 again and answer **No** | 0.41.0 opened its window; the trial and update records were removed within 3 s; it reported "Updated to v0.41.0." |
+| Start 0.41.0 normally | No dialog within 12 s |
+| Uninstall | Both versions, shortcuts and the registry entry were removed; no extraction folders left |
+
+The crash was simulated by ending the process tree, not by a real defect. The dialog was answered by sending it the standard Yes or No command. The path for a Python error during startup is covered by unit tests only. Data written by the new version is not reverted when the previous version opens; profile compatibility after data migrations remains open.

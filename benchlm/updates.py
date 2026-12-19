@@ -137,7 +137,7 @@ class Updates:
                     self.blocked = tag
                     self.message = "The update did not finish. Your previous version is active. Check again to retry."
                 else:
-                    record.unlink()
+                    # update_trial.confirm() removes the record once the window has loaded.
                     self.message = f"Updated to v{__version__}."
             except (OSError, ValueError):
                 self.message = "Could not verify the update cache. Check again to retry."

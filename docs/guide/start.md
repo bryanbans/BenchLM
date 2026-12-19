@@ -8,13 +8,13 @@ Start in **Basic** on Windows x64. You need a connection for the initial engine 
 
 ## Verify the Windows download
 
-The Windows x64 installer and ZIP for [v0.40.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.40.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
+The Windows x64 installer and ZIP for [v0.41.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.41.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
 
-Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.40.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
+Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/BenchLM/releases/download/v0.41.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
 
 ```powershell
-Get-FileHash .\BenchLM-0.40.0-windows-x64-setup.exe -Algorithm SHA256
-Get-FileHash .\BenchLM-0.40.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\BenchLM-0.41.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\BenchLM-0.41.0-windows-x64.zip -Algorithm SHA256
 ```
 
 Compare the entire hash with the line for that filename before opening it. If they differ, stop and download the matching files again.
@@ -27,7 +27,7 @@ Compare the entire hash with the line for that filename before opening it. If th
 
 Wait for the verified message. You can cancel a staged update here. Close the CLI and exit Studio when ready. Setup runs without administrator privileges. Once it finishes, open BenchLM from Start. If a download was interrupted, check again.
 
-**Recovery.** Setup opens the new desktop invisibly with an empty temporary profile before switching versions. A failed startup check leaves the current installation active. If an attempted automatic installation did not complete, check manually to retry that release. For a problem you notice later, open **BenchLM (previous version)** from Start. This runs the earlier app against your existing data. It does not revert conversations or change the primary shortcut. Close one version before opening another. Back up important work before upgrading.
+**Recovery.** Setup opens the new desktop invisibly with an empty temporary profile before switching versions. A failed startup check leaves the current installation active. If an attempted automatic installation did not complete, check manually to retry that release. After an automatic update, the new version must open its window once with your own data. If it closes or fails before that, the next start asks whether to open the previous version instead. Choose **No** to try the new version again. For a problem you notice later, open **BenchLM (previous version)** from Start. This runs the earlier app against your existing data. It does not revert conversations or change the primary shortcut. Close one version before opening another. Back up important work before upgrading.
 
 **Check speed after an update.** When BenchLM or its engine has changed since you last ran **Benchmark My PC**, Studio offers once to run the same test again. The result then shows the earlier and current numbers side by side and says whether this version is slower, the same or faster. It counts as slower when generation is at least 10% slower, the first token or loading takes clearly longer, or fewer checks pass. BenchLM compares only runs on the same PC with the same model file, context, cache, preset and test length. Settings BenchLM chooses for you, such as GPU layers and placement, may change with an update, so they are listed rather than required to match. One run can vary, so repeat a slower result before acting on it. `benchlm-cli update-check` prints the same comparison for every model you have benchmarked and exits with code 2 when one is slower.
 

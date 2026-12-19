@@ -81,8 +81,10 @@ class WindowsUpdateTests(unittest.TestCase):
             self.manager._check()
             fetch.assert_called_once()
         with patch.object(u, "__version__", "99.0.0"):
-            u.Updates().start()
-            self.assertFalse(record.exists())
+            manager = u.Updates()
+            manager.start()
+            self.assertIsNone(manager.blocked)
+            self.assertEqual(manager.message, "Updated to v99.0.0.")
 
     def test_unverified_release_never_staged(self):
         with patch.object(u, "fetch", side_effect=[

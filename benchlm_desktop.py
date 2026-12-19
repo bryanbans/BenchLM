@@ -18,9 +18,6 @@ if len(sys.argv) >= 2 and sys.argv[1] == "--sandbox-worker":
 
     raise SystemExit(sandbox_worker_main(sys.argv[2:]))
 
-from benchlm.models import load_catalog
-from benchlm.server import create_server
-
 
 def _pick_port(preferred: int = 4141) -> int:
     for port in (preferred, preferred + 10, preferred + 20, 0):
@@ -71,6 +68,7 @@ def probe_update() -> int:
     import os
     import tempfile
     import webview
+    from benchlm.server import create_server
     watchdog = threading.Timer(45, os._exit, args=(1,))
     watchdog.daemon = True
     watchdog.start()
@@ -106,13 +104,25 @@ def main() -> int:
             return probe_update()
         except Exception:
             return 1
-    from benchlm.tempclean import sweep_in_background
-    from benchlm.updates import updates
-    sweep_in_background()
-    port = _pick_port(4141)
-    server, engine = create_server(host="127.0.0.1", port=port)
-
-    updates.start()
+    from benchlm import update_trial
+    try:
+        if not update_trial.begin():
+            return 0
+    except (OSError, ValueError):
+        pass  # A broken trial record never blocks startup.
+    try:
+        from benchlm.models import load_catalog
+        from benchlm.server import create_server
+        from benchlm.tempclean import sweep_in_background
+        from benchlm.updates import updates
+        sweep_in_background()
+        port = _pick_port(4141)
+        server, engine = create_server(host="127.0.0.1", port=port)
+        updates.start()
+    except Exception:
+        if update_trial.failed():
+            return 1
+        raise
 
     # Reserve the initial state while verification runs. A later user action
     # replaces this state and takes precedence over the background startup.
@@ -159,12 +169,26 @@ def main() -> int:
                 background_color="#08090c",
                 js_api=desktop_api,
             )
+            window = desktop_api._window
+
+            def loaded() -> None:
+                try:
+                    if window.evaluate_js("document.readyState === 'complete' && typeof localRequest === 'function' && !!document.getElementById('nav-models')"):
+                        update_trial.confirm()
+                except Exception:
+                    pass  # The next start asks again.
+
+            window.events.loaded += loaded
             # On Windows, prefer Edge WebView2; on macOS, WKWebView is automatic
             gui_hint = {"win32": "edgechromium", "linux": "gtk"}.get(sys.platform)
             webview.start(gui=gui_hint)
         except Exception:
             # Graceful fallback if WebView runtime is missing
             webbrowser.open(url)
+            try:
+                update_trial.confirm()
+            except OSError:
+                pass
             while True:
                 time.sleep(1.0)
     except KeyboardInterrupt:
