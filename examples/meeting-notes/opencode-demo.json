@@ -1,0 +1,50 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "enabled_providers": [
+    "vulcaris"
+  ],
+  "model": "vulcaris/qwen2.5-coder-7b",
+  "small_model": "vulcaris/qwen2.5-coder-7b",
+  "permission": {
+    "*": "deny",
+    "read": {
+      "*": "deny",
+      "notes.txt": "allow",
+      "*notes.txt": "allow"
+    },
+    "edit": {
+      "*": "deny",
+      "tasks.txt": "allow",
+      "email.txt": "allow",
+      "*tasks.txt": "allow",
+      "*email.txt": "allow"
+    }
+  },
+  "share": "disabled",
+  "provider": {
+    "vulcaris": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Vulcaris",
+      "options": {
+        "baseURL": "http://127.0.0.1:4141/v1"
+      },
+      "models": {
+        "qwen2.5-coder-7b": {
+          "name": "qwen2.5-coder-7b",
+          "limit": {
+            "context": 16384,
+            "output": 3072
+          }
+        }
+      }
+    }
+  },
+  "agent": {
+    "build": {
+      "temperature": 0,
+      "prompt": "You are a meeting assistant. The user provides read-only meeting notes. Use write once per file with absolute file paths. Write the two assigned tasks to tasks.txt, using one short line per person with their deadline. Write the email draft to email.txt. Do not change notes.txt. Never send anything. Stop after the two writes. Use a separate <tool_call> JSON object </tool_call> block for each tool invocation with name and arguments. No markdown or arrays."
+    }
+  },
+  "lsp": false,
+  "formatter": false
+}

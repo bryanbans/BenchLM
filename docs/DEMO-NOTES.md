@@ -4,11 +4,13 @@
 
 The [three recordings](../README.md#put-local-ai-to-work) show Vulcaris 0.42.1 on one Windows PC. We shortened waits and held results on screen for readability. The additional tests below include earlier versions and separate runs. Timings vary by machine.
 
-[Memory](#running-a-larger-model) · [Private files](#checking-five-files) · [OpenCode](#checking-the-code) · [Model comparison](#choosing-between-two-models) · [Tuning](#compare-settings-on-your-own-pc) · [Routing](#see-why-studio-picked-a-model) · [Updates](#should-you-keep-the-new-engine)
+[Memory](#running-a-larger-model) · [Private files](#checking-the-letter) · [AI agent](#checking-the-agent) · [Coding](#checking-the-code) · [Model comparison](#choosing-between-two-models) · [Tuning](#compare-settings-on-your-own-pc) · [Routing](#see-why-studio-picked-a-model) · [Updates](#should-you-keep-the-new-engine)
 
 ## Running a larger model
 
-[Watch the memory demo](https://bryanbans.github.io/Vulcaris/gpu.html)
+[Watch the setup and memory demo](https://bryanbans.github.io/Vulcaris/gpu.html)
+
+The opening shows the setup wizard suggesting an installed 7B model and an example chat. The larger model and its benchmark come from separate runs on the same machine. The last screen shows where to compare settings. It does not claim a speedup from tuning.
 
 We ran a **17.28 GiB model** with a **16 GiB graphics card**. Vulcaris made room by keeping part of the model in the computer’s main memory. That gives you more models to choose from on the same hardware.
 
@@ -41,6 +43,12 @@ At the 12 GiB budget, three temperature-zero prompts produced identical 300-toke
 [Exact benchmark values and test conditions](benchmarks/8-12-gib.md#pinned-loading-on-one-16-gib-card) · [Memory headroom and caveats](ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360)
 
 **Try it on your PC.** Run [Benchmark My PC](guide/models.md#benchmark-and-tune-your-pc) before changing settings. Compare time to first word, generation speed and checks passed. Keep the faster setup only if it still handles the task you need.
+
+## Checking the letter
+
+We attached a [fictional insurance letter](../examples/private-documents/README.md) to Qwen 2.5 Coder 7B with Offline Lock on. We asked “Why was my claim denied? When must my appeal arrive? Cite both pages.” The reply linked to both pages. It said to submit by December 18, 2026, without explaining the receipt rule.
+
+We followed up with “Is a postmark enough? Show me the exact words in the letter and cite the page.” The answer correctly said no. Its reference was marked unverified. We opened page 2 from the first answer and checked the receipt language there. The last ten seconds show a separate five-file review.
 
 ## Checking five files
 
@@ -77,9 +85,15 @@ In a separate automated Windows run on an RTX 5070 Ti with the 30B model already
 
 **Before using personal files**, review [privacy and storage](guide/privacy.md). Private Session keeps new messages out of chat history. Saved databases are unencrypted. [Check citations](guide/files.md) · [Keep folders searchable and draft recurring reports](guide/workflows.md)
 
+## Checking the agent
+
+[Watch the meeting follow-up demo](https://bryanbans.github.io/Vulcaris/agent.html) · [Inspect the notes, request, drafts and attempts](../examples/meeting-notes/README.md)
+
+Vulcaris ran Qwen 2.5 Coder 7B. OpenCode carried out the file operations. The video combines Studio recordings with formatted views of actual files and tool events. The agent had no email delivery tool. The source write denial came from a separate attempt. The featured run saved two files, including an unwanted internal cost in the task list. The final ten seconds show a separate coding comparison.
+
 ## Checking the code
 
-[Watch the OpenCode demo](https://bryanbans.github.io/Vulcaris/agent.html)
+[Watch the coding comparison at the end of the agent demo](https://bryanbans.github.io/Vulcaris/agent.html)
 
 Ask an AI agent to fix a bug across two files while the model runs on your PC. We connected **OpenCode** to **Qwen 2.5 Coder 7B** through Vulcaris and asked it to replace customer email addresses in the app’s logs with internal IDs.
 

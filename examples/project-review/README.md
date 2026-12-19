@@ -1,6 +1,6 @@
 # Ask a question about five files
 
-[Watch the 60-second demo](https://bryanbans.github.io/Vulcaris/sop.html) · [Download the five sample files and prompts](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-project-review.zip)
+[See this example at the end of the privacy video](https://bryanbans.github.io/Vulcaris/sop.html) · [Download the five sample files and prompts](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-project-review.zip)
 
 You have two versions of a plan, a task list, meeting notes and a budget. Which dates still need to change? Can you afford the new work? Try it with fictional files before using your own.
 

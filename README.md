@@ -21,7 +21,7 @@ You might already have everything you need. Vulcaris checks what your PC can han
 **Already running AI locally?** Vulcaris can split larger models between your graphics card and system memory. Use **Optimize My PC** to try different settings, then check whether faster replies still get the answers right.
 
 <p align="center">
-  <a href="https://bryanbans.github.io/Vulcaris/gpu.html"><img src="docs/images/watch-gpu.webp" alt="Watch in 60 seconds — Run a larger AI model by sharing memory on your PC"></a>
+  <a href="https://bryanbans.github.io/Vulcaris/gpu.html"><img src="docs/images/watch-gpu.webp" alt="Watch in 60 seconds — Choose a model, start chatting and find the settings you can tune"></a>
 </p>
 
 We ran a **17.28 GiB model** with a **16 GiB graphics card** by using some of the PC’s main memory. It reached a median speed of 92 tokens per second across nine short replies and passed one of two exact-answer checks. [See how we tested it](docs/DEMO-NOTES.md#running-a-larger-model)
@@ -34,12 +34,12 @@ Ever wanted to ask AI about a bank statement, a medical bill or a personal lette
 If you’ve used ChatGPT or Claude, the conversation will feel familiar. Ask a question, follow up and check the original passages. Your PC does the work, so you don’t have to send your files to an AI service. With **Offline Lock** on, Vulcaris can’t connect to the internet.
 
 <p align="center">
-  <a href="https://bryanbans.github.io/Vulcaris/sop.html"><img src="docs/images/watch-sop.webp" alt="Watch in 60 seconds — Ask a question about five files and check the answer against the originals"></a>
+  <a href="https://bryanbans.github.io/Vulcaris/sop.html"><img src="docs/images/watch-sop.webp" alt="Watch in 60 seconds — Ask about a fictional insurance letter and verify the answer on your PC"></a>
 </p>
 
-We asked one question about five files. The AI spotted a **$250 budget gap** but missed a deadline. One click took us to the meeting notes where we found the date.
+We asked whether mailing an appeal on the last day was enough. The AI said no, but Vulcaris couldn’t verify its follow-up reference. We opened the original letter from the first reply and checked the wording.
 
-[Download the five sample files](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-project-review.zip) · [Try the demo and check the answers](examples/project-review/README.md)
+[Try the fictional letter](examples/private-documents/README.md) · [Download the five sample files](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-project-review.zip) · [Try the demo and check the answers](examples/project-review/README.md)
 
 <a id="build-and-test"></a><a id="projects"></a><a id="take-an-idea-from-conversation-to-working-code"></a><a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
 # Your own AI agent. No subscription.
@@ -49,10 +49,12 @@ An AI agent can take a task off your hands. You give it a goal, choose what it c
 Want a [weekly update](docs/guide/workflows.md) from your notes? Vulcaris can draft one on a schedule. Building an app? Connect an agent like OpenCode, describe the change you want and let it edit the files you choose.
 
 <p align="center">
-  <a href="https://bryanbans.github.io/Vulcaris/agent.html"><img src="docs/images/watch-agent.webp" alt="Watch in 60 seconds — See OpenCode fix a privacy bug across two files using Vulcaris"></a>
+  <a href="https://bryanbans.github.io/Vulcaris/agent.html"><img src="docs/images/watch-agent.webp" alt="Watch in 60 seconds — See an AI agent turn meeting notes into a checklist and an unsent email"></a>
 </p>
 
-We asked OpenCode to stop an app from recording customer email addresses. The first fix broke other code. The second took **3.5 seconds** with the model already loaded and passed both checks. [Try the coding demo](examples/local-agent/README.md) · [Inspect both attempts](docs/DEMO-NOTES.md#checking-the-code)
+We gave OpenCode meeting notes and asked for a task list and an email draft. It saved both files on our PC. The email left out an internal price as requested, but the checklist still included it. **Nothing was sent.**
+
+[Try the meeting notes](examples/meeting-notes/README.md) · [Try the coding demo](examples/local-agent/README.md) · [Check the results](docs/DEMO-NOTES.md#checking-the-agent)
 
 <a id="why-benchlm"></a><a id="what-benchlm-does"></a><a id="what-you-can-do"></a><a id="who-is-benchlm-for"></a><a id="quick-start"></a><a id="guided-workflows"></a><a id="up-and-running-in-3-steps"></a><a id="see-it-in-action"></a><a id="get-started-on-windows"></a><a id="start-your-first-local-session"></a>
 ## Get started on Windows
