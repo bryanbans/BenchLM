@@ -2,7 +2,7 @@
 
 [Windows releases](https://github.com/bryanbans/Vulcaris/releases) · [Setup and verification](docs/guide/start.md) · [Test evidence](docs/ROADMAP-EVIDENCE.md)
 
-## 0.42.1 — Unreleased
+## [0.42.1](https://github.com/bryanbans/Vulcaris/releases/tag/v0.42.1)
 
 - Studio checks the local address and browser origin before serving private data or accepting workspace changes.
 - Setup shows engine and model transfer progress, lists download sizes and requires a published SHA-256 for every engine archive.

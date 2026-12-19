@@ -6,17 +6,17 @@
 
 Start in **Basic** on Windows x64. You need a connection for the initial engine and model downloads. You can work offline once both are installed. For macOS or Ubuntu, check the [preview status and limitations](../PLATFORM-VALIDATION.md) first.
 
-**Version check.** The unreleased [0.42.1 candidate](../../CHANGELOG.md) includes stricter access checks for Studio. Wait for a patched release before using personal data. The checksums below apply only to v0.42.0.
+**Update recommended.** [Version 0.42.1](../../CHANGELOG.md) strengthens access checks for local Studio data. If you have an earlier version, update before using Studio with personal information.
 
 ## Verify the Windows download
 
-The Windows x64 installer and ZIP for [v0.42.0](https://github.com/bryanbans/Vulcaris/releases/tag/v0.42.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
+The Windows x64 installer and ZIP for [v0.42.1](https://github.com/bryanbans/Vulcaris/releases/tag/v0.42.1) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
 
-Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.0/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
+Download [windows-SHA256SUMS.txt](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/windows-SHA256SUMS.txt) from the same release. In PowerShell, open the download folder and run the command for your file
 
 ```powershell
-Get-FileHash .\Vulcaris-0.42.0-windows-x64-setup.exe -Algorithm SHA256
-Get-FileHash .\Vulcaris-0.42.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\Vulcaris-0.42.1-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Vulcaris-0.42.1-windows-x64.zip -Algorithm SHA256
 ```
 
 Compare the entire hash with the line for that filename before opening it. If they differ, stop and download the matching files again.

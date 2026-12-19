@@ -12,13 +12,15 @@
 
 <p align="center">
   <strong>Windows x64 · Free and open source · No account or terminal required</strong><br>
+  <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-0.42.1-windows-x64-setup.exe"><strong>Download 0.42.1 for Windows</strong></a> ·
+  <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-0.42.1-windows-x64.zip">Portable ZIP</a> ·
   <a href="docs/guide/start.md">Setup guide</a> ·
   <a href="CHANGELOG.md">What changed</a> ·
   <a href="https://github.com/bryanbans/Vulcaris/releases/latest">Windows releases</a> ·
   <a href="docs/guide/start.md#verify-the-windows-download">Verify a download</a>
 </p>
 
-> **Testing status** — The published v0.42.0 installer and ZIP are unsigned. The 0.42.1 candidate adds stricter access checks for local Studio data. Wait for the patched release before testing with personal files or conversations. Linux and macOS are [engineering previews](docs/PLATFORM-VALIDATION.md).
+> **Update recommended.** Version 0.42.1 strengthens access checks for local Studio data. The Windows installer and executables are unsigned, so you may see an unknown-publisher warning. [Verify the download](docs/guide/start.md#verify-the-windows-download) before opening it. Linux and macOS are [engineering previews](docs/PLATFORM-VALIDATION.md).
 
 <p align="center">
   <a href="#quick-start">Get started</a> · <a href="#basic-or-power">Basic &amp; Power</a> · <a href="#hardware">Models</a> · <a href="#full-quality">Quality</a> · <a href="#benchmarks">Performance</a> · <a href="#coding-tools">Coding tools</a> · <a href="docs/README.md">User guide</a>
@@ -35,7 +37,7 @@
 
 <img src="docs/images/studio-first-answer.png" alt="Vulcaris in Basic mode with Offline Lock enabled. The local model assigns Maya the telescope booking by Tuesday and Leo the weather check on Friday.">
 
-*Studio 0.42.1 candidate with Qwen 2.5 Coder 1.5B. The published v0.42.0 displays the table as plain text. Answers vary by model.*
+*Studio 0.42.1 with Qwen 2.5 Coder 1.5B and Offline Lock enabled. Answers vary by model.*
 
 Did both assignments and deadlines survive? Try the same task after changing a setting. [Benchmark and tune your PC](docs/guide/models.md#benchmark-and-tune-your-pc) to check speed and correctness together.
 

@@ -4,7 +4,7 @@
 
 [Now: ready for first users](#now-ready-for-first-users) · [Next Windows iteration](#next-windows-iteration) · [Recent releases](#recent-releases) · [Delivery order](#delivery-order) · [Windows release criteria](#windows-release-criteria) · [Long-term expansion](#long-term-expansion) · [Validation procedures](ROADMAP-VALIDATION.md)
 
-This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/Vulcaris/releases/tag/v0.42.0) is **v0.42.0**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
+This is the authoritative product plan. The [Windows release](https://github.com/bryanbans/Vulcaris/releases/tag/v0.42.1) is **v0.42.1**. The [Windows context study](GUIDE.md#long-context-accuracy-and-capacity) shipped in v0.18.0. Milestones describe outcomes and dependencies. They do not promise release dates.
 
 ## Product commitments
 
@@ -55,13 +55,13 @@ The next milestone is evidence from people trying Vulcaris for the first time. I
 
 **Broader outreach review.** Aim for ten independent Windows first-run attempts in total, including the initial pilot and unsuccessful attempts. Review the five-user milestone, repeat-use evidence, installation blockers, [publisher signing](CODE-SIGNING.md) and physical hardware coverage before expanding promotion. Publish the builds tested, failures and limits alongside any results. The review does not qualify a device or replace the [Windows release criteria](#windows-release-criteria).
 
-### Before inviting testers to install
+### Windows pilot checks
 
 Packaged Studio access checks, saved chats, Projects, local inference and document extraction passed on the development PC. The Windows release workflow now checks a clean installation and upgrade from v0.42.0 on a fresh hosted runner. Independent Windows 10 and 11 user testing remains open.
 
 ### Changes since v0.42.0
 
-Studio shows download sizes in the model menu and keeps transfer progress visible above the setup buttons. Engine setup requires a SHA-256 for each archive. Chat renders simple Markdown tables. Feedback identifies the operating system and reads the installed engine receipt. Studio migrates the previous theme, routing and memory reserve settings. The updater looks up the repository by ID and distinguishes connection, signature and missing installer errors. See the [changelog](../CHANGELOG.md) for the unreleased 0.42.1 candidate. The published v0.42.0 binaries predate these changes. [BenchLM upgrades](guide/start.md#upgrade-or-uninstall) still require one manual installation.
+Studio shows download sizes in the model menu and keeps transfer progress visible above the setup buttons. Engine setup requires a SHA-256 for each archive. Chat renders simple Markdown tables. Feedback identifies the operating system and reads the installed engine receipt. Studio migrates the previous theme, routing and memory reserve settings. The updater looks up the repository by ID and distinguishes connection, signature and missing installer errors. See the [0.42.1 changelog](../CHANGELOG.md). [BenchLM upgrades](guide/start.md#upgrade-or-uninstall) still require one manual installation.
 
 Recruit separately for Windows first runs and Linux or macOS preview interest. Record physical hardware separately from simulated budgets, VMs and forced CPU runs. Exclude preview interest, repeat tests and maintainer checks from both pilot counts.
 
@@ -85,6 +85,7 @@ These resume as first-user findings allow. Every speedup must be lossless or cle
 
 Each entry links to its method and results. Earlier milestones are in the [evidence record](ROADMAP-EVIDENCE.md) and the [engineering reference](ROADMAP-REFERENCE.md).
 
+- [v0.42.1](../CHANGELOG.md) tightens Studio access checks, shows setup progress and verifies engine downloads.
 - v0.42.0 introduces Vulcaris, formerly BenchLM, and adds reviewable feedback reports. [Install the first Vulcaris release manually](guide/start.md#upgrade-or-uninstall).
 - [v0.41.0](ROADMAP-EVIDENCE.md#fallback-after-a-failed-first-start-in-v0410) offers to open the previous version when the desktop closes or fails before its first window loads after an automatic update.
 - [v0.40.0](ROADMAP-EVIDENCE.md#engine-updates-with-a-speed-check-in-v0400) updates the llama.cpp engine only when the new build is measured to be no slower on your PC, and rolls back in one step.
