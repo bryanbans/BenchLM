@@ -65,6 +65,9 @@ jobs:
           sha256sum -c windows-SHA256SUMS.txt
           sha256sum ../Vulcaris.exe ../vulcaris-cli.exe | tee executables-SHA256SUMS.txt
 
+      - name: Check a clean install and an upgrade from 0.42.0
+        run: ./packaging/check_windows_install.ps1
+
       - uses: actions/upload-artifact@v6
         with:
           name: Vulcaris-windows-${{ github.sha }}

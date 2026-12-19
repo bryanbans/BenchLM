@@ -57,7 +57,7 @@ The next milestone is evidence from people trying Vulcaris for the first time. I
 
 ### Before inviting testers to install
 
-Verify the Studio access checks in a packaged Windows build before distributing the next pilot. Check local history, Projects, document access and authenticated API connections on the actual bound port.
+Packaged Studio access checks, saved chats, Projects, local inference and document extraction passed on the development PC. The Windows release workflow now checks a clean installation and upgrade from v0.42.0 on a fresh hosted runner. Independent Windows 10 and 11 user testing remains open.
 
 ### Changes since v0.42.0
 
