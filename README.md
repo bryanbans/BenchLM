@@ -1,37 +1,35 @@
 <h1 align="center">
   <picture>
-    <source media="(max-width: 600px)" srcset="docs/images/readme-hero-mobile.png">
-    <img src="docs/images/readme-hero.png" alt="Vulcaris — Local AI, from first chat to full control. Guided setup without a terminal and model recommendations that fit your PC. Full-quality defaults, benchmarks and fine-grained control for power users. Chat privately, work with files, write code and connect your tools on Windows. The Studio home screen shows how to begin a task or compare settings.">
+    <source media="(max-width: 600px)" srcset="docs/images/horizon-mobile.webp">
+    <img src="docs/images/horizon.webp" alt="Vulcaris — Local AI, from first chat to full control.">
   </picture>
 </h1>
 
 <p align="center">
-  <strong>Private AI for your work, on your Windows PC</strong><br>
-  Find a model that fits your PC. Build a working app, check answers against your files and see whether tuning makes your model faster without losing accuracy.
+  <strong>Find a local AI model that fits your PC. Test it on work you actually do.</strong><br>
+  Vulcaris checks your hardware and runs AI privately on Windows. Turn a document question or a Python bug into a repeatable test, then compare two models on accuracy, speed and GPU memory.
 </p>
 
 <p align="center">
-  <strong>Windows x64 · Free and open source · No account or terminal required</strong><br>
-  <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-0.42.1-windows-x64-setup.exe"><strong>Download 0.42.1 for Windows</strong></a> ·
+  <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-0.42.1-windows-x64-setup.exe"><img src="docs/images/get-windows.png" width="256" height="48" alt="Download Vulcaris 0.42.1 for Windows x64"></a><br>
+  <strong>v0.42.1</strong> ·
   <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-0.42.1-windows-x64.zip">Portable ZIP</a> ·
-  <a href="docs/guide/start.md">Setup guide</a> ·
-  <a href="CHANGELOG.md">What changed</a> ·
-  <a href="https://github.com/bryanbans/Vulcaris/releases/latest">Windows releases</a> ·
-  <a href="docs/guide/start.md#verify-the-windows-download">Verify a download</a>
+  <a href="#put-local-ai-to-work">See the demos</a><br>
+  Free and open source · Windows x64 · No account or terminal required
 </p>
 
-> **Update recommended.** Version 0.42.1 strengthens access checks for local Studio data. The Windows installer and executables are unsigned, so you may see an unknown-publisher warning. [Verify the download](docs/guide/start.md#verify-the-windows-download) before opening it. Linux and macOS are [engineering previews](docs/PLATFORM-VALIDATION.md).
+> **Before installing**, [verify your download](docs/guide/start.md#verify-the-windows-download). The Windows installer and executables are unsigned, so Windows may show an unknown-publisher warning.
 
 <p align="center">
-  <a href="#quick-start">Get started</a> · <a href="#put-local-ai-to-work">Try the demos</a> · <a href="#basic-or-power">Basic &amp; Power</a> · <a href="#hardware">Models</a> · <a href="#full-quality">Quality</a> · <a href="#benchmarks">Performance</a> · <a href="#coding-tools">Coding tools</a> · <a href="docs/README.md">User guide</a>
+  <a href="#quick-start">First chat</a> · <a href="#hardware">Will it run?</a> · <a href="#benchmarks">Benchmark results</a> · <a href="#coding-tools">Connect an editor</a> · <a href="docs/README.md">User guide</a>
 </p>
 
 <a id="why-benchlm"></a><a id="what-benchlm-does"></a><a id="what-you-can-do"></a><a id="who-is-benchlm-for"></a><a id="quick-start"></a><a id="guided-workflows"></a><a id="up-and-running-in-3-steps"></a><a id="see-it-in-action"></a><a id="get-started-on-windows"></a><a id="start-your-first-local-session"></a>
-## Your first local AI session, with no terminal
+## Get your first answer offline
 
-1. **Check your PC.** Open the [setup wizard](docs/guide/start.md#setup-wizard) and choose chat, coding or images. Vulcaris checks available memory and storage before suggesting a model.
-2. **Choose what to download.** Review the engine and model sizes. If you already have a compatible GGUF file, open it in place. Once the engine and model are installed, you can work offline.
-3. **Try a task you can check.** Start the model, open chat and paste these fictional meeting notes.
+1. **Tell Vulcaris what you want to do.** Choose chat, coding or images in the [setup wizard](docs/guide/start.md#setup-wizard). Studio checks free graphics memory, RAM and storage before recommending a model.
+2. **Review the download.** Check the engine and model sizes, or open a compatible GGUF model you already have. Once both are installed, turn on **Offline Lock** to block remote connections from Vulcaris.
+3. **Start the model and paste this into Chat.** Check whether both people get the right task and deadline.
 
 > Turn these notes into a two-row table with owner, action and deadline. Maya books the telescope by Tuesday. Leo checks the weather on Friday.
 
@@ -39,19 +37,12 @@
 
 *Studio 0.42.1 with Qwen 2.5 Coder 1.5B and Offline Lock enabled. Answers vary by model.*
 
-Did both assignments and deadlines survive? Try the same task after changing a setting. [Benchmark and tune your PC](docs/guide/models.md#benchmark-and-tune-your-pc) to check speed and correctness together.
-
-[Report your first run](https://github.com/bryanbans/Vulcaris/issues/new?template=first-run.yml) · [Troubleshooting](docs/guide/help.md) · [Upgrade or uninstall](docs/guide/start.md#upgrade-or-uninstall)
-
-GitHub reports are public. Review anything you copy from **Send feedback** and remove personal details.
-
 <a id="basic-or-power"></a>
-### Basic and Power — one workspace, two levels of control
+### One workspace, two levels of control
 
-- **Basic** is the default, focused workspace for guided model recommendations, everyday chat, working with files and writing code.
-- **Power** reveals manual GPU, memory and context controls, live hardware monitoring, API activity and runtime logs, custom task benchmarks, Git review and external-agent tools.
+Use **Basic** for guided setup, chat and files. Choose **Power** in the Studio header to see live GPU activity, build custom tests or review a Git diff. Your models and chats stay in place. You can benchmark, tune and connect an editor in either mode.
 
-Automatic model routing, **Benchmark My PC**, **Optimize My PC**, performance profiles and **Connect to Vulcaris** work in both modes. Use the **Basic / Power** selector in the Studio header whenever you want more or fewer controls. Your models and conversations stay in place.
+[Setup guide](docs/guide/start.md) · [Troubleshooting](docs/guide/help.md) · [Linux and macOS engineering previews](docs/PLATFORM-VALIDATION.md)
 
 <a id="smart-secure-safe"></a><a id="choose-what-stays-private"></a><a id="keep-control-of-your-data-and-your-setup"></a><a id="document-analysis"></a><a id="chat-with-your-documents-completely-offline"></a><a id="evidence-based-answers"></a><a id="living-knowledge-base"></a><a id="private-memory"></a><a id="automated-ai-workflows"></a><a id="follow-an-answer-back-to-the-source"></a><a id="put-local-ai-to-work"></a><a id="put-private-local-ai-to-work"></a>
 ## Put your local model to the test
@@ -109,10 +100,62 @@ Open a citation to read the original passage or PDF page. For ongoing work, keep
 
 **Trying your own files?** After setup, **Offline Lock** blocks remote connections from Vulcaris. **Private Session** keeps new chat messages out of saved history. Saved local databases are unencrypted. [Files and citations](docs/guide/files.md) · [Privacy and storage](docs/guide/privacy.md)
 
-<a id="hardware"></a><a id="models"></a><a id="will-it-run-on-my-pc"></a><a id="a-model-that-fits-your-pc"></a><a id="model-fit"></a><a id="bring-your-hardware-and-your-models"></a>
-## Get a model that fits your PC
+<a id="benchmarks"></a><a id="what-can-my-pc-run"></a><a id="coding-results"></a><a id="a-30b-model-an-8-gib-gpu-memory-budget"></a><a id="run-bigger-models-within-your-memory-budget"></a><a id="run-a-30b-model-at-816-gib-vram-targets"></a>
+## How much did the model get right at 46 tokens per second?
 
-Know what your PC can handle before you spend time downloading a model. Vulcaris checks your **available graphics memory (VRAM), system RAM and disk space**, then recommends a model and size for your task. You can review how much memory it will need and how much text it can work with at once (context), or explore more models on Hugging Face.
+In a Windows coding benchmark, **Qwen3 30B-A3B** refactored multiple files, found identifiers in a long prompt and passed both tool checks. It also **failed an algorithm task involving edge cases**. A speed score alone would have hidden that miss.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/coding-run-mobile.webp">
+    <img src="docs/images/coding-run.webp" alt="Single Windows 11 run of Qwen3 30B-A3B on llama.cpp b13171 with a simulated 12 GiB budget on a 16 GiB RTX 5070 Ti. Code generation reached 46.0 tokens/s. The model retrieved identifiers from 12,221 prompt tokens and passed two of three coding tasks and both tool checks.">
+  </picture>
+</p>
+
+**One physical RTX 5070 Ti with 16 GiB of VRAM.** We simulated two memory budgets on that card. At 8 GiB the model generated 42.4 tokens/s. At 12 GiB it reached 46.0. Both runs passed the same two of three coding tasks. At the lower target, usage rose by 7.15 GiB to a system-wide peak of **8.27 GiB**. Physical 8 and 12 GiB cards still need testing.
+
+[Inspect the runs and raw data](docs/benchmarks/8-12-gib.md) · [Reproduce the study](docs/GUIDE.md#matched-hardware-benchmarks)
+
+<a id="benchmark-your-own-pc"></a><a id="compare-a-tuning-preset-with-your-baseline"></a><a id="track-performance-across-sessions"></a><a id="make-the-setup-your-own"></a><a id="find-your-pcs-sweet-spot"></a><a id="benchmarks-that-measure-speed-and-completed-work"></a>
+### Turn a wrong answer into your own benchmark
+
+Did your model miss the $42,060 overrun? In the Ridgeway chat, ask one follow-up question.
+
+> How many dollars over budget were Q3 standby labor and rush fees combined? Return the total as a whole number named overrun, without commas or currency symbols.
+
+Switch to **Power** and choose **Make a benchmark** in Chat. Check that the workbook is listed, enter `overrun = 42060` as the check and save. Vulcaris keeps the answer key out of the prompt. Compare two installed models on the same question, then check elapsed time and peak GPU memory for the ones that got it right.
+
+Prefer code? [Test a fix for Nightshift](examples/nightshift/README.md#benchmark-a-fix) in the isolated Python sandbox. A 58-second exposure fits in one minute with readout. A 60-second exposure doesn’t. Can your model handle both?
+
+### Tune the model that passed
+
+1. **Benchmark My PC** records a baseline. Keep the model and context fixed.
+2. **Optimize My PC** tries other settings. Pick a candidate and choose **Compare with baseline**.
+3. **Compare profiles** shows speed alongside coding and tool checks. If a faster profile misses a check, inspect the failure before switching.
+
+[Benchmark and tune your PC](docs/guide/models.md#benchmark-and-tune-your-pc) · [Compare profiles](docs/GUIDE.md#compare-profiles-on-your-machine) · [Benchmark history](docs/guide/models.md#sustained-tests-and-history)
+
+<a id="hardware"></a><a id="models"></a><a id="will-it-run-on-my-pc"></a><a id="a-model-that-fits-your-pc"></a><a id="model-fit"></a><a id="bring-your-hardware-and-your-models"></a>
+## What can your PC run?
+
+**No dedicated GPU?** Start on CPU. These estimates assume a 4,096-token context window. That’s how much text the model can work with at once.
+
+| Free system RAM | Models to try first |
+| --- | --- |
+| Around 4 GiB | A small 1.5B model |
+| 8 GiB or more | Explore 3B or 7B models |
+
+**Have a GPU?** Studio estimates how much fits in graphics memory and what can stay in system RAM. For supported mixture-of-experts (MoE) models like Qwen3 30B-A3B, Vulcaris can split expert weights across both and keep attention on the GPU.
+
+<a id="your-own-models"></a><a id="use-the-gguf-files-you-already-own"></a>
+**Already have a GGUF?** [Open it where it lives](docs/GUIDE.md#open-your-own-gguf). No copying or conversion. You can also [check acceleration](docs/GUIDE.md#acceleration-check) and explore models on Hugging Face.
+
+<details>
+<summary><strong>GPU support, model formats and download checks</strong></summary>
+
+Run on CPU, NVIDIA CUDA or Vulkan on compatible GPUs, including AMD and Intel. Native AMD HIP is experimental. Physical testing on discrete AMD cards is still pending.
+
+Open compatible split GGUF files, vision models and formats such as NVFP4 in place. For catalog downloads, Vulcaris pins the repository revision, displays the recorded license and verifies the file size and SHA-256 checksum.
 
 <p align="center">
   <picture>
@@ -121,47 +164,14 @@ Know what your PC can handle before you spend time downloading a model. Vulcaris
   </picture>
 </p>
 
-You can start on a Windows x64 PC without a dedicated graphics card. As a starting estimate for a 4,096-token context window (tokens are pieces of text), try a small 1.5-billion-parameter (1.5B) model with around 4 GiB of free RAM, or explore 3B and 7B options with 8 GiB or more. If you have a dedicated GPU, Vulcaris can check its acceleration and plan how to use its memory alongside your RAM.
-
-Use your CPU, NVIDIA CUDA or Vulkan acceleration for compatible graphics cards, including AMD and Intel graphics. Native AMD HIP remains experimental, with physical discrete AMD validation pending.
-
-<a id="your-own-models"></a><a id="use-the-gguf-files-you-already-own"></a>
-### Use the model files you've already downloaded
-
-Keep your existing GGUF model files wherever you store them. **No copying, converting, repacking or surprise downloads.** You can open compatible split files, vision models and newer tensor formats such as NVFP4 through the engine.
-
-When you download from the catalog, you can see exactly which version of the model you have and its recorded license. Vulcaris pins downloads to repository revisions, verifies file size and SHA-256 checksums, and cleans up its stale temporary extraction folders at startup and uninstall.
-
 [Choose a model and check your hardware](docs/guide/models.md) · [Open your own GGUF](docs/GUIDE.md#open-your-own-gguf) · [Check acceleration](docs/GUIDE.md#acceleration-check)
 
-<a id="full-quality"></a><a id="full-quality-with-every-setting-shown"></a><a id="your-model-your-quality-settings"></a><a id="full-model-quality-comes-first"></a><a id="full-quality-by-default-every-setting-explained"></a>
-## Full quality by default. No hidden quality cuts.
+</details>
 
-Whether you chose a recommendation or brought your own model, **Quality (lossless)** preserves its published weights, keeps the model's working memory at FP16 precision (the KV cache), and leaves reasoning unrestricted within your request's limits.
+<details>
+<summary><strong>How pinned RAM changed the time to read a long prompt</strong></summary>
 
-**Vulcaris never uses hidden quality cuts to gain speed.** It won't skip experts or layers, silently lower cache precision, override the sampling settings sent by your app, or cut reasoning and replies short to report faster results. Prompts that exceed the context window are rejected.
-
-You can see exactly how your model runs. Open **Model settings** in Studio or run `vulcaris-cli status` to inspect every effective setting, including the actual runtime command in the CLI. Each is marked **Full quality**, **Wording may vary**, **Reduced precision** or **Can change answers**.
-
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="docs/images/readme-quality-mobile.webp">
-    <img src="docs/images/readme-quality.webp" alt="Four actual quality labels. Full quality: placement, flash attention and context size. Wording may vary: parallel requests and prompt-cache reuse. Reduced precision: Q8_0 or Q4_0 KV cache. Can change answers: reasoning turned off or capped.">
-  </picture>
-</p>
-
-You can opt into a smaller cache with Balanced (Q8_0) or Max Speed (Q4_0), or set a reasoning limit. Vulcaris labels the quality impact and lets you compare coding and tool-call pass rates alongside speed before switching.
-
-[Quality guarantees and evidence](docs/ROADMAP-EVIDENCE.md#settings-in-effect-in-v0340) · [Performance profiles](docs/GUIDE.md#performance-profiles) · [Every effective setting](docs/GUIDE.md#see-every-setting-in-effect) · [Compare profiles on your PC](docs/GUIDE.md#compare-profiles-on-your-machine)
-
-<a id="benchmarks"></a><a id="what-can-my-pc-run"></a><a id="coding-results"></a><a id="a-30b-model-an-8-gib-gpu-memory-budget"></a><a id="run-bigger-models-within-your-memory-budget"></a><a id="run-a-30b-model-at-816-gib-vram-targets"></a>
-## Run larger AI models with the memory you already have
-
-When a large model exceeds your graphics card's memory, Vulcaris can share the work between your GPU and CPU. For supported mixture-of-experts (MoE) models, it places expert weights across graphics memory and system RAM and keeps attention on the GPU when applicable.
-
-For long documents and code, you can also benefit from faster input processing. Introduced in [v0.36.0](https://github.com/bryanbans/Vulcaris/releases/tag/v0.36.0), pinned (page-locked) RAM loading keeps experts in memory the GPU can access efficiently on CUDA when sufficient RAM is free.
-
-On one RTX 5070 Ti with 16 GiB of graphics memory, Qwen3 30B-A3B generated roughly **42–47 tokens/s** with simulated 8 and 12 GiB memory budgets. Pinned loading processed 12,000-token prompts (prefill) at up to **39% more tokens per second**.
+On CUDA with enough free RAM, Vulcaris can keep expert weights in pinned memory that the GPU can access efficiently. In a separate test on the same card, this increased **12,000-token input throughput** by up to **39%**. The chart separates reading the prompt from generating the reply.
 
 <p align="center">
   <picture>
@@ -170,18 +180,48 @@ On one RTX 5070 Ti with 16 GiB of graphics memory, Qwen3 30B-A3B generated rough
   </picture>
 </p>
 
-Pinned loading preserves the model weights. In tests, it produced identical 300-token answers to three temperature-zero prompts at the 12 GiB budget. Vulcaris also reserves 0.9 GiB of graphics memory for MoE models to help prevent Windows moving GPU allocations into slower shared system memory. The margin prevented spills in the measured launches. Earlier spills made prompt processing up to 20 times slower.
+At the 12 GiB budget, three temperature-zero prompts produced identical 300-token answers with and without pinned loading. That small check covers only those prompts. Vulcaris reserves 0.9 GiB of graphics memory for MoE models to reduce the risk of Windows moving allocations to slower shared memory. Earlier spills slowed prompt processing by up to 20×.
 
-*All three configurations ran on one physical RTX 5070 Ti with 16 GiB VRAM. Physical 8 and 12 GiB cards remain to be tested.* [Full measurements and caveats](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360).
+[Exact benchmark values and test conditions](docs/benchmarks/8-12-gib.md#pinned-loading-on-one-16-gib-card) · [Memory headroom and caveats](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer-gpu-headroom-for-moe-in-v0360)
 
-[Exact benchmark values and test conditions](docs/benchmarks/8-12-gib.md#pinned-loading-on-one-16-gib-card)
+</details>
+
+<a id="full-quality"></a><a id="full-quality-with-every-setting-shown"></a><a id="your-model-your-quality-settings"></a><a id="full-model-quality-comes-first"></a><a id="full-quality-by-default-every-setting-explained"></a>
+## Did a faster setting change the answer?
+
+Start with **Quality (lossless)**. Vulcaris keeps the model’s published weights and uses every layer and expert. If you choose a smaller cache or limit reasoning, Studio labels the trade-off so you can retest the answers you care about.
+
+<details>
+<summary><strong>See which settings can change an answer</strong></summary>
+
+**Quality (lossless)** keeps the published weights, every layer and expert, and an FP16 working cache. Reasoning stays within the limits of your request. Vulcaris respects the sampling settings your app sends and rejects prompts that exceed the context window.
+
+**Balanced** uses a Q8_0 cache and **Max Speed** uses Q4_0. Both reduce cache precision. You can also cap reasoning separately. Inspect **Model settings** or run `vulcaris-cli status` for the effective settings and runtime command.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/readme-quality-mobile.webp">
+    <img src="docs/images/readme-quality.webp" alt="Four actual quality labels. Full quality: placement, flash attention and context size. Wording may vary: parallel requests and prompt-cache reuse. Reduced precision: Q8_0 or Q4_0 KV cache. Can change answers: reasoning turned off or capped.">
+  </picture>
+</p>
+
+[Quality guarantees and evidence](docs/ROADMAP-EVIDENCE.md#settings-in-effect-in-v0340) · [Performance profiles](docs/GUIDE.md#performance-profiles) · [Every effective setting](docs/GUIDE.md#see-every-setting-in-effect) · [Compare profiles on your PC](docs/GUIDE.md#compare-profiles-on-your-machine)
+
+</details>
 
 <a id="monitor"></a><a id="live-monitor"></a><a id="model-routing"></a><a id="terminal-workspace"></a><a id="see-what-your-pc-is-doing"></a><a id="plan-before-you-send"></a><a id="a-real-control-room-for-power-users"></a><a id="see-your-hardware-working-in-real-time"></a>
-## See what's happening while your model runs
+### See why Studio picked a model
 
-If a reply is slow, see how fast your model reads its input and writes its answer, how busy your CPU and GPU are, and whether memory, temperature or queued requests need attention.
+With multiple models installed, select **Automatic**. Ask about the weather notes, then ask for a Python function to count exposures. Expand the [model explanation](docs/guide/models.md#watch-a-routing-decision) above the message box to see how the task, available memory and context influenced the choice. Studio can switch models for code or keep the same one if it still fits best.
 
-Select [Power mode](#basic-or-power) in the Studio header, then open **Monitor & Logs** under **Power tools**. Live metrics include dedicated and shared GPU memory, system RAM, power and context use. Actionable warnings help you respond to low memory, shared-memory spills or excessive temperature. The monitor distinguishes experts deliberately loaded into pinned RAM from warning signs of a spill.
+### Find out why a reply slowed down
+
+Open **Power → Power tools → Monitor & Logs**. If the first word takes a while, check how quickly the model reads the prompt. If the reply slows midstream, check generation speed, temperature and GPU memory. Studio distinguishes planned use of pinned RAM from a spill into slower shared memory.
+
+<details>
+<summary><strong>Run multiple chats or coding tools at once</strong></summary>
+
+When the model and caches fit on the GPU, parallel requests can each keep their full context. Preview how much room a message and its images need before sending. Cancel an individual request or clear idle caches to free up resources.
 
 <p align="center">
   <picture>
@@ -190,50 +230,46 @@ Select [Power mode](#basic-or-power) in the Studio header, then open **Monitor &
   </picture>
 </p>
 
-When you're serving several chats or coding tools, Vulcaris can handle parallel requests with full context for each running request when the model and caches fit on the GPU. You can cancel individual requests, clear idle caches and preview how much context a message and its images will need before sending. Hardware-aware model routing, the standalone CLI and local administration APIs give you further control.
-
 [Live monitoring](docs/GUIDE.md#live-resource-monitor) · [Memory warning evidence](docs/ROADMAP-EVIDENCE.md#spill-warnings-in-v0361) · [Parallel requests](docs/GUIDE.md#parallel-requests) · [Context planner](docs/GUIDE.md#plan-for-a-specific-request) · [Measured concurrency results](docs/ROADMAP-EVIDENCE.md#parallel-requests-in-v0310)
 
-<a id="benchmark-your-own-pc"></a><a id="compare-a-tuning-preset-with-your-baseline"></a><a id="track-performance-across-sessions"></a><a id="make-the-setup-your-own"></a><a id="find-your-pcs-sweet-spot"></a><a id="benchmarks-that-measure-speed-and-completed-work"></a>
-## Find faster settings you can verify
+</details>
 
-See what actually works well on your PC. **Benchmark My PC** measures your starting performance, **Optimize My PC** tries alternative settings, and **Compare profiles** measures how quickly the model answers and how many coding and tool-call checks pass using the same model and context. You can turn your own tasks into repeatable benchmarks, track results over time and restore verified presets.
+<a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
+## Bring your local model into your editor
 
-In the matched 30B coding study, the model passed both tool-call checks, completed a multi-file refactor, and correctly retrieved identifiers from a 12K-token prompt at both GPU budgets. It passed two of three coding tasks per budget. The 8 GiB coding run added 7.15 GiB of GPU memory (8.27 GiB system-wide peak).
+Open **Connect to Vulcaris**, choose your client, copy the settings and run the connection test. Keep Studio open to watch requests as you work.
 
-[Benchmark and tune your PC](docs/guide/models.md#benchmark-and-tune-your-pc) · [Compare profiles](docs/GUIDE.md#compare-profiles-on-your-machine) · [Benchmark history](docs/guide/models.md#sustained-tests-and-history) · [Coding results and raw reports](docs/benchmarks/8-12-gib.md) · [Reproduce the hardware study](docs/GUIDE.md#matched-hardware-benchmarks)
+- **Editors and agents** — VS Code, Continue, Claude Code, Codex CLI and [OpenCode](examples/opencode/README.md).
+- **Chat and custom apps** — Open WebUI, OpenAI-compatible Chat Completions and Responses, or Anthropic-compatible Messages.
+
+External clients control their own network access and permissions. [Connect a client](docs/GUIDE.md#connect-coding-tools) · [CLI and API reference](docs/GUIDE.md) · [Privacy controls](docs/guide/privacy.md)
 
 <a id="safe-updates"></a><a id="update-without-losing-a-working-setup"></a>
-## Update a working setup with confidence
+## Keep a setup you can return to
 
-Keep a setup that works for you and update when you're ready. Vulcaris's optional installed-app updater verifies a signed checksum and tests the new desktop's startup in the background before switching. If you need your previous app, it's one click away in the Start menu.
+**Update recommended.** [Version 0.42.1](CHANGELOG.md) strengthens access checks for local Studio data. [All Windows releases](https://github.com/bryanbans/Vulcaris/releases/latest)
 
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="docs/images/readme-updates-mobile.webp">
-    <img src="docs/images/readme-updates.webp" alt="Optional installed-app update process checks a signed checksum, confirms the new desktop starts, retains the previous app, and offers a benchmark comparison after an app or engine change.">
-  </picture>
-</p>
+The optional Windows updater verifies a signed checksum and checks that the new desktop starts before switching. After an app or engine update, rerun your last benchmark in Studio or use `vulcaris-cli update-check`. Compare time to first word, generation speed and checks passed.
 
-After an update, repeat your last benchmark in Studio or run `vulcaris-cli update-check` to review the comparison. Check how long the first word takes, how fast the rest of the answer arrives and how many answer checks pass.
-
-**Go back if you need to.** Open **Vulcaris (previous version)** from Start to use the earlier app with your existing data. To restore the previous engine separately, choose **Roll back** in **Privacy & network**.
+- **Restore the app** from **Start → Vulcaris (previous version)** with your existing data.
+- **Restore the engine** separately with **Privacy & network → Roll back**.
 
 [Verified updates and recovery](docs/guide/start.md#upgrade-or-uninstall) · [Update benchmark evidence](docs/ROADMAP-EVIDENCE.md#benchmark-check-after-updates) · [Roadmap](docs/ROADMAP.md)
 
-<a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
-## Power the development tools you already use
-
-Use your local model in the editor or coding agent you already work with. **Connect to Vulcaris** in Basic or Power mode gives you copyable settings and connection tests for VS Code, Continue, Claude Code, Codex CLI, OpenCode, Open WebUI and compatible clients. Your model is served through OpenAI-compatible **Chat Completions and Responses** or Anthropic-compatible **Messages** APIs.
-
-[Connect a client](docs/GUIDE.md#connect-coding-tools) · [Try OpenCode locally](examples/opencode/README.md) · [CLI and API reference](docs/GUIDE.md)
-
-External clients manage their own permissions and network access. [Privacy controls and storage details](docs/guide/privacy.md).
-
 ---
 
+## How does Vulcaris run on your machine?
+
+The published GPU results come from one PC. If you have a laptop, integrated graphics or a physical 8 or 12 GiB card, your experience can help the next person decide what to try.
+
+**New to local AI?** [Report your first run](https://github.com/bryanbans/Vulcaris/issues/new?template=first-run.yml). Tell us where you got stuck, even if you never reached Chat.
+
+**Already running a model?** Choose **Benchmark My PC** and run a standalone **Quick** baseline with an installed catalog text model. [Share a hardware benchmark](https://github.com/bryanbans/Vulcaris/issues/new?template=hardware-benchmark.yml).
+
+GitHub reports are public. Review exports and anything copied from **Send feedback** for personal details before posting. Windows x64 is the active release. [Linux and macOS](docs/PLATFORM-VALIDATION.md) remain engineering previews with development paused.
+
 <a id="for-developers"></a>
-## Explore Vulcaris
+### Explore Vulcaris
 
 - **Learn** — [User guide](docs/README.md) · [Sample workflows](examples/README.md) · [Model and hardware guide](docs/guide/models.md)
 - **Build** — [CLI and API reference](docs/GUIDE.md) · [Build from source](docs/GUIDE.md#quick-start-from-source) · [Projects reference](docs/PROJECTS.md)
@@ -241,24 +277,8 @@ External clients manage their own permissions and network access. [Privacy contr
 
 *Historical studies and recordings use the product name and interface from the tested version. Some recordings shorten wait times.*
 
-## Support Vulcaris
+### Support Vulcaris
 
-<p align="center">
-  Vulcaris is independently built and free under the <a href="LICENSE">MIT license</a>.<br>
-  Your support helps expand testing to more laptops and affordable GPUs.
-</p>
+Vulcaris is independently built and free under the [MIT license](LICENSE). Star the repository to bookmark it or [buy Bryan a coffee](https://buymeacoffee.com/bryanbans) to help test more laptops and affordable GPUs.
 
-<p align="center">
-  <a href="https://buymeacoffee.com/bryanbans"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=000000" alt="Buy me a coffee"></a>
-</p>
-
-<p align="center">
-  ⭐ Star Vulcaris if the project is useful to you ·
-  <a href="https://github.com/bryanbans/Vulcaris/issues/new">Suggest a feature or report an issue</a>
-</p>
-
-<p align="center">
-  Sponsorships, hardware partnerships and collaborations ·
-  <a href="https://github.com/bryanbans">Bryan Bans on GitHub</a> ·
-  <a href="https://www.linkedin.com/in/bryanbans/">LinkedIn</a>
-</p>
+[Report an issue](https://github.com/bryanbans/Vulcaris/issues/new) · [Bryan on GitHub](https://github.com/bryanbans) · [Hardware partnerships and collaborations on LinkedIn](https://www.linkedin.com/in/bryanbans/)
