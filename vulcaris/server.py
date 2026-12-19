@@ -239,22 +239,35 @@ def _create_handler(
         def _bound_port(self) -> int:
             return int(self.server.server_address[1]) if getattr(self, "server", None) else port
 
+        def _local_authorities(self):
+            return {f"{name}:{self._bound_port()}" for name in ("localhost", "127.0.0.1", "[::1]")}
+
+        def _check_host(self) -> bool:
+            if local_only and (len(self.headers.get_all("Host", [])) != 1
+                               or self.headers.get("Host") not in self._local_authorities()):
+                self._send_json({"error": "Open Vulcaris on this computer."}, HTTPStatus.FORBIDDEN)
+                return False
+            return True
+
         def _cors_origin(self) -> str:
             origin = self.headers.get("Origin", "")
-            if local_only:
-                if origin.startswith(("http://127.0.0.1", "http://localhost")):
-                    return origin
-                return f"http://127.0.0.1:{self._bound_port()}"
-            return origin or "*"
+            if not local_only and engine.config.api_key.strip() and urlparse(self.path).path.startswith("/v1/"):
+                return origin or "*"
+            if origin in {"http://" + name for name in self._local_authorities()}:
+                return origin
+            return f"http://127.0.0.1:{self._bound_port()}"
 
         def _check_auth(self) -> bool:
             required = engine.config.api_key.strip()
             if not required:
-                return True
+                return local_only or self._deny_auth()
             auth = self.headers.get("Authorization", "")
             x_key = self.headers.get("x-api-key", "")
             if auth == f"Bearer {required}" or x_key == required:
                 return True
+            return self._deny_auth()
+
+        def _deny_auth(self) -> bool:
             self._send_json({"error": "Unauthorized"}, HTTPStatus.UNAUTHORIZED)
             return False
 
@@ -293,6 +306,8 @@ def _create_handler(
             return json.loads(raw.decode("utf-8"))
 
         def do_OPTIONS(self) -> None:  # noqa: N802
+            if not self._check_host():
+                return
             self.send_response(HTTPStatus.NO_CONTENT)
             self.send_header("Access-Control-Allow-Origin", self._cors_origin())
             self.send_header(
@@ -303,7 +318,7 @@ def _create_handler(
             self.end_headers()
 
         def do_DELETE(self) -> None:  # noqa: N802
-            if not self._check_auth():
+            if not self._check_host() or not self._check_auth() or not self._local_admin():
                 return
             path = urlparse(self.path).path
             if path.startswith("/api/chats/"):
@@ -368,6 +383,8 @@ def _create_handler(
             path = parsed.path
             query = parse_qs(parsed.query)
 
+            if not self._check_host():
+                return
             if path in ("/", "/index.html"):
                 if UI_INDEX_PATH.exists():
                     self._send_html(UI_INDEX_PATH.read_text(encoding="utf-8"))
@@ -411,6 +428,13 @@ def _create_handler(
             if path == "/api/health":
                 self._send_json({"ok": True, "backend_mode": engine.state.backend_mode, "lifecycle": engine.state.lifecycle})
                 return
+
+            # Static assets and health above are public. Only the model API is remote.
+            if path != "/v1/models":
+                if not local_only and not self._check_auth():
+                    return
+                if not self._local_admin():
+                    return
 
             if path == "/api/setup/progress":
                 self._send_json(setup_progress)
@@ -789,10 +813,11 @@ def _create_handler(
         def _local_admin(self) -> bool:
             """Administration answers only this computer, and only same-origin pages when a browser asks."""
             origin = self.headers.get("Origin")
-            port = self._bound_port()
-            pages = {f"http://{name}:{port}" for name in ("localhost", "127.0.0.1", "[::1]")}
+            authority = self.headers.get("Host", "")
             if (self.client_address[0] not in ("127.0.0.1", "::1")
-                    or (origin is not None and origin not in pages)
+                    or authority not in self._local_authorities()
+                    or len(self.headers.get_all("Origin", [])) > 1
+                    or (origin is not None and origin != "http://" + authority)
                     or self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none")):
                 self._send_json({"error": "Manage requests from this computer in Vulcaris."}, HTTPStatus.FORBIDDEN)
                 return False
@@ -983,7 +1008,9 @@ def _create_handler(
             path = parsed.path
 
             # Guard all write/control and inference endpoints when api_key is configured
-            if not self._check_auth():
+            if not self._check_host() or not self._check_auth():
+                return
+            if path not in API_PATHS and not self._local_admin():
                 return
 
             if path in ("/api/projects", "/api/memory", "/api/knowledge", "/api/workflows", "/api/optimize", "/api/plan/count"):
@@ -2099,7 +2126,7 @@ def create_server(
 ) -> tuple[ThreadingHTTPServer, BenchEngine]:
     eng = engine or BenchEngine()
     AIRLOCK.set_locked(bool(eng.config.airlock_locked))
-    if host not in _LOOPBACK_HOSTS and not eng.config.api_key:
+    if host not in _LOOPBACK_HOSTS and not eng.config.api_key.strip():
         eng.config.api_key = f"blm_{secrets.token_urlsafe(18)}"
     knowledge = Knowledge(spaces_root or spaces_dir()) if host in _LOOPBACK_HOSTS else None
 

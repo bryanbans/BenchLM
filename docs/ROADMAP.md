@@ -55,6 +55,10 @@ The next milestone is evidence from people trying Vulcaris for the first time. I
 
 **Broader outreach review.** Aim for ten independent Windows first-run attempts in total, including the initial pilot and unsuccessful attempts. Review the five-user milestone, repeat-use evidence, installation blockers, [publisher signing](CODE-SIGNING.md) and physical hardware coverage before expanding promotion. Publish the builds tested, failures and limits alongside any results. The review does not qualify a device or replace the [Windows release criteria](#windows-release-criteria).
 
+### Before inviting testers to install
+
+Verify the Studio access checks in a packaged Windows build before distributing the next pilot. Check local history, Projects, document access and authenticated API connections on the actual bound port.
+
 ### First-run work on main since v0.42.0
 
 Studio shows download sizes in the model menu and keeps transfer progress visible above the setup buttons. Engine setup requires a SHA-256 for each archive. Chat renders simple Markdown tables. Feedback identifies the operating system and reads the installed engine receipt. The published v0.42.0 binaries predate these changes.
