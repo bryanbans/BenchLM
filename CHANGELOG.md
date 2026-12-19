@@ -2,7 +2,7 @@
 
 [Windows releases](https://github.com/bryanbans/Vulcaris/releases) · [Setup and verification](docs/guide/start.md) · [Test evidence](docs/ROADMAP-EVIDENCE.md)
 
-## Unreleased
+## [0.45.0](https://github.com/bryanbans/Vulcaris/releases/tag/v0.45.0)
 
 - **Create my AI assistant** on the home screen sets up an assistant from one sentence in your own words, such as *Check our job tickets against our shop procedures*. Vulcaris reads it on this PC, with fixed rules that work before a model is installed, and suggests a name, what the assistant does, how it answers and whether it needs your files. Each choice shows the words that led to it, and you can change any of them and its instructions before anything is created.
 - The assistant is a Private Space with your files, instructions, answer mode and three suggested first questions. Asking for answers *only from our files* or for quotes chooses exact excerpts. Mentioning a schedule, such as *every Friday at 3pm*, offers a report on those files that waits for your review. Private conversations cannot create assistants.
