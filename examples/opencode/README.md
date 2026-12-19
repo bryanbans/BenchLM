@@ -1,5 +1,7 @@
 # Try OpenCode with a local Vulcaris model
 
+For actual file edits, [run the two-file OpenCode refactor](../local-agent/README.md).
+
 This Windows walkthrough checks that a prompt reaches your PC. It uses OpenCode 1.19.6 with tools denied. It does not test autonomous editing or shell execution.
 
 1. Start **Qwen 2.5 Coder 7B** in Vulcaris Studio. Use the default loopback port 4141 and at least 8,192 tokens of context. Keep Studio open. This example assumes the local API does not require a key. If you use authentication, keep it enabled and configure credentials separately.

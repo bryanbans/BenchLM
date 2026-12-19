@@ -1,0 +1,194 @@
+{
+  "client": "OpenCode 1.19.6",
+  "server": "Vulcaris 0.42.1",
+  "hardware": "Windows 11, RTX 5070 Ti 16 GiB",
+  "model": "Qwen 2.5 Coder 7B Q4_K_M",
+  "context": 16384,
+  "sample_request_run_2": {
+    "timestamp": "2026-12-19T03:44:37Z",
+    "endpoint": "/v1/chat/completions",
+    "model": "qwen2.5-coder-7b",
+    "client": "External client",
+    "tool_calls": 2,
+    "input_tokens": 1965,
+    "outcome": "ok",
+    "elapsed_ms": 1431.3
+  },
+  "runs": [
+    {
+      "run": 1,
+      "events": [
+        {
+          "tool": "write",
+          "file": "export.py",
+          "status": "completed",
+          "time_ms": {
+            "start": 1797651892248,
+            "end": 1797651892314
+          }
+        },
+        {
+          "tool": "write",
+          "file": "invite.py",
+          "status": "completed",
+          "time_ms": {
+            "start": 1797651893164,
+            "end": 1797651893169
+          }
+        }
+      ],
+      "checks": [
+        "  +from events import audit",
+        "  +",
+        "  -    log.info(\"export %s\", user.email)",
+        "  +    audit(log, \"export\", user)",
+        "PASS export.py",
+        "  +from events import audit",
+        "  +",
+        "  -    log.info(\"invite %s\", user.email)",
+        "  +    audit(log, \"invite\", user)",
+        "PASS invite.py",
+        "PASS helper and project file list unchanged",
+        "OpenCode elapsed: 61.1 s"
+      ],
+      "files": {
+        "export.py": "from events import audit\n\ndef export(user, log):\n    audit(log, \"export\", user)\n    return build_export(user)\n",
+        "invite.py": "from events import audit\n\ndef invite(user, log):\n    audit(log, \"invite\", user)\n    return send_invite(user)\n",
+        "events.py": "def audit(log, action, user):\n    log.info(\"%s %s\", action, user.id)\n"
+      }
+    },
+    {
+      "run": 2,
+      "events": [
+        {
+          "tool": "write",
+          "file": "export.py",
+          "status": "completed",
+          "time_ms": {
+            "start": 1797651879129,
+            "end": 1797651879145
+          }
+        },
+        {
+          "tool": "write",
+          "file": "invite.py",
+          "status": "completed",
+          "time_ms": {
+            "start": 1797651879132,
+            "end": 1797651879147
+          }
+        }
+      ],
+      "checks": [
+        "  +from events import audit",
+        "  +",
+        "  -    log.info(\"export %s\", user.email)",
+        "  +    audit(log, \"export\", user)",
+        "PASS export.py",
+        "  +from events import audit",
+        "  +",
+        "  -    log.info(\"invite %s\", user.email)",
+        "  +    audit(log, \"invite\", user)",
+        "PASS invite.py",
+        "PASS helper and project file list unchanged",
+        "OpenCode elapsed: 3.8 s"
+      ],
+      "files": {
+        "export.py": "from events import audit\n\ndef export(user, log):\n    audit(log, \"export\", user)\n    return build_export(user)\n",
+        "invite.py": "from events import audit\n\ndef invite(user, log):\n    audit(log, \"invite\", user)\n    return send_invite(user)\n",
+        "events.py": "def audit(log, action, user):\n    log.info(\"%s %s\", action, user.id)\n"
+      }
+    },
+    {
+      "run": 3,
+      "events": [
+        {
+          "tool": "write",
+          "file": "export.py",
+          "status": "completed",
+          "time_ms": {
+            "start": 1797651885844,
+            "end": 1797651885860
+          }
+        },
+        {
+          "tool": "write",
+          "file": "invite.py",
+          "status": "completed",
+          "time_ms": {
+            "start": 1797651885848,
+            "end": 1797651885862
+          }
+        }
+      ],
+      "checks": [
+        "  +from events import audit",
+        "  +",
+        "  -    log.info(\"export %s\", user.email)",
+        "  +    audit(log, \"export\", user)",
+        "  +",
+        "PASS export.py",
+        "  +from events import audit",
+        "  +",
+        "  -    log.info(\"invite %s\", user.email)",
+        "  +    audit(log, \"invite\", user)",
+        "  +",
+        "PASS invite.py",
+        "PASS helper and project file list unchanged",
+        "OpenCode elapsed: 3.7 s"
+      ],
+      "files": {
+        "export.py": "from events import audit\n\ndef export(user, log):\n    audit(log, \"export\", user)\n    return build_export(user)\n\n",
+        "invite.py": "from events import audit\n\ndef invite(user, log):\n    audit(log, \"invite\", user)\n    return send_invite(user)\n\n",
+        "events.py": "def audit(log, action, user):\n    log.info(\"%s %s\", action, user.id)\n"
+      }
+    },
+    {
+      "run": 4,
+      "events": [
+        {
+          "tool": "write",
+          "file": "export.py",
+          "status": "completed",
+          "time_ms": {
+            "start": 1797651890104,
+            "end": 1797651890121
+          }
+        },
+        {
+          "tool": "write",
+          "file": "invite.py",
+          "status": "completed",
+          "time_ms": {
+            "start": 1797651890108,
+            "end": 1797651890123
+          }
+        }
+      ],
+      "checks": [
+        "  -def export(user, log):",
+        "  -    log.info(\"export %s\", user.email)",
+        "  +from events import audit",
+        "  +",
+        "  +def export(log, user):",
+        "  +    audit(log, \"export\", user)",
+        "FAIL export.py",
+        "  -def invite(user, log):",
+        "  -    log.info(\"invite %s\", user.email)",
+        "  +from events import audit",
+        "  +",
+        "  +def invite(log, user):",
+        "  +    audit(log, \"invite\", user)",
+        "FAIL invite.py",
+        "PASS helper and project file list unchanged",
+        "OpenCode elapsed: 3.7 s",
+        "Check the files and events.jsonl in the scratch folder."
+      ],
+      "files": {
+        "export.py": "from events import audit\n\ndef export(log, user):\n    audit(log, \"export\", user)\n    return build_export(user)\n",
+        "invite.py": "from events import audit\n\ndef invite(log, user):\n    audit(log, \"invite\", user)\n    return send_invite(user)\n",
+        "events.py": "def audit(log, action, user):\n    log.info(\"%s %s\", action, user.id)\n"
+      }
+    }
+  ]
+}

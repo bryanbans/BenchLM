@@ -1,0 +1,54 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "enabled_providers": [
+    "vulcaris"
+  ],
+  "model": "vulcaris/qwen2.5-coder-7b",
+  "small_model": "vulcaris/qwen2.5-coder-7b",
+  "permission": {
+    "*": "deny",
+    "read": {
+      "*": "deny",
+      "export.py": "allow",
+      "invite.py": "allow",
+      "events.py": "allow",
+      "*export.py": "allow",
+      "*invite.py": "allow",
+      "*events.py": "allow"
+    },
+    "edit": {
+      "*": "deny",
+      "export.py": "allow",
+      "invite.py": "allow",
+      "*export.py": "allow",
+      "*invite.py": "allow"
+    }
+  },
+  "share": "disabled",
+  "provider": {
+    "vulcaris": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Vulcaris",
+      "options": {
+        "baseURL": "http://127.0.0.1:4141/v1"
+      },
+      "models": {
+        "qwen2.5-coder-7b": {
+          "name": "qwen2.5-coder-7b",
+          "limit": {
+            "context": 16384,
+            "output": 3072
+          }
+        }
+      }
+    }
+  },
+  "agent": {
+    "build": {
+      "temperature": 0,
+      "prompt": "You are a coding agent. Carry out the requested file changes using tools. Never print tool calls as text. Use write to save entire files when requested. Use a separate <tool_call> JSON object </tool_call> block for each tool invocation with name and arguments. No markdown or arrays."
+    }
+  },
+  "lsp": false,
+  "formatter": false
+}

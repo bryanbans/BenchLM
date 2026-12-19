@@ -27,31 +27,34 @@
 <a id="smart-secure-safe"></a><a id="choose-what-stays-private"></a><a id="keep-control-of-your-data-and-your-setup"></a><a id="document-analysis"></a><a id="chat-with-your-documents-completely-offline"></a><a id="evidence-based-answers"></a><a id="living-knowledge-base"></a><a id="private-memory"></a><a id="automated-ai-workflows"></a><a id="follow-an-answer-back-to-the-source"></a><a id="put-local-ai-to-work"></a><a id="put-private-local-ai-to-work"></a>
 <a id="build-and-test"></a><a id="projects"></a><a id="take-an-idea-from-conversation-to-working-code"></a>
 <a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
-## Your coding agent, without the token bill
+## Your own AI agent, without a subscription
 
-A customer’s email address keeps turning up in production logs. Two files log it, and the code has to stay on your machine. Can a local model change both callers without breaking either one?
-
-Start a model, then open **Connect to Vulcaris** for [Claude Code or OpenCode](docs/GUIDE.md#connect-coding-tools). Local inference has **no per-token API fee**. Your hardware and electricity still cost money. Check the client’s provider, permissions and network settings before opening a private repo. Offline Lock only controls Vulcaris.
+Customer email addresses are showing up in production logs. Two files need the same fix, and the code has to stay on your PC. **OpenCode** can edit both files using a model served by **Vulcaris**. This setup needs no paid API key or per-token fee.
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px)" srcset="docs/images/audit-small.webp">
-    <img src="docs/images/audit.webp" alt="Qwen3 30B-A3B proposed replacing direct email logging with audit(log, &quot;export&quot;, user). Both files passed in 17.1 seconds. Two local tool calls. No changes written.">
+    <source media="(max-width: 600px)" srcset="docs/images/opencode-small.webp">
+    <img src="docs/images/opencode.webp" alt="OpenCode run 2 of 4. Qwen 2.5 Coder 7B served by Vulcaris. OpenCode wrote export.py and invite.py in 3.8 seconds with the model already loaded. Both file checks passed.">
   </picture>
 </p>
 
-**[Run the two-file check](examples/local-agent/README.md)** with the model already loaded. A small Python client asks for a patch, then checks both proposed files without running the generated code. On one 16 GiB RTX 5070 Ti, Qwen3 30B-A3B routed both log statements through an existing helper that records an internal ID. The check took **17.1 seconds** in Vulcaris 0.42.1. Timings exclude model loading and vary by PC.
+**[Run the OpenCode demo](examples/local-agent/README.md)** · [Read the prompt](examples/local-agent/prompt.txt) · [Inspect the four runs](examples/local-agent/opencode-results.json)
+
+OpenCode replaced direct email logging with a shared helper that records an internal ID. **Both writes completed in all four runs. Only three passed review.** In the fourth, the agent silently changed `(user, log)` to `(log, user)` in both functions. Our checker caught it by reading the saved files.
 
 <details>
-<summary><strong>Try the same job in your own editor</strong></summary>
+<summary><strong>See the failed edit and verify the local connection</strong></summary>
 
-Copy the [three starter snippets](examples/local-agent/README.md#try-an-editor) into a scratch project. In **Connect to Vulcaris**, copy the settings, test the connection and confirm the local model in **Power → Monitor & Logs**. Ask your agent to propose the change and review the diff before applying it.
+```diff
+- def export(user, log):
++ def export(log, user):
+```
 
-> In export.py and invite.py, replace email logging with the audit helper from events.py. Preserve both function signatures and return values. Show me the diff.
+We ran OpenCode 1.19.6 against Vulcaris 0.42.1 on a Windows PC with a 16 GiB RTX 5070 Ti. Qwen 2.5 Coder 7B was already loaded. Four fresh projects took **61.1, 3.8, 3.7 and 3.7 seconds**. The first run overlapped other runs. The panel shows the second run. The Python launcher prepares the sample and checks the files. OpenCode makes the requests and writes the edits.
 
-The timed run used the [Python API client](examples/local-agent/audit.py). External agents can add their own prompts, tools and network requests. The [OpenCode walkthrough](examples/opencode/README.md) checks connectivity. For a separate test of coding ability, see the [published results](#benchmarks).
+In **Power → Monitor & Logs**, look for the external client, the local model and tool calls on `/v1/chat/completions`. To connect your own editor, open **Connect to Vulcaris**. Offline Lock controls Vulcaris. Review the agent’s separate permissions, provider settings and network access before using private code.
 
-[VS Code, Continue, Codex CLI and other clients](docs/GUIDE.md#connect-coding-tools) · [Review Git changes in Projects](docs/PROJECTS.md) · [API reference](docs/GUIDE.md)
+[Claude Code, OpenCode and other clients](docs/GUIDE.md#connect-coding-tools) · [Review Git changes](docs/PROJECTS.md) · [API-only comparison](examples/local-agent/README.md#compare-with-the-api-only-check)
 
 </details>
 
