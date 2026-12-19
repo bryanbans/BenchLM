@@ -27,7 +27,7 @@ from vulcaris.airlock import AIRLOCK, AirlockBlockedError
 from vulcaris.mcp_connector import connector_action, connector_endpoint
 from vulcaris.bench import build_redacted_diagnostics
 from vulcaris.calibrate import calibrate_model
-from vulcaris import decisions, report_card
+from vulcaris import decisions, report_card, staff_copy
 from vulcaris.optimize import Optimizer, recommendation
 from vulcaris.memory import memories
 from vulcaris.knowledge import Knowledge
@@ -579,7 +579,7 @@ def _create_handler(
                 if not sp:
                     self._send_json({"error": "Space not found"}, HTTPStatus.NOT_FOUND)
                     return
-                self._send_json({**sp, "decisions": decisions.view(sp)})
+                self._send_json({**sp, "decisions": decisions.view(sp), "staff_copies": staff_copy.view(sp)})
                 return
 
             if path == "/api/eval-coding/status":
@@ -1813,12 +1813,22 @@ def _create_handler(
                         )
                         block = decisions.prompt_block(sp_obj) if sp_obj else None
                         if block:
-                            ret["pages"] = [{k: block[k] for k in ("name", "page", "text")}, *ret.get("pages", [])]
-                            ret["decisions"] = {"used": block["decisions"], "withheld": block["withheld"]}
+                            ret["decisions"] = {"used": block["decisions"], "withheld": block["withheld"],
+                                                "text": block["text"]}
                         elif sp_obj:
                             held = [d["label"] for d in decisions.view(sp_obj) if d.get("status") == "approved" and d["review"]]
                             ret["decisions"] = {"used": [], "withheld": held}
                         self._send_json(ret)
+                    elif path == "/api/spaces/staff":
+                        sid = str(payload["space_id"])
+                        action = str(payload.get("action") or "")
+                        if action == "export":
+                            sp_obj = load_space(sid, base_dir=spaces_root)
+                            if not sp_obj:
+                                raise ValueError("Space not found.")
+                            self._send_json({"markdown": staff_copy.export(sp_obj, str(payload.get("copy_id") or ""))})
+                        else:
+                            self._send_json(staff_copy.act(sid, action, payload, base_dir=spaces_root))
                     elif path == "/api/spaces/decisions":
                         sid = str(payload["space_id"])
                         action = str(payload.get("action") or "")

@@ -233,6 +233,7 @@ def get_sample_packs_metadata() -> list[dict[str, Any]]:
             ),
             "files": ["01-Orders-SOP.txt", "02-Deposits-SOP.txt", "03-Press-MOP.txt", "04-Handover-SOP.txt",
                       "05-Private-ledger.csv"],
+            "staff_private": ["05-Private-ledger.csv"],
         },
         {
             "id": "construction-ops",
@@ -502,6 +503,9 @@ def instantiate_sample_space(pack_id: str, base_dir: Path | None = None) -> dict
     )
     for fname, raw_bytes in build_sample_pack_files(pack_id):
         space = add_source_to_space(space["id"], name=fname, raw_bytes=raw_bytes, base_dir=base_dir)
+    if meta.get("staff_private"):
+        from vulcaris.staff_copy import act
+        space = act(space["id"], "private", {"names": meta["staff_private"]}, base_dir=base_dir)
     return {
         "space": space,
         "starter_prompt": meta["starter_prompt"],

@@ -66,6 +66,15 @@ When two files disagree, settle the rule once and let the Space remember it.
 
 If you change or remove a linked file, the decision shows **Needs review** and is not used until you look at it again. **Revise**, **Retire** and re-approval keep the earlier wording in **History**. **Suggest as decision** below an answer saves the model's text as a suggestion. Rewrite it and link passages before it counts. Decisions belong to one Space and are deleted with it. To try this, open the **Print shop — Daily SOP** sample.
 
+### Hand a checklist to staff
+
+1. In the Brief, choose **Draft a staff checklist**, check the request and send it. Under the answer, choose **Prepare staff copy**.
+2. Under **Keep out of the staff copy**, tick files staff must not see, such as a ledger. Their values and amounts are withheld, and so is any currency amount.
+3. In **Owner view**, untick lines staff should not get, edit wording and link each instruction to the decision behind it. A line that repeats a passage one of your decisions overrides is flagged and must be changed or left out.
+4. Read the **Staff preview**. It is exactly what staff receive. Tick **I read every line** and choose **Approve for staff**. Copy, Save .md and Print unlock.
+
+Editing a line, changing a linked decision or changing a linked file sends the copy back for review. The staff copy never includes your rationale, history or the passages behind a decision.
+
 For study notes, choose **Personal tutor** and ask for one question at a time. After each answer, ask the tutor to cite the passage it used.
 
 ## Read a scanned PDF

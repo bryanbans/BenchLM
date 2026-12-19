@@ -49,7 +49,7 @@ class DecisionTests(unittest.TestCase):
         self.assertIn("D-1: " + RULE, block["text"])
         self.assertIn("Based on 02-Deposits-SOP.txt p. 1", block["text"])
         self.assertIn("Overrides 03-Press-MOP.txt p. 1", block["text"])
-        self.assertIn("[Decision D-n]", block["text"])
+        self.assertIn("[Decision D-1]", block["text"])
 
     def test_same_timestamp_lists_the_later_decision_first(self):
         from unittest import mock
@@ -151,13 +151,14 @@ class DecisionTests(unittest.TestCase):
 
         try:
             got = post("/api/spaces/retrieve", {"space_id": self.sid, "query": "rush deposit", "token_budget": 4000})
-            self.assertEqual(got["pages"][0]["name"], "Owner decisions")
-            self.assertEqual(got["decisions"], {"used": ["D-1"], "withheld": []})
+            self.assertIn("D-1: " + RULE, got["decisions"]["text"])
+            self.assertEqual((got["decisions"]["used"], got["decisions"]["withheld"]), (["D-1"], []))
+            self.assertNotIn("Owner decisions", [p["name"] for p in got["pages"]])
             post("/api/spaces/sources/remove", {"space_id": self.sid, "name": "02-Deposits-SOP.txt"})
             with urllib.request.urlopen(base + "/api/spaces/" + self.sid) as r:
                 self.assertFalse(json.load(r)["decisions"][0]["current"])
             got = post("/api/spaces/retrieve", {"space_id": self.sid, "query": "rush deposit", "token_budget": 4000})
-            self.assertNotIn("Owner decisions", [p["name"] for p in got["pages"]])
+            self.assertNotIn("text", got["decisions"])
             self.assertEqual(got["decisions"]["withheld"], ["D-1"])
             added = post("/api/spaces/decisions", {"space_id": self.sid, "action": "add", "rule": "Hold P-103 until approval.",
                                                    "evidence": [{"source": "01-Orders-SOP.txt", "page": 1,

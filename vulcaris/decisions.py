@@ -200,8 +200,9 @@ def prompt_block(space: dict[str, Any]) -> dict[str, Any] | None:
     held = [d["label"] for d in rows if d.get("status") == "approved" and d["review"]]
     if not current:
         return None
-    lines = ["Decisions the owner approved for this Space. They override conflicting passages in the files. "
-             "When an instruction depends on one, cite it as [Decision D-n]."]
+    lines = ["The owner of these files approved the decisions below. Follow them. They override any conflicting "
+             "passage in the files. End every instruction or verdict that applies a decision with its tag, "
+             "for example [Decision D-1]."]
     for d in sorted(current, key=lambda x: int(x["label"].split("-")[1])):
         relied = [f"{e['source']} p. {e['page']}" for e in d["evidence"] if e["role"] == "relied_on"]
         over = [f"{e['source']} p. {e['page']}" for e in d["evidence"] if e["role"] == "overridden"]

@@ -2661,6 +2661,29 @@ const decisionsPanel = (() => {
     }
     if (editing) form(box, editing);
     for (const d of rows) card(box, d);
+    if (rows.some(d => d.current)) {
+      const tools = el(box,'div',null,'decActions');
+      button(tools,'Draft a staff checklist',() => {
+        const input = byId('promptInput');
+        input.value = 'Draft a checklist for staff for today. Write one instruction per line. '
+          + 'End each line that applies an owner decision with its tag, such as [Decision D-1]. '
+          + 'Leave out customer balances, prices and amounts.';
+        input.focus();
+        sourceNotice('Review the request, send it, then choose Prepare staff copy under the answer.');
+      });
+    }
+    const copies = space.staff_copies || [];
+    if (copies.length) {
+      el(box,'h3','Staff copies');
+      for (const c of copies) {
+        const row = el(box,'div',null,'decCard' + (c.status === 'needs_review' ? ' review' : ''));
+        const top = el(row,'div',null,'decTop');
+        el(top,'b',c.title);
+        el(top,'span',{approved:'Approved for staff', needs_review:'Needs review', draft:'Draft'}[c.status],'badge');
+        if (c.problems.length) el(row,'div',c.problems.join(' '),'decWarn');
+        button(el(row,'div',null,'decActions'),'Open',() => staffCopy.open(c.id));
+      }
+    }
   }
   function card(box, d) {
     const flagged = d.review?.length > 0;
@@ -2786,4 +2809,156 @@ const decisionsPanel = (() => {
     } catch (e) { sourceNotice('Could not save the suggestion: ' + e.message); }
   }
   return {render, suggest};
+})();
+
+
+// Staff copies: the owner checks every line before anything reaches staff.
+const staffCopy = (() => {
+  let copyId = null, saving = Promise.resolve(), timer = null;
+  const dlg = () => byId('staffDialog');
+  const find = sp => (sp.staff_copies || []).find(c => c.id === copyId);
+  async function request(body) {
+    const sp = await localRequest('/api/spaces/staff', {space_id: activeSpace.id, ...body});
+    setActiveSpaceObject(sp);
+    return sp;
+  }
+  async function create(text) {
+    try {
+      const sp = await ensureSpaceForPin();
+      const before = new Set((sp.staff_copies || []).map(c => c.id));
+      const updated = await localRequest('/api/spaces/staff', {space_id: sp.id, action:'create', text,
+        title: 'Staff checklist · ' + new Date().toLocaleDateString()});
+      setActiveSpaceObject(updated);
+      const fresh = (updated.staff_copies || []).find(c => !before.has(c.id));
+      if (fresh) open(fresh.id, updated);
+    } catch (e) { sourceNotice('Could not prepare a staff copy: ' + e.message); }
+  }
+  async function open(id, sp) {
+    copyId = id;
+    sp = sp?.staff_copies ? sp : await localRequest('/api/spaces/' + encodeURIComponent(activeSpace.id));
+    byId('staffReviewed').checked = false;
+    render(sp);
+    if (!dlg().open) dlg().showModal();
+  }
+  function lines() {
+    return [...byId('staffLines').querySelectorAll('.staffLine')].map(row => ({
+      id: row.dataset.id, text: row.querySelector('textarea').value,
+      include: row.querySelector('input[type=checkbox]').checked, decision: row.querySelector('select').value || null,
+    }));
+  }
+  function save() {
+    clearTimeout(timer);
+    byId('staffReviewed').checked = false;
+    timer = setTimeout(() => {
+      saving = saving.then(() => request({action:'update', copy_id:copyId, lines:lines(), title:byId('staffTitle').value}))
+        .then(render).catch(e => { byId('staffProblems').textContent = e.message; });
+    }, 350);
+  }
+  function render(sp) {
+    const c = find(sp);
+    if (!c) { dlg().close(); return; }
+    const labels = (sp.decisions || []).filter(d => d.status !== 'retired');
+    byId('staffStatus').textContent = {approved:'Approved for staff', needs_review:'Needs review again', draft:'Draft · not approved'}[c.status];
+    const title = byId('staffTitle');
+    if (document.activeElement !== title) title.value = c.title;
+    title.onchange = save;
+    const priv = byId('staffPrivateList');
+    priv.replaceChildren();
+    for (const src of sp.sources || []) {
+      const label = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = c.private_sources.includes(src.name);
+      cb.onchange = () => {
+        const names = [...priv.querySelectorAll('input')].filter(x => x.checked).map(x => x.dataset.name);
+        byId('staffReviewed').checked = false;
+        request({action:'private', names}).then(render).catch(e => { byId('staffProblems').textContent = e.message; });
+      };
+      cb.dataset.name = src.name;
+      label.append(cb, src.name);
+      priv.append(label);
+    }
+    const list = byId('staffLines');
+    const active = document.activeElement;
+    const focused = active?.closest?.('.staffLine')?.dataset.id;
+    const control = active?.tagName;
+    {
+      list.replaceChildren();
+      for (const row of c.lines) {
+        const box = document.createElement('div');
+        box.className = 'staffLine' + (row.include ? '' : ' off');
+        box.dataset.id = row.id;
+        const top = document.createElement('div');
+        top.className = 'row';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.checked = row.include; cb.setAttribute('aria-label', 'Include this line');
+        cb.onchange = () => { box.classList.toggle('off', !cb.checked); save(); };
+        const text = document.createElement('textarea');
+        text.rows = 2; text.value = row.text; text.setAttribute('aria-label', 'Instruction');
+        text.onchange = save;
+        top.append(cb, text);
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const sel = document.createElement('select');
+        sel.setAttribute('aria-label', 'Decision behind this line');
+        sel.add(new Option('No decision linked', ''));
+        for (const d of labels) sel.add(new Option(d.label + ' · ' + d.rule.slice(0, 60), d.label));
+        sel.value = row.decision || '';
+        sel.onchange = save;
+        meta.append(sel);
+        if (row.removed.length) {
+          const tag = document.createElement('span');
+          tag.className = 'badge';
+          tag.textContent = 'Withheld for staff · ' + row.removed.join(', ');
+          meta.append(tag);
+        }
+        box.append(top, meta);
+        if (row.decision_state) {
+          const w = document.createElement('div'); w.className = 'warn'; w.textContent = row.decision_state; box.append(w);
+        } else if (row.rule) {
+          const r = document.createElement('div'); r.className = 'rule'; r.textContent = row.decision + ' · ' + row.rule; box.append(r);
+        }
+        list.append(box);
+      }
+      if (focused) list.querySelector(`.staffLine[data-id="${CSS.escape(focused)}"] ${control === 'SELECT' ? 'select'
+        : control === 'INPUT' ? 'input' : 'textarea'}`)?.focus();
+    }
+    byId('staffPreview').textContent = c.markdown;
+    byId('staffProblems').textContent = c.problems.join(' ');
+    const ready = c.ready;
+    byId('staffApprove').hidden = ready;
+    byId('staffReviewed').closest('label').hidden = ready;
+    for (const id of ['staffCopyBtn', 'staffSave', 'staffPrint']) byId(id).disabled = !ready;
+    byId('staffApprove').onclick = async () => {
+      await saving;
+      try { render(await request({action:'approve', copy_id:copyId, reviewed: byId('staffReviewed').checked})); }
+      catch (e) { byId('staffProblems').textContent = e.message; }
+    };
+    byId('staffDelete').onclick = async () => {
+      if (!confirm('Delete this staff copy? This cannot be undone.')) return;
+      await request({action:'delete', copy_id:copyId});
+      dlg().close();
+    };
+    const exported = async () => (await localRequest('/api/spaces/staff', {space_id: activeSpace.id, action:'export', copy_id:copyId})).markdown;
+    const fail = e => { byId('staffProblems').textContent = e.message; };
+    byId('staffCopyBtn').onclick = () => exported().then(md => navigator.clipboard.writeText(md))
+      .then(() => { byId('staffCopyBtn').textContent = 'Copied'; setTimeout(() => byId('staffCopyBtn').textContent = 'Copy', 1200); }).catch(fail);
+    byId('staffSave').onclick = () => exported().then(md => {
+      const url = URL.createObjectURL(new Blob([md], {type:'text/markdown;charset=utf-8'}));
+      const a = document.createElement('a');
+      a.href = url; a.download = (c.title.replace(/[^A-Za-z0-9_-]+/g, '-') || 'Staff-copy') + '.md'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }).catch(fail);
+    byId('staffPrint').onclick = () => exported().then(md => {
+      const win = window.open('', '_blank', 'width=820,height=900');
+      if (!win) return fail(Error('Use Save .md if pop-ups are disabled in this window.'));
+      const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(c.title) + '</title>'
+        + '<style>body{font-family:Segoe UI,system-ui,sans-serif;max-width:720px;margin:36px auto;padding:0 20px;color:#111827;line-height:1.6}'
+        + 'pre{white-space:pre-wrap;font-family:inherit;font-size:14px}</style></head><body><pre>' + esc(md)
+        + '</pre><script>window.print();<\/script></body></html>');
+      win.document.close();
+    }).catch(fail);
+  }
+  return {create, open};
 })();
