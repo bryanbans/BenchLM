@@ -8,7 +8,7 @@
 **This document:** `docs/ROADMAP.md` in the repository. Update it in the same commit as the change it describes.<br>
 **User guide release check** · Update the [GitHub user guide](README.md) alongside changes to Studio. Check the Basic and Power paths, button names, example results, troubleshooting advice and chapter links against the release. Keep developer commands in the [technical reference](GUIDE.md).
 
-**README release check** · For each major user-facing feature, explain the benefit near the top of the [README](../README.md), link to a concrete walkthrough, and show how to try it. Verify examples against the build, state relevant limitations and check the rendered links. See [hardware-aware intelligent routing](../README.md#model-routing).
+**README release check** · For each major user-facing feature, explain the benefit near the top of the [README](../README.md), link to a concrete walkthrough, and show how to try it. Verify examples against the build, state relevant limitations and check the rendered links. See [hardware-aware intelligent routing](DEMO-NOTES.md#see-why-studio-picked-a-model).
 
 **Canonical local clone:** `C:\Users\User\software-development\BenchLM` (tool-neutral location, moved December 8, 2026). The previous clone at `C:\Users\User\.gemini\antigravity\scratch\BenchLM` is retained untouched as a backup and is no longer used.<br>
 **Archived build** **[v0.16.0](https://github.com/bryanbans/BenchLM/releases/tag/v0.16.0)** · Windows x64 ZIP, Python wheel, source distribution, and `windows-SHA256SUMS.txt`.

@@ -47,7 +47,7 @@ Choose **Sustained** for one or five minutes to measure repeated replies. Compar
 
 Open **Benchmark history** to compare saved runs of the same length. Select a bar to change the reference when at least three matching runs are available. **Start selected settings** requires passing checks and a compatible engine, model, hardware and placement. If a file changed, run a new benchmark.
 
-Studio retains up to 100 completed summaries in a local, unencrypted database. Private Session skips history. [Review the measurements, time windows and export rules](../../README.md#benchmark-your-own-pc).
+Studio retains up to 100 completed summaries in a local, unencrypted database. Private Session skips history. [Compare settings against a baseline](../DEMO-NOTES.md#compare-settings-on-your-own-pc).
 
 ## Share a physical PC result
 

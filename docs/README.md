@@ -6,6 +6,8 @@
 
 **New to Vulcaris?** [Set up a local model](guide/start.md#setup-wizard), [measure it on your PC](guide/models.md#benchmark-and-tune-your-pc) and compare settings. These tools work in Basic and Power.
 
+[Behind the demos](DEMO-NOTES.md) covers the hardware, test results, missed checks and settings used in the examples.
+
 ## Choose a task
 
 | I want to… | Open this walkthrough |

@@ -35,7 +35,7 @@ If there is no local response, check whether the model is ready, verify the exac
 
 A local model handles inference. The client still controls its own file access, commands and network activity. Chat routing does not select a model for that client.
 
-[Codex configuration](../GUIDE.md#codex-cli) · [Claude Code configuration](../../README.md#claude-code) · [Other clients](../GUIDE.md#connect-coding-tools) · [MCP folder connector](../GUIDE.md#use-an-mcp-connector)
+[Codex configuration](../GUIDE.md#codex-cli) · [Claude Code and other clients](../GUIDE.md#connect-coding-tools) · [MCP folder connector](../GUIDE.md#use-an-mcp-connector)
 
 ## Run a terminal session
 
