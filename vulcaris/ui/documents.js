@@ -1852,6 +1852,7 @@ function setActiveSpaceObject(spaceObj) {
   renderSpacesSidebar();
   renderActiveSpaceBar();
   renderBriefPane();
+  assistantBuilder.starters();
 }
 
 async function activateSpace(spaceId) {
@@ -1866,6 +1867,7 @@ async function activateSpace(spaceId) {
       byId('presetSelect').value = sp.default_mode;
       applyPreset();
     }
+    if (sp.answer_mode && chatHistory.length === 0) evidence.select(sp.answer_mode);
     if (typeof renderChatSidebar === 'function') renderChatSidebar();
   } catch (e) {
     sourceNotice(e.message);
@@ -1876,6 +1878,7 @@ function clearActiveSpace() {
   memoryPanel.reset();
   activeSpace = null;
   byId('briefPane')?.classList.add('hidden');
+  assistantBuilder.starters();
   renderSpacesSidebar();
   renderActiveSpaceBar();
   if (typeof renderChatSidebar === 'function') renderChatSidebar();
@@ -3265,4 +3268,132 @@ const correctionChecks = (() => {
   }
   init();
   return {create, openSaved, refreshLists};
+})();
+
+// Create my AI assistant: a plain description becomes a plan the owner reviews, then an ordinary Private Space.
+const assistantBuilder = (() => {
+  let plan = null, picked = [];
+  const el = id => byId(id);
+  function installed() {
+    return (typeof allModels === 'undefined' ? [] : allModels).map(row => row.model).filter(m => m.local_path);
+  }
+  function modelFor(workload) {
+    const models = installed();
+    const fits = m => workload === 'vision' ? m.capabilities?.includes('vision') :
+      workload === 'coding' ? m.capabilities?.includes('coding') : true;
+    const active = latestStatus?.active_model?.id;
+    return models.find(m => m.id === active && fits(m)) || models.find(fits) || null;
+  }
+  function show(step) {
+    el('abDescribe').hidden = step !== 'describe';
+    el('abPlan').hidden = step !== 'plan';
+    el('abHeading').textContent = step === 'plan' ? 'Here is your assistant' : 'What should your assistant help with?';
+  }
+  function fileText() {
+    el('abFileList').textContent = picked.length ? picked.map(f => f.name).join(', ') : 'None yet. You can add them later.';
+    const row = el('abScheduleRow');
+    if (!plan?.schedule) return;
+    const box = el('abSchedule');
+    box.disabled = !picked.length;
+    if (!picked.length) box.checked = false;
+    el('abScheduleText').textContent = `${plan.schedule_text}, prepare a report from these files for you to review. It reads only this assistant's files, on this PC.` +
+      (picked.length ? '' : ' Choose files first to turn this on.');
+    row.hidden = false;
+  }
+  function render() {
+    show('plan');
+    el('abEcho').textContent = '\u201c' + plan.request + '\u201d';
+    el('abName').value = plan.name;
+    el('abPreset').value = plan.preset;
+    el('abWhyJob').textContent = plan.reasons.job;
+    el('abMode').value = plan.answer_mode;
+    el('abWhyMode').textContent = plan.reasons.mode;
+    el('abWhyFiles').textContent = plan.reasons.files;
+    el('abInstructions').value = plan.instructions;
+    el('abScheduleRow').hidden = !plan.schedule;
+    el('abSchedule').checked = false;
+    fileText();
+    const model = modelFor(plan.workload);
+    const need = plan.workload === 'vision' ? 'an image model' : plan.workload === 'coding' ? 'a coding model' : 'a model';
+    el('abModel').textContent = model ? `Uses ${model.name}, installed on this PC.` :
+      `This needs ${need}. You can create the assistant now and set one up afterwards in Models.`;
+    el('abPrivate').hidden = !plan.private;
+    el('abPrivate').textContent = plan.reasons.private || '';
+    el('abName').focus();
+  }
+  return {
+    async open(text = '') {
+      el('abError').textContent = '';
+      picked = [];
+      el('abRequest').value = (text || '').trim();
+      if (airlockState?.ephemeral_mode) {
+        show('describe');
+        el('assistantDialog').showModal();
+        el('abError').textContent = 'Private conversations save nothing. Turn off Private to create an assistant.';
+        return;
+      }
+      show('describe');
+      el('assistantDialog').showModal();
+      if (el('abRequest').value) await this.plan(); else el('abRequest').focus();
+    },
+    async plan() {
+      el('abError').textContent = '';
+      try {
+        plan = await localRequest('/api/spaces/assistant-plan', {request: el('abRequest').value});
+        render();
+      } catch (error) { el('abError').textContent = error.message; }
+    },
+    back() { show('describe'); el('abRequest').focus(); },
+    files(list) {
+      picked = [...picked, ...Array.from(list || [])].filter((f, i, all) => all.findIndex(g => g.name === f.name) === i).slice(0, 20);
+      el('abFilePicker').value = '';
+      fileText();
+    },
+    async create() {
+      el('abError').textContent = '';
+      const button = el('abCreate');
+      button.disabled = true;
+      button.textContent = 'Creating\u2026';
+      try {
+        const schedule = !!plan.schedule && el('abSchedule').checked && picked.length > 0;
+        const space = await localRequest('/api/spaces/assistant', {
+          request: plan.request, name: el('abName').value, preset: el('abPreset').value,
+          answer_mode: el('abMode').value, instructions: el('abInstructions').value, schedule});
+        el('assistantDialog').close();
+        await refreshSpacesList();
+        await activateSpace(space.id);
+        if (picked.length) await handleFiles(picked, space.id);
+        if (schedule) {
+          const model = modelFor(plan.workload);
+          try {
+            await localRequest('/api/spaces/assistant-schedule', {space_id: space.id, consent: true, model: model?.id || '@ready'});
+            sourceNotice(`${plan.schedule_text}, a report waits for your review in Workflows.`);
+          } catch (error) { sourceNotice('The report was not scheduled: ' + error.message); }
+        }
+        await activateSpace(space.id);
+        el('assistantStartInput').value = '';
+        byId('promptInput').focus();
+      } catch (error) {
+        el('abError').textContent = error.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Create assistant';
+      }
+    },
+    starters() {
+      const box = byId('assistantStarters');
+      if (!box) return;
+      byId('assistantStart').hidden = !!activeSpace;
+      const list = activeSpace?.assistant?.starters || [];
+      box.replaceChildren();
+      box.hidden = !list.length || chatHistory.length > 0;
+      for (const text of list) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = text;
+        b.onclick = () => { const input = byId('promptInput'); input.value = text; input.focus(); input.dispatchEvent(new Event('input')); };
+        box.appendChild(b);
+      }
+    },
+  };
 })();

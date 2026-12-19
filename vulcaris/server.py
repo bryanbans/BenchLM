@@ -27,7 +27,7 @@ from vulcaris.airlock import AIRLOCK, AirlockBlockedError
 from vulcaris.mcp_connector import connector_action, connector_endpoint
 from vulcaris.bench import build_redacted_diagnostics
 from vulcaris.calibrate import calibrate_model
-from vulcaris import config_trial, corrections, decisions, report_card, staff_copy
+from vulcaris import assistant_builder, config_trial, corrections, decisions, report_card, staff_copy
 from vulcaris.optimize import Optimizer, recommendation
 from vulcaris.memory import memories
 from vulcaris.knowledge import Knowledge
@@ -42,6 +42,7 @@ from vulcaris.sandbox import run_isolated_script
 from vulcaris.spaces import (
     add_pin_to_space,
     add_source_to_space,
+    VALID_MODES,
     create_or_update_space,
     delete_pin_from_space,
     delete_space,
@@ -449,6 +450,9 @@ def _create_handler(
                     if (vulcaris_home() / "memory.sqlite3").exists():
                         memories(vulcaris_home(), "workspace:" + sid, {"action": "clear"})
                     corrections.delete_for_space(sid)
+                    doomed = load_space(sid, base_dir=spaces_root) or {}
+                    if workflows and (doomed.get("assistant") or {}).get("workflow"):
+                        workflows.forget_space(sid)
                     if knowledge:
                         with knowledge.lock:
                             knowledge.unlink(sid)
@@ -2022,6 +2026,54 @@ def _create_handler(
                             ))
                         else:
                             self._send_json({"error": "Unknown connector action."}, 404)
+                    elif path == "/api/spaces/assistant-plan":
+                        self._send_json(assistant_builder.plan(payload.get("request")))
+                    elif path == "/api/spaces/assistant":
+                        if AIRLOCK.ephemeral_mode:
+                            raise ValueError("Private conversations save nothing. Turn off Private to create an assistant.")
+                        base = assistant_builder.plan(payload.get("request"))
+                        mode = payload.get("answer_mode", base["answer_mode"])
+                        preset = payload.get("preset", base["preset"])
+                        if preset not in VALID_MODES:
+                            raise ValueError("Choose how this assistant works.")
+                        schedule = base["schedule"] if payload.get("schedule") is True else None
+                        sp = create_or_update_space(
+                            name=str(payload.get("name") or base["name"]),
+                            description=base["request"][:400],
+                            default_mode=preset,
+                            assistant_instructions=str(payload.get("instructions") or base["instructions"]),
+                            answer_mode=mode,
+                            assistant={"request": base["request"], "job": base["job"], "label": base["label"],
+                                       "starters": base["starters"], "schedule": schedule,
+                                       "schedule_text": base["schedule_text"] if schedule else None,
+                                       "workflow": None, "created_at": round(time.time(), 2)},
+                            base_dir=spaces_root,
+                        )
+                        self._send_json(sp)
+                    elif path == "/api/spaces/assistant-schedule":
+                        sid = str(payload.get("space_id") or "")
+                        sp = load_space(sid, base_dir=spaces_root) if sid else None
+                        meta = (sp or {}).get("assistant") or {}
+                        if not sp or not meta.get("schedule"):
+                            raise ValueError("This assistant has no schedule.")
+                        if meta.get("workflow"):
+                            raise ValueError("This assistant's report is already scheduled. Change it in Workflows.")
+                        if not sp.get("sources"):
+                            raise ValueError("Add files to this assistant before scheduling a report.")
+                        if payload.get("consent") is not True:
+                            raise ValueError("Confirm that the report may read this assistant's files.")
+                        if not workflows:
+                            raise ValueError("Scheduled reports need local Studio.")
+                        spec = assistant_builder.workflow_spec(
+                            {"name": sp["name"], "instructions": sp.get("assistant_instructions") or "",
+                             "schedule": meta["schedule"], "job": meta.get("job")},
+                            sid, str(payload.get("model") or "@ready"))
+                        saved = workflows.api({"action": "save", "spec": spec, "consent": True})
+                        meta["workflow"] = True
+                        sp = create_or_update_space(name=sp["name"], description=sp.get("description", ""),
+                                                    default_mode=sp.get("default_mode", "general"),
+                                                    space_id=sid, assistant=meta, base_dir=spaces_root)
+                        self._send_json({"space": sp, "workflows": saved})
                     elif path == "/api/spaces":
                         sp = create_or_update_space(
                             name=str(payload.get("name") or ""),

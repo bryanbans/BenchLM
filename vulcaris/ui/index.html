@@ -1615,6 +1615,26 @@
     #corrRuns {display:grid;gap:12px}
     #corrSaved p,#corrRunStatus {font-size:13px;margin:0}
     #corrPreview small {color:var(--muted);font-weight:400;font-size:12px}
+    .assistant-start {display:grid;gap:8px;width:100%;max-width:640px;margin:0 auto 18px;padding:14px 16px;border:1px solid var(--accent-border);background:var(--accent-soft);border-radius:14px;text-align:left;box-sizing:border-box}
+    .assistant-start[hidden] {display:none}
+    .assistant-start label {display:grid;gap:2px;font-size:13px;color:var(--text-secondary)}
+    .assistant-start label strong {font-size:16px;color:var(--text)}
+    .assistant-start-row {display:flex;gap:8px}
+    .assistant-start-row input {flex:1;min-width:0;padding:9px 11px;border-radius:9px;border:1px solid var(--border-strong);background:var(--bg-card);color:var(--text);font:inherit;font-size:14px}
+    .assistant-examples {display:flex;flex-wrap:wrap;gap:6px}
+    .assistant-examples button,.assistant-starters button {font:inherit;font-size:12px;padding:4px 10px;border-radius:14px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-secondary);cursor:pointer;text-align:left}
+    .assistant-examples button:hover,.assistant-starters button:hover {border-color:var(--accent-border);color:var(--text)}
+    .assistant-starters {display:flex;flex-wrap:wrap;gap:6px;padding:4px 2px 6px}
+    .assistant-starters[hidden] {display:none}
+    #abDescribe[hidden],#abPlan[hidden] {display:none}
+    .corr-dialog .abWhy {color:var(--muted);font-size:12px;font-weight:400;margin:0}
+    .abNote {font-size:12.5px;margin:0;padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border)}
+    .abNote[hidden] {display:none}
+    .abRequestEcho {margin:0;font-size:13px;color:var(--text-secondary);border-left:3px solid var(--accent-border);padding-left:10px}
+    .abFiles {display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}
+    #abError:empty {display:none}
+    #abError {color:var(--danger);font-size:13px;margin:0}
+    @media (max-width:520px) {.assistant-start-row {flex-direction:column}}
     .setup-previous {display:grid;gap:6px;border-top:1px solid var(--border);padding-top:8px;margin-top:4px}
     .setup-previous[hidden] {display:none}
     .setup-previous p {margin:0;font-size:12.5px;color:var(--text-secondary)}
@@ -2523,6 +2543,19 @@
             <h1 class="welcome-title">What would you like to do?</h1>
             <p class="welcome-sub">Start with a local model, compare settings on your PC, or ask about your files.</p>
 
+            <form id="assistantStart" class="assistant-start" onsubmit="event.preventDefault(); assistantBuilder.open(byId('assistantStartInput').value)">
+              <label for="assistantStartInput"><strong>Create my AI assistant</strong><span>Describe what you want help with, in your own words. Vulcaris sets it up on this PC for you to review.</span></label>
+              <div class="assistant-start-row">
+                <input id="assistantStartInput" maxlength="600" autocomplete="off" placeholder="e.g. Check our job tickets against our shop procedures">
+                <button class="btn primary" type="submit">Create</button>
+              </div>
+              <div class="assistant-examples" aria-label="Examples">
+                <button type="button" onclick="assistantBuilder.open(this.textContent)">Quiz me on my biology notes before the exam</button>
+                <button type="button" onclick="assistantBuilder.open(this.textContent)">Help me prepare questions for my doctor's appointment</button>
+                <button type="button" onclick="assistantBuilder.open(this.textContent)">Every Monday at 9am summarize what changed in our project notes</button>
+              </div>
+            </form>
+
             <section id="localSetup" class="setup-card" aria-labelledby="setupTitle">
               <div role="status">
                 <h2 id="setupTitle">Checking local setup…</h2>
@@ -2635,6 +2668,7 @@
               <button id="memoryButton" type="button" class="btn" style="align-self:flex-start;font-size:12px;padding:5px 10px;border-radius:16px" onclick="memoryPanel.open()">Memory</button>
             </div>
             <div id="sourceNotice" role="status"></div>
+            <div id="assistantStarters" class="assistant-starters" hidden aria-label="Suggested first questions"></div>
             <div id="exportActions" class="hidden"><button onclick="openCaseEditor()">Make a benchmark</button><button onclick="exportMarkdown(false)">Export chat .md</button><button onclick="exportMarkdown(false, true)">Export redacted .md</button><button onclick="exportMarkdown(true)">Save latest answer .md</button></div>
             <div id="attachedChips" class="attached-chips hidden"></div>
 
@@ -3470,6 +3504,47 @@
     <label class="staffConfirm"><input type="checkbox" id="staffReviewed"> I read every line of the staff preview</label>
     <div class="staffActions"><button type="button" class="btn primary" id="staffApprove">Approve for staff</button><button type="button" class="btn" id="staffCopyBtn">Copy</button><button type="button" class="btn" id="staffSave">Save .md</button><button type="button" class="btn" id="staffPrint">Print</button><button type="button" class="btn" id="staffDelete">Delete</button></div>
   </dialog>
+  <dialog id="assistantDialog" class="setup-dialog corr-dialog" aria-labelledby="abHeading">
+    <div class="staffTop"><div><small>Create my AI assistant</small><h2 id="abHeading">What should your assistant help with?</h2></div><button type="button" class="btn" onclick="this.closest('dialog').close()">Close</button></div>
+    <form id="abDescribe" class="corrForm" onsubmit="event.preventDefault(); assistantBuilder.plan()">
+      <label>In your own words<textarea id="abRequest" rows="3" maxlength="600" required placeholder="e.g. Check our job tickets against our shop procedures before they go to the press"></textarea></label>
+      <p class="corrIntro">Vulcaris reads this on this PC and suggests a setup. You can change everything before it is created.</p>
+      <div class="decActions"><button class="btn primary" type="submit">Suggest a setup</button></div>
+    </form>
+    <form id="abPlan" class="corrForm" hidden onsubmit="event.preventDefault(); assistantBuilder.create()">
+      <p class="abRequestEcho" id="abEcho"></p>
+      <label>Name<input id="abName" maxlength="100" required></label>
+      <div class="corrRow">
+        <label>What it does<select id="abPreset">
+          <option value="gaps">Check work against your procedures</option>
+          <option value="questions">Prepare questions and figures</option>
+          <option value="tutor">Teach and quiz you</option>
+          <option value="coding">Write and fix code</option>
+          <option value="vision">Read images and scans</option>
+          <option value="concise">Summarize briefly</option>
+          <option value="general">Everyday help</option>
+        </select><small id="abWhyJob" class="abWhy"></small></label>
+        <label>How it answers<select id="abMode">
+          <option value="Strict">Only from your files, with quotes</option>
+          <option value="Grounded">From your files, naming each file</option>
+          <option value="General">Everyday answers</option>
+        </select><small id="abWhyMode" class="abWhy"></small></label>
+      </div>
+      <fieldset>
+        <legend>Your files</legend>
+        <p class="abWhy" id="abWhyFiles"></p>
+        <div class="abFiles"><button type="button" class="btn" onclick="byId('abFilePicker').click()">Choose files</button><span id="abFileList">None yet. You can add them later.</span></div>
+        <input type="file" id="abFilePicker" multiple hidden accept=".pdf,.docx,.xlsx,.eml,.txt,.md,.csv,.json,.png,.jpg,.jpeg,.webp" onchange="assistantBuilder.files(this.files)">
+      </fieldset>
+      <label class="staffConfirm" id="abScheduleRow" hidden><input type="checkbox" id="abSchedule"><span id="abScheduleText"></span></label>
+      <p class="abWhy" id="abModel"></p>
+      <p class="abNote" id="abPrivate" hidden></p>
+      <details><summary>Instructions it follows</summary><textarea id="abInstructions" rows="7" maxlength="4000"></textarea></details>
+      <div class="decActions"><button type="button" class="btn" onclick="assistantBuilder.back()">Back</button><button class="btn primary" type="submit" id="abCreate">Create assistant</button></div>
+    </form>
+    <p id="abError" role="alert"></p>
+  </dialog>
+
   <dialog id="setupCheckDialog" class="setup-dialog corr-dialog" aria-labelledby="scHeading">
     <div class="staffTop"><div><small id="scModel"></small><h2 id="scHeading">Check before switching</h2></div><button type="button" class="btn" id="scClose" onclick="this.closest('dialog').close()">Close</button></div>
     <p class="corrIntro" id="scIntro"></p>
@@ -6772,6 +6847,7 @@
       switchView('chat');
       document.getElementById('headerTitle').textContent = 'New chat';
       renderChatSidebar();
+      assistantBuilder.starters();
       document.getElementById('promptInput').focus();
     }
 
@@ -6980,6 +7056,7 @@
 
     function addBubble(role, text, imgUrl = null, sources = allSources()) {
       document.getElementById('welcomeHero').classList.add('hidden');
+      byId('assistantStarters').hidden = true;
       const thread = document.getElementById('chatThread');
       thread.classList.remove('hidden');
 

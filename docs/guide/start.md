@@ -68,6 +68,19 @@ Studio opens the wizard on first use. Choose **Setup wizard** in the sidebar at 
 3. Follow the setup guide. Install the engine, then pick one recommended model that fits. Start with a small text model for writing or code. For photos and scans choose a vision model and its matching projector.
 4. Open **Chat**. Check the model name at the top. If you see **Demo**, open **Models** and start an installed model before testing.
 
+## Create my AI assistant
+
+On the home screen, describe what you want help with under **Create my AI assistant**, for example *Quiz me on my biology notes before the exam*, and select **Create**. Vulcaris suggests a setup from your words, on this PC, without starting a model:
+
+- **Name** comes from how you describe your files, such as *Biology notes · Study coach*.
+- **What it does** is one of: check work against your procedures, prepare questions and figures, teach and quiz you, write and fix code, read images and scans, summarize, or everyday help. The words that led to it are shown underneath.
+- **How it answers** is *only from your files, with quotes* when you ask for that, *from your files, naming each file* when files are involved, and *everyday answers* otherwise.
+- **Your files** can be chosen now or added later from the Space bar.
+- A schedule in your description, such as *every Monday at 9am*, offers a report on the assistant's files. It needs files, reads only that assistant's files and waits for your review in **Workflows**.
+- **Instructions it follows** holds the text the model receives, starting with your request in your own words. Edit it as you like.
+
+**Create assistant** makes a Private Space with these settings and opens it. Three suggested questions appear above the message box until you send the first one. Change anything later in **Space settings**. Deleting the Space also removes its scheduled report. Private conversations cannot create assistants.
+
 ## Try a question you can check
 
 Keep the model you just started. The wizard selects **Manual** so your first chat uses that model. Paste this prompt and press **Enter**.

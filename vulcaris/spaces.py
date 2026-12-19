@@ -19,6 +19,7 @@ from vulcaris.documents import MAX_FILE_BYTES, extract_document, page_preview
 from vulcaris.redactor import redact_sensitive_text
 from vulcaris.storage import spaces_dir
 
+ANSWER_MODES = ("General", "Grounded", "Strict", "Research")
 VALID_MODES = {"general", "tutor", "questions", "gaps", "coding", "vision", "concise"}
 MAX_SPACE_SOURCES = 48
 _SPACE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{3,64}$")
@@ -128,6 +129,8 @@ def create_or_update_space(
     assistant_instructions: str | None = None,
     space_id: str | None = None,
     base_dir: Path | None = None,
+    answer_mode: str | None = None,
+    assistant: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     clean_name = str(name or "").strip()[:100]
     if not clean_name:
@@ -154,6 +157,12 @@ def create_or_update_space(
     payload["default_mode"] = mode
     if assistant_instructions is not None:
         payload["assistant_instructions"] = assistant_instructions.strip()[:4000]
+    if answer_mode is not None:
+        if answer_mode not in ANSWER_MODES:
+            raise ValueError("Choose how this Space answers.")
+        payload["answer_mode"] = answer_mode
+    if assistant is not None:
+        payload["assistant"] = assistant
     payload["updated_at"] = now
     _atomic_write_json(_space_json_path(sid, base_dir), payload)
     return payload

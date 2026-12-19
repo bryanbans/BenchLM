@@ -436,6 +436,22 @@ class Workflows:
             FROM runs ORDER BY created DESC""")]
         return dict(flows=flows, runs=runs, warning=self.error)
 
+    def forget_space(self, space_id):
+        """Remove the workflows of a deleted Space and their reports. A running one is left to finish."""
+        if not self.path.exists():
+            return 0
+        with self.db() as db:
+            removed = 0
+            for row in db.execute("SELECT id,spec FROM flows").fetchall():
+                if json.loads(row["spec"]).get("space") != space_id:
+                    continue
+                if db.execute("SELECT 1 FROM runs WHERE flow=? AND status='Running'", (row["id"],)).fetchone():
+                    continue
+                db.execute("DELETE FROM runs WHERE flow=?", (row["id"],))
+                db.execute("DELETE FROM flows WHERE id=?", (row["id"],))
+                removed += 1
+            return removed
+
     def api(self, req):
         action = req["action"]
         require(not AIRLOCK.ephemeral_mode, "Workflows are off in Private Session.")
