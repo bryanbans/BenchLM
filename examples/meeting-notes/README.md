@@ -1,6 +1,6 @@
 # Let an AI agent draft your meeting follow-up
 
-[Watch the demo](https://bryanbans.github.io/Vulcaris/agent.html) · [Read the sample notes](notes.txt) · [Open the task list](tasks.txt) · [Open the unsent email](email.txt)
+[Watch the demo](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/03-OpenCode.mp4) · [Read the sample notes](notes.txt) · [Open the task list](tasks.txt) · [Open the unsent email](email.txt)
 
 A food drive has moved indoors. Who needs to do what? What should volunteers know? These are fictional notes. The example uses Vulcaris to run the model and OpenCode to write two local files. No message was sent.
 

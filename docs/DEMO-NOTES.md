@@ -2,7 +2,7 @@
 
 # Behind the Vulcaris demos
 
-The [three recordings](../README.md#put-local-ai-to-work) show Vulcaris 0.42.1 on one Windows PC. We shortened waits and held results on screen for readability. The additional tests below include earlier versions and separate runs. Timings vary by machine.
+The [three recordings](../README.md#put-local-ai-to-work) were made on one Windows PC. The first two use Vulcaris 0.42.1 and the weekly update uses 0.43.0. We shortened waits and held results on screen for readability. The additional tests below include earlier versions and separate runs. Timings vary by machine.
 
 [Memory](#running-a-larger-model) · [Private files](#checking-the-letter) · [AI agent](#checking-the-agent) · [Coding](#checking-the-code) · [Model comparison](#choosing-between-two-models) · [Tuning](#compare-settings-on-your-own-pc) · [Routing](#see-why-studio-picked-a-model) · [Updates](#should-you-keep-the-new-engine)
 
@@ -85,15 +85,27 @@ In a separate automated Windows run on an RTX 5070 Ti with the 30B model already
 
 **Before using personal files**, review [privacy and storage](guide/privacy.md). Private Session keeps new messages out of chat history. Saved databases are unencrypted. [Check citations](guide/files.md) · [Keep folders searchable and draft recurring reports](guide/workflows.md)
 
+## Checking the weekly update
+
+[Watch the Basic demo](https://bryanbans.github.io/Vulcaris/agent.html) · [Try the two notes](../examples/weekly-review/README.md)
+
+We used **Friday executive review** with Offline Lock on and Qwen 2.5 Coder 7B already loaded. We chose **Run now** for the first draft. The video shows the Friday schedule. We did not wait for a scheduled run.
+
+The draft assigned the flyer to Jo by Thursday and the van to Sam by Friday. It mentioned the deposit in the summary but listed no blocker for Sam. The summary also introduced pending work as completed. **Inspect** showed that the rental office was still waiting for a deposit. Review the draft before sharing it.
+
+[Workflows](guide/workflows.md) creates local reports. It cannot send email, edit your source notes or operate other apps.
+
 ## Checking the agent
 
-[Watch the meeting follow-up demo](https://bryanbans.github.io/Vulcaris/agent.html) · [Inspect the notes, request, drafts and attempts](../examples/meeting-notes/README.md)
+The optional examples below use a separate app for file edits.
+
+[Watch the meeting follow-up demo](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/03-OpenCode.mp4) · [Inspect the notes, request, drafts and attempts](../examples/meeting-notes/README.md)
 
 Vulcaris ran Qwen 2.5 Coder 7B. OpenCode carried out the file operations. The video combines Studio recordings with formatted views of actual files and tool events. The agent had no email delivery tool. The source write denial came from a separate attempt. The featured run saved two files, including an unwanted internal cost in the task list. The final ten seconds show a separate coding comparison.
 
 ## Checking the code
 
-[Watch the coding comparison at the end of the agent demo](https://bryanbans.github.io/Vulcaris/agent.html)
+[Watch the coding comparison at the end of the OpenCode demo](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/03-OpenCode.mp4)
 
 Ask an AI agent to fix a bug across two files while the model runs on your PC. We connected **OpenCode** to **Qwen 2.5 Coder 7B** through Vulcaris and asked it to replace customer email addresses in the app’s logs with internal IDs.
 

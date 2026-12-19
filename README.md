@@ -42,19 +42,20 @@ We asked whether mailing an appeal on the last day was enough. The AI said no, b
 [Try the fictional letter](examples/private-documents/README.md) · [Download the five sample files](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-project-review.zip) · [Try the demo and check the answers](examples/project-review/README.md)
 
 <a id="build-and-test"></a><a id="projects"></a><a id="take-an-idea-from-conversation-to-working-code"></a><a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
-# Your own AI agent. No subscription.
+<a id="your-own-ai-agent-no-subscription"></a>
+# Your own AI assistant. No subscription.
 
-An AI agent can take a task off your hands. You give it a goal, choose what it can access and review the work. With Vulcaris, you can run the AI that powers it on your own PC, without paying by the month or by the message.
+What if you could hand off a job you do every Friday? Give Vulcaris your notes and let it pull together what changed, who’s doing what and what’s due next.
 
-Want a [weekly update](docs/guide/workflows.md) from your notes? Vulcaris can draft one on a schedule. Building an app? Connect an agent like OpenCode, describe the change you want and let it edit the files you choose.
+Set it up once in **Basic mode**. Each week, add your latest notes and approve the next draft. It all happens on your PC, with no extra app to install.
 
 <p align="center">
-  <a href="https://bryanbans.github.io/Vulcaris/agent.html"><img src="docs/images/watch-agent.webp" alt="Watch in 60 seconds — See an AI agent turn meeting notes into a checklist and an unsent email"></a>
+  <a href="https://bryanbans.github.io/Vulcaris/agent.html"><img src="docs/images/watch-agent.webp" alt="Watch in 60 seconds — Turn two notes into a weekly update in Vulcaris Basic"></a>
 </p>
 
-We gave OpenCode meeting notes and asked for a task list and an email draft. It saved both files on our PC. The email left out an internal price as requested, but the checklist still included it. **Nothing was sent.**
+We tried it with two notes from a food drive. **Both assignments and both deadlines were right.** The draft said nothing was blocking the van booking. One click on **Inspect** showed the rental office was still waiting for a deposit.
 
-[Try the meeting notes](examples/meeting-notes/README.md) · [Try the coding demo](examples/local-agent/README.md) · [Check the results](docs/DEMO-NOTES.md#checking-the-agent)
+[Try it with the sample notes](examples/weekly-review/README.md) · [Download both notes](https://github.com/bryanbans/Vulcaris/releases/download/v0.43.0/Vulcaris-weekly-review.zip) · [See what we checked](docs/DEMO-NOTES.md#checking-the-weekly-update)
 
 <a id="why-benchlm"></a><a id="what-benchlm-does"></a><a id="what-you-can-do"></a><a id="who-is-benchlm-for"></a><a id="quick-start"></a><a id="guided-workflows"></a><a id="up-and-running-in-3-steps"></a><a id="see-it-in-action"></a><a id="get-started-on-windows"></a><a id="start-your-first-local-session"></a>
 ## Get started on Windows

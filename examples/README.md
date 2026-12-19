@@ -1,6 +1,8 @@
 # Real-life workflows in Vulcaris
 
-**[Turn notes into two drafts](meeting-notes/README.md)** — Give an agent sample meeting notes. Check the deadlines in its task list and review the email before sharing.
+**[Make a weekly update in Basic mode](weekly-review/README.md)** — Give Vulcaris two notes and check the assignments, deadlines and a possible delay. Everything happens inside Vulcaris.
+
+**[Turn notes into two drafts with OpenCode](meeting-notes/README.md)** — Give an agent sample meeting notes. Check the deadlines in its task list and review the email before sharing.
 
 **[Ask questions about five files](project-review/README.md)** — Compare two plans, a task list, a budget and meeting notes. Check each answer against the original files.
 

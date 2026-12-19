@@ -6,6 +6,8 @@ Use **Workflows** in the Studio sidebar to turn project documents into recurring
 
 ## Try a Friday review
 
+For a quick start in Basic, [download two sample notes and follow the one-minute demo](../../examples/weekly-review/README.md). To compare two versions of a report, try the exercise below.
+
 1. Create a [Private Space](files.md#reuse-sources-across-chats) called *Observatory upgrade*. Attach two text files. In `Optics.md`, write “Avery must sign off on mirror alignment by December 18. Opening the dome is blocked until sign-off.” In `Schedule.txt`, write “Mount installation is complete. Instrument checks start December 22. Owner Caleb.”
 2. Open **Workflows**. Choose **+ New workflow** if you already have one. Select **Friday executive review**, your Space, **Weekly**, **Friday** and a local time. For a [linked folder](files.md#living-knowledge-base), check **Include the linked folder** only if you want to include that index.
 3. Choose **Dry run**. Expand the numbered passages and verify coverage. This reads local sources without starting a model or saving a report. Go back and adjust the instructions or passage count as needed.
