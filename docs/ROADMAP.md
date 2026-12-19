@@ -36,22 +36,30 @@ See the [user guide](README.md) for available workflows, [technical guide](GUIDE
 
 ## Now: ready for first users
 
-Vulcaris has many capabilities and almost no outside users. The next milestone is evidence from people who did not build it, not more features. Feature work pauses except for fixes that first users need.
+The next milestone is evidence from people trying Vulcaris for the first time. Invite a small Windows pilot and describe the unsigned installer up front. Keep feature work focused on problems that testers encounter.
 
 1. **A clean first run.** On a Windows account that has never run Vulcaris, time each step from download to a correct first answer: the publisher warning, install, engine download, model choice and download, cancellation and resume, then an offline restart and a packaged upgrade. Report hands-on steps separately from download time. Fix whatever makes a step unclear.
 2. **A way to report back.** **Send feedback** in the sidebar and the setup wizard shows a short report to review and copy into a public [first-run](https://github.com/bryanbans/Vulcaris/issues/new?template=first-run.yml) or [problem](https://github.com/bryanbans/Vulcaris/issues/new?template=problem.yml) form. It names hardware models only and leaves out paths, user and computer names, chats and logs. Available in v0.42.0. Benchmark My PC already exports a reviewed result for the [hardware form](https://github.com/bryanbans/Vulcaris/issues/new?template=hardware-benchmark.yml).
 3. **Trusted installation.** [Code signing](CODE-SIGNING.md) through the SignPath Foundation is under review. The release workflow has marked places to sign both executables and the installer once accepted.
-4. **One clear promise.** Lead with: find out what your PC can really run, then make it run better without hidden quality loss. Discovery, optimization and everyday use support that promise; the other tools stay one step further in.
-5. **Three demonstrations.** What can this PC run, a 30B model on limited GPU memory, and a local coding assistant. Each uses real, reproducible numbers from the [evidence record](ROADMAP-EVIDENCE.md).
+4. **Test the opening message.** Show new visitors the README opening and ask what they expect Vulcaris to help them do. Try a hardware-first opening alongside the current privacy-first message. Check whether people can explain how to find a model that fits, verify performance on their PC and see any quality trade-offs. Keep private everyday use visible in both versions.
+5. **One minute on a real PC.** Record the hardware check, suggested model, [baseline and preset comparison](guide/models.md#benchmark-and-tune-your-pc) and a useful answer. Label time cuts and the build shown. Show the same model and task, settings changed, speed and correctness together. Keep a tie, slowdown or failed check visible. Add the steps and results to the [evidence record](ROADMAP-EVIDENCE.md) and link them from the video. Follow with separate 30B and coding demonstrations. Label simulated memory budgets on screen.
 6. **Hardware from other people.** Treat first-user benchmark and setup reports as the start of [hardware qualification](#4-qualify-windows-hardware), especially physical 8 and 12 GiB NVIDIA cards, AMD and Intel GPUs, integrated graphics and CPU-only laptops.
 
-**Done when** at least five people who had not used Vulcaris install it from the release page, get a useful local answer and can say why they would use it, with no help beyond the documentation. Record where each one hesitated or stopped.
+**First milestone.** At least five new users install the Windows release, get a useful local answer and explain why they would use it, with no help beyond the documentation. Record where each person hesitated or stopped, including those who never reached chat.
+
+### After the first answer
+
+- **Observe a real task.** After the unaided attempt, ask what the person was trying to accomplish and how they normally do it. If they want to tune the model, watch whether they can find Benchmark My PC in Basic, explain the result and decide whether to keep a preset. Ask experienced testers to switch to Power and back and check that their model and conversation are intact.
+- **Ask about repeat use.** With permission, follow up once after a week. Ask whether they reopened Vulcaris, what they did and what helped or got in the way. Record a concrete example of time saved, a task newly possible or a reason they went back to their usual workflow. Get separate permission before quoting anyone.
+- **Report outcomes with denominators.** Of everyone who tried setup, report separately how many reached a useful answer unaided, needed help or stopped. Record assisted completions separately from unaided ones. Among those who tried a benchmark, report how many finished it. For repeat use, show how many replied out of those contacted and how many respondents returned. Keep missing replies unknown. Use voluntary reports without adding app telemetry. Release downloads cannot establish unique users or completed installs.
+
+**Broader outreach review.** Aim for ten independent Windows first-run attempts in total, including the initial pilot and unsuccessful attempts. Review the five-user milestone, repeat-use evidence, installation blockers, [publisher signing](CODE-SIGNING.md) and physical hardware coverage before expanding promotion. Publish the builds tested, failures and limits alongside any results. The review does not qualify a device or replace the [Windows release criteria](#windows-release-criteria).
 
 ### First-run work on main since v0.42.0
 
 Studio shows download sizes in the model menu and keeps transfer progress visible above the setup buttons. Engine setup requires a SHA-256 for each archive. Chat renders simple Markdown tables. Feedback identifies the operating system and reads the installed engine receipt. The published v0.42.0 binaries predate these changes.
 
-Recruit separately for Windows first runs and Linux or macOS preview interest. Record physical hardware separately from simulated budgets, VMs and forced CPU runs. Keep the five-person target tied to unassisted first runs from the Windows release. Preview interest, repeat tests and maintainer checks do not count toward it.
+Recruit separately for Windows first runs and Linux or macOS preview interest. Record physical hardware separately from simulated budgets, VMs and forced CPU runs. Exclude preview interest, repeat tests and maintainer checks from both pilot counts.
 
 ## Next Windows iteration
 
@@ -92,7 +100,7 @@ Each entry links to its method and results. Earlier milestones are in the [evide
 
 | Priority | User outcome | Dependency |
 | --- | --- | --- |
-| Active · [Ready for first users](#now-ready-for-first-users) | A first-time user installs, gets a useful answer and can tell us how it went | Current release |
+| Active · [Ready for first users](#now-ready-for-first-users) | Five people get a useful answer unaided. [Review repeat use and blockers](#after-the-first-answer) across the pilot. | Current release |
 | Continuing · [1. Trust the recommendation](#1-trust-the-recommendation) | Know what this PC can sustain and undo a poor choice | Current Windows baseline |
 | Qualifying · [2. Find and install models](#2-find-and-install-models) | Discover a compatible model and recover from setup problems | Fit and evidence labels from 1 |
 | Next · [3. Build a private assistant](#3-build-a-private-assistant) | Reuse instructions, knowledge and permissions across chats | Stable local model identities and context limits |
