@@ -6,15 +6,16 @@
 </h1>
 
 <p align="center">
-  <strong>Which AI model would you trust with your work?</strong><br>
-  Run a larger model on the GPU you own. Check conflicting rules across private files. Give a coding agent a local model and verify its edits.
+  <strong>Put your PC to work as your own private AI assistant.</strong><br>
+  Run bigger models, turn private files into a plan for the day and get help writing code.<br>
+  Vulcaris runs the AI on your computer, with no per-message fees.
 </p>
 
 <p align="center">
   <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-0.42.1-windows-x64-setup.exe"><img src="docs/images/get-windows.png" width="256" height="48" alt="Download Vulcaris 0.42.1 for Windows x64"></a><br>
   <strong>v0.42.1</strong> ·
   <a href="https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-0.42.1-windows-x64.zip">Portable ZIP</a> ·
-  <a href="#put-local-ai-to-work">See it in action</a><br>
+  <a href="#put-local-ai-to-work">Watch three 60-second demos</a><br>
   Free and open source · Windows x64 · No account or terminal required
 </p>
 
@@ -25,11 +26,22 @@
 </p>
 
 <a id="smart-secure-safe"></a><a id="choose-what-stays-private"></a><a id="keep-control-of-your-data-and-your-setup"></a><a id="document-analysis"></a><a id="chat-with-your-documents-completely-offline"></a><a id="evidence-based-answers"></a><a id="living-knowledge-base"></a><a id="private-memory"></a><a id="automated-ai-workflows"></a><a id="follow-an-answer-back-to-the-source"></a><a id="put-local-ai-to-work"></a><a id="put-private-local-ai-to-work"></a>
-## Can I run a 30B model without upgrading my GPU?
+## Run bigger AI models on the PC you already own
 
-Our Qwen3 30B-A3B file was **17.28 GiB**. The RTX 5070 Ti had **16 GiB** of graphics memory. Vulcaris split the model between the GPU and system RAM on a Windows PC with 63 GiB of usable RAM.
+We ran a **17.28 GiB model** with a **16 GiB graphics card**. Vulcaris made room by keeping part of the model in the computer’s main memory. That gives you more models to choose from on the same hardware.
 
-Once the model fit, we tested how quickly it could read a long prompt. Vulcaris used **pinned RAM** so the GPU could read the parts stored in system memory more efficiently. We compared that with memory-mapped loading, keeping model precision and placement fixed.
+<p align="center">
+  <a href="https://bryanbans.github.io/Vulcaris/gpu.html"><img src="docs/images/watch-gpu.webp" alt="Watch in 60 seconds — Run a larger AI model by sharing memory on your PC"></a>
+</p>
+
+**How fast was it?** In the video, Qwen3 30B-A3B wrote at a median speed of **92 tokens per second** across nine short replies. It passed **one of two** exact-answer checks. Try a question you know the answer to, then [compare it with a smaller model](#benchmarks).
+
+We used an RTX 5070 Ti and 63 GiB of usable system memory. A token is a small piece of text, often part of a word.
+
+**Working with long documents?** In a separate test, changing how the model used system memory cut the time to read a 12,000-token prompt from **2.8 to 2.3 seconds**. Reply speed barely changed.
+
+<details>
+<summary><strong>Compare all three memory budgets and check the answers</strong></summary>
 
 <p align="center">
   <picture>
@@ -38,12 +50,7 @@ Once the model fit, we tested how quickly it could read a long prompt. Vulcaris 
   </picture>
 </p>
 
-**What would you notice?** At those rates, reading a 12,000-token prompt takes about **2.3 seconds instead of 2.8**, before other startup work. Reply speed stayed within normal variation. If your main frustration is watching a long reply trickle in, [compare a smaller model](#benchmarks).
-
-<details>
-<summary><strong>Compare all three memory budgets and check the answers</strong></summary>
-
-The v0.36.0 study used a Ryzen 7 7800X3D, 63 GiB of usable RAM, a 16K context and FP16 cache. The 8 and 12 GiB budgets were simulated on the same 16 GiB card. The chart includes short-prompt reply speeds. Individual long-prompt runs sometimes slowed down with either loading method.
+Switching from memory-mapped loading to pinned RAM increased input throughput by **20%** on the full card at the same precision and placement. The v0.36.0 study used a Ryzen 7 7800X3D, 63 GiB of usable RAM, a 16K context and FP16 cache. The 8 and 12 GiB budgets were simulated on the same 16 GiB card. The chart includes short-prompt reply speeds. Individual long-prompt runs sometimes slowed down with either loading method.
 
 <p align="center">
   <picture>
@@ -61,11 +68,22 @@ At the 12 GiB budget, three temperature-zero prompts produced identical 300-toke
 **Try it on your PC.** Run [Benchmark My PC](docs/guide/models.md#benchmark-and-tune-your-pc) before changing settings. Compare time to first word, generation speed and checks passed. Keep the faster setup only if it still handles the task you need.
 
 <a id="turn-your-files-into-a-private-knowledge-base"></a>
-## Turn conflicting procedures into one daily checklist
+## Turn private documents into one daily checklist
 
-It’s 8:15. A customer needs a rush print job today. Finance says the deposit must clear first. The press instructions say to start anyway. **Which rule should the team follow?**
+It’s 8:15 at a print shop. A customer needs a rush job today. Finance says to wait for the deposit. The press instructions say to start anyway. **Can the team start printing?**
 
-In this fictional shop, the owner needs one master operating procedure without sharing the books. With **Offline Lock** on, we gave Vulcaris three standard operating procedures, a press setup method and a private ledger. The owner could open both conflicting passages, decide which rule applied and ask for a staff board with no dollar amounts.
+With **Offline Lock** on, we gave Vulcaris five fictional files, including the shop’s private ledger. The owner could open both conflicting passages, settle the rule and turn it into a checklist the crew could use without seeing the books.
+
+<p align="center">
+  <a href="https://bryanbans.github.io/Vulcaris/sop.html"><img src="docs/images/watch-sop.webp" alt="Watch in 60 seconds — Turn five private files into a daily checklist for a print shop"></a>
+</p>
+
+**One job ready, two on hold.** The owner decided that rush orders still need a full deposit. Qwen3 30B-A3B applied that rule, caught a missing written approval on another order and got **all three decisions right**. The staff checklist shows what to do and when, with no dollar amounts.
+
+**[Try the five files](examples/daily-sop/README.md)** · [Read the model’s draft](examples/daily-sop/results/30b-revised.txt) · [Try a single private letter](examples/private-documents/README.md)
+
+<details>
+<summary><strong>What did the owner still need to catch?</strong></summary>
 
 <p align="center">
   <picture>
@@ -74,16 +92,9 @@ In this fictional shop, the owner needs one master operating procedure without s
   </picture>
 </p>
 
-**The owner ruled out rush exceptions.** Qwen3 30B-A3B put the four steps in order and got **all three decisions right**. The rush job lacked a full deposit. Another job was paid but lacked written approval. Only one could go to setup.
+In an [earlier draft](examples/daily-sop/results/30b-revised.txt), the model left out who to notify when the test sheet fails. The [reviewed reference sheet](examples/daily-sop/shift-sheet.html) restores that instruction. Three 7B first drafts each released one blocked job. A follow-up corrected the board but still told the press lead to start unpaid rush orders.
 
-**[Try the five files](examples/daily-sop/README.md)** · [Read the model’s draft](examples/daily-sop/results/30b-revised.txt) · [Try a single private letter](examples/private-documents/README.md)
-
-<details>
-<summary><strong>What did the owner still need to catch?</strong></summary>
-
-The 30B revision omitted who to notify when the test sheet fails. The [reviewed reference sheet](examples/daily-sop/shift-sheet.html) restores that instruction. Three 7B first drafts each released one blocked job. A follow-up corrected the board but still told the press lead to start unpaid rush orders.
-
-In one automated Windows run on an RTX 5070 Ti with the 30B model already loaded, attaching the files, opening nine citation links across all five sources and generating both drafts took **34.4 seconds**. Human review time is separate. Check every instruction before handing a procedure to staff.
+In a separate automated Windows run on an RTX 5070 Ti with the 30B model already loaded, attaching the files, opening nine citation links across all five sources and generating both drafts took **34.4 seconds**. Human review time is separate. Check every instruction before handing a procedure to staff.
 
 </details>
 
@@ -91,9 +102,22 @@ In one automated Windows run on an RTX 5070 Ti with the 30B model already loaded
 
 <a id="build-and-test"></a><a id="projects"></a><a id="take-an-idea-from-conversation-to-working-code"></a>
 <a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
-## Your own AI agent, without a subscription
+## Your own AI coding agent, without a subscription
 
-Customer email addresses keep turning up in logs. You want an agent to fix both places that log them, but your source code has to stay on your PC. We connected **OpenCode** to **Qwen 2.5 Coder 7B** through Vulcaris and asked it to replace both email logs with calls to a shared helper that records an internal ID. The model ran locally without a paid API key or per-token fee.
+Ask an AI agent to fix a bug across two files while the model runs on your PC. We connected **OpenCode** to **Qwen 2.5 Coder 7B** through Vulcaris and asked it to replace customer email addresses in the app’s logs with internal IDs.
+
+<p align="center">
+  <a href="https://bryanbans.github.io/Vulcaris/agent.html"><img src="docs/images/watch-agent.webp" alt="Watch in 60 seconds — See OpenCode fix a privacy bug across two files using Vulcaris"></a>
+</p>
+
+**Two attempts, one passing fix.** The first edit took **3.3 seconds** and broke the way other code calls both functions. The second took **3.5 seconds** and passed both file checks. OpenCode made the edits. The demo’s separate checker caught the difference.
+
+**[Run the OpenCode demo](examples/local-agent/README.md)** · [Read the prompt](examples/local-agent/prompt.txt) · [Inspect four additional runs](examples/local-agent/opencode-results.json)
+
+The local model needs no paid API key. Before trying private code, check your agent’s provider, permissions and network settings. Offline Lock applies to Vulcaris only.
+
+<details>
+<summary><strong>See the failed edit and verify the local connection</strong></summary>
 
 <p align="center">
   <picture>
@@ -102,21 +126,12 @@ Customer email addresses keep turning up in logs. You want an agent to fix both 
   </picture>
 </p>
 
-Before trying private code, check the agent’s provider, permissions and network settings. Offline Lock applies to Vulcaris only.
-
-**[Run the OpenCode demo](examples/local-agent/README.md)** · [Read the prompt](examples/local-agent/prompt.txt) · [Inspect the four runs](examples/local-agent/opencode-results.json)
-
-**Would you merge this patch?** OpenCode reported two completed writes in all four runs. In one run, it also reversed the arguments of both functions. Existing callers would pass a user where the logger belonged.
-
-Vulcaris’s **Monitor & Logs** lets you verify the local model and tool calls. The demo’s separate file checker tells you whether the patch preserved the callers. **Three of four passed.** The fourth took just 3.7 seconds and needed a fix.
-
-<details>
-<summary><strong>See the failed edit and verify the local connection</strong></summary>
-
 ```diff
 - def export(user, log):
 + def export(log, user):
 ```
+
+In four separate trials, OpenCode reported two writes each time. **Three of four edits passed.** The fourth reversed both functions’ arguments, as shown above.
 
 We ran OpenCode 1.19.6 against Vulcaris 0.42.1 on a Windows PC with a 16 GiB RTX 5070 Ti. Qwen 2.5 Coder 7B was already loaded. Four fresh projects took **61.1, 3.8, 3.7 and 3.7 seconds**. The first run overlapped other runs. The panel shows the second run. The Python launcher prepares the sample and checks the files. OpenCode makes the requests and writes the edits.
 
