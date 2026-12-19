@@ -8,6 +8,7 @@ from typing import Any
 from vulcaris.hardware import HardwareProfile
 from vulcaris.models import ModelSpec, load_catalog, load_manifest_raw
 from vulcaris.planner import PLACEMENT_RANK, ExecutionPlan, plan_automatic, plan_workload
+from vulcaris.setup_advice import explain
 from vulcaris.runtime_profiles import DEFAULT_RUNTIME_PROFILE
 
 
@@ -25,6 +26,7 @@ class Recommendation:
     installed: bool
     can_start: bool
     measurement: dict[str, Any] | None = None
+    explanation: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -101,9 +103,8 @@ def recommend_for_hardware(
     if not candidates:
         raise ValueError(f"No manifest models match workload '{wl}'")
 
-    _, best_spec, best_plan, support_tier, installed, can_start, download_gb, total_disk = max(
-        candidates, key=lambda item: item[0]
-    )
+    best = max(candidates, key=lambda item: item[0])
+    _, best_spec, best_plan, support_tier, installed, can_start, download_gb, total_disk = best
     rationale = (
         f"Selected {best_spec.name} for {wl} on {hw.gpu_name} ({hw.gpu_vram_gb:.1f} GB VRAM, "
         f"{hw.ram_available_gb:.1f} GB free RAM): {best_plan.fit_label} at {best_plan.recommended_context} "
@@ -125,4 +126,5 @@ def recommend_for_hardware(
         rationale=rationale,
         installed=installed,
         can_start=can_start,
+        explanation=explain(hw, wl, best, candidates, reserve_gb=reserve_gb, explicit=explicit_model),
     )

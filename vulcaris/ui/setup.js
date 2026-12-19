@@ -10,7 +10,7 @@ const setupGuide = (() => {
     ['Start and test', 'Load the model and try a short local prompt before saving your setup.'],
     ['Your setup is ready', 'Save this model as your default. You can run Setup wizard again from the sidebar.']
   ];
-  let page, version = 0, task, model, rec, timer, hw, tested, backend, selected, draftId, changeEngine;
+  let page, version = 0, task, model, rec, timer, hw, tested, testedFor, replyMs, backend, selected, draftId, changeEngine;
   const current = id => dialog.open && id === version;
   const fmt = n => Number(n).toLocaleString(undefined,{maximumFractionDigits:1});
   function add(parent, tag, text, cls) {
@@ -90,6 +90,11 @@ const setupGuide = (() => {
     input.onchange = () => onchange(input.value);
     return input;
   }
+  const power = () => document.documentElement.dataset.workspace === 'advanced';
+  // A reply counts only for the exact model and settings that produced it.
+  const runKey = st => st?.active_model && st.active_plan ? [st.active_model.id,st.active_plan.recommended_context,
+    st.active_plan.kv_quant,st.active_plan.gpu_layers,st.active_plan.tier_mode].join('|') : '';
+  function forget() {tested = false; testedFor = ''; replyMs = null;}
   function ready(st) {
     return st?.backend_mode === 'llama-server' && st.lifecycle === 'ready' && st.active_model?.id === model?.id;
   }
@@ -142,7 +147,7 @@ const setupGuide = (() => {
       radio.name = 'localTask';
       radio.value = key;
       radio.checked = key === task;
-      radio.onchange = () => {task = key; selected = ''; tested = false;};
+      radio.onchange = () => {task = key; selected = ''; forget();};
       add(label,'strong',title);
       add(label,'span',detail);
     }
@@ -240,7 +245,7 @@ const setupGuide = (() => {
     }
     const menu = select('Model',options.map(m => [m.id,m.name + ' · ' + downloadLabel(m) +
       (m.id === pick.model.id ? ' · Suggested' : '')]),selected,value => {
-        selected = value; tested = false; show(3,true);
+        selected = value; forget(); show(3,true);
       });
     if (selected !== pick.model.id) {
       const custom = await localRequest('/api/recommend'+query+'&model_id='+encodeURIComponent(selected));
@@ -248,25 +253,57 @@ const setupGuide = (() => {
       rec = custom;
     } else rec = pick;
     model = rec.model;
-    if (draftId !== model.id) tested = false;
+    if (draftId !== model.id) forget();
     draftId = model.id;
-    const plan = rec.plan;
+    const plan = rec.plan, why = rec.explanation;
     const box = panel(rec.measurement ? 'Measured on this PC' : 'Estimated fit · '+plan.fit_label,
-      rec.measurement ? rec.rationale : (plan.placement_advice || model.description));
+      why?.reason || (rec.measurement ? rec.rationale : (plan.placement_advice || model.description)));
+    if (why) {
+      const limit = add(box,'p',null,'guideConstraint');
+      add(limit,'b',rec.can_start ? 'What matters most · ' : 'What is missing · ');
+      limit.append(why.constraint.text);
+      add(box,'p',why.basis_text,'guideBasis');
+      for (const note of why.unknown) add(box,'p','Unknown · '+note,'guideBasis');
+    }
     facts(box,[['Download',rec.installed ? 'Already installed' : rec.download_gb+' GB'],
       ['Free space required',rec.total_disk_needed_gb+' GB'],['Available storage',fmt(hw.disk_free_gb)+' GiB'],
       ['GPU / system RAM',fmt(plan.vram_allocated_gb)+' / '+fmt(plan.ram_allocated_gb)+' GiB'],
       ['Context',fmt(plan.recommended_context)+' tokens']]);
+    const alt = pick.explanation?.alternative;
+    if (selected === pick.model.id && alt && options.some(m => m.id === alt.model_id)) {
+      const other = add(body,'div',null,'guideAlt');
+      add(other,'strong',(alt.direction === 'lighter' ? 'Lighter option · ' : 'Larger option · ') + alt.name);
+      add(other,'p',alt.trade_off);
+      extra(other,'Inspect '+alt.name,() => {selected = alt.model_id; forget(); return show(3,true);});
+    } else if (selected !== pick.model.id) {
+      const other = add(body,'div',null,'guideAlt');
+      add(other,'p',pick.explanation?.reason || 'Suggested for this PC · '+pick.model.name+'.');
+      extra(other,'Back to '+pick.model.name,() => {selected = pick.model.id; forget(); return show(3,true);});
+    }
+    if (power()) {
+      const more = add(body,'details',null,'guidePower');
+      add(more,'summary','Recommendation details');
+      facts(more,[['Model ID',model.id],['File',model.default_filename || model.local_path || 'Unknown'],
+        ['Quantization',model.quantization || 'Unknown'],['Placement',plan.fit_label],
+        ['GPU layers',plan.gpu_layers+' of '+plan.total_layers],['Context',fmt(plan.recommended_context)+' tokens'],
+        ['Cache precision',String(plan.kv_quant).toUpperCase()],['Memory reserve',fmt(plan.reserve_gb)+' GiB'],
+        ['Estimated total',fmt(plan.total_required_gb)+' GiB'],
+        ['Engine',(hw.engine_backend || hw.gpu_backend || 'unknown').toUpperCase()],
+        ['Catalog status',rec.support_tier ? rec.support_tier+' for this engine type, not on this PC' : 'Unknown'],
+        ['Evidence',rec.measurement ? 'Measured preset · '+rec.measurement.preset : 'Hardware estimate only']]);
+    }
     if (task !== 'vision' && (!model.sha256 || model.mmproj_filename)) {
       add(body,'p','For Benchmark My PC, choose a verified text model such as Qwen 2.5 Coder 1.5B. You can still tune this selection in Optimize My PC.','guideHint');
     }
     if (rec.installed && rec.can_start) {
       primary('Continue to test',() => show(4));
     } else if (!rec.can_start) {
-      status('This configuration needs more memory or storage. Choose a smaller model or free resources and check again.');
+      status(why ? 'Next · '+why.constraint.text : 'This configuration needs more memory or storage. Choose a smaller model or free resources and check again.');
       primary('Check again',() => show(3));
     } else if (airlockState.airlock_locked) {
-      status('Offline Lock is on. Choose an installed model or open a local GGUF. To download, exit setup and turn off Offline Lock.');
+      const local = options.filter(m => m.local_path && (!m.mmproj_filename || m.local_mmproj_path));
+      status(local.length ? 'Offline Lock is on. Choose an installed model or open a local GGUF. To download, exit setup and turn off Offline Lock.' :
+        'Offline Lock is on and no model for this task is installed yet. Open a GGUF file already on this PC, or exit setup and turn off Offline Lock in the top bar to download one.');
       primary('Download unavailable');
     } else {
       add(body,'p','Downloads come from Hugging Face. Vulcaris verifies the files before use.','guideHint');
@@ -324,7 +361,7 @@ const setupGuide = (() => {
       return;
     }
     if (!loaded) {
-      tested = false;
+      forget();
       if (st.lifecycle === 'error') fail(new Error(st.last_error || 'Model startup failed.'));
       const launch = async cpu => {
         if (activeAbort || preparingSources || launchInProgress) throw new Error('Finish the active request first.');
@@ -345,6 +382,7 @@ const setupGuide = (() => {
       return;
     }
     facts(box,[['Placement',st.active_plan.fit_label],['Context',fmt(st.active_plan.recommended_context)+' tokens']]);
+    if (tested && testedFor !== runKey(st)) forget();
     if (!tested) {
       const prompt = task === 'coding' ? 'Write one line of Python that prints the sum of 2 and 3.' :
         'In one sentence, explain what it means to run AI locally.';
@@ -352,12 +390,17 @@ const setupGuide = (() => {
       primary('Send test prompt',async () => {
         back.disabled = true;
         status('Waiting for the first local reply…');
+        const sent = performance.now(), key = runKey(st);
         try {
           const answer = await localRequest('/v1/chat/completions',{model:model.id,stream:false,
             messages:[{role:'user',content:prompt}],max_tokens:96,temperature:0,chat_template_kwargs:{enable_thinking:false}});
           if (!current(id)) return;
-          tested = answer.choices?.[0]?.message?.content?.trim();
-          if (!tested) throw new Error('No text received. Try again or choose another model.');
+          const after = await localRequest('/api/status');
+          if (!current(id)) return;
+          if (runKey(after) !== key) throw new Error('The running model changed during the test. Send the prompt again.');
+          const text = answer.choices?.[0]?.message?.content?.trim();
+          if (!text) throw new Error('No text received. Try again or choose another model.');
+          tested = text; testedFor = key; replyMs = performance.now() - sent;
           show(4);
         } finally {if (current(id)) back.disabled = false;}
       });
@@ -370,8 +413,9 @@ const setupGuide = (() => {
         add(reply,'small',fence[1] || 'Code');
         add(reply,'code',fence[2]);
       } else reply.textContent = tested;
-      status(task === 'vision' ? 'Text reply received. Attach an image in chat to try visual questions.' :
-        'Your model answered locally. Review your setup to start chatting.');
+      status(task === 'vision' ? 'Text reply received. No image was tested. Attach one in chat to try visual questions.' :
+        task === 'coding' ? 'Your model answered locally. The code was not run, so it is not yet checked.' :
+        'Your model answered locally. The reply was not scored. Review your setup to start chatting.');
       primary('Review setup',() => show(5));
     }
   }
@@ -379,8 +423,23 @@ const setupGuide = (() => {
     const st = await localRequest('/api/status');
     if (!current(id)) return;
     if (!ready(st)) return show(4);
-    const box = panel(model.name,tested ? 'Model loaded and test reply received.' : 'Model loaded. Prompt test skipped.');
+    if (tested && testedFor !== runKey(st)) forget();
+    const box = panel(model.name,'Here is what has and has not been confirmed on this PC.');
     facts(box,[['Task',{chat:'Everyday chat',coding:'Coding',vision:'Images'}[task]],['Placement',st.active_plan.fit_label],['Cache',st.active_plan.kv_quant.toUpperCase()]]);
+    const proof = add(body,'ul',null,'guideProof');
+    proof.setAttribute('aria-label','What was checked');
+    const row = (state, title, detail) => {
+      const item = add(proof,'li',null,state);
+      add(item,'b',title);
+      add(item,'span',detail);
+    };
+    row('yes','Estimated fit',rec?.plan?.fit_label ? 'Yes · '+rec.plan.fit_label+'. Based on file size and detected memory.' :
+      'Not estimated · this file was opened directly.');
+    row(tested ? 'yes' : 'no','Answered locally',tested ? 'Yes · a reply arrived'+(replyMs ? ' in '+fmt(replyMs/1000)+' s with the model loaded' : '')+'.' :
+      'Not tried · the test prompt was skipped. The model started.');
+    row('no','Passed these checks',task === 'vision' ? 'Not checked · no image was tested yet.' :
+      task === 'coding' ? 'Not checked · a reply that looks like code was not run or scored.' :
+      'Not checked · the reply was not scored for correctness.');
     const starter = task === 'coding'
       ? 'Explain a Python list using a shopping list as an analogy. Give one short example.'
       : 'I have rice, eggs and frozen peas. What can I cook in one pan in 15 minutes?';
@@ -414,8 +473,8 @@ const setupGuide = (() => {
     } else {
       const eligible = model.sha256 && !model.mmproj_filename && model.capabilities.includes('chat');
       add(body,'p',eligible
-        ? 'Your model is ready offline. You can compare settings now or later.'
-        : 'Compare settings for this model. You choose when to start the test.','guideHint');
+        ? 'Next, Benchmark My PC runs short scored checks and measures speed, or go straight to chat. You choose when a test starts.'
+        : 'Compare settings for this model, or go straight to chat. You choose when the test starts.','guideHint');
       const actions = add(body,'div',null,'wizard-actions');
       if (eligible) extra(actions,'Save and benchmark',() => save('benchmark'));
       extra(actions,'Save and optimize',() => save('optimize'));
@@ -428,7 +487,7 @@ const setupGuide = (() => {
     backend = 'auto';
     changeEngine = false;
     selected = draftId = '';
-    tested = false;
+    forget();
     dialog.showModal();
     show(1);
   }
@@ -437,7 +496,7 @@ const setupGuide = (() => {
     const id = version;
     if (!file.capabilities.includes(task)) task = 'chat';
     selected = file.id;
-    tested = false;
+    forget();
     if (!start) return show(3);
     try {
       await selectAndLaunchModel(file.id,false,true);

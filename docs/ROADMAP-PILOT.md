@@ -2,7 +2,7 @@
 
 # Help people choose and keep a local AI they trust
 
-**Status at v0.42.1 — Planned improvements.** The starting points below are available today. Each proposed change needs its own implementation, validation and release record. The [roadmap](ROADMAP.md#delivery-order) retains its long-term milestone numbers. The letters here describe the order of work for the pilot only.
+**Status at v0.42.1 — A1 and A2 implemented on `main`, unreleased. Everything else planned.** The starting points below are available today. Each proposed change needs its own implementation, validation and release record. The [roadmap](ROADMAP.md#delivery-order) retains its long-term milestone numbers. The letters here describe the order of work for the pilot only.
 
 A new user should leave with a useful answer and understand why the setup suits the job. A returning user should be able to show whether a change helped on the same task. **Correctness comes first.** A faster answer that misses a required check is a reason to investigate.
 
@@ -31,11 +31,13 @@ Prioritize installation blockers, lost work, privacy failures and incorrect reco
 1. **First change.** In model selection, show one plain-language reason for the suggested model, the constraint that matters most, and a way to inspect an alternative. Prefer existing data on fit, available memory, reserve, download size and installation status. Say when a figure is unknown. Explain a trade-off such as more context versus less memory for other apps. Never present capacity as measured ability.
 2. In the final review, distinguish *Estimated fit*, *Answered locally* and *Passed these checks*. A successful text reply proves only that a reply arrived. For images, make clear whether an image was actually tested. For coding, text that resembles code is not an executed test. Offer a next step into an eligible check from B. A user can go straight to Chat.
 3. Once supported by matching cases, add document and business tasks using real sample files. Map writing and research to relevant checks where available. Treat the largest model that fits as a preference, with memory reserve and download cost visible. Never invent a capability label to fill a gap.
+**Implemented on `main` (unreleased).** Steps 1 and 2. [setup_advice.py](../vulcaris/setup_advice.py) adds a reason, the main constraint, an alternative and unknown readings to every `/api/recommend` result, labelled as an estimate, or as measured for an Optimize My PC preset. The wizard shows them with **Inspect** and **Back to** controls, Power **Recommendation details**, and a final review that keeps *Estimated fit*, *Answered locally* and *Passed these checks* apart. A test reply is tied to the model, context, cache, GPU layers and placement that produced it. Verified with 504 unit tests and a walkthrough of Basic and Power at 1024×768 on the development PC, using the keyboard for task, engine and model steps and real local startup and reply. Restarting the model at 8K context cleared an earlier reply. Not yet verified: high DPI, a screen reader, an offline restart of the packaged build and independent testers. Next for A: step 3 document and business tasks once matching cases exist, and step 4 is partly met by Power details.
+
 4. Keep Basic concise. In Power, expose the existing model identity, placement, context, cache precision, reserve, engine and evidence behind the recommendation. A manual choice stays available. No silent downloads, model swaps or changes in precision.
 
 **Acceptance checks**
 
-- [ ] Fresh setup with no model, an already installed compatible model, CPU only, limited graphics memory, insufficient disk space and unavailable hardware readings all yield a next action. Offline Lock with no installed model explains what is missing.
+- [x] Fresh setup with no model, an already installed compatible model, CPU only, limited graphics memory, insufficient disk space and unavailable hardware readings all yield a next action (unit tests, simulated hardware). Offline Lock with no installed model explains what is missing.
 - [ ] Back, change task, retry, close and reopen. A late response or changed configuration cannot mark the new selection tested. Closing before Finish leaves the default intact. Finish persists the reviewed selection across an offline restart.
 - [ ] A tester can explain why the choice was suggested, what was actually checked and how to switch. Record time to first useful answer separately from download time and count failed attempts.
 - [ ] Extend [wizard tests](../tests/test_setup_wizard.py). Inspect Basic and Power at laptop size, high DPI and keyboard-only. Check focus, progress, cancellation and error recovery.

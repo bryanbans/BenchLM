@@ -14,6 +14,9 @@ from vulcaris.models import get_model
 from vulcaris.server import create_server
 from vulcaris.setup_engine import bootstrap_llama_server
 from vulcaris.storage import BenchConfig
+from dataclasses import replace
+
+from vulcaris.manifest import recommend_for_hardware
 from tests.test_core import _mock_hw
 
 
@@ -163,3 +166,61 @@ class WizardTests(unittest.TestCase):
             finally:
                 server.shutdown()
                 server.server_close()
+
+
+class SetupAdviceTests(unittest.TestCase):
+    """Model selection explains one reason, the main limit and an alternative, as estimates only."""
+
+    def advice(self, hw, task="chat", **kw):
+        return recommend_for_hardware(hw, task, **kw).to_dict()
+
+    def test_every_hardware_case_has_a_reason_limit_and_next_action(self):
+        cases = {"gpu": _mock_hw(16, 24), "limited_gpu": _mock_hw(4, 10), "cpu": _mock_hw(0, 16),
+                 "no_disk": _mock_hw(8, 12, 1.0),
+                 "unreadable": replace(_mock_hw(8, 12), ram_total_gb=0, ram_available_gb=0, disk_free_gb=0)}
+        kinds = {}
+        for name, hw in cases.items():
+            for task in ("chat", "coding", "vision"):
+                rec = self.advice(hw, task)
+                why = rec["explanation"]
+                self.assertEqual(why["basis"], "estimate")
+                self.assertIn("Not yet started or checked", why["basis_text"])
+                self.assertTrue(why["reason"] and why["constraint"]["text"], (name, task))
+                # Capacity is never described as ability.
+                for word in ("better", "smarter", "best quality", "accurate"):
+                    self.assertNotIn(word, (why["reason"] + why["constraint"]["text"]).lower())
+                if why["alternative"]:
+                    self.assertNotEqual(why["alternative"]["model_id"], rec["model"]["id"])
+                    self.assertIn("Neither has been checked", why["alternative"]["trade_off"])
+                kinds[name] = why
+        self.assertEqual(kinds["cpu"]["constraint"]["kind"], "cpu")
+        self.assertEqual(kinds["no_disk"]["constraint"]["kind"], "storage")
+        self.assertIn("cannot start", kinds["no_disk"]["reason"])
+        self.assertIsNone(kinds["no_disk"]["alternative"])
+        self.assertEqual(len(kinds["unreadable"]["unknown"]), 2)
+        self.assertEqual(kinds["gpu"]["unknown"], [])
+
+    def test_alternative_shows_memory_trade_off_and_installed_model_is_credited(self):
+        rec = self.advice(_mock_hw(8, 12), "coding")
+        alt = rec["explanation"]["alternative"]
+        self.assertEqual(alt["direction"], "lighter")
+        self.assertLess(alt["memory_gb"], rec["plan"]["total_required_gb"])
+        self.assertIn("leaving more memory for other apps", alt["trade_off"])
+        with tempfile.TemporaryDirectory() as td:
+            spec = replace(get_model("qwen2.5-coder-1.5b"), local_path=str(Path(td) / "m.gguf"))
+            rec = self.advice(_mock_hw(4, 10), "coding", models=[spec], explicit_model=True)
+        self.assertTrue(rec["installed"])
+        self.assertIn("already installed", rec["explanation"]["reason"])
+        self.assertTrue(rec["explanation"]["reason"].startswith("You chose"))
+        self.assertIsNone(rec["explanation"]["alternative"])
+
+    def test_wizard_keeps_estimate_reply_and_checks_separate(self):
+        js = (Path(__file__).parents[1] / "vulcaris" / "ui" / "setup.js").read_text(encoding="utf8")
+        for label in ("Estimated fit", "Answered locally", "Passed these checks", "no image was tested",
+                      "was not run or scored", "What matters most", "Inspect ", "Back to ",
+                      "Recommendation details", "no model for this task is installed"):
+            self.assertIn(label, js)
+        # A late reply or a restarted model cannot mark the current selection tested.
+        self.assertIn("runKey(after) !== key", js)
+        self.assertIn("testedFor !== runKey(st)", js)
+        self.assertIn("Only Finish changes the default model", js)

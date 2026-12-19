@@ -18,6 +18,7 @@ from vulcaris.manifest import Recommendation, recommend_for_hardware
 from vulcaris.models import load_manifest_raw
 from vulcaris.benchmark_advice import explain_run
 from vulcaris.planner import plan_execution, plan_with_profile
+from vulcaris.setup_advice import explain_measured
 from vulcaris.storage import vulcaris_home
 from vulcaris.stability import duration_seconds, sustained
 
@@ -297,6 +298,7 @@ def _measured(hw, models, task, choice, reserve, report=None):
             model=model.to_dict(), plan=plan.to_dict(), support_tier=model.support.get(hw.gpu_backend, "experimental"),
             download_gb=0, scratch_gb=0, total_disk_needed_gb=0, installed=True, can_start=True,
             measurement=evidence,
+            explanation=explain_measured(hw, model, plan, choice, task),
             rationale=f"{choice} for {task} on this PC. Passed both short checks and measured "
                       f"{row['speed']:.1f} tok/s with {row['first_ms']:.1f} ms to first token "
                       f"using {settings['_threads']} threads.{note}",
