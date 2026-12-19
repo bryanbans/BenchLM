@@ -6,6 +6,8 @@
 
 Start in **Basic** on Windows x64. You need a connection for the initial engine and model downloads. You can work offline once both are installed. For macOS or Ubuntu, check the [preview status and limitations](../PLATFORM-VALIDATION.md) first.
 
+**Version check.** The unreleased [0.42.1 candidate](../../CHANGELOG.md) includes stricter access checks for Studio. Wait for a patched release before using personal data. The checksums below apply only to v0.42.0.
+
 ## Verify the Windows download
 
 The Windows x64 installer and ZIP for [v0.42.0](https://github.com/bryanbans/Vulcaris/releases/tag/v0.42.0) are unsigned. Windows may display an unknown-publisher warning. Follow your device’s security policy. A matching hash verifies the file against the published copy. It does not certify the publisher.
