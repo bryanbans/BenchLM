@@ -7,46 +7,52 @@
 
 ## Powerful AI doesn’t have to live in the cloud.
 
-Vulcaris is a free, open-source Windows app that runs AI on your PC. Ask questions about your files, get help writing code and compare AI models. **No account or subscription required.**
+Vulcaris is a free, open-source Windows app that lets you run AI right on your computer. Once you’ve set it up, you can even turn off your internet connection and keep chatting.
 
 <p align="center">
   <a href="#put-local-ai-to-work">Watch demos</a> · <a href="#quick-start">Get started</a> · <a href="#hardware">Will it run?</a>
 </p>
 
 <a id="smart-secure-safe"></a><a id="choose-what-stays-private"></a><a id="keep-control-of-your-data-and-your-setup"></a><a id="document-analysis"></a><a id="chat-with-your-documents-completely-offline"></a><a id="evidence-based-answers"></a><a id="living-knowledge-base"></a><a id="private-memory"></a><a id="automated-ai-workflows"></a><a id="follow-an-answer-back-to-the-source"></a><a id="put-local-ai-to-work"></a><a id="put-private-local-ai-to-work"></a>
-### Run bigger AI models on the PC you already own.
+### Did you know you can run AI on your own PC?
 
-The AI model needed more memory than our graphics card had. Vulcaris used some of the computer’s main memory too. That let us run a **17.28 GiB model** with a **16 GiB graphics card**.
+You might already have everything you need. Vulcaris checks what your PC can handle, helps you choose an AI model and walks you through your first chat. You can even get started without a dedicated graphics card.
+
+**Already running AI locally?** Vulcaris can split larger models between your graphics card and system memory. Use **Optimize My PC** to try different settings, then check whether faster replies still get the answers right.
 
 <p align="center">
   <a href="https://bryanbans.github.io/Vulcaris/gpu.html"><img src="docs/images/watch-gpu.webp" alt="Watch in 60 seconds — Run a larger AI model by sharing memory on your PC"></a>
 </p>
 
-The AI wrote at a median speed of **92 tokens per second** across nine short replies. A token is a small piece of text. **One of two answers** matched what we expected. [See the test setup and results](docs/DEMO-NOTES.md#running-a-larger-model)
+We ran a **17.28 GiB model** with a **16 GiB graphics card** by using some of the PC’s main memory. It reached a median speed of 92 tokens per second across nine short replies and passed one of two exact-answer checks. [See how we tested it](docs/DEMO-NOTES.md#running-a-larger-model)
 
 <a id="turn-your-files-into-a-private-knowledge-base"></a>
-### Ask questions about your files without uploading them.
+### Your data. Your AI. Your rules.
 
-Add PDFs, spreadsheets and notes to one chat. Ask a question in your own words. Click a link in the answer to read the original passage. You can do all of this offline.
+Ever wanted to ask AI about a bank statement, a medical bill or a personal letter, then stopped because you didn’t want to upload it?
+
+If you’ve used ChatGPT or Claude, the conversation will feel familiar. Ask a question, follow up and check the original passages. Your PC does the work, so you don’t have to send your files to an AI service. With **Offline Lock** on, Vulcaris can’t connect to the internet.
 
 <p align="center">
   <a href="https://bryanbans.github.io/Vulcaris/sop.html"><img src="docs/images/watch-sop.webp" alt="Watch in 60 seconds — Ask a question about five files and check the answer against the originals"></a>
 </p>
 
-The AI found that a new expense would put the project **$250 over budget**. It missed a deadline. We clicked the link to the meeting notes and found the date.
+We asked one question about five files. The AI spotted a **$250 budget gap** but missed a deadline. One click took us to the meeting notes where we found the date.
 
 [Download the five sample files](https://github.com/bryanbans/Vulcaris/releases/download/v0.42.1/Vulcaris-project-review.zip) · [Try the demo and check the answers](examples/project-review/README.md)
 
 <a id="build-and-test"></a><a id="projects"></a><a id="take-an-idea-from-conversation-to-working-code"></a><a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
-### Get help writing code without a subscription.
+### Your own AI agent. No subscription.
 
-Describe what you want to change. Vulcaris runs the AI on your PC. OpenCode uses it to edit your code across multiple files. You decide which changes to keep.
+An AI agent can take a task off your hands. You give it a goal, choose what it can access and review the work. With Vulcaris, you can run the AI that powers it on your own PC, without paying by the month or by the message.
+
+Want a [weekly update](docs/guide/workflows.md) from your notes? Vulcaris can draft one on a schedule. Building an app? Connect an agent like OpenCode, describe the change you want and let it edit the files you choose.
 
 <p align="center">
   <a href="https://bryanbans.github.io/Vulcaris/agent.html"><img src="docs/images/watch-agent.webp" alt="Watch in 60 seconds — See OpenCode fix a privacy bug across two files using Vulcaris"></a>
 </p>
 
-We asked OpenCode to stop an app from recording customer email addresses. The first fix broke other code. The second took **3.5 seconds** with the AI already running and passed both checks. [Run the OpenCode demo](examples/local-agent/README.md) · [Inspect the edits](docs/DEMO-NOTES.md#checking-the-code)
+We asked OpenCode to stop an app from recording customer email addresses. The first fix broke other code. The second took **3.5 seconds** with the model already loaded and passed both checks. [Try the coding demo](examples/local-agent/README.md) · [Inspect both attempts](docs/DEMO-NOTES.md#checking-the-code)
 
 <a id="why-benchlm"></a><a id="what-benchlm-does"></a><a id="what-you-can-do"></a><a id="who-is-benchlm-for"></a><a id="quick-start"></a><a id="guided-workflows"></a><a id="up-and-running-in-3-steps"></a><a id="see-it-in-action"></a><a id="get-started-on-windows"></a><a id="start-your-first-local-session"></a>
 ## Get started on Windows
