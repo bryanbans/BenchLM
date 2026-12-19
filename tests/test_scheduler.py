@@ -289,6 +289,29 @@ class RequestApiTests(unittest.TestCase):
         status, body, _ = self.call("/v1/chat/completions", {"messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(status, 200)
 
+    def test_refused_post_reads_its_body_before_replying(self):
+        import socket
+
+        body = b'{"padding": "' + b"x" * 2000 + b'"}'
+        head = (f"POST /api/requests/1/cancel HTTP/1.1\r\nHost: 127.0.0.1:{self.server.server_port}\r\n"
+                f"Origin: http://example.com\r\nContent-Type: application/json\r\n"
+                f"Content-Length: {len(body)}\r\n\r\n").encode()
+        with socket.create_connection(("127.0.0.1", self.server.server_port), timeout=5) as sock:
+            sock.sendall(head)
+            sock.settimeout(0.3)
+            # The refusal waits for the body, so no unread data is left when the socket closes.
+            with self.assertRaises(socket.timeout):
+                sock.recv(1)
+            sock.settimeout(5)
+            sock.sendall(body)
+            reply = b""
+            while chunk := sock.recv(4096):
+                reply += chunk
+        self.assertTrue(reply.startswith(b"HTTP/1.0 403"), reply[:40])
+        for _ in range(50):
+            self.assertEqual(self.call("/api/requests/1/cancel", {"padding": "x" * 2000},
+                                       headers={"Origin": "http://example.com"})[0], 403)
+
     def test_admin_routes_refuse_other_origins(self):
         evil = {"Origin": "http://example.com"}
         self.assertEqual(self.call("/api/requests", headers=evil)[0], 403)

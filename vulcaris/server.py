@@ -237,6 +237,28 @@ def _create_handler(
         def log_message(self, format: str, *args: Any) -> None:
             return
 
+        def parse_request(self) -> bool:
+            self._body_read = False
+            return super().parse_request()
+
+        def _discard_unread_body(self) -> None:
+            """Read a refused request's small body first. Closing a socket with unread data makes
+            Windows reset the connection, and the client can lose the reply."""
+            if getattr(self, "_body_read", True) or self.command not in ("POST", "PUT", "PATCH", "DELETE"):
+                return
+            self._body_read = True
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = -1
+            if not 0 < length <= 1024 * 1024:
+                self.close_connection = length != 0
+                return
+            try:
+                self.rfile.read(length)
+            except OSError:
+                self.close_connection = True
+
         def _bound_port(self) -> int:
             return int(self.server.server_address[1]) if getattr(self, "server", None) else port
 
@@ -274,6 +296,8 @@ def _create_handler(
 
         def _send_json(self, data: Any, status: int = HTTPStatus.OK, extra_headers: dict | None = None) -> None:
             body = json.dumps(data).encode("utf-8")
+            if status >= 400:
+                self._discard_unread_body()
             self.send_response(status)
             for name, value in (extra_headers or {}).items():
                 self.send_header(name, value)
@@ -303,6 +327,7 @@ def _create_handler(
 
         def _read_json(self) -> dict[str, Any]:
             length = int(self.headers.get("Content-Length", "0"))
+            self._body_read = True
             raw = self.rfile.read(length) if length > 0 else b"{}"
             return json.loads(raw.decode("utf-8"))
 
