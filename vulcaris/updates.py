@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, build_opener
 from urllib.parse import urlsplit
 
@@ -19,6 +20,8 @@ from vulcaris.storage import vulcaris_home
 
 PUBLIC = "BgIAAACkAABSU0ExAAwAAAEAAQD544PKPb3BNbV8/FgmM7DV9RFOlvciB1Dm52LFjExCJegcY0UMOqrNDa8BQ/6h0ov/moa8zm0yzZcVw4mCAecNs4V+DCXAsSw/QETt+ZcF4lPOllFx4TKFzqYPeXBW6LHMig7fmRYorNKlgCk25/My+y1xhknzm3BLFfkSoVEgpoinky9n5UlhHOus7cIcnq9Q/4WGcXav/I8BWOHjPk6l2tf88pb5gmfR+vJM5OMcSqTu5AUrntFsTqT/bq9cnMzZuiU8stULlADMoH4SCIG/wyleVnn8xPvPFyejeNij+nYThU7y1tg7KPUcdX3kIDcnErF21/HV3zcgc3fPwnQUjsJnpIihrdEUy3jQw62ciXPFnpyxQCDvBILfOVxekz21dny5jtSLT8PVHbsrKa/6e+nD7mZMeDspdfDcpJhO0/SdWqL1QogeDIrh91AYbu8llnXboG4y2GgflAKl2V6GbhenK6cNwANGfdal8FWrff0YSADOnO9ZKnr17oK8Vto="
 REPO = "bryanbans/Vulcaris"
+LATEST = "https://api.github.com/repositories/1487263258/releases/latest"
+RELEASES = f"https://github.com/{REPO}/releases/latest"
 SUMS = "windows-SHA256SUMS.txt"
 REGISTRY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\BenchLM.Windows.x64_is1"
 
@@ -68,10 +71,22 @@ def candidate(info):
         return tag
 
 
+class SignatureError(ValueError):
+    pass
+
+
+class MissingInstaller(ValueError):
+    pass
+
+
 class Redirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         target = urlsplit(newurl)
-        if AIRLOCK.locked or target.scheme != "https" or target.netloc != "release-assets.githubusercontent.com":
+        rename = (req.full_url == f"https://api.github.com/repos/{REPO}/releases/latest"
+                  and code in (301, 308) and newurl == LATEST)
+        asset = (urlsplit(req.full_url).netloc == "github.com" and target.scheme == "https"
+                 and target.netloc == "release-assets.githubusercontent.com")
+        if AIRLOCK.locked or not (rename or asset):
             raise ValueError("Unexpected redirect")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -93,12 +108,15 @@ def fetch(url, limit, output=None):
 
 
 def validate(folder, tag, sums, signature):
-    verify(sums, signature)
+    try:
+        verify(sums, signature)
+    except ValueError as exc:
+        raise SignatureError("Invalid update signature") from exc
     name = f"Vulcaris-{tag[1:]}-windows-x64-setup.exe"
     matches = [line[:64] for line in sums.decode("ascii").splitlines()
                if re.fullmatch("[a-f0-9]{64}  " + re.escape(name), line)]
     if len(matches) != 1:
-        raise ValueError("Missing signed installer checksum")
+        raise MissingInstaller("Missing signed installer checksum")
     return folder / name, matches[0]
 
 
@@ -185,7 +203,7 @@ class Updates:
 
     def _check(self):
         try:
-            info = json.loads(fetch(f"https://api.github.com/repos/{REPO}/releases/latest", 1024*1024))
+            info = json.loads(fetch(LATEST, 1024*1024))
             tag = candidate(info)
             if self.blocked and (not tag or self.blocked == tag):
                 self.message = "Update paused. Your previous version is active. Check again to retry."
@@ -193,7 +211,12 @@ class Updates:
             if not tag:
                 self.message = "You have the latest stable version."
                 return
-            base = f"https://github.com/{REPO}/releases/download/{tag}/"
+            # Resolve renamed repositories from the fixed repository ID, keeping the publisher fixed.
+            page = info.get("html_url", f"https://github.com/{REPO}/releases/tag/{tag}")
+            if not re.fullmatch(r"https://github[.]com/bryanbans/[A-Za-z0-9_-][A-Za-z0-9_.-]*/releases/tag/" +
+                                re.escape(tag), page):
+                raise MissingInstaller("Unexpected release page")
+            base = page.rsplit("/tag/", 1)[0] + f"/download/{tag}/"
             sums = fetch(base + SUMS, 4096)
             signature = fetch(base + SUMS + ".sig", 384)
             folder = vulcaris_home() / "updates"
@@ -215,8 +238,18 @@ class Updates:
                         staged.rename(path)
                     self.pending = (path, expected, tag)
                     self.message = f"{tag} verified. Close Vulcaris to install. Open it again from Start."
+        except SignatureError:
+            self.message = "Could not verify the update signature. Your current version stays in place."
+        except (HTTPError, MissingInstaller) as exc:
+            if isinstance(exc, MissingInstaller) or exc.code in (404, 410):
+                self.message = f"Could not find a compatible installer. Check the latest release at {RELEASES}"
+            else:
+                self.message = f"GitHub returned HTTP {exc.code}. Try again later."
+        except (URLError, TimeoutError, ConnectionError):
+            self.message = "Could not reach GitHub. Check your connection and try again."
         except Exception:
-            self.message = "Could not verify the update. Your current version stays in place."
+            self.message = ("Update stopped by Offline Lock." if AIRLOCK.locked else
+                            "Could not verify the update. Your current version stays in place.")
         finally:
             self.busy = False
 
