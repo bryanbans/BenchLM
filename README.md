@@ -175,7 +175,7 @@ See the [v0.36.0 measurements](docs/ROADMAP-EVIDENCE.md#faster-prompts-and-safer
 
 If a reply is slow, see how fast your model reads its input and writes its answer, how busy your CPU and GPU are, and whether memory, temperature or queued requests need attention.
 
-Select [Power mode](#basic-or-power) in the Studio header, then open **Monitor & Logs** under **Power tools**. Live metrics include dedicated and shared GPU memory, system RAM, power and context use. Actionable warnings help you respond to low memory, shared-memory spills or excessive temperature. In v0.36.1, the monitor accounts for experts intentionally placed in pinned RAM when checking for spills.
+Select [Power mode](#basic-or-power) in the Studio header, then open **Monitor & Logs** under **Power tools**. Live metrics include dedicated and shared GPU memory, system RAM, power and context use. Actionable warnings help you respond to low memory, shared-memory spills or excessive temperature. The monitor distinguishes experts deliberately loaded into pinned RAM from warning signs of a spill.
 
 <p align="center">
   <picture>
@@ -222,7 +222,9 @@ Keep a setup that works for you and update when you're ready. Vulcaris's optiona
   </picture>
 </p>
 
-After an app or engine change, rerun the same benchmark and see whether replies are faster or slower, startup or the delay before the reply begins has changed, or fewer answer checks pass. Vulcaris v0.36.0 and later offer this comparison in Studio and through `vulcaris-cli update-check`. The previous-app shortcut uses existing data, and full engine rollback remains on the roadmap.
+After an update, repeat your last benchmark in Studio or run `vulcaris-cli update-check` to review the comparison. Check how long the first word takes, how fast the rest of the answer arrives and how many answer checks pass.
+
+**Go back if you need to.** Open **Vulcaris (previous version)** from Start to use the earlier app with your existing data. To restore the previous engine separately, choose **Roll back** in **Privacy & network**.
 
 [Verified updates and recovery](docs/guide/start.md#upgrade-or-uninstall) · [Update benchmark evidence](docs/ROADMAP-EVIDENCE.md#benchmark-check-after-updates) · [Roadmap](docs/ROADMAP.md)
 
