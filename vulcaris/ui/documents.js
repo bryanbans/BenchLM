@@ -2761,8 +2761,9 @@ const decisionsPanel = (() => {
       try {
         if (!draft.id) {
           const created = await localRequest('/api/spaces/decisions', {space_id:activeSpace.id, action:'add', ...body});
-          const fresh = created.decisions.find(x => !(activeSpace.decisions || []).some(o => o.id === x.id)) || created.decisions[0];
-          if (approve) await call({action:'approve', decision_id:fresh.id});
+          const known = new Set((activeSpace.decisions || []).map(o => o.id));
+          const fresh = created.decisions.find(x => !known.has(x.id));
+          if (approve && fresh) await call({action:'approve', decision_id:fresh.id});
           else { editing = null; setActiveSpaceObject(created); }
         } else await call({action:approve ? 'approve' : 'revise', decision_id:draft.id, ...body});
       } catch (e) { err.textContent = e.message; }

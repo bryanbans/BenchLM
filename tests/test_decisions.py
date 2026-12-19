@@ -51,6 +51,14 @@ class DecisionTests(unittest.TestCase):
         self.assertIn("Overrides 03-Press-MOP.txt p. 1", block["text"])
         self.assertIn("[Decision D-n]", block["text"])
 
+    def test_same_timestamp_lists_the_later_decision_first(self):
+        from unittest import mock
+        with mock.patch("vulcaris.decisions.time.time", return_value=1000.0):
+            self.record()
+            sp = decisions.add(self.sid, rule="Hold P-103 until approval.", base_dir=self.root,
+                               evidence=[{"source": "01-Orders-SOP.txt", "page": 1, "excerpt": "Mark missing approvals HOLD"}])
+        self.assertEqual([d["label"] for d in sp["decisions"]], ["D-2", "D-1"])
+
     def test_passages_must_come_from_this_space(self):
         for bad in ([], [{"source": "02-Deposits-SOP.txt", "page": 1, "excerpt": "Rush orders may start anytime."}],
                     [{"source": "missing.txt", "page": 1, "excerpt": FINANCE}],
@@ -154,7 +162,7 @@ class DecisionTests(unittest.TestCase):
             added = post("/api/spaces/decisions", {"space_id": self.sid, "action": "add", "rule": "Hold P-103 until approval.",
                                                    "evidence": [{"source": "01-Orders-SOP.txt", "page": 1,
                                                                  "excerpt": "Mark missing approvals HOLD"}]})
-            self.assertEqual(added["decisions"][0]["label"], "D-2")
+            self.assertEqual([d["label"] for d in added["decisions"]], ["D-2", "D-1"])
         finally:
             server.shutdown()
             server.server_close()

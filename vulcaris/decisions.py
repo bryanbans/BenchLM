@@ -81,10 +81,12 @@ def review(space: dict[str, Any], decision: dict[str, Any]) -> list[str]:
 def view(space: dict[str, Any]) -> list[dict[str, Any]]:
     """Decisions with their current review state, newest first."""
     rows = []
-    for d in space.get("decisions", []):
+    for order, d in enumerate(space.get("decisions", [])):
         reasons = review(space, d) if d.get("status") != "retired" else []
-        rows.append({**d, "review": reasons, "current": d.get("status") == "approved" and not reasons})
-    return sorted(rows, key=lambda d: d.get("updated_at", 0), reverse=True)
+        rows.append((d.get("updated_at", 0), order,
+                     {**d, "review": reasons, "current": d.get("status") == "approved" and not reasons}))
+    # Clock ticks can tie on fast machines. A later entry in the record is the newer one.
+    return [row for *_, row in sorted(rows, key=lambda r: r[:2], reverse=True)]
 
 
 def _save(space: dict[str, Any], base_dir) -> dict[str, Any]:
