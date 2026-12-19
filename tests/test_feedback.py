@@ -40,6 +40,24 @@ class FeedbackReportTests(unittest.TestCase):
         self.assertIn("<path>", text)
         self.assertTrue(result["form"].endswith("template=problem.yml"))
 
+    def test_preview_systems_and_installed_backend(self):
+        engine = self.engine()
+        engine.hardware.llama_server_path = __file__
+        with (patch.object(feedback, "installed_engine_backend", return_value="cpu"),
+              patch.object(feedback, "engine_build", return_value="b123"),
+              patch("platform.system", return_value="Linux"),
+              patch("platform.release", return_value="6.8.0-private-host"),
+              patch("platform.machine", return_value="x86_64")):
+            text = feedback.report(engine)["text"]
+            self.assertIn("Linux kernel: 6.8.0 (x86_64)", text)
+            self.assertNotIn("private-host", text)
+            self.assertIn("Engine: cpu, build b123", text)
+            self.assertNotIn("Windows:", text)
+        with (patch("platform.system", return_value="Darwin"),
+              patch("platform.mac_ver", return_value=("15.2", (), "arm64")),
+              patch("platform.machine", return_value="arm64")):
+            self.assertIn("macOS: 15.2 (arm64)", feedback.report(engine)["text"])
+
     def test_unknown_kind_and_long_error(self):
         result = feedback.report(self.engine("x" * 2000), "first-run")
         self.assertTrue(result["form"].endswith("template=first-run.yml"))

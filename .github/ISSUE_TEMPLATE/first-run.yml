@@ -8,6 +8,25 @@ body:
       value: |
         Thank you for trying Vulcaris. Honest reports, including "I gave up here", help the most.
         In Vulcaris, open **Send feedback** in the sidebar, choose **How it went** and copy the report. Review it before posting: this issue is public.
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and Vulcaris version
+      description: Include the OS version and installer, ZIP or source revision. For Linux include the distribution. Linux and macOS are previews.
+      placeholder: Windows 11 x64, v0.42.0 installer
+  - type: input
+    id: device
+    attributes:
+      label: Hardware and test environment
+      description: CPU, RAM, graphics and dedicated or shared memory. Mention VMs, forced CPU mode or simulated limits. Omit device names and serial numbers.
+  - type: dropdown
+    id: help
+    attributes:
+      label: What help did you use?
+      options:
+        - First time, app and documentation only
+        - First time, help from another person
+        - Returning user or retest
   - type: dropdown
     id: reached
     attributes:

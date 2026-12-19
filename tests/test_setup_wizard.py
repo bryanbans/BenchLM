@@ -32,6 +32,41 @@ class WizardTests(unittest.TestCase):
         self.assertEqual(preview["archives"], names[:2])
         download.assert_not_called()
 
+    def test_windows_requires_checksums_and_reports_both_downloads(self):
+        assets = [{"name": name, "browser_download_url": "https://example.invalid/" + name,
+                   "digest": "sha256:" + str(i) * 64} for i, name in enumerate([
+                       "llama-b9999-bin-win-cuda-12.4-x64.zip", "cudart-llama-bin-win-cuda-12.4-x64.zip"])]
+        events = []
+
+        def download(url, path, expected_sha256, on_progress):
+            self.assertEqual(expected_sha256, next(a["digest"][7:] for a in assets if a["name"] == path.name))
+            on_progress(12, 24, 3, 4)
+
+        with (tempfile.TemporaryDirectory() as td,
+              patch("vulcaris.setup_engine.platform.system", return_value="Windows"),
+              patch("vulcaris.setup_engine.platform.machine", return_value="AMD64"),
+              patch("vulcaris.setup_engine.fetch_latest_release", return_value={"assets": assets}),
+              patch("vulcaris.setup_engine.download_file", side_effect=download) as transfer,
+              patch("vulcaris.setup_engine._extract_archive") as extract,
+              patch("vulcaris.setup_engine._verify_engine", side_effect=RuntimeError("probe failed"))):
+            def install():
+                bootstrap_llama_server(_mock_hw(8, 12), target_bin_dir=Path(td) / "bin", report=events.append)
+
+            with self.assertRaisesRegex(RuntimeError, "probe failed"):
+                install()
+            self.assertEqual([e["component"] for e in events if e.get("done") == 12], ["engine", "CUDA runtime"])
+            self.assertEqual(events[-1], {"phase": "check"})
+            transfer.reset_mock()
+            extract.reset_mock()
+            for index in [1, 0]:
+                del assets[index]["digest"]
+                with self.assertRaisesRegex(RuntimeError, "No SHA-256"):
+                    install()
+                self.assertEqual(transfer.call_count, index)
+                self.assertEqual(extract.call_count, index)
+                transfer.reset_mock()
+                extract.reset_mock()
+
     def test_runtime_does_not_hide_physical_gpu(self):
         with tempfile.TemporaryDirectory() as td:
             hw = _mock_hw(8, 12)

@@ -535,8 +535,8 @@ class TestDownloaderAndSetupEngine(unittest.TestCase):
                 "name": "llama-b9999-bin-win-cpu-x64.zip", "browser_download_url": "https://example/engine.zip",
             }]}
 
-            def download(_asset, path, require_digest):
-                self.assertFalse(require_digest)
+            def download(_asset, path, on_progress):
+                self.assertTrue(callable(on_progress))
                 with zipfile.ZipFile(path, "w") as archive:
                     archive.writestr("llama-server.exe", b"replacement")
 

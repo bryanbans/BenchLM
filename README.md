@@ -22,12 +22,15 @@
 </p>
 
 <p align="center">
-  Free and open source (MIT) · Works offline · No account, subscription or terminal required
+  Free and open source (MIT) · Works offline after setup · No account, subscription or terminal required<br>
+  Windows may show an unknown publisher warning. <a href="docs/guide/start.md#verify-the-windows-download">Check the unsigned download</a> before opening it.
 </p>
 
 <p align="center">
   <a href="#quick-start">Get started</a> · <a href="#basic-or-power">Basic &amp; Power</a> · <a href="#hardware">Models</a> · <a href="#full-quality">Quality</a> · <a href="#benchmarks">Performance</a> · <a href="#coding-tools">Coding tools</a> · <a href="docs/README.md">User guide</a>
 </p>
+
+**Trying Vulcaris for the first time?** [Try a question with a checkable answer](docs/guide/start.md#try-a-question-you-can-check) and [tell us where you got stuck](https://github.com/bryanbans/Vulcaris/issues/new?template=first-run.yml). Reports from laptops, integrated graphics and smaller GPUs are especially useful. GitHub issues are public.
 
 <a id="why-benchlm"></a>
 <a id="what-benchlm-does"></a>

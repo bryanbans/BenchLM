@@ -28,6 +28,18 @@ class Markup(HTMLParser):
 
 class WorkspaceInterface(TestCase):
     @skipUnless(shutil.which("node"), "Requires a JavaScript runtime")
+    def test_answer_table_cells(self):
+        script = (Path(__file__).parents[1] / "vulcaris/ui/index.html").read_text(encoding="utf8")
+        parser = script[script.index("function tableCells("):script.index("function renderAnswerBlocks(")]
+        subprocess.run(["node", "-e", parser + r"""
+            const assert = require('node:assert/strict');
+            assert.deepEqual(tableCells('| Owner | Task |'), ['Owner','Task']);
+            assert.deepEqual(tableCells(' Maya | `a|b` '), ['Maya','`a|b`']);
+            assert.deepEqual(tableCells('| a\\|b | | c |'), ['a|b','','c']);
+            assert.deepEqual(tableCells('plain text'), []);
+        """], check=True, timeout=10)
+
+    @skipUnless(shutil.which("node"), "Requires a JavaScript runtime")
     def test_vision_grid_matches_windows_reference_sizes(self):
         script = (Path(__file__).parents[1] / "vulcaris/ui/documents.js").read_text(encoding="utf8")
         grid = script[script.index("function visionGridTokens"):script.index("async function imageBudget")]

@@ -47,6 +47,12 @@ Vulcaris has many capabilities and almost no outside users. The next milestone i
 
 **Done when** at least five people who had not used Vulcaris install it from the release page, get a useful local answer and can say why they would use it, with no help beyond the documentation. Record where each one hesitated or stopped.
 
+### First-run work on main since v0.42.0
+
+Studio shows download sizes in the model menu and keeps transfer progress visible above the setup buttons. Engine setup requires a SHA-256 for each archive. Chat renders simple Markdown tables. Feedback identifies the operating system and reads the installed engine receipt. The published v0.42.0 binaries predate these changes.
+
+Recruit separately for Windows first runs and Linux or macOS preview interest. Record physical hardware separately from simulated budgets, VMs and forced CPU runs. Keep the five-person target tied to unassisted first runs from the Windows release. Preview interest, repeat tests and maintainer checks do not count toward it.
+
 ## Next Windows iteration
 
 **[Windows feature acceptance checks](WINDOWS-ACCEPTANCE.md)**

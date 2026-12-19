@@ -898,6 +898,12 @@
       font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
     }
 
+    .answer-table {max-width:100%;overflow:auto;border:1px solid var(--border);border-radius:10px;margin:12px 0}
+    .answer-table:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+    .answer-table table {width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+    .answer-table :is(th,td) {min-width:7em;text-align:left;padding:9px 14px;vertical-align:top}
+    .answer-table th {background:var(--bg-subtle);font-weight:650}
+    .answer-table td {border-top:1px solid var(--border)}
     .code-wrap {
       margin: 10px 0;
       border: 1px solid var(--border-strong);
@@ -1908,8 +1914,10 @@
     #wizardContent blockquote code {display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
     #wizardContent blockquote {margin:0;padding:12px 16px;border-left:3px solid var(--accent);background:var(--accent-soft)}
     #wizardContent > button {justify-content:center}
-    #wizardContent .guideDownload {margin:0;font-size:13px;color:var(--accent-text)}
-    #wizardContent progress {width:100%;accent-color:var(--accent)}
+    #wizardTransfer {padding:10px 26px;border-top:1px solid var(--border);font-size:13px;
+      color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;max-height:20dvh;overflow:auto}
+    #wizardTransfer progress {display:block;width:100%;height:10px;accent-color:var(--accent);margin-top:5px}
+    #setupWizard button:disabled {opacity:.65;cursor:default}
     #setupWizard #wizardError {color:var(--danger)}
     #setupWizard #wizardStatus {color:var(--accent-text)}
     #setupWizard p:empty {display:none}
@@ -3278,6 +3286,10 @@
       <p id="wizardStatus" role="status"></p>
       <p id="wizardError" role="alert"></p>
     </div>
+    <div id="wizardTransfer" hidden>
+      <span id="wizardTransferText" role="status"></span>
+      <progress id="wizardProgress" max="100" aria-label="Download progress"></progress>
+    </div>
     <footer>
       <button class="btn" type="button" id="wizardBack">Back</button>
       <button class="btn primary" type="button" id="wizardContinue">Continue</button>
@@ -3952,7 +3964,10 @@
       if (!entry) return;
       const m = entry.model;
       const shortName = m.name.replace(/\s+Instruct$/i, '');
-      document.getElementById('headerModelLabel').textContent = shortName;
+      document.getElementById('headerModelLabel').textContent =
+        latestStatus?.active_model && byId('setupWizard').open
+          ? latestStatus.active_model.name.replace(/\s+Instruct$/i, '')
+          : !m.local_path && !demoModelId ? 'Choose model' : shortName;
 
       const dd = document.getElementById('modelDropdown');
       dd.innerHTML = '';
@@ -4761,7 +4776,8 @@
         dot.className = 'live-dot demo';
         hdrDot.style.background = 'var(--ssd)';
         sSub.textContent = demoModelId ? 'Demo · Sample responses' : 'Local model not started';
-        hint.textContent = demoModelId ? 'Demo · Sample responses' : 'Setup needed';
+        hint.textContent = demoModelId ? 'Demo · Sample responses' :
+          hwInfo?.llama_server_path && allModels.some(x => x.model.local_path) ? 'Model idle' : 'Setup needed';
       }
       renderLocalSetup();
 
@@ -4812,8 +4828,8 @@
         detail = rec?.can_start
           ? 'After installing the engine, start with ' + rec.model.name + '.'
           : 'Install the local engine once to run models on this computer.';
-        label = 'Set up local engine';
-        action = () => setupEngine();
+        label = 'Open setup wizard';
+        action = () => setupGuide.open();
       } else if (job && ['queued', 'downloading', 'verifying'].includes(job.status)) {
         title = 'Downloading your model…';
         detail = 'You can start the model here once the download is verified.';
@@ -6344,6 +6360,81 @@
       }
     }
 
+    function tableCells(line) {
+      if (!line.includes('|')) return [];
+      const cells = [''];
+      let code = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '\\' && line[i+1] === '|') {
+          cells[cells.length-1] += '|';
+          i++;
+        } else if (ch === '|' && !code) cells.push('');
+        else {
+          if (ch === '`') code = !code;
+          cells[cells.length-1] += ch;
+        }
+      }
+      if (!cells[0].trim()) cells.shift();
+      if (cells.length && !cells.at(-1).trim()) cells.pop();
+      return cells.map(cell => cell.trim());
+    }
+
+    function renderAnswerBlocks(container, text) {
+      const lines = text.split(/\r?\n/);
+      const sources = container.sourceFiles || [];
+      let start = 0;
+      function prose(end) {
+        const block = lines.slice(start,end).join('\n').trim();
+        if (!block) return;
+        const p = document.createElement('p');
+        renderInlineTextInto(p,block,sources);
+        container.appendChild(p);
+      }
+      for (let i = 0; i + 2 < lines.length; i++) {
+        if (!lines[i+1].includes('---')) continue;
+        const separators = tableCells(lines[i+1]);
+        if (separators.length < 2 || !separators.every(s => /^:?-{3,}:?$/.test(s))) continue;
+        const headers = tableCells(lines[i]);
+        if (headers.length !== separators.length) continue;
+        const rows = [];
+        let end = i + 2;
+        while (end < lines.length) {
+          const row = tableCells(lines[end]);
+          if (row.length !== headers.length) break;
+          rows.push(row);
+          end++;
+        }
+        if (!rows.length) continue;
+        prose(i);
+        const wrap = document.createElement('div');
+        wrap.className = 'answer-table';
+        wrap.tabIndex = 0;
+        wrap.setAttribute('role','region');
+        wrap.setAttribute('aria-label','Answer table');
+        const table = document.createElement('table');
+        function addRow(section, values, tag) {
+          const row = section.insertRow();
+          values.forEach((value,index) => {
+            const cell = document.createElement(tag);
+            if (tag === 'th') cell.scope = 'col';
+            const marker = separators[index];
+            if (marker.endsWith(':')) cell.style.textAlign = marker.startsWith(':') ? 'center' : 'right';
+            renderInlineTextInto(cell,value,sources);
+            row.appendChild(cell);
+          });
+        }
+        addRow(table.createTHead(), headers, 'th');
+        const tbody = table.createTBody();
+        for (const row of rows) addRow(tbody,row,'td');
+        wrap.appendChild(table);
+        container.appendChild(wrap);
+        start = end;
+        i = end - 1;
+      }
+      prose(lines.length);
+    }
+
     function renderFormattedInto(container, text) {
       container.innerHTML = '';
       const parts = text.split(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g);
@@ -6351,9 +6442,7 @@
         if (i % 3 === 0) {
           const chunk = parts[i];
           if (!chunk || !chunk.trim()) continue;
-          const p = document.createElement('p');
-          renderInlineTextInto(p, chunk.trim(), container.sourceFiles || []);
-          container.appendChild(p);
+          renderAnswerBlocks(container, chunk);
         } else if (i % 3 === 1) {
           const lang = (parts[i] || 'code').toLowerCase();
           const code = parts[i + 1] || '';

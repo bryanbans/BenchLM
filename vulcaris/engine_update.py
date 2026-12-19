@@ -136,7 +136,7 @@ def stage(tag: str, backend: str, progress: Callable[[str], None] = lambda _: No
         for asset in assets:
             progress(f"Downloading {asset['name']}…")
             archive = temp / asset["name"]
-            _download_asset(asset, archive, require_digest=True)
+            _download_asset(asset, archive)
             try:
                 server = _extract_archive(archive, staging)
             except RuntimeError:

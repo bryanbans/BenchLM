@@ -45,8 +45,8 @@ class RocmSetupTests(unittest.TestCase):
             previous = install / "llama-server.exe"
             previous.write_bytes(b"working engine")
 
-            def download(asset, path, require_digest):
-                self.assertTrue(require_digest)
+            def download(asset, path, on_progress):
+                self.assertTrue(callable(on_progress))
                 self.assertTrue(asset["digest"].startswith("sha256:"))
                 with zipfile.ZipFile(path, "w") as archive:
                     archive.writestr("llama-server.exe", b"candidate")

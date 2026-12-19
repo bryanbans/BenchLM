@@ -34,6 +34,29 @@ const setupGuide = (() => {
     }
   }
   function status(text) {field('Status').textContent = text;}
+  function transfer(text = '', percent = null) {
+    field('Transfer').hidden = !text;
+    field('TransferText').textContent = text;
+    if (percent == null) field('Progress').removeAttribute('value');
+    else field('Progress').value = percent;
+  }
+  async function trackEngine(id) {
+    if (!current(id) || !setupInProgress) return;
+    try {
+      const info = await localRequest('/api/setup/progress');
+      if (!current(id) || !setupInProgress) return;
+      if (info.phase === 'download') {
+        const percent = info.total ? 100 * info.done / info.total : null;
+        const size = percent == null ? '' : ' · ' + fmt(percent) + '%';
+        const speed = info.speed ? ' · ' + fmt(info.speed) + ' MiB/s' : '';
+        transfer('Downloading ' + info.component + size + speed, percent);
+      } else if (info.phase === 'extract') transfer('Unpacking ' + info.component + '…');
+      else if (info.phase === 'check') transfer('Checking engine startup…');
+    } catch {
+      // The install request owns the outcome. A lost progress update is recoverable.
+    }
+    if (current(id) && setupInProgress) timer = setTimeout(() => trackEngine(id), 800);
+  }
   function fail(err) {
     status('');
     field('Error').textContent = err.message || String(err);
@@ -79,6 +102,7 @@ const setupGuide = (() => {
     field('Intro').textContent = intro;
     field('Error').textContent = '';
     status('');
+    transfer();
     body.replaceChildren();
     field('Body').scrollTop = 0;
     Array.from(field('Steps').children).forEach((li,i) => {
@@ -125,10 +149,16 @@ const setupGuide = (() => {
     add(body,'p','You have ' + fmt(hw.disk_free_gb) + ' GiB of free storage. You choose what to download. Your chats and existing models stay in place.','guideHint');
     primary('Check engine',() => show(2));
   }
-  async function engine() {
+  async function engine(id) {
     if (setupInProgress) {
-      status('Installation in progress. Checking again shortly…');
-      timer = setTimeout(() => show(2,true),1500);
+      transfer('Installing the local engine…');
+      trackEngine(id);
+      const check = () => {
+        if (!current(id)) return;
+        if (!setupInProgress) show(2,true);
+        else setTimeout(check, 800);
+      };
+      check();
       return;
     }
     hw = hwInfo;
@@ -167,7 +197,10 @@ const setupGuide = (() => {
         back.disabled = true;
         body.querySelector('select').disabled = true;
         setupInProgress = true;
-        status('Downloading and verifying the local engine. Keep Vulcaris open…');
+        status('Keep Vulcaris open until installation finishes.');
+        next.textContent = 'Installing…';
+        transfer('Connecting to GitHub…');
+        trackEngine(id);
         try {
           await localRequest('/api/setup',{backend,dry_run:false});
           const device = await localRequest('/api/hardware?refresh=1');
@@ -177,10 +210,16 @@ const setupGuide = (() => {
           hw = device;
           if (!hw.llama_server_path) throw new Error('Engine not detected. Retry with CPU only.');
           changeEngine = false;
-          show(2);
+          setupInProgress = false;
+          return show(2);
         } finally {
           setupInProgress = false;
-          if (current(id)) {back.disabled = false; body.querySelector('select').disabled = false;}
+          if (current(id)) {
+            transfer();
+            next.textContent = 'Retry installation';
+            back.disabled = false;
+            body.querySelector('select').disabled = false;
+          }
           renderLocalSetup();
         }
       });
@@ -193,8 +232,14 @@ const setupGuide = (() => {
     if (!current(id)) return;
     const options = catalog.models.map(x => x.model).filter(m => m.capabilities.includes(task));
     if (!options.some(m => m.id === selected)) selected = pick.model.id;
-    const menu = select('Model',options.map(m => [m.id,m.name + (m.id === pick.model.id ? ' · Suggested' : '') +
-      (m.local_path && (!m.mmproj_filename || m.local_mmproj_path) ? ' · Installed' : '')]),selected,value => {
+    function downloadLabel(m) {
+      const size = (m.local_path ? 0 : m.size_gb) +
+        (m.mmproj_filename && !m.local_mmproj_path ? m.mmproj_size_gb || m.scratch_gb : 0);
+      if (!size) return 'Installed';
+      return (m.has_partial ? 'Resume · ' : '') + Number(size.toFixed(2)) + ' GB';
+    }
+    const menu = select('Model',options.map(m => [m.id,m.name + ' · ' + downloadLabel(m) +
+      (m.id === pick.model.id ? ' · Suggested' : '')]),selected,value => {
         selected = value; tested = false; show(3,true);
       });
     if (selected !== pick.model.id) {
@@ -225,11 +270,6 @@ const setupGuide = (() => {
       primary('Download unavailable');
     } else {
       add(body,'p','Downloads come from Hugging Face. Vulcaris verifies the files before use.','guideHint');
-      const progress = add(body,'progress');
-      progress.setAttribute('aria-label','Model download');
-      progress.hidden = true;
-      const download = add(body,'p','','guideDownload');
-      download.setAttribute('role','status');
       const update = async () => {
         if (!current(id)) return;
         const jobs = await localRequest('/api/downloads');
@@ -247,12 +287,12 @@ const setupGuide = (() => {
         }
         const active = ['queued','downloading','verifying'].includes(job?.status);
         const paused = job?.status === 'paused' || job?.status === 'error';
-        progress.hidden = !active && !paused;
-        progress.max = 100;
-        progress.value = job?.percent || 0;
-        download.textContent = job?.error || (active || paused ?
-          (job.current_artifact || model.name) + ' · ' + job.status + ' · ' + fmt(progress.value) + '%' +
-          (active && job.speed_mb_s ? ' · '+job.speed_mb_s+' MB/s' : '') : '');
+        const percent = job?.percent || 0;
+        const phase = {queued:'Queued', downloading:'Downloading', verifying:'Verifying', paused:'Paused'};
+        if (active || paused) {
+          transfer(job.error || (phase[job.status] || 'Stopped') + ' · ' + model.name + ' · ' + fmt(percent) + '%' +
+            (active && job.speed_mb_s ? ' · '+fmt(job.speed_mb_s)+' MiB/s' : ''), percent);
+        } else transfer();
         if (active) {
           primary(job.status === 'verifying' ? 'Verifying…' : 'Pause download',job.status === 'verifying' ? null :
             () => localRequest('/api/downloads/pause',{model_id:model.id}));
@@ -278,7 +318,8 @@ const setupGuide = (() => {
       st.active_model && st.active_model.id !== model.id ? 'Starting this model replaces the currently loaded model. Your chat history is preserved.' :
       'Start the model to check that it loads on this PC.');
     if (st.lifecycle === 'loading') {
-      status('Loading the model and checking memory placement…');
+      status(placementComparing(st) ? 'Comparing memory settings for the first start. This can take about a minute…' :
+        'Loading the model and checking memory placement…');
       timer = setTimeout(() => show(4,true),1200);
       return;
     }
@@ -391,7 +432,7 @@ const setupGuide = (() => {
     dialog.showModal();
     show(1);
   }
-  dialog.addEventListener('close',() => {version++;clearTimeout(timer);});
+  dialog.addEventListener('close',() => {version++;clearTimeout(timer);renderModelSelectors();});
   async function imported(file, start) {
     const id = version;
     if (!file.capabilities.includes(task)) task = 'chat';

@@ -55,7 +55,9 @@ Studio opens the wizard on first use. Choose **Setup wizard** in the sidebar at 
 4. **Test** starts your selection. Starting another model replaces the running one. Send the optional test prompt to confirm a local text reply, or skip it after the model loads. This basic check does not test image recognition or measure generation speed.
 5. **Finish** saves the running model as your default. Choose **Save and open chat** to start work. For chat and coding, an optional checkbox adds an example if your draft is empty. Edit or discard it before sending. For an eligible catalog text model, choose **Save and benchmark** to [measure your baseline](models.md#benchmark-and-tune-your-pc). **Save and optimize** opens a settings comparison for chat or coding. Neither option starts timing until you press the run button.
 
-**Send feedback.** Choose **Send feedback** in the sidebar, or in the setup wizard's header, to tell us how your first run went or to report a problem. Vulcaris shows a short report you can review and copy: Windows version, processor, memory, graphics, engine build, catalog model names, what is running and any last error with file paths and your user and computer names removed. **Open GitHub form** opens a public issue form in your browser. Vulcaris sends nothing itself.
+**Testing a preview or reporting a setup problem?** Include the OS version, app version and installation method. Check the engine against the one you installed. In v0.42.0 the report assumes Windows and can show the detected GPU backend even when you chose CPU only. Correct those lines before posting. Remove any identifying details from errors.
+
+**Send feedback.** Choose **Send feedback** in the sidebar, or in the setup wizard's header, to tell us how your first run went or to report a problem. Vulcaris shows a short report you can review and copy: operating system, processor, memory, graphics, engine build, catalog model names, what is running and any last error with file paths and your user and computer names removed. **Open GitHub form** opens a public issue form in your browser. Vulcaris sends nothing itself.
 
 ## Set up Studio
 
@@ -66,7 +68,7 @@ Studio opens the wizard on first use. Choose **Setup wizard** in the sidebar at 
 
 ## Try a question you can check
 
-Leave **Model → Automatic** selected beside the message box. Paste this prompt and press **Enter**.
+Keep the model you just started. The wizard selects **Manual** so your first chat uses that model. Paste this prompt and press **Enter**.
 
 > I have ten minutes to photograph a meteor shower. Each exposure takes 60 seconds, followed by 2 seconds to save the photo. How many complete photos can I save? Show the calculation.
 

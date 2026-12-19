@@ -144,6 +144,13 @@ def _create_handler(
 ):
     from vulcaris.discovery import Discovery, search
     discovery = Discovery()
+    setup_lock = threading.Lock()
+    setup_progress = {}
+
+    def report_setup(snapshot):
+        nonlocal setup_progress
+        setup_progress = snapshot
+
     local_only = host in _LOOPBACK_HOSTS
 
     projects = None
@@ -403,6 +410,10 @@ def _create_handler(
 
             if path == "/api/health":
                 self._send_json({"ok": True, "backend_mode": engine.state.backend_mode, "lifecycle": engine.state.lifecycle})
+                return
+
+            if path == "/api/setup/progress":
+                self._send_json(setup_progress)
                 return
 
             if path == "/api/hardware":
@@ -1798,8 +1809,13 @@ def _create_handler(
                 if not payload.get("dry_run") and engine.state.process and engine.state.process.poll() is None:
                     self._send_json({"error": "Stop the active model before changing the engine."}, HTTPStatus.CONFLICT)
                     return
+                installing = not payload.get("dry_run")
+                if installing and not setup_lock.acquire(blocking=False):
+                    self._send_json({"error": "Engine installation already in progress."}, HTTPStatus.CONFLICT)
+                    return
                 try:
                     res = bootstrap_llama_server(
+                        report=report_setup if installing else None,
                         hw=engine.hardware,
                         backend_override=payload.get("backend"),
                         dry_run=bool(payload.get("dry_run", False)),
@@ -1811,6 +1827,10 @@ def _create_handler(
                     self._send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
                 except Exception as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_GATEWAY)
+                finally:
+                    if installing:
+                        report_setup({})
+                        setup_lock.release()
                 return
 
             if path == "/api/chats":

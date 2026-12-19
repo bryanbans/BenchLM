@@ -15,7 +15,7 @@ import urllib.request
 import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from vulcaris.downloader import download_file
 from vulcaris.hardware import HardwareProfile, detect_hardware, native_subprocess_env, probe_rocm_device
@@ -245,11 +245,11 @@ def _posix_release() -> dict[str, Any]:
     }
 
 
-def _download_asset(asset: dict[str, Any], dest: Path, require_digest: bool) -> None:
+def _download_asset(asset: dict[str, Any], dest: Path, on_progress=None) -> None:
     digest = re.fullmatch(r"sha256:([a-f0-9]{64})", asset.get("digest") or "")
-    if require_digest and not digest:
-        raise RuntimeError(f"No SHA-256 was published for {asset['name']}.")
-    download_file(asset["browser_download_url"], dest, expected_sha256=digest[1] if digest else None)
+    if not digest:
+        raise RuntimeError(f"No SHA-256 was published for {asset['name']}. Installation stopped. Try again later.")
+    download_file(asset["browser_download_url"], dest, expected_sha256=digest[1], on_progress=on_progress)
 
 
 def _verify_engine(executable: Path) -> str:
@@ -273,6 +273,7 @@ def bootstrap_llama_server(
     backend_override: str | None = None,
     dry_run: bool = False,
     target_bin_dir: Path | None = None,
+    report: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Resolve and optionally install the matching official llama-server binary into ~/.vulcaris/bin."""
     profile = hw or detect_hardware()
@@ -311,13 +312,25 @@ def bootstrap_llama_server(
     with _ENGINE_INSTALL_LOCK, tempfile.TemporaryDirectory(dir=install_dir.parent) as td:
         temp = Path(td)
         staging = temp / "engine"
-        archive = temp / choice.asset_name
-        _download_asset(assets[choice.asset_name], archive, require_digest=system != "Windows" or choice.backend == "rocm")
-        server_exe = _extract_archive(archive, staging)
+        def unpack(asset, component):
+            archive = temp / asset["name"]
+
+            def progress(done, total, speed, eta):
+                if report:
+                    report({"phase": "download", "component": component, "done": done,
+                            "total": total, "speed": speed})
+
+            progress(0, asset.get("size") or 0, 0, None)
+            _download_asset(asset, archive, on_progress=progress)
+            if report:
+                report({"phase": "extract", "component": component})
+            return _extract_archive(archive, staging)
+
+        server_exe = unpack(assets[choice.asset_name], "engine")
         if companion:
-            companion_path = temp / companion["name"]
-            _download_asset(companion, companion_path, require_digest=system != "Windows")
-            _extract_archive(companion_path, staging)
+            unpack(companion, "CUDA runtime")
+        if report:
+            report({"phase": "check"})
 
         version = _verify_engine(server_exe)
         if choice.backend == "rocm" and not probe_rocm_device(server_exe):
@@ -371,7 +384,7 @@ def install_extra_engine(backend: str, *, dry_run: bool = False) -> dict[str, An
     with _ENGINE_INSTALL_LOCK, tempfile.TemporaryDirectory(dir=install_dir.parent) as td:
         temp = Path(td)
         archive = temp / name
-        _download_asset(asset, archive, require_digest=True)
+        _download_asset(asset, archive)
         server_exe = _extract_archive(archive, temp / "engine")
         version = _verify_engine(server_exe)
         (temp / "engine" / "benchlm-engine.json").write_text(
