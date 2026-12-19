@@ -27,7 +27,7 @@ from vulcaris.airlock import AIRLOCK, AirlockBlockedError
 from vulcaris.mcp_connector import connector_action, connector_endpoint
 from vulcaris.bench import build_redacted_diagnostics
 from vulcaris.calibrate import calibrate_model
-from vulcaris import report_card
+from vulcaris import decisions, report_card
 from vulcaris.optimize import Optimizer, recommendation
 from vulcaris.memory import memories
 from vulcaris.knowledge import Knowledge
@@ -579,7 +579,7 @@ def _create_handler(
                 if not sp:
                     self._send_json({"error": "Space not found"}, HTTPStatus.NOT_FOUND)
                     return
-                self._send_json(sp)
+                self._send_json({**sp, "decisions": decisions.view(sp)})
                 return
 
             if path == "/api/eval-coding/status":
@@ -1811,7 +1811,26 @@ def _create_handler(
                                         and not payload.get("ephemeral") and not payload.get("sources")
                                         else None),
                         )
+                        block = decisions.prompt_block(sp_obj) if sp_obj else None
+                        if block:
+                            ret["pages"] = [{k: block[k] for k in ("name", "page", "text")}, *ret.get("pages", [])]
+                            ret["decisions"] = {"used": block["decisions"], "withheld": block["withheld"]}
+                        elif sp_obj:
+                            held = [d["label"] for d in decisions.view(sp_obj) if d.get("status") == "approved" and d["review"]]
+                            ret["decisions"] = {"used": [], "withheld": held}
                         self._send_json(ret)
+                    elif path == "/api/spaces/decisions":
+                        sid = str(payload["space_id"])
+                        action = str(payload.get("action") or "")
+                        if action == "add":
+                            sp = decisions.add(sid, rule=payload.get("rule"), evidence=payload.get("evidence") or [],
+                                               rationale=payload.get("rationale") or "",
+                                               suggested=payload.get("suggested") is True, base_dir=spaces_root)
+                        else:
+                            sp = decisions.update(sid, str(payload.get("decision_id") or ""), action,
+                                                  rule=payload.get("rule"), rationale=payload.get("rationale"),
+                                                  evidence=payload.get("evidence"), base_dir=spaces_root)
+                        self._send_json(sp)
                     elif path == "/api/spaces/pins/add":
                         sp = add_pin_to_space(
                             str(payload["space_id"]),

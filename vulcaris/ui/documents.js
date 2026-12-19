@@ -2284,6 +2284,7 @@ async function deleteBriefPin(pinId) {
 async function renderBriefPane() {
   const pane = byId('briefPane');
   if (!pane || pane.classList.contains('hidden')) return;
+  decisionsPanel.render();
   const titleEl = byId('briefSpaceTitle');
   const listEl = byId('briefItemsList');
   const maskStatus = byId('briefRedactCount');
@@ -2614,3 +2615,174 @@ async function runCodeInSandbox(codeWrapEl, code) {
 }
 
 
+
+
+// Owner decisions: rules in the owner's words, linked to exact passages in this Space.
+const decisionsPanel = (() => {
+  let editing = null, serial = 0;
+  const STATUS = {draft:'Draft', suggested:'Suggested by the model', approved:'Approved', retired:'Retired'};
+  const el = (parent, tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    parent?.append(node);
+    return node;
+  };
+  const button = (parent, text, onclick, primary) => {
+    const b = el(parent,'button',text,'btn' + (primary ? ' primary' : ''));
+    b.type = 'button';
+    b.onclick = onclick;
+    return b;
+  };
+  const docs = () => (activeSpace?.sources || []).filter(s => s.kind === 'document');
+  async function call(body) {
+    const updated = await localRequest('/api/spaces/decisions', {space_id: activeSpace.id, ...body});
+    editing = null;
+    setActiveSpaceObject(updated);
+    return updated;
+  }
+  async function render() {
+    const box = byId('briefDecisions'), wrap = byId('briefDecisionsWrap');
+    if (!box) return;
+    if (!activeSpace?.id) { wrap.hidden = true; return; }
+    const ticket = ++serial, id = activeSpace.id;
+    let space;
+    try { space = await localRequest('/api/spaces/' + encodeURIComponent(id)); } catch { return; }
+    if (ticket !== serial || activeSpace?.id !== id) return;
+    wrap.hidden = false;
+    box.replaceChildren();
+    const head = byId('decHeadAction');
+    head.replaceChildren();
+    if (!editing) button(head,'Record a decision',() => {editing = {rule:'', rationale:'', evidence:[{}]}; render();});
+    const rows = space.decisions || [];
+    if (!rows.length && !editing) {
+      el(box,'p','When two files disagree, record which rule you settled on and link the passages. '+
+        'Approved decisions are given to the model in this Space. A changed or removed file sends them back for review.','decIntro');
+    }
+    if (editing) form(box, editing);
+    for (const d of rows) card(box, d);
+  }
+  function card(box, d) {
+    const flagged = d.review?.length > 0;
+    const c = el(box,'article',null,'decCard' + (flagged ? ' review' : '') + (d.status === 'retired' ? ' retired' : '') + (d.status === 'suggested' ? ' suggested' : ''));
+    const top = el(c,'div',null,'decTop');
+    el(top,'b',d.label);
+    el(top,'span',flagged ? 'Needs review' : STATUS[d.status],'badge');
+    if (d.current) el(top,'small','Used in this Space’s chats');
+    if (d.suggested_by_model) el(top,'small','Started as a model suggestion');
+    el(c,'div',d.rule,'decRule');
+    if (d.rationale) el(c,'div','Why · ' + d.rationale);
+    if (flagged) {
+      el(c,'div','Not used until you review it · ' + d.review.join(' '),'decWarn');
+    }
+    for (const e of d.evidence || []) {
+      const q = el(c,'blockquote',null,e.role);
+      el(q,'small',(e.role === 'overridden' ? 'Overrides · ' : 'Relies on · ') + e.source + ', p. ' + e.page);
+      q.append(document.createElement('br'), '“' + e.excerpt + '”');
+    }
+    const actions = el(c,'div',null,'decActions');
+    if (d.status !== 'retired') {
+      const gone = d.review?.some(r => /removed|no longer/.test(r));
+      const err = el(c,'div',null,'decErr');
+      err.setAttribute('role','alert');
+      if (!d.current && d.status !== 'suggested' && !gone) button(actions, flagged ? 'Reviewed · approve again' : 'Approve',
+        () => call({action:'approve', decision_id:d.id}).catch(e => { err.textContent = e.message; }), true);
+      button(actions, d.status === 'suggested' ? 'Rewrite and approve' : gone ? 'Update passages' : 'Revise', () => {
+        editing = {id:d.id, suggested:d.status === 'suggested', rule:d.status === 'suggested' ? '' : d.rule, hint:d.rule,
+          rationale:d.rationale || '', evidence:(d.evidence?.length ? d.evidence : [{}]).map(e => ({...e}))};
+        render();
+      }, gone || d.status === 'suggested');
+      button(actions,'Retire',() => call({action:'retire', decision_id:d.id}).catch(e => { err.textContent = e.message; }));
+    }
+    button(actions,'Delete',() => {
+      if (confirm('Delete ' + d.label + ' and its history from this Space? This cannot be undone. Retire keeps the record.'))
+        call({action:'delete', decision_id:d.id}).catch(err => sourceNotice(err.message));
+    });
+    if (d.history?.length) {
+      const more = el(c,'details');
+      el(more,'summary','History');
+      for (const h of d.history) {
+        el(more,'div',new Date(h.at * 1000).toLocaleString() + ' · ' + h.note +
+          (h.previous_rule && h.previous_rule !== d.rule ? ' · Earlier rule: ' + h.previous_rule : ''),'decIntro');
+      }
+    }
+  }
+  function form(box, draft) {
+    const f = el(box,'form',null,'decForm');
+    f.setAttribute('aria-label', draft.id ? 'Revise decision' : 'Record a decision');
+    if (draft.suggested) el(f,'small','Model suggestion · ' + draft.hint + ' Rewrite it as the rule you actually decided.');
+    const ruleLabel = el(f,'label','Your rule, in your own words');
+    const rule = el(ruleLabel,'textarea');
+    rule.rows = 2; rule.maxLength = 1000; rule.required = true; rule.value = draft.rule;
+    rule.placeholder = 'e.g. A rush order still requires a cleared deposit before setup.';
+    const whyLabel = el(f,'label','Why (optional)');
+    const why = el(whyLabel,'input'); why.maxLength = 1000; why.value = draft.rationale;
+    const list = el(f,'div');
+    const sources = docs();
+    const rows = [];
+    function passage(e) {
+      const set = el(list,'fieldset');
+      el(set,'legend','Passage ' + (rows.length + 1));
+      const line = el(set,'div',null,'decRow');
+      const src = el(line,'select'); src.setAttribute('aria-label','File');
+      for (const s of sources) src.add(new Option(s.name, s.name));
+      if (e.source) src.value = e.source;
+      const page = el(line,'input'); page.type = 'number'; page.min = 1; page.value = e.page || 1; page.setAttribute('aria-label','Page');
+      const role = el(line,'select'); role.setAttribute('aria-label','How this passage is used');
+      role.add(new Option('Relied on','relied_on')); role.add(new Option('Overridden by this rule','overridden'));
+      role.value = e.role || 'relied_on';
+      const quote = el(set,'textarea'); quote.rows = 2; quote.required = true; quote.value = e.excerpt || '';
+      quote.setAttribute('aria-label','Exact passage'); quote.placeholder = 'Select it in the page below, or paste the exact words';
+      const view = el(set,'div',null,'decPage'); view.hidden = true; view.tabIndex = 0;
+      view.setAttribute('aria-label','Page text');
+      const tools = el(set,'div',null,'decActions');
+      button(tools,'Show page',() => {
+        const s = sources.find(x => x.name === src.value);
+        view.textContent = s?.pages?.[Number(page.value) - 1] ?? 'That page is not in this file.';
+        view.hidden = false;
+      });
+      button(tools,'Use selected text',() => {
+        const sel = window.getSelection();
+        if (sel && view.contains(sel.anchorNode) && sel.toString().trim()) quote.value = sel.toString().trim();
+        else sourceNotice('Select the passage in the page text first.');
+      });
+      if (rows.length) button(tools,'Remove passage',() => {set.remove(); rows.splice(rows.indexOf(row),1);});
+      const row = () => ({source:src.value, page:Number(page.value), role:role.value, excerpt:quote.value});
+      rows.push(row);
+    }
+    if (!sources.length) el(f,'p','Add a text file to this Space first, so the decision can point to a passage.','decErr');
+    for (const e of draft.evidence) passage(e);
+    const actions = el(f,'div',null,'decActions');
+    button(actions,'Add another passage',() => passage({}));
+    const err = el(f,'div',null,'decErr'); err.setAttribute('role','alert');
+    const submit = async approve => {
+      err.textContent = '';
+      const body = {rule:rule.value, rationale:why.value, evidence:rows.map(r => r())};
+      try {
+        if (!draft.id) {
+          const created = await localRequest('/api/spaces/decisions', {space_id:activeSpace.id, action:'add', ...body});
+          const fresh = created.decisions.find(x => !(activeSpace.decisions || []).some(o => o.id === x.id)) || created.decisions[0];
+          if (approve) await call({action:'approve', decision_id:fresh.id});
+          else { editing = null; setActiveSpaceObject(created); }
+        } else await call({action:approve ? 'approve' : 'revise', decision_id:draft.id, ...body});
+      } catch (e) { err.textContent = e.message; }
+    };
+    button(actions,'Save and approve',() => submit(true), true);
+    if (!draft.suggested) button(actions,'Save as draft',() => submit(false));
+    button(actions,'Cancel',() => {editing = null; render();});
+    f.onsubmit = ev => {ev.preventDefault(); submit(true);};
+    setTimeout(() => rule.focus(), 0);
+  }
+  async function suggest(text) {
+    const rule = String(text || '').trim().slice(0, 1000);
+    if (!rule) return;
+    try {
+      const sp = await ensureSpaceForPin();
+      const updated = await localRequest('/api/spaces/decisions', {space_id:sp.id, action:'add', rule, evidence:[], suggested:true});
+      setActiveSpaceObject(updated);
+      toggleBriefPane(true);
+      sourceNotice('Saved as a model suggestion. Rewrite it in your words and link passages before it is used.');
+    } catch (e) { sourceNotice('Could not save the suggestion: ' + e.message); }
+  }
+  return {render, suggest};
+})();

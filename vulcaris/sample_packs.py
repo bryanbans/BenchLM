@@ -220,6 +220,21 @@ def build_clean_xlsx(sheets: list[tuple[str, list[list[str]]]]) -> bytes:
 def get_sample_packs_metadata() -> list[dict[str, Any]]:
     return [
         {
+            "id": "daily-sop",
+            "title": "Settle conflicting shop procedures and keep the decision",
+            "persona": "Small business & operations",
+            "space_name": "Print shop — Daily SOP",
+            "description": "Three SOPs, a press method of procedure and a private ledger disagree about rush jobs. "
+                           "Review both passages, record the owner's rule and draft a daily staff board.",
+            "default_mode": "gaps",
+            "starter_prompt": (
+                "Compare the Finance SOP and the press method of procedure. Where do they disagree about rush jobs "
+                "that have not cleared their deposit? Quote both passages with citations. Do not decide which rule controls."
+            ),
+            "files": ["01-Orders-SOP.txt", "02-Deposits-SOP.txt", "03-Press-MOP.txt", "04-Handover-SOP.txt",
+                      "05-Private-ledger.csv"],
+        },
+        {
             "id": "construction-ops",
             "title": "Find where a construction business is losing time",
             "persona": "Small business & operations",
@@ -270,6 +285,10 @@ def get_sample_packs_metadata() -> list[dict[str, Any]]:
 
 def build_sample_pack_files(pack_id: str) -> list[tuple[str, bytes]]:
     """Synthesize realistic .pdf, .docx, and .xlsx bytes for one of the built-in sample packs."""
+    if pack_id == "daily-sop":
+        folder = Path(__file__).with_name("fixtures") / "print-shop-v1"
+        names = next(m["files"] for m in get_sample_packs_metadata() if m["id"] == pack_id)
+        return [(name, (folder / name).read_bytes()) for name in names]
     if pack_id == "construction-ops":
         purchasing_docx = build_clean_docx(
             [

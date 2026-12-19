@@ -10,6 +10,8 @@
 - **Run a benchmark** shows a report card for each run: checks passed out of attempted, missed checks, answer time with model loading listed separately, peak GPU memory or *not measured*, settings, a next step and an **Expected and received** table with the full answer. Unfinished runs are not counted as wrong answers, results from an earlier case version are marked outdated, and the latest result reappears after a restart.
 - With two models run on the same case, **Run a benchmark** explains which to keep. A model that misses a check never wins on speed, ties and unmeasured memory stay visible, and unfinished, outdated or imported runs are not compared. **Compare with** now defaults to one model.
 - Case runs allow 4,096 reply tokens instead of 384 and record when a reply is cut off. Reasoning models such as Qwen 3 previously ran out of room while thinking and were scored as wrong answers.
+- **Decisions** in a Space's Working Brief records the rule you settled on in your own words, links the exact passages it relies on or overrides, and keeps a history of each change. Approved decisions are given to the model in that Space only. If a linked file is changed or removed, the decision needs review and is not used until you approve it again. **Suggest as decision** saves a model answer as a suggestion, kept apart from your decisions.
+- A **Print shop — Daily SOP** sample Space loads the five print-shop files.
 - A built-in **Print shop / Release decisions** case checks four answers from the five print-shop files with any installed text model. Setup's final step offers **Save and check a task**.
 
 ## [0.42.1](https://github.com/bryanbans/Vulcaris/releases/tag/v0.42.1)

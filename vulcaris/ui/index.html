@@ -1567,6 +1567,29 @@
     #guideBenchmark .case-form {grid-template-columns:repeat(2,minmax(0,1fr))}
     #guideBenchmark .case-form label:first-child {grid-column:1/-1}
     @media(max-width:460px) {#guideBenchmark .case-form {grid-template-columns:minmax(0,1fr)}}
+    #briefDecisionsWrap,#briefDecisions {display:grid;gap:8px}
+    #briefDecisionsWrap {padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:4px}
+    #briefDecisionsWrap .decHead {display:flex;justify-content:space-between;align-items:center;gap:8px}
+    #briefDecisionsWrap h3 {font-size:13px;margin:0}
+    #briefDecisionsWrap .decIntro,#briefDecisionsWrap small {font-size:11.5px;color:var(--muted)}
+    .decCard {border:1px solid var(--border);border-radius:9px;padding:9px 10px;background:var(--bg-card);font-size:12.5px;display:grid;gap:5px}
+    .decCard.review {border-color:var(--danger-border);background:var(--danger-soft)}
+    .decCard.retired {opacity:.7}
+    .decCard.suggested {border-style:dashed}
+    .decCard .decTop {display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    .decCard .decRule {font-weight:600;color:var(--text)}
+    .decCard .decWarn {color:var(--danger);font-weight:600}
+    .decCard blockquote {margin:0;padding:4px 8px;border-left:3px solid var(--border-strong);font-size:12px;color:var(--text-secondary)}
+    .decCard blockquote.overridden {border-left-color:var(--danger-border);color:var(--muted)}
+    .decCard .decActions {display:flex;gap:5px;flex-wrap:wrap}
+    .decCard .decActions button,.decForm button {font-size:11.5px;padding:4px 9px;min-height:28px}
+    .decForm {display:grid;gap:7px;border:1px solid var(--border-strong);border-radius:9px;padding:10px;background:var(--bg-subtle);font-size:12px}
+    .decForm label {display:grid;gap:3px;font-weight:600}
+    .decForm :is(input,textarea,select) {font:inherit;font-weight:400;padding:5px 7px;border:1px solid var(--border-strong);border-radius:6px;background:var(--bg-card);color:var(--text);min-width:0;width:100%}
+    .decForm fieldset {border:1px solid var(--border);border-radius:7px;padding:7px;display:grid;gap:5px;margin:0}
+    .decForm .decRow {display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);gap:5px}
+    .decForm .decPage {max-height:150px;overflow:auto;white-space:pre-wrap;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:6px;font-size:11.5px;user-select:text}
+    .decForm .decErr {color:var(--danger)}
     #guideBenchResults {display:grid;gap:12px}
     .reportCard {border:1px solid var(--border);border-left:4px solid var(--border-strong);border-radius:10px;padding:14px 16px;background:var(--bg-subtle);font-size:13px;min-width:0}
     .reportCard.passed {border-left-color:#2f7d4f}
@@ -3140,6 +3163,7 @@
             <div id="briefRedactCount" style="font-size:11px;font-weight:600;color:var(--accent-text);"></div>
           </div>
 
+          <section id="briefDecisionsWrap" aria-labelledby="decTitle" hidden><div class="decHead"><h3 id="decTitle">Decisions</h3><span id="decHeadAction"></span></div><div id="briefDecisions"></div></section>
           <div id="briefItemsList" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
       </aside>
@@ -6749,6 +6773,14 @@
             } else {
               sourceNotice();
             }
+            const dec = retrievedContext.decisions;
+            if (dec?.withheld?.length || dec?.used?.length) {
+              const parts = [];
+              if (dec.used.length) parts.push('Using owner decisions ' + dec.used.join(', '));
+              if (dec.withheld.length) parts.push(dec.withheld.join(', ') + (dec.withheld.length === 1
+                ? ' needs review and was not used' : ' need review and were not used'));
+              sourceNotice((byId('sourceNotice')?.textContent ? byId('sourceNotice').textContent + ' · ' : '') + parts.join(' · ') + '.');
+            }
           } else {
             sourceNotice();
           }
@@ -6884,6 +6916,17 @@
       pinBtn.textContent = 'Pin to Brief';
       pinBtn.onclick = () => pinTextToBrief(acc);
       footer.appendChild(pinBtn);
+      if (activeSpace?.id) {
+        const decideBtn = document.createElement('button');
+        decideBtn.className = 'msg-action-btn';
+        decideBtn.title = 'Save this answer (or highlighted text) as a suggestion you can rewrite and approve';
+        decideBtn.textContent = 'Suggest as decision';
+        decideBtn.onclick = () => {
+          const pick = window.getSelection?.()?.toString()?.trim();
+          decisionsPanel.suggest(pick && acc.includes(pick) ? pick : acc);
+        };
+        footer.appendChild(decideBtn);
+      }
 
       const secondBtn = document.createElement('button');
       secondBtn.className = 'msg-action-btn';

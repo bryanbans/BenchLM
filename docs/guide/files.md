@@ -56,6 +56,16 @@ You can try this with fictional files before opening your own records.
 3. Choose **Create Space → + Add files**. Give different revisions distinct filenames so their citations are easy to tell apart.
 4. Ask a question with a date or project name. Highlight a verified finding in the reply and choose **Pin to Brief**. Open **Brief** in the header to review what you saved.
 
+### Record a decision
+
+When two files disagree, settle the rule once and let the Space remember it.
+
+1. Open **Brief** and choose **Record a decision**. Write the rule in your own words, such as *A rush order still requires a cleared deposit before setup*.
+2. For each passage, pick the file and page, choose **Show page**, select the exact words and choose **Use selected text**. Mark the passage you followed **Relied on** and the one you set aside **Overridden by this rule**.
+3. Choose **Save and approve**. Later chats in this Space receive the approved rule, and the chat notice says which decisions were used.
+
+If you change or remove a linked file, the decision shows **Needs review** and is not used until you look at it again. **Revise**, **Retire** and re-approval keep the earlier wording in **History**. **Suggest as decision** below an answer saves the model's text as a suggestion. Rewrite it and link passages before it counts. Decisions belong to one Space and are deleted with it. To try this, open the **Print shop — Daily SOP** sample.
+
 For study notes, choose **Personal tutor** and ask for one question at a time. After each answer, ask the tutor to cite the passage it used.
 
 ## Read a scanned PDF
