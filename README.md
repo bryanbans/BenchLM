@@ -5,33 +5,18 @@
   </picture>
 </h1>
 
-<p align="center">
-  <strong>Turn your PC into a private AI assistant.</strong><br>
-  Vulcaris is a free, open-source Windows app that runs AI on your computer.<br>
-  No account, subscription or per-message fees.
-</p>
+## Powerful AI doesn’t have to live in the cloud.
+
+Vulcaris is a free, open-source Windows app that runs AI on your PC. Ask questions about private files, write code and test which models work best for you. **No account, subscription or paid API key required.**
 
 <p align="center">
   <a href="#put-local-ai-to-work">Watch demos</a> · <a href="#quick-start">Get started</a> · <a href="#hardware">Will it run?</a>
 </p>
 
-## Three reasons to try Vulcaris
-
-1. **Get more from the PC you already own.**<br>
-   Vulcaris helps you run bigger AI models. Test them on your own work to see which ones get it right and how fast they respond.
-2. **Use AI on the work you’d never upload.**<br>
-   Ask questions across confidential files and check the answers against the original passages. It all works offline.
-3. **Get an AI assistant without another monthly bill.**<br>
-   Write, research and build software on your PC. Whether you ask once or a hundred times, Vulcaris charges **$0**.
-
 <a id="smart-secure-safe"></a><a id="choose-what-stays-private"></a><a id="keep-control-of-your-data-and-your-setup"></a><a id="document-analysis"></a><a id="chat-with-your-documents-completely-offline"></a><a id="evidence-based-answers"></a><a id="living-knowledge-base"></a><a id="private-memory"></a><a id="automated-ai-workflows"></a><a id="follow-an-answer-back-to-the-source"></a><a id="put-local-ai-to-work"></a><a id="put-private-local-ai-to-work"></a>
-## See Vulcaris in action
+### How we ran a 17.28 GiB model with a 16 GiB graphics card
 
-Watch three 60-second demos recorded on one Windows PC. We shortened the waits.
-
-### Run bigger AI models on the PC you already own
-
-A **17.28 GiB model** ran on a PC with a **16 GiB graphics card**. Watch Vulcaris use system memory to make room, then see how quickly the model answers.
+Vulcaris kept part of the model in the PC’s main memory. Then we tested how fast it answered and what it got right.
 
 <p align="center">
   <a href="https://bryanbans.github.io/Vulcaris/gpu.html"><img src="docs/images/watch-gpu.webp" alt="Watch in 60 seconds — Run a larger AI model by sharing memory on your PC"></a>
@@ -60,6 +45,8 @@ Two parts of an app write customer emails into its logs. Watch OpenCode use a lo
 </p>
 
 The first edit broke existing calls. The second took **3.5 seconds** with the model already loaded and passed both file checks. [Run the OpenCode demo](examples/local-agent/README.md) · [Inspect the edits](docs/DEMO-NOTES.md#checking-the-code)
+
+*We recorded all three 60-second demos on one Windows PC and shortened the waits.*
 
 <a id="why-benchlm"></a><a id="what-benchlm-does"></a><a id="what-you-can-do"></a><a id="who-is-benchlm-for"></a><a id="quick-start"></a><a id="guided-workflows"></a><a id="up-and-running-in-3-steps"></a><a id="see-it-in-action"></a><a id="get-started-on-windows"></a><a id="start-your-first-local-session"></a>
 ## Get started on Windows
