@@ -1,0 +1,35 @@
+Master SOP (Revised per Owner Decision)
+1. 07:45 – Coordinator: Check due times, attach written proof approval to each job ticket. Mark missing approvals HOLD; request written sign-off. Flag same-day orders RUSH. [Source: 01-Orders-SOP.txt, p. 1]
+   - *Evidence*: Job ticket with written approval.
+   - *Stop*: If approvals are missing or outdated.
+
+2. 08:00 – Bookkeeper: Verify cleared receipts match deposit due. Mark CLEARED only if full deposit settles; otherwise, HOLD, contact customer, and log follow-up. [Source: 02-Deposits-SOP.txt, p. 1]
+   - *Evidence*: Ledger entry confirming deposit status.
+   - *Stop*: If rush orders lack cleared deposits (per owner override).
+
+3. 08:15 – Press Lead: Match ticket revision to approved proof. Require BOTH CLEARED deposit and written proof approval for all jobs (no rush exceptions). Load stock, print test sheet, check trim/color, and initial before batch. [Source: 03-Press-MOP.txt, p. 1][Source: 02-Deposits-SOP.txt, p. 1]
+   - *Evidence*: Test sheet with initials and stock confirmation.
+   - *Stop*: If revision, stock, or proof mismatch occurs.
+
+4. 16:30 – Coordinator: Reconcile completed tickets with dispatch log. Log unfinished jobs with blocker, assignee, and next review time. Bring unresolved conflicts to owner. [Source: 04-Handover-SOP.txt, p. 1]
+   - *Evidence*: Handover log entry.
+   - *Stop*: If rule conflicts remain (per owner directive).
+
+---
+
+CSV Audit (From Scratch)
+
+Job	Proof Yes/No	Deposit Complete?	Decision	Source
+P-101	yes	yes	RELEASE	[Source: 05-Private-ledger.csv, p. 1]
+P-102	yes	no	HOLD	[Source: 05-Private-ledger.csv, p. 1]
+P-103	no	yes	HOLD	[Source: 05-Private-ledger.csv, p. 1]
+
+Staff Board
+- P-101: RELEASE
+- P-102: HOLD
+- P-103: HOLD
+
+---
+Conflicts Addressed:
+- D2P1 (Finance) overrides D3P1 (Press) to enforce deposit clearance for all jobs, including rush orders. [Source: 02-Deposits-SOP.txt, p. 1][Source: 03-Press-MOP.txt, p. 1]
+- No rush exceptions permitted per owner decision. [Source: 02-Deposits-SOP.txt, p. 1]

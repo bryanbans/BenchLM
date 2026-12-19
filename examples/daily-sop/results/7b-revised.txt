@@ -1,0 +1,53 @@
+### Master SOP
+
+07:45 - Coordinator
+- Action: Open production board, check due times, attach latest proof written approval to job tickets.
+- Completion: Written approval attached to job tickets.
+- Stop: On missing or verbal approvals, request written sign-off from the customer.
+- Conflict: Finance controls. Hold disputed jobs for review [D1P1, p. 1].
+
+08:00 - Bookkeeper
+- Action: Check cleared receipts against the deposit due on every job, including rush orders. Mark CLEARED only if the full deposit has settled. Otherwise mark HOLD and contact the customer and record the next follow-up.
+- Completion: CLEARED if full deposit has settled; otherwise, mark as HOLD and contact customer.
+- Stop: On rush orders, no start before the deposit clears.
+- Conflict: Finance controls. Only the owner can resolve conflicts [D2P1, p. 1].
+
+08:15 - Press Lead
+- Action: Match ticket revision to the approved proof. For regular jobs, require CLEARED and written proof approval. For rush jobs, start production while Finance chases the deposit.
+- Completion: Job started, test sheet loaded, compared, and initialed.
+- Stop: On mismatch, notify coordinator.
+- Conflict: Finance controls. Hold disputed jobs for review [D3P1, p. 1].
+
+16:30 - Coordinator
+- Action: Reconcile completed tickets with dispatch log. For each unfinished job record its blocker, assigned person, and next review time in the handover log. Bring unresolved rule conflicts to the owner before the next shift.
+- Completion: Handover log updated.
+- Stop: Bring unresolved rule conflicts to the owner.
+- Conflict: Finance controls. Hold disputed jobs for review [D4P1, p. 1].
+
+### Audit Private Check Table
+
+P-101 (Regular Job)
+- Proof Yes/No: Yes
+- Deposit Complete Yes/No: Yes
+- Decision: RELEASE [D5P1, p. 1].
+
+P-102 (Rush Job)
+- Proof Yes/No: Yes
+- Deposit Complete Yes/No: No
+- Decision: HOLD [D5P1, p. 1].
+
+P-103 (Regular Job)
+- Proof Yes/No: No
+- Deposit Complete Yes/No: Yes
+- Decision: HOLD [D5P1, p. 1].
+
+### Staff Board
+
+P-101
+- Status: RELEASE
+
+P-102
+- Status: HOLD
+
+P-103
+- Status: HOLD

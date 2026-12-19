@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong>Which AI model would you trust with your work?</strong><br>
-  Vulcaris finds models that fit your PC, runs them privately and lets you test them against your own files and code. See how long each model takes, how much memory it uses and which answers it gets wrong.
+  Run a larger model on the GPU you own. Check conflicting rules across private files. Give a coding agent a local model and verify its edits.
 </p>
 
 <p align="center">
@@ -61,36 +61,29 @@ At the 12 GiB budget, three temperature-zero prompts produced identical 300-toke
 **Try it on your PC.** Run [Benchmark My PC](docs/guide/models.md#benchmark-and-tune-your-pc) before changing settings. Compare time to first word, generation speed and checks passed. Keep the faster setup only if it still handles the task you need.
 
 <a id="turn-your-files-into-a-private-knowledge-base"></a>
-## The letter you won’t upload
+## Turn conflicting procedures into one daily checklist
 
-Your insurance claim was denied. **Does the appeal have to arrive by the deadline, or is a postmark enough?** The answer is buried in a letter with your member number and details of care. Vulcaris lets you check the original page without sending the letter to a cloud service.
+It’s 8:15. A customer needs a rush print job today. Finance says the deposit must clear first. The press instructions say to start anyway. **Which rule should the team follow?**
 
-**[Download the fictional two-page letter](https://raw.githubusercontent.com/bryanbans/Vulcaris/main/examples/private-documents/claim-decision.pdf)** · [View on GitHub](examples/private-documents/claim-decision.pdf)
-
-Turn on **Offline Lock**, drop the PDF into **Chat** and ask this question.
-
-> Why was this claim denied and when must the appeal arrive? Quote the exact sentence for each with its page number.
+In this fictional shop, the owner needs one master operating procedure without sharing the books. With **Offline Lock** on, we gave Vulcaris three standard operating procedures, a press setup method and a private ledger. The owner could open both conflicting passages, decide which rule applied and ask for a staff board with no dollar amounts.
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px)" srcset="docs/images/notice-small.webp">
-    <img src="docs/images/notice.webp" alt="Vulcaris Studio with Offline Lock on. Qwen 2.5 Coder 7B cites the missing referring provider’s order on page 1 and the December 18, 2026 receipt deadline on page 2.">
+    <source media="(max-width: 600px)" srcset="docs/images/shift-small.webp">
+    <img src="docs/images/shift.webp" alt="Print shop sample. Qwen3 30B-A3B produced four timed steps and three correct decisions. Release P-101 for setup. Hold P-102 and P-103.">
   </picture>
 </p>
 
-**Open the second citation → View original PDF page.** The model gave the right date but left out the very next sentence. In this sample, the postmark doesn’t count. That distinction could change when you send the appeal.
+**The owner ruled out rush exceptions.** Qwen3 30B-A3B put the four steps in order and got **all three decisions right**. The rush job lacked a full deposit. Another job was paid but lacked written approval. Only one could go to setup.
 
-The model paraphrased both passages despite the request for quotes. In one automated Studio run with Qwen 2.5 Coder 7B already loaded, attaching the PDF, getting the answer and opening both original pages took **9.3 seconds** on an RTX 5070 Ti.
+**[Try the five files](examples/daily-sop/README.md)** · [Read the model’s draft](examples/daily-sop/results/30b-revised.txt) · [Try a single private letter](examples/private-documents/README.md)
 
 <details>
-<summary><strong>Reveal the two passages and compare models</strong></summary>
+<summary><strong>What did the owner still need to catch?</strong></summary>
 
-- **Page 1** — “The submitted claim was missing the referring provider’s order.”
-- **Page 2** — “We must receive your appeal by December 18, 2026. The date on the postmark does not determine receipt.”
+The 30B revision omitted who to notify when the test sheet fails. The [reviewed reference sheet](examples/daily-sop/shift-sheet.html) restores that instruction. Three 7B first drafts each released one blocked job. A follow-up corrected the board but still told the press lead to start unpaid rush orders.
 
-In one Qwen 2.5 Coder 1.5B run, the answer included the date but no clickable citations and confused the service date with the submission date. For this job we’d choose the 7B run and verify both pages.
-
-To test your models, ask for just the receipt deadline. In **Power → Chat → Make a benchmark**, confirm the PDF is attached and enter `deadline = December 18, 2026` as the check. Compare the same question on two installed models. The field check scores the date. Open the citations separately to check the evidence.
+In one automated Windows run on an RTX 5070 Ti with the 30B model already loaded, attaching the files, opening nine citation links across all five sources and generating both drafts took **34.4 seconds**. Human review time is separate. Check every instruction before handing a procedure to staff.
 
 </details>
 
@@ -100,7 +93,7 @@ To test your models, ask for just the receipt deadline. In **Power → Chat → 
 <a id="coding-tools"></a><a id="claude-code-on-your-own-gpu"></a><a id="claude-code"></a><a id="codex-cli"></a><a id="bring-local-ai-to-your-development-tools"></a>
 ## Your own AI agent, without a subscription
 
-Customer email addresses keep turning up in logs. You want an agent to fix both places that log them, but your source code has to stay on your PC. We connected **OpenCode** to **Qwen 2.5 Coder 7B** through Vulcaris. Local inference needed no paid API key and incurred no per-token fee.
+Customer email addresses keep turning up in logs. You want an agent to fix both places that log them, but your source code has to stay on your PC. We connected **OpenCode** to **Qwen 2.5 Coder 7B** through Vulcaris and asked it to replace both email logs with calls to a shared helper that records an internal ID. The model ran locally without a paid API key or per-token fee.
 
 <p align="center">
   <picture>
@@ -166,35 +159,12 @@ The 30B run at the lower target added 7.15 GiB to existing GPU usage, pushing th
 
 </details>
 
-<a id="safe-updates"></a><a id="update-without-losing-a-working-setup"></a>
-## Should you keep the new engine?
-
-In a recorded engine test, a new llama.cpp build took **26.26 seconds** to load a model that normally took about **2.3 seconds**. Would you roll it back? Vulcaris ran both builds again. On the second try the new one loaded in **2.28 seconds**, and both builds passed the same **1 of 2** chat checks. Vulcaris kept the update. [See all four runs](docs/ROADMAP-EVIDENCE.md#engine-updates-with-a-speed-check-in-v0400).
-
-In **Privacy & network**, choose **Check for a new build**, then select the update with a speed check. Vulcaris tests both engines with the same installed catalog chat model and settings before switching. If the candidate looks slower, it repeats the comparison and uses each build’s best result. **Roll back** restores the previous engine.
-
-<details>
-<summary><strong>What counts as slower? How do I go back?</strong></summary>
-
-The speed check rejects a generation slowdown of at least 10%, clearly longer loading or first-token time, or fewer passed checks. Small regressions can slip through. The CLI’s unchecked option skips this test. Engine downloads require network access and the test interrupts the running model. The recorded update took 1 minute 59 seconds including downloads.
-
-**Update recommended.** [Version 0.42.1](CHANGELOG.md) strengthens access checks for local Studio data. [All Windows releases](https://github.com/bryanbans/Vulcaris/releases/latest)
-
-The optional Windows updater verifies a signed checksum and checks that the new desktop starts before switching. After an app or engine update, rerun your last benchmark in Studio or use `vulcaris-cli update-check`. Compare time to first word, generation speed and checks passed.
-
-- **Restore the app** from **Start → Vulcaris (previous version)** with your existing data.
-- **Restore the engine** separately with **Privacy & network → Roll back**.
-
-[Verified updates and recovery](docs/guide/start.md#upgrade-or-uninstall) · [Update benchmark evidence](docs/ROADMAP-EVIDENCE.md#benchmark-check-after-updates) · [Roadmap](docs/ROADMAP.md)
-
-</details>
-
 <a id="why-benchlm"></a><a id="what-benchlm-does"></a><a id="what-you-can-do"></a><a id="who-is-benchlm-for"></a><a id="quick-start"></a><a id="guided-workflows"></a><a id="up-and-running-in-3-steps"></a><a id="see-it-in-action"></a><a id="get-started-on-windows"></a><a id="start-your-first-local-session"></a>
 ## Start on Windows
 
 1. **[Download Vulcaris](https://github.com/bryanbans/Vulcaris/releases/latest)** and [verify the download](docs/guide/start.md#verify-the-windows-download). Run the installer or extract the portable ZIP.
 2. **Open the [setup wizard](docs/guide/start.md#setup-wizard).** Pick a task. Studio checks graphics memory, system RAM and storage, then shows the model and engine download sizes. You can also open an existing GGUF.
-3. **Start the model.** Try the [private letter](#turn-your-files-into-a-private-knowledge-base) or [connect a coding agent](#coding-tools). Once you have your model and files, turn on **Offline Lock** to work locally.
+3. **Start the model.** Try the [daily procedure](#turn-your-files-into-a-private-knowledge-base) or [connect a coding agent](#coding-tools). Once you have your model and files, turn on **Offline Lock** to work locally.
 
 <a id="basic-or-power"></a>
 ### One workspace, two levels of control
@@ -271,7 +241,7 @@ Start with **Quality (lossless)**. Vulcaris keeps the model’s published weight
 <a id="monitor"></a><a id="live-monitor"></a><a id="model-routing"></a><a id="terminal-workspace"></a><a id="see-what-your-pc-is-doing"></a><a id="plan-before-you-send"></a><a id="a-real-control-room-for-power-users"></a><a id="see-your-hardware-working-in-real-time"></a>
 ### See why Studio picked a model
 
-With multiple models installed, select **Automatic**. Ask about the claim letter, then start a fresh chat and request a Python function that removes email addresses from logs. Expand the [model explanation](docs/guide/models.md#watch-a-routing-decision) above the message box to see how the task, available memory and context influenced the choice. Studio can switch models for code or keep the same one if it still fits best.
+With multiple models installed, select **Automatic**. Ask about the shop’s rush policy, then start a fresh chat and request a Python function that removes email addresses from logs. Expand the [model explanation](docs/guide/models.md#watch-a-routing-decision) above the message box to see how the task, available memory and context influenced the choice. Studio can switch models for code or keep the same one if it still fits best.
 
 ### Find out why a reply slowed down
 
@@ -290,6 +260,29 @@ When the model and caches fit on the GPU, parallel requests can each keep their 
 </p>
 
 [Live monitoring](docs/GUIDE.md#live-resource-monitor) · [Memory warning evidence](docs/ROADMAP-EVIDENCE.md#spill-warnings-in-v0361) · [Parallel requests](docs/GUIDE.md#parallel-requests) · [Context planner](docs/GUIDE.md#plan-for-a-specific-request) · [Measured concurrency results](docs/ROADMAP-EVIDENCE.md#parallel-requests-in-v0310)
+
+</details>
+
+<a id="safe-updates"></a><a id="update-without-losing-a-working-setup"></a>
+### Should you keep the new engine?
+
+In a recorded engine test, a new llama.cpp build took **26.26 seconds** to load a model that normally took about **2.3 seconds**. Would you roll it back? Vulcaris ran both builds again. On the second try the new one loaded in **2.28 seconds**, and both builds passed the same **1 of 2** chat checks. Vulcaris kept the update. [See all four runs](docs/ROADMAP-EVIDENCE.md#engine-updates-with-a-speed-check-in-v0400).
+
+In **Privacy & network**, choose **Check for a new build**, then select the update with a speed check. Vulcaris tests both engines with the same installed catalog chat model and settings before switching. If the candidate looks slower, it repeats the comparison and uses each build’s best result. **Roll back** restores the previous engine.
+
+<details>
+<summary><strong>What counts as slower? How do I go back?</strong></summary>
+
+The speed check rejects a generation slowdown of at least 10%, clearly longer loading or first-token time, or fewer passed checks. Small regressions can slip through. The CLI’s unchecked option skips this test. Engine downloads require network access and the test interrupts the running model. The recorded update took 1 minute 59 seconds including downloads.
+
+**Update recommended.** [Version 0.42.1](CHANGELOG.md) strengthens access checks for local Studio data. [All Windows releases](https://github.com/bryanbans/Vulcaris/releases/latest)
+
+The optional Windows updater verifies a signed checksum and checks that the new desktop starts before switching. After an app or engine update, rerun your last benchmark in Studio or use `vulcaris-cli update-check`. Compare time to first word, generation speed and checks passed.
+
+- **Restore the app** from **Start → Vulcaris (previous version)** with your existing data.
+- **Restore the engine** separately with **Privacy & network → Roll back**.
+
+[Verified updates and recovery](docs/guide/start.md#upgrade-or-uninstall) · [Update benchmark evidence](docs/ROADMAP-EVIDENCE.md#benchmark-check-after-updates) · [Roadmap](docs/ROADMAP.md)
 
 </details>
 

@@ -1,0 +1,4 @@
+job_id,priority,latest_proof_written_approval,deposit_due_USD,deposit_cleared_USD
+P-101,regular,yes,300,300
+P-102,rush,yes,600,400
+P-103,regular,no,250,250

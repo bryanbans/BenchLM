@@ -1,0 +1,36 @@
+### Daily Checklist
+
+07:45 - Coordinator
+- Action: Open production board, check due times, attach latest proof written approval to job tickets.
+- Completion: Written approval attached to job tickets.
+- Stop: On missing or verbal approvals, request written sign-off from the customer.
+- Conflict: Hold disputed jobs for review [Source: 01-Orders-SOP.txt, p. 1].
+
+08:00 - Bookkeeper
+- Action: Check cleared receipts against deposit due on every job, including rush orders.
+- Completion: CLEARED if full deposit has settled; otherwise, mark as HOLD and contact customer.
+- Stop: On rush orders, no start before the deposit clears.
+- Conflict: Only the owner can resolve conflicts [Source: 02-Deposits-SOP.txt, p. 1].
+
+08:15 - Press Lead
+- Action: Match ticket revision to approved proof, start production for regular and rush jobs as needed.
+- Completion: Job started, test sheet loaded, compared, and initialed.
+- Stop: On mismatch, notify coordinator.
+- Conflict: Hold disputed jobs for review [Source: 03-Press-MOP.txt, p. 1].
+
+16:30 - Coordinator
+- Action: Reconcile completed tickets with dispatch log, record unfinished jobs in handover log.
+- Completion: Handover log updated.
+- Stop: Bring unresolved rule conflicts to the owner.
+- Conflict: Hold disputed jobs for review [Source: 04-Handover-SOP.txt, p. 1].
+
+### Production Board
+
+P-101 (Regular Job)
+- Status: RELEASE
+
+P-102 (Rush Job)
+- Status: RELEASE
+
+P-103 (Regular Job)
+- Status: HOLD

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Print shop · Daily operating procedure | Vulcaris sample</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9e7e2;color:#192329;font:16px/1.48 system-ui,sans-serif}
+main{max-width:850px;margin:32px auto;background:#fff;padding:42px;border-top:6px solid #bd5726;box-shadow:0 8px 42px #1923290e}
+header,footer,nav,section,aside{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header,footer{font:700 13px/1.5 ui-monospace,Consolas,monospace;letter-spacing:1px;color:#81411e}
+h1{font-size:clamp(28px,5vw,42px);margin:18px 0 5px;line-height:1.15;letter-spacing:-1px}
+p{margin:6px 0 16px}aside{background:#fff2e5;color:#632c0a;border-left:4px solid #bf5927;padding:13px 18px;display:block}
+section{margin:20px 0}section div{flex:1;background:#f1f3f4;padding:12px 16px;border-radius:6px;font-weight:650}
+section b{display:block;color:#88400d;font:700 18px/1.45 ui-monospace,Consolas,monospace}section div:first-child{background:#e1f4eb}section div:first-child b{color:#0b5f43}
+nav{border-bottom:2px solid #233139;padding-bottom:10px;margin-top:22px}nav strong{font-size:19px}
+label{display:grid;grid-template-columns:24px 80px 1fr;gap:10px;align-items:start;padding:15px 0;border-bottom:1px solid #d5d9db;cursor:pointer}
+input{width:20px;height:20px;margin:3px 0;accent-color:#136448}time{font:bold 18px/1.45 Consolas,monospace}
+label b{display:block;margin-bottom:3px}label:has(:checked) b{color:#136448}
+footer{margin-top:20px;font-size:12px;color:#546069}button{background:#1c2d36;color:white;border:none;border-radius:6px;font:600 15px system-ui;padding:10px 16px;cursor:pointer}button:hover{background:#324e5b}
+:focus-visible{outline:3px solid #b54710;outline-offset:3px}
+@media(max-width:650px){main{margin:0;padding:20px}header,footer{align-items:start;flex-direction:column;gap:4px}section{gap:6px}section div{padding:10px 8px;font-size:14px}section b{font-size:15px}label{grid-template-columns:24px 1fr;gap:4px 10px}label span{grid-column:2}nav strong{font-size:17px}output{font-size:14px}}
+@page{size:letter;margin:0.48in}
+@media print{body{background:white;font-size:10.5pt}main{margin:0;padding:0;box-shadow:none}button,output{display:none}label{padding:10px 0}h1{font-size:25pt}header,footer{flex-direction:row}section{margin:12px 0}section div{border:1px solid #aaa}nav{margin-top:12px}footer{font-size:9pt}}
+</style>
+<main>
+<header><span>PRINT SHOP &nbsp; / &nbsp; DAILY SOP</span><span>FICTIONAL SAMPLE · REFERENCE SHEET</span></header>
+<h1>What can go to press today?</h1>
+<p>Release for setup only when the latest proof has written approval and Finance confirms the deposit has cleared. Hold the affected job if either check is missing.</p>
+<aside><strong>Rush orders follow the same rule.</strong> The sample owner’s decision replaces the rush exception in the press instructions. Escalate conflicting directions to the owner.</aside>
+<section aria-label="Example board for this shift">
+<div>P-101<b>RELEASE</b></div><div>P-102<b>HOLD</b></div><div>P-103<b>HOLD</b></div>
+</section>
+<nav><strong>Shift checklist</strong><output aria-live="polite">0 of 4 complete</output></nav>
+<label><input type="checkbox"><time>07:45</time><span><b>Coordinator · Check each ticket</b>Check the due time and flag same-day work as rush. Attach written approval for the latest proof. Hold jobs with verbal, missing or outdated approval and request sign-off.</span></label>
+<label><input type="checkbox"><time>08:00</time><span><b>Bookkeeper · Confirm clearance</b>Compare settled receipts with the deposit due. Mark CLEARED only for full payment of the deposit. Otherwise hold the job, contact the customer and log the next follow-up. Share only job IDs and status.</span></label>
+<label><input type="checkbox"><time>08:15</time><span><b>Press lead · Check before printing the batch</b>Check both release conditions and match the ticket revision to the approved proof. Load the specified stock. Print one test sheet, compare trim and color, then initial it. Stop on a mismatch and notify the coordinator.</span></label>
+<label><input type="checkbox"><time>16:30</time><span><b>Coordinator · Hand over open work</b>Reconcile completed tickets with dispatch. For every open job log the blocker, assigned person and next review time. Escalate unresolved conflicts before the next shift. Handover never releases a hold.</span></label>
+<footer><span>EXAMPLE BOARD · RECHECK EACH SHIFT<br>Checkmarks clear on reload. No data is sent.</span><button type="button">Print sheet</button></footer>
+</main>
+<script>
+const boxes=Array.from(document.querySelectorAll('input'));
+function update(){document.querySelector('output').textContent=boxes.filter(box=>box.checked).length+' of 4 complete'}
+for(const box of boxes){box.checked=false;box.addEventListener('change',update)}
+document.querySelector('button').addEventListener('click',()=>window.print())
+</script>
+</html>

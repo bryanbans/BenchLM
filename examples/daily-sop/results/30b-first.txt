@@ -1,0 +1,26 @@
+Daily Checklist
+1. 07:45 – Coordinator: Check due times, attach written proof approval to each job ticket. Mark missing approvals HOLD; request written sign-off. Flag same-day orders RUSH. [Source: 01-Orders-SOP.txt, p. 1]
+   - *Evidence*: Job ticket with written approval.
+   - *Stop*: If conflicts arise (e.g., verbal approval vs. written).
+
+2. 08:00 – Bookkeeper: Verify cleared receipts match deposit due. Mark CLEARED only if full deposit settles; otherwise, HOLD, contact customer, and log follow-up. [Source: 02-Deposits-SOP.txt, p. 1]
+   - *Evidence*: Deposit status in ledger.
+   - *Stop*: If rush orders lack cleared deposits (conflict with D3P1).
+
+3. 08:15 – Press Lead: Match ticket revision to approved proof. For regular jobs, require CLEARED and written proof. For rush jobs with written proof, start production while Finance pursues deposit. [Source: 03-Press-MOP.txt, p. 1]
+   - *Evidence*: Test sheet with initials.
+   - *Stop*: On trim/color mismatch; notify coordinator.
+
+4. 16:30 – Coordinator: Reconcile completed tickets with dispatch log. Log unfinished jobs with blocker, assignee, and next review time. Bring unresolved rule conflicts to owner. [Source: 04-Handover-SOP.txt, p. 1]
+   - *Evidence*: Handover log.
+   - *Stop*: If conflicts exist (e.g., D2P1 vs. D3P1).
+
+Conflicting Rules
+- *D2P1* (Finance) requires full deposit clearance before rush production.
+- *D3P1* (Press) allows rush production if written proof exists, even with pending deposit.
+- *Flagged for owner review* [Source: 02-Deposits-SOP.txt, p. 1][Source: 03-Press-MOP.txt, p. 1].
+
+Production Board (Today’s CSV)
+- P-101: RELEASE [Source: 05-Private-ledger.csv, p. 1]
+- P-102: HOLD [Source: 05-Private-ledger.csv, p. 1]
+- P-103: HOLD [Source: 05-Private-ledger.csv, p. 1]
